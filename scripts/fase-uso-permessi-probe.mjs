@@ -21,7 +21,7 @@ import { spawn } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, readdirSync, chmodSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const ROOT = process.env.SANDBOT_PROBE_ROOT ?? resolve(import.meta.dirname, '..')
@@ -168,6 +168,15 @@ const providerPort = providerServer.address().port
 const ELECTRON = join(ROOT, 'node_modules', 'electron', 'dist', 'Electron.app', 'Contents', 'MacOS', 'Electron')
 const DEBUG_PORT = 9361 + (Number(process.env.SANDBOT_PROBE_RUN ?? '0') % 20)
 let appLog = ''
+// the browser wants the bots' computer: a fake one that answers, never the real one
+const FAKE_CONTAINER = join(TMP, 'fake-container.sh')
+writeFileSync(FAKE_CONTAINER, [
+  '#!/bin/sh',
+  '# CLI container FINTA della sonda: niente docker, niente container vero',
+  'if [ "$1" = "--version" ]; then echo "container 1.7.1-finta"; exit 0; fi',
+  'echo "[]" ; exit 0'
+].join('\n'))
+chmodSync(FAKE_CONTAINER, 0o755)
 const app = spawn(ELECTRON, ['.', `--remote-debugging-port=${DEBUG_PORT}`, '--lang=it'], {
   cwd: ROOT,
   env: {
@@ -177,6 +186,7 @@ const app = spawn(ELECTRON, ['.', `--remote-debugging-port=${DEBUG_PORT}`, '--la
     SANDBOT_TEST_USER_DATA: DATA,
     SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),
     SANDBOT_TEST_FAKE_SAFESTORAGE: join(DATA, 'safestorage-finta.json'),
+    HOMUN_CONTAINER_PATH: FAKE_CONTAINER,
     SANDBOT_TEST_FAKE_BROWSER_MCP: join(ROOT, 'scripts', 'fake-browser-mcp.mjs')
   },
   stdio: ['ignore', 'pipe', 'pipe']

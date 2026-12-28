@@ -366,11 +366,11 @@ try {
   const T7 = ['You are Alloggio', 'figlio-alloggio']
   callTool('spawn_subagent', { title: 'Controllo camera', brief: 'Obiettivo: eseguire un comando echo innocuo (figlio-alloggio) e riferire l\'esito. Confini: nessuna rete, non toccare file fuori dalla cartella temporanea, nessun altro strumento. Risultato: una riga con l\'output del comando.' }, T7)
   sayText('Ho lanciato l\'aiutante: ti chiede il permesso.', T7)
-  callTool('run-command', { command: 'echo controllo-camera' }, CHILD2)
+  callTool('run-command', { command: 'echo controllo-camera', outside: true }, CHILD2)
   callTool('wake_parent', { summary: 'Permesso concesso: controllo eseguito.' }, CHILD2)
   sayText('Fatto.', CHILD2)
   const CHILD = (_body, tools) => tools.includes('wake_parent')
-  callTool('run-command', { command: 'echo controllo-fattura' }, CHILD)
+  callTool('run-command', { command: 'echo controllo-fattura', outside: true }, CHILD)
   callTool('wake_parent', { summary: 'Il comando è stato rifiutato: controllo non eseguito.' }, CHILD)
   sayText('Fatto.', CHILD)
 
