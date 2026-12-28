@@ -338,7 +338,8 @@ try {
     await clickLast(label)
     await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'luglio')
     await s.attendiTesto('Passaggio assente in questa versione.')
-    assert.ok(await blocked())
+    // «Accetta consegna» is not there before «Verifica tu»: it must never be there and enabled
+    assert.notEqual(await blocked(), false)
     await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'giugno')
     await s.scrivi('textarea[aria-label="Motivo della decisione"]', 'Il brief indica giugno.')
     await s.eval(`${last}.querySelector('textarea').scrollIntoView({block:'center'});return true`)
