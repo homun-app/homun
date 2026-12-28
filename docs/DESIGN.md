@@ -573,7 +573,7 @@ The section: title · action on the right · blocks at 16 px (`gap-block`); from
 Gallery: plugin-scheda, da-approvare.
 
 ### select
-The common native `<select>`, with the colors of Input and the height and radius of a button (32, 9), so it lines up with the actions of a row. Do not use it to pick a model (ModelSelect), where search or rich rows are needed, and do not write locally styled selects.
+The common native `<select>`, with the colors of Input and the height and radius of a button (32, 9), its own arrow 8 px from the edge (one grey for both themes), so it lines up with the actions of a row. Do not use it to pick a model (ModelSelect), where search or rich rows are needed, and do not write locally styled selects.
 Gallery: impostazioni-approvazioni, impostazioni-generali.
 
 ### underline-tabs
