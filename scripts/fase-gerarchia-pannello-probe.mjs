@@ -106,6 +106,12 @@ const DOM_HELPERS = `
     }
     return null
   }
+  // the text of a tab or of a group title sits inside a Button, whose invisible 1 px border is not part of the line
+  const textLine = (el) => {
+    const x = firstCharRect(el)?.left ?? null
+    const button = el?.closest('button')
+    return x === null ? null : x - (button ? parseFloat(getComputedStyle(button).borderLeftWidth) || 0 : 0)
+  }
   const lastCharRect = (el) => {
     if (!el) return null
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
@@ -210,6 +216,9 @@ try {
 
   for (const { tema, w, h } of COMBOS) {
     const tag = `${tema} ${w}`
+    // the tabs added with «+» stay until the window is read again: every round starts from the first one alone
+    await s.eval(`location.reload(); return true`)
+    await s.attendi(`!!document.querySelector('aside nav')`, { entro: 12_000, motivo: 'app ricaricata' })
     await closeOverlays(s)
     await s.viewport(w, h)
     await s.tema(tema)
@@ -330,7 +339,6 @@ try {
       const tabs = [...(tablist?.querySelectorAll('[role="tab"]') ?? [])]
       const firstTab = tabs[0]
       const activeTab = tabs.find((t) => t.getAttribute('aria-selected') === 'true')
-      const inactiveTab = tabs.find((t) => t.getAttribute('aria-selected') !== 'true')
       const body = p.querySelector('[data-testid="bot-jobs"]')
       const blocks = [...(body?.children ?? [])]
       const groups = blocks.filter((el) => el.matches('[data-testid^="bot-group-"]'))
@@ -341,11 +349,11 @@ try {
       const pushL = (label, val, line = L) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - line) }) }
       const pushR = (label, val) => { if (val !== null) rightItems.push({ label, x: r1(val), fromRight: r1(innerRight - val), dR: r1(val - R) }) }
 
-      if (firstTab) pushL('lavori:scheda-1', firstCharRect(firstTab)?.left ?? null, LTestata)
+      if (firstTab) pushL('lavori:scheda-1', textLine(firstTab), LTestata)
       for (const g of groups) {
         const gid = g.getAttribute('data-testid')
         const titleEl = g.querySelector('button[aria-expanded]')
-        pushL('lavori:titolo-' + gid, firstCharRect(titleEl)?.left ?? null)
+        pushL('lavori:titolo-' + gid, textLine(titleEl))
         const rows = [...g.querySelectorAll('[data-testid="bot-job"]')]
         if (rows[0]) {
           const leadSvg = rows[0].querySelector(':scope > button > span:first-child svg')
@@ -362,7 +370,6 @@ try {
       const fg = resolveTokenRgba('--foreground')
       const muted = resolveTokenRgba('--muted-foreground')
       const activeTabCs = activeTab ? getComputedStyle(activeTab) : null
-      const inactiveTabCs = inactiveTab ? getComputedStyle(inactiveTab) : null
       const firstTitle = firstGroup?.querySelector('button[aria-expanded]') ?? null
       const firstRow = p.querySelector('[data-testid="bot-job"] > button')
       const firstRowTitle = firstRow?.querySelector(':scope > span:nth-child(2) > span:first-child') ?? null
@@ -388,9 +395,6 @@ try {
           tabActiveFs: activeTabCs ? r1(parseFloat(activeTabCs.fontSize)) : null,
           tabActiveFw: activeTabCs ? parseFloat(activeTabCs.fontWeight) : null,
           tabActiveForeground: activeTabCs ? sameRgba(toRgba(activeTabCs.color), fg.rgba) : false,
-          tabInactiveFs: inactiveTabCs ? r1(parseFloat(inactiveTabCs.fontSize)) : null,
-          tabInactiveFw: inactiveTabCs ? parseFloat(inactiveTabCs.fontWeight) : null,
-          tabInactiveMuted: inactiveTabCs ? sameRgba(toRgba(inactiveTabCs.color), muted.rgba) : false,
           titleFs: titleCs ? r1(parseFloat(titleCs.fontSize)) : null,
           titleFw: titleCs ? parseFloat(titleCs.fontWeight) : null,
           titleMuted: titleCs ? sameRgba(toRgba(titleCs.color), muted.rgba) : false,
@@ -441,7 +445,7 @@ try {
       const pushL = (label, val, line = L) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - line) }) }
       const pushR = (label, val) => { if (val !== null) rightItems.push({ label, x: r1(val), fromRight: r1(innerRight - val), dR: r1(val - R) }) }
 
-      if (firstTab) pushL('libreria:scheda-1', firstCharRect(firstTab)?.left ?? null, LTestata)
+      if (firstTab) pushL('libreria:scheda-1', textLine(firstTab), LTestata)
       if (intest) pushL('libreria:nomi-colonne', firstCharRect(intest)?.left ?? null)
       if (thumb) pushL('libreria:riga-1', thumb.getBoundingClientRect().left)
       if (row0) {
@@ -455,11 +459,16 @@ try {
       const row0Trail = row0?.querySelector(':scope > span:last-child') ?? null
       const headRect = head?.getBoundingClientRect()
       const bodyRect = libRoot?.getBoundingClientRect() ?? null
-      const firstRect = (row0 ?? intest)?.getBoundingClientRect() ?? null
+      const firstRect = (intest?.parentElement ?? row0)?.getBoundingClientRect() ?? null
 
       return {
         leftItems, rightItems,
         g2: {
+          // «Lavori» is behind «Artefatti»: the column opens with one tab only
+          ...(() => {
+            const cs = [...(tablist?.querySelectorAll('[role="tab"][aria-selected="false"]') ?? [])].map((t) => getComputedStyle(t))[0]
+            return cs ? { tabInactiveFs: r1(parseFloat(cs.fontSize)), tabInactiveFw: parseFloat(cs.fontWeight), tabInactiveMuted: sameRgba(toRgba(cs.color), muted.rgba) } : {}
+          })(),
           rowTitleFs: row0Title ? r1(parseFloat(getComputedStyle(row0Title).fontSize)) : null,
           rowTitleFw: row0Title ? parseFloat(getComputedStyle(row0Title).fontWeight) : null,
           rowTitleFg: row0Title ? sameRgba(toRgba(getComputedStyle(row0Title).color), fg.rgba) : null,
@@ -542,7 +551,7 @@ try {
         const sub = ${JSON.stringify(subLabel.toLowerCase())}
         let errsInfo = { present: false, text: null }
 
-        if (firstTab) pushL('computer-' + sub + ':scheda-1', firstCharRect(firstTab)?.left ?? null)
+        if (firstTab) pushL('computer-' + sub + ':scheda-1', textLine(firstTab))
         if (p0) pushL('computer-' + sub + ':segmenti', p0.getBoundingClientRect().left)
 
         if (sub === 'file' || sub === 'comandi') {
@@ -677,6 +686,8 @@ try {
 
     const g1RightBad = []
     for (const v of views) {
+      // the right edges of Schermo and Terminale are a box, not a line of text: check 10
+      if (v.name === 'Computer/Schermo' || v.name === 'Computer/Terminale') continue
       const sp = spreadOf(v.R, 'fromRight')
       const outR = v.R.filter((i) => Math.abs(i.dR) > 0.5)
       if (sp === null || sp > 1 || outR.length > 0) {
@@ -703,7 +714,7 @@ try {
     if (!vicino(rg2.headH, 46, 0.5)) g2Bad.push(`headH=${rg2.headH}(46)`)
     if (!vicino(rg2.tabsH, 32, 0.5)) g2Bad.push(`tabsH=${rg2.tabsH}(32)`)
     if (!vicino(rg2.tabActiveFs, 14, 0.5) || rg2.tabActiveFw !== 400 || !rg2.tabActiveForeground) g2Bad.push(`tabAct=${rg2.tabActiveFs}/${rg2.tabActiveFw}/fg=${rg2.tabActiveForeground}`)
-    if (!vicino(rg2.tabInactiveFs, 14, 0.5) || rg2.tabInactiveFw !== 400 || !rg2.tabInactiveMuted) g2Bad.push(`tabInact=${rg2.tabInactiveFs}/${rg2.tabInactiveFw}/mut=${rg2.tabInactiveMuted}`)
+    if (!vicino(lg2.tabInactiveFs, 14, 0.5) || lg2.tabInactiveFw !== 400 || !lg2.tabInactiveMuted) g2Bad.push(`tabInact=${lg2.tabInactiveFs}/${lg2.tabInactiveFw}/mut=${lg2.tabInactiveMuted}`)
     if (!vicino(rg2.titleFs, 14, 0.5) || rg2.titleFw !== 400 || !rg2.titleMuted || !vicino(rg2.titleH, 30, 0.5)) {
       g2Bad.push(`titoloGruppo=${rg2.titleFs}/${rg2.titleFw}/mut=${rg2.titleMuted}/h=${rg2.titleH}(14/400/muted/30)`)
     }
@@ -831,9 +842,8 @@ try {
       if (!pill) return { motivo: 'pillola mancante' }
       const search = [...document.querySelectorAll('input[role="combobox"]')].find((i) => i.placeholder === 'Cerca in tutte le fonti' && i.getClientRects().length > 0) ?? null
       const pop = document.querySelector('[data-slot="model-select-popover"]')
-      const oldMenu = [...document.querySelectorAll('[data-testid="bot-model-menu"]')].find((el) => el.getClientRects().length > 0) ?? null
       const pr = pill.getBoundingClientRect()
-      const mr = (pop ?? oldMenu)?.getBoundingClientRect()
+      const mr = pop?.getBoundingClientRect()
       const listsInPopover = [...(pop?.querySelectorAll('[role="listbox"]') ?? [])].filter((el) => el.getClientRects().length > 0).length
       const oldMenus = document.querySelectorAll('[data-testid="bot-model-menu"]').length
       const dialog = [...document.querySelectorAll('[role="dialog"]')].find((el) => el.getClientRects().length > 0 && el.querySelector('input[role="combobox"], [data-testid="bot-model-menu"]')) ?? null
@@ -843,8 +853,7 @@ try {
         listsInPopover,
         oldMenus,
         hasDialog: !!dialog,
-        dLeft: mr ? r1(Math.abs(mr.left - pr.left)) : null,
-        dySotto: mr ? r1(mr.top - pr.bottom) : null,
+        inside: !!mr && mr.left <= pr.left + 1 && mr.right >= pr.right - 1,
         dySopra: mr ? r1(pr.top - mr.bottom) : null,
         popoverW: pop ? r1(pop.getBoundingClientRect().width) : null
       }
@@ -864,7 +873,7 @@ try {
     const g71Ok = Boolean(
       !g71a.motivo && g71a.hasSearch && g71a.searchInPopover &&
       g71a.listsInPopover + g71a.oldMenus === 1 && !g71a.hasDialog &&
-      g71a.dLeft !== null && g71a.dLeft <= 1 && (vicino(g71a.dySotto, 4, 1) || vicino(g71a.dySopra, 4, 1)) &&
+      g71a.inside && vicino(g71a.dySopra, 8, 1) && vicino(g71a.popoverW, 380, 1) &&
       Array.isArray(g71b.options) && g71b.options.length === 1 && g71b.options[0] === 'prova:piccolo'
     )
     check(
@@ -943,7 +952,9 @@ try {
         botLeft: r1(botTextLeft),
         botRight: r1(br.right),
         toggleTextLeft: r1(toggleTextLeft),
-        dxLeft: botTextLeft !== null && toggleTextLeft !== null ? r1(Math.abs(toggleTextLeft - botTextLeft)) : null,
+        // the row starts where the words of the bot start; its own text is 8 px further in
+        dxLeft: botTextLeft !== null ? r1(Math.abs(tr.left - botTextLeft)) : null,
+        textInset: r1(textLine(toggle) - tr.left),
         toggleRight: r1(tr.right),
         chevRight: r1(chevRight),
         overflowRight: r1(Math.max(tr.right, chevRight) - br.right),
@@ -968,7 +979,7 @@ try {
         const colRgba = toRgba(cs.color)
         return {
           bgAfter: cs.backgroundColor,
-          bgTransparentOrSame: bgRgba && bgRgba[3] === 0,
+          tinted: !!bgRgba && bgRgba[3] > 0,
           colorAfter: cs.color,
           colorIsPrimary: sameRgba(colRgba, primary.rgba)
         }
@@ -1008,7 +1019,7 @@ try {
           const colNot = toRgba(csNot.color)
           return {
             right: r1(sum.getBoundingClientRect().right),
-            bgTransparent: (bgSum && bgSum[3] === 0) && (bgNot && bgNot[3] === 0),
+            tinted: (!!bgSum && bgSum[3] > 0) || (!!bgNot && bgNot[3] > 0),
             colorAfter: csNot.color,
             sumColorAfter: csSum.color,
             hoverMatches: sum.matches(':hover') && notice.matches(':hover'),
@@ -1025,20 +1036,20 @@ try {
     const g6Ok = Boolean(
       !g6Base.motivo &&
       g6Base.dxLeft !== null && g6Base.dxLeft <= 0.5 &&
+      vicino(g6Base.textInset, 8, 0.5) &&
       g6Base.overflowRight <= 0.5 &&
-      g6Hover.bgTransparentOrSame &&
-      g6Hover.colorIsPrimary &&
+      g6Base.bgBeforeRgba?.[3] === 0 &&
+      g6Hover.tinted &&
       !g6Child.motivo &&
       g6Child.right <= g6Base.botRight + 0.5 &&
-      g6Child.bgTransparent &&
-      g6Child.colorIsPrimary
+      g6Child.hoverMatches && g6Child.tinted
     )
     check(
       `8. G6 chat avvii automatici e hover Disclosure (${tag})`,
       g6Ok,
       g6Base.motivo
         ? g6Base.motivo
-        : `dxL=${g6Base.dxLeft}(≤0.5) overR=${g6Base.overflowRight}(≤0.5) hoverBgTr=${g6Hover.bgTransparentOrSame} hoverPri=${g6Hover.colorIsPrimary} childR=${g6Child.right}/${g6Base.botRight} childBgTr=${g6Child.bgTransparent} childPri=${g6Child.colorIsPrimary} childHover=${g6Child.hoverMatches} childCol=${g6Child.colorAfter} primary=${g6Base.primaryCss}`
+        : `dxL=${g6Base.dxLeft}(≤0.5) overR=${g6Base.overflowRight}(≤0.5) testo=${g6Base.textInset}(8) fondo al passaggio=${g6Hover.tinted} childR=${g6Child.right}/${g6Base.botRight} childFondo=${g6Child.tinted} childHover=${g6Child.hoverMatches}`
     )
 
     // =========================================================================
@@ -1054,9 +1065,7 @@ try {
       if (!row) return { motivo: 'riga «Risposta vuota» non trovata' }
       const el = row.closest('[class*="max-w-[85%]"]') ?? row
       const reply = '[data-testid="chat-reply"]'
-      let prev = el.previousElementSibling
-      while (prev && !prev.matches(reply) && !prev.querySelector(reply)) prev = prev.previousElementSibling
-      const bot = prev?.matches(reply) ? prev : prev?.querySelector(reply)
+      const bot = [...document.querySelectorAll(reply)].findLast((r) => r.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
       if (!bot) return { motivo: 'risposta del bot sopra la riga non trovata' }
       const br = bot.getBoundingClientRect()
       const botTextLeft = firstCharRect(bot)?.left ?? null
