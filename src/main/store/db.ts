@@ -895,6 +895,17 @@ export function getEntries(agentId: string, afterId = 0): TranscriptEntry[] {
   }))
 }
 
+/** The last rows of a history without the text of what the tools answered: it stays quick however long the bot has worked. */
+export function latestActions(agentId: string, limit: number): Array<Pick<TranscriptEntry, 'kind' | 'content' | 'meta' | 'createdAt'>> {
+  const rows = db()
+    .prepare("SELECT id, kind, CASE WHEN kind = 'tool-call' THEN content END AS content, meta, created_at FROM entries WHERE agent_id = ? ORDER BY id DESC LIMIT ?")
+    .all(agentId, limit) as Array<{ id: number; kind: string; content: string | null; meta: string | null; created_at: number }>
+  return rows.reverse().map((r) => ({
+    kind: r.kind as TranscriptEntry['kind'], content: r.content === null ? '' : openChatText(db(), 'entries', agentId, r.id, r.content),
+    meta: r.meta ? JSON.parse(openChatMeta(db(), agentId, r.id, r.meta)) : null, createdAt: r.created_at
+  }))
+}
+
 export function updateEntryContent(id: number, content: string): void {
   db().prepare('UPDATE entries SET content = ? WHERE id = ?').run(content, id)
 }

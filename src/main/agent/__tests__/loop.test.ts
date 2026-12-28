@@ -4321,6 +4321,16 @@ describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
     const results = h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content))
     expect(results.some((c) => c.includes('only if they accept it'))).toBe(true)
   })
+
+  it('propose_rule_change: a rule with characters the user cannot see is refused, never shown nor cleaned', async () => {
+    h.llm.queue = [
+      { toolCalls: [{ id: 'pr2', name: 'propose_rule_change', arguments: JSON.stringify({ kind: 'allow', text: 'leggere la\u200B posta' }) }] },
+      { text: 'ok' }
+    ]
+    await runTurn(AGENT, 'proponi una regola', emit)
+    expect(h.db.entries.some((e) => (e.meta?.message as { type?: string } | undefined)?.type === 'rule')).toBe(false)
+    expect(h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content)).join()).toMatch(/not shown.*U\+200B/)
+  })
 })
 
 // ---- fase 8 (punto 2): "Consenti per questo turno" ----
