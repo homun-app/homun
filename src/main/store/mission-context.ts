@@ -14,8 +14,8 @@ const scope = new AsyncLocalStorage<number>()
 export const currentMission = (): number | undefined => scope.getStore()
 
 // Only expose gateway account details when its tools belong to this mission turn.
-export const includeGatewayAccounts = (tools: readonly { name: string }[] = []) =>
-  currentMission() === undefined || tools.some(t => t.name.startsWith('mcp__composio__'))
+export const includeGatewayAccounts = (tools: readonly { name: string }[] = [], gatewayPrefix: string) =>
+  currentMission() === undefined || tools.some(t => t.name.startsWith(gatewayPrefix))
 
 export function inMission<T>(root: number | undefined, work: () => T): T {
   return root === undefined ? scope.exit(work) : scope.run(root, work)

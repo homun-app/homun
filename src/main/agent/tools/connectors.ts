@@ -117,7 +117,7 @@ export async function searchConnectorsTool(
   let alreadyConnectedPrefixText: string | null = null
   try {
     const { composioGateway } = await import('../../connectors/composio-gateway')
-    const includeGateway = includeGatewayAccounts(ctx.connectorCatalog)
+    const includeGateway = includeGatewayAccounts(ctx.connectorCatalog, (await import('../../mcp')).composioToolPrefix())
     const connected = (includeGateway ? composioGateway()?.status().connected ?? [] : [])
       .filter((a) => a.status === 'ACTIVE')
       .map((a) => ({

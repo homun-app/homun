@@ -774,7 +774,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     let composioAppFacts: import('../connected-apps').ConnectedAppFacts[] = []
     try {
       const { composioGateway } = await import('../../connectors/composio-gateway')
-      const includeGateway = includeGatewayAccounts(mcpToolDefs)
+      const includeGateway = includeGatewayAccounts(mcpToolDefs, (await import('../../mcp')).composioToolPrefix())
       composioAppFacts = (includeGateway ? composioGateway()?.status().connected ?? [] : [])
         .filter((a) => a.status === 'ACTIVE')
         .map((a) => ({

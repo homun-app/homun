@@ -105,6 +105,25 @@ describe('CL6: mcpGroupAppsForAgent — le app collegate per gruppo mcp', () => 
     }
   })
 
+  it('follows the numbered name a new sign-in gets (composio-2): the group and the mission accounts find the app', async () => {
+    const { setActiveComposioGateway } = await import('../../connectors/composio-gateway')
+    const { setSetting } = await import('../../store/db')
+    const { composioToolPrefix } = await import('../../mcp')
+    const { includeGatewayAccounts, inMission } = await import('../../store/mission-context')
+    const defs = [tool('mcp__composio-2__COMPOSIO_SEARCH_TOOLS')]
+    setSetting('mcp.servers', [{ id: 'composio', catalogId: 'composio', name: 'Composio', toolSlug: 'composio-2', type: 'http', url: 'http://127.0.0.1:9/mcp', enabled: true, agentIds: [] }])
+    setActiveComposioGateway(fakeGateway([{ slug: 'gmail', name: 'Gmail' }]))
+    try {
+      expect(await mcpGroupAppsForAgent(defs)).toEqual({ 'mcp:composio-2': ['gmail', 'Gmail'] })
+      expect(inMission(1, () => includeGatewayAccounts(defs, composioToolPrefix()))).toBe(true)
+      // a server of the person that only looks like it does not open the accounts
+      expect(inMission(1, () => includeGatewayAccounts([tool('mcp__composio-3__SEARCH')], composioToolPrefix()))).toBe(false)
+    } finally {
+      setActiveComposioGateway(null)
+      setSetting('mcp.servers', [])
+    }
+  })
+
   it('flusso SDK: i tool composio__gmail__* portano lo slug nel gruppo mcp:gmail', async () => {
     const m = await mcpGroupAppsForAgent(SDK_DEFS)
     expect(m['mcp:gmail']).toContain('gmail')

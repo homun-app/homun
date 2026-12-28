@@ -218,6 +218,11 @@ export function composioServerTools(): { manageConnections: string; waitForConne
   }
 }
 
+/** The prefix the tools of the signed-in Composio server carry today: a new sign-in is numbered (slug.ts), so nobody writes it by hand. */
+export function composioToolPrefix(): string {
+  return composioServerTools().manageConnections.replace(/COMPOSIO_MANAGE_CONNECTIONS$/, '')
+}
+
 const CACHE_TTL = 5 * 60_000
 interface Cached { credentials: string; client: Client; tools: McpToolInfo[]; at: number; config: McpServerConfig }
 const cache = new Map<string, Cached>()
@@ -698,12 +703,13 @@ export async function activeTools(agentId?: string): Promise<ToolDef[]> {
  */
 export async function mcpGroupAppsForAgent(mcpToolDefs: ToolDef[]): Promise<Record<string, string[]>> {
   const out: Record<string, string[]> = {}
-  if (mcpToolDefs.some((t) => t.name.startsWith('mcp__composio__'))) {
+  const gateway = composioToolPrefix()
+  if (mcpToolDefs.some((t) => t.name.startsWith(gateway))) {
     try {
       const { composioGateway } = await import('../connectors/composio-gateway')
       const apps = (composioGateway()?.status().connected ?? []).filter((a) => a.status === 'ACTIVE')
       if (apps.length) {
-        out['mcp:composio'] = apps.flatMap((a) => [a.slug, a.name]).filter(Boolean)
+        out[`mcp:${gateway.split('__')[1]}`] = apps.flatMap((a) => [a.slug, a.name]).filter(Boolean)
       }
     } catch {
       // gateway non interrogabile: nessuna app nel testo del gruppo

@@ -876,6 +876,7 @@ vi.mock('../../mcp', () => ({
   McpNeedsReconnectError: class extends Error {},
   // fase chat-limiti (CL6): nessuna app collegata nei test del loop
   mcpGroupAppsForAgent: async () => ({}),
+  composioToolPrefix: () => 'mcp__composio__',
   callTool: async () => {
     h.mcp.calls++
     return 'email inviata'
