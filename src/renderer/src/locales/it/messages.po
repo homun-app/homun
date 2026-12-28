@@ -233,11 +233,6 @@ msgstr "{0, plural, one {Un bot} =2 {Due bot} =3 {Tre bot} =4 {Quattro bot} =5 {
 msgid "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
 msgstr "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
 
-#. placeholder {0}: tk.status
-#: src/renderer/src/components/RightPanel.tsx
-msgid "{0}"
-msgstr "{0}"
-
 #. placeholder {0}: r.agentName
 #. placeholder {1}: r.reason ?? r.tool
 #: src/renderer/src/components/ApprovalsQueue.tsx
@@ -264,12 +259,6 @@ msgstr "{0} · Schermo del bot"
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{0} · tutte le richieste della squadra, in un posto"
 msgstr "{0} · tutte le richieste della squadra, in un posto"
-
-#. placeholder {0}: memories === null ? '…' : `${memories} note`
-#. placeholder {0}: skills === null ? '…' : `${skills}`
-#: src/renderer/src/components/RightPanel.tsx
-msgid "{0} ›"
-msgstr "{0} ›"
 
 #. placeholder {0}: fmtUsd(m.cost.input)
 #. placeholder {1}: fmtUsd(m.cost.output)
@@ -1149,6 +1138,7 @@ msgid "Adattamenti di Homun"
 msgstr "Adattamenti di Homun"
 
 #: src/renderer/src/components/AgentSteps.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "adesso"
@@ -1211,11 +1201,6 @@ msgstr "aggiornata da GitHub"
 #: src/renderer/src/components/Settings.tsx
 msgid "Aggiornato"
 msgstr "Aggiornato"
-
-#. placeholder {0}: formatTimeHHMM(updatedAt, i18n.locale)
-#: src/renderer/src/components/RightPanel.tsx
-msgid "aggiornato {0}"
-msgstr "aggiornato {0}"
 
 #: src/renderer/src/App.tsx
 msgid "Aggiorno il motore alla versione nuova…"
@@ -1305,6 +1290,7 @@ msgstr "Aggiungi una fonte"
 msgid "Aggiungi una regola"
 msgstr "Aggiungi una regola"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Aggiungi una scheda"
 msgstr "Aggiungi una scheda"
@@ -1343,7 +1329,6 @@ msgstr "Aiutante"
 msgid "aiutanti"
 msgstr "aiutanti"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Aiutanti"
 msgstr "Aiutanti"
@@ -1440,7 +1425,6 @@ msgstr "Altre {hidden}"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
@@ -1452,7 +1436,9 @@ msgid "Altre azioni per {model}"
 msgstr "Altre azioni per {model}"
 
 #. placeholder {0}: a.name
+#. placeholder {0}: job.title
 #. placeholder {0}: r.title
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Altre azioni su {0}"
@@ -1544,10 +1530,6 @@ msgstr "Ancora nessun lavoro"
 msgid "ancora nessun passo"
 msgstr "ancora nessun passo"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "ancora niente"
-msgstr "ancora niente"
-
 #: src/renderer/src/components/AgentSendRow.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotAutonomy.tsx
@@ -1572,7 +1554,6 @@ msgstr "ancora niente"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
@@ -1599,7 +1580,6 @@ msgstr "Annulla missione"
 msgid "Annullata"
 msgstr "Annullata"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "annullato"
@@ -1706,7 +1686,6 @@ msgstr "apri"
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ScreenThumb.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -1733,6 +1712,10 @@ msgstr "Apri {0} nell’elenco"
 #: src/renderer/src/components/Chat.tsx
 msgid "Apri Accessibilità"
 msgstr "Apri Accessibilità"
+
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Apri al centro"
+msgstr "Apri al centro"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Apri come tabella"
@@ -1878,10 +1861,6 @@ msgstr "archived non valido: serve true o false"
 msgid "Archivia"
 msgstr "Archivia"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Archivia bot"
-msgstr "Archivia bot"
-
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Archivia il bot"
 msgstr "Archivia il bot"
@@ -1920,6 +1899,7 @@ msgstr "Arriva un’e-mail"
 msgid "Arrivano al comando come variabili d’ambiente. Quelle segrete si salvano cifrate: nell’elenco si vedono solo i nomi."
 msgstr "Arrivano al comando come variabili d’ambiente. Quelle segrete si salvano cifrate: nell’elenco si vedono solo i nomi."
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Artefatti"
 msgstr "Artefatti"
@@ -1935,6 +1915,7 @@ msgstr "aspetta te"
 
 #: src/renderer/src/bot/bot-state.ts
 #: src/renderer/src/components/AgentSteps.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/lib/activity-rows.ts
@@ -1945,13 +1926,13 @@ msgstr "Aspetta te"
 msgid "aspetta te: rispondi alle card qui sopra."
 msgstr "aspetta te: rispondi alle card qui sopra."
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Aspetta una tua risposta"
+msgstr "Aspetta una tua risposta"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Aspetto"
 msgstr "Aspetto"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "attende te"
-msgstr "attende te"
 
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -1962,10 +1943,6 @@ msgstr "Attendi…"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Attenzione: con meno di {0} GB di RAM sarà lento e potrebbe bloccare il Mac."
 msgstr "Attenzione: con meno di {0} GB di RAM sarà lento e potrebbe bloccare il Mac."
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "attiva"
-msgstr "attiva"
 
 #: src/renderer/src/components/ChatProtection.tsx
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -2011,6 +1988,10 @@ msgstr "Attive, {active}"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Attività"
 msgstr "Attività"
+
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Attività creata da te"
+msgstr "Attività creata da te"
 
 #. placeholder {0}: toolsCount ?? 0
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -2083,7 +2064,6 @@ msgstr "Avanti"
 msgid "Avanzamento"
 msgstr "Avanzamento"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -2309,14 +2289,9 @@ msgid "Cambia"
 msgstr "Cambia"
 
 #: src/renderer/src/components/BotDialogs.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Cambia aspetto"
 msgstr "Cambia aspetto"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Cambia modello"
-msgstr "Cambia modello"
 
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "Cambia token"
@@ -2364,22 +2339,16 @@ msgstr "Capienza di {model}"
 msgid "totp.badChar"
 msgstr "carattere base32 non valido: \"{ch}\""
 
-#: src/renderer/src/components/InstructionEditor.tsx
-msgid "caratteri"
-msgstr "caratteri"
-
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Carica qui"
 msgstr "Carica qui"
 
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
-#: src/renderer/src/components/BotFolders.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/server-setup-account.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "caricamento…"
@@ -2788,8 +2757,8 @@ msgstr "Chiudi confronto"
 msgid "Chiudi i membri di {0}"
 msgstr "Chiudi i membri di {0}"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Chiudi il pannello"
 msgstr "Chiudi il pannello"
@@ -2888,7 +2857,7 @@ msgid "Collega"
 msgstr "Collega"
 
 #. placeholder {0}: apps.find((a) => a.id === appId)?.name ?? ''
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotSuggestions.tsx
 msgid "Collega {0}"
 msgstr "Collega {0}"
 
@@ -2971,7 +2940,6 @@ msgid "Colore {col}"
 msgstr "Colore {col}"
 
 #: src/renderer/src/components/ComputerPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Comandi"
 msgstr "Comandi"
 
@@ -3011,15 +2979,6 @@ msgstr "Comando sul Mac: {0}"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Come"
 msgstr "Come"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Come gli altri"
-msgstr "Come gli altri"
-
-#. placeholder {0}: mainModel.model
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Come gli altri · {0}"
-msgstr "Come gli altri · {0}"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Come gli altri bot"
@@ -3074,6 +3033,10 @@ msgstr "Compilo il login «{label}» su {origin}?"
 msgid "Compito affidato"
 msgstr "Compito affidato"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Compito affidato a un aiutante"
+msgstr "Compito affidato a un aiutante"
+
 #: src/renderer/src/components/BriefCard.tsx
 msgid "Compito affidato da {parentName}"
 msgstr "Compito affidato da {parentName}"
@@ -3087,11 +3050,11 @@ msgstr "Completa"
 msgid "Completa il login di {0} nel browser…"
 msgstr "Completa il login di {0} nel browser…"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "completato"
 msgstr "completato"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "Completato"
@@ -3161,9 +3124,9 @@ msgstr "Composio non raggiungibile: controlla la connessione e riprova."
 msgid "Composio non raggiungibile: controlla la connessione e riprova."
 msgstr "Composio non raggiungibile: controlla la connessione e riprova."
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/GuideView.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Computer"
 msgstr "Computer"
@@ -3618,11 +3581,6 @@ msgstr "coordina"
 msgid "Coordina"
 msgstr "Coordina"
 
-#. placeholder {0}: coordinates[0]!.name
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Coordina «{0}»"
-msgstr "Coordina «{0}»"
-
 #. placeholder {0}: lead.name
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "coordina {0}"
@@ -3806,7 +3764,7 @@ msgstr "Crea routine"
 msgid "Crea una regola"
 msgstr "Crea una regola"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotSuggestions.tsx
 msgid "Crea una routine"
 msgstr "Crea una routine"
 
@@ -3888,13 +3846,10 @@ msgstr "cron non valido: \"{cron}\" (5 campi, es. \"0 9 * * *\")"
 msgid "Cursor"
 msgstr "Cursor"
 
-#. placeholder {0}: formatTimeHHMM(updatedAt, i18n.locale)
-#: src/renderer/src/components/RightPanel.tsx
-msgid "da {0}"
-msgstr "da {0}"
-
+#. placeholder {0}: job.from.name
 #. placeholder {0}: m.authorName
 #. placeholder {0}: r.sources.join(', ')
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Da {0}"
@@ -4016,10 +3971,6 @@ msgstr "Da qui gli aggiornamenti automatici non funzionano."
 msgid "Da ricollegare"
 msgstr "Da ricollegare"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "da scegliere"
-msgstr "da scegliere"
-
 #: src/renderer/src/components/GuideView.tsx
 msgid "Da scegliere"
 msgstr "Da scegliere"
@@ -4063,6 +4014,10 @@ msgstr "Dall’{day}"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "dalla chat"
 msgstr "dalla chat"
+
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Dalla chat"
+msgstr "Dalla chat"
 
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Dalla chat della squadra"
@@ -4141,7 +4096,7 @@ msgstr "Delega sul messaggio #{0}"
 msgid "Denaro"
 msgstr "Denaro"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotSuggestions.tsx
 msgid "Descrivi cosa fa questo bot"
 msgstr "Descrivi cosa fa questo bot"
 
@@ -4158,10 +4113,6 @@ msgstr "Descrizione"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Descrizione (cosa fa e quando usarla)"
 msgstr "Descrizione (cosa fa e quando usarla)"
-
-#: src/renderer/src/components/InstructionEditor.tsx
-msgid "Descrizione / ruolo del bot (va nel system prompt)"
-msgstr "Descrizione / ruolo del bot (va nel system prompt)"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Destinatario · {name}. Gli allegati restano in memoria fino all’invio o alla chiusura."
@@ -4414,11 +4365,6 @@ msgstr "Elimina"
 msgid "Elimina {0}?"
 msgstr "Elimina {0}?"
 
-#. placeholder {0}: agent.name
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
-msgstr "Elimina {0}? Si cancellano la sua chat, la memoria e le routine. I documenti nella Libreria restano."
-
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Elimina {name}?"
@@ -4428,10 +4374,6 @@ msgstr "Elimina {name}?"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Elimina anche i bot creati per questa squadra"
 msgstr "Elimina anche i bot creati per questa squadra"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Elimina bot"
-msgstr "Elimina bot"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "Elimina davvero"
@@ -4696,7 +4638,7 @@ msgstr "Fabbrica"
 msgid "Faccio da solo ciò che serve alla tua richiesta."
 msgstr "Faccio da solo ciò che serve alla tua richiesta."
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotSuggestions.tsx
 msgid "Fai di questo una routine: {request}"
 msgstr "Fai di questo una routine: {request}"
 
@@ -4756,7 +4698,6 @@ msgstr "fiducia: {pluginTrust} · commit {0}{1}"
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "File"
 msgstr "File"
@@ -4852,6 +4793,7 @@ msgstr "File tolti: {0}"
 msgid "rpc.filesTooLarge"
 msgstr "File troppo grande ({size} byte, limite {limit}): non caricato."
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "File, comandi e terminale"
 msgstr "File, comandi e terminale"
@@ -4899,6 +4841,7 @@ msgstr "Fine foglio"
 msgid "conn.windowClosed"
 msgstr "finestra chiusa: autorizzazione rinviata"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Finiti"
 msgstr "Finiti"
@@ -5111,7 +5054,6 @@ msgid "grafico"
 msgstr "grafico"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Grafico"
 msgstr "Grafico"
@@ -5547,7 +5489,6 @@ msgstr "idField (es. \"messages[].id\")"
 msgid "ieri"
 msgstr "ieri"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/lib/activity-row.ts
 #: src/renderer/src/lib/approvals-center.ts
@@ -5558,7 +5499,7 @@ msgstr "Ieri"
 msgid "Ignora"
 msgstr "Ignora"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotSuggestions.tsx
 msgid "Ignora il suggerimento"
 msgstr "Ignora il suggerimento"
 
@@ -6006,11 +5947,6 @@ msgstr "Modifica della cartella non confermata. Controlla il percorso e i permes
 msgid "folders.modeInvalid"
 msgstr "Il permesso di una cartella è «read» (sola lettura) oppure «write» (lettura e scrittura)."
 
-#. placeholder {0}: f.name
-#: src/renderer/src/components/BotFolders.tsx
-msgid "Il permesso su {0}"
-msgstr "Il permesso su {0}"
-
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Il permesso su {name}"
 msgstr "Il permesso su {name}"
@@ -6249,7 +6185,6 @@ msgid "Impostazioni"
 msgstr "Impostazioni"
 
 #: src/renderer/src/components/Chat.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Impostazioni del bot"
 msgstr "Impostazioni del bot"
@@ -6280,6 +6215,10 @@ msgstr "In attesa del bot"
 msgid "In attesa del login nel browser…"
 msgstr "In attesa del login nel browser…"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "In attesa del suo turno"
+msgstr "In attesa del suo turno"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notice.turnEndAwaitingUser"
@@ -6301,17 +6240,21 @@ msgstr "In bozza"
 msgid "in coda"
 msgstr "in coda"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "In coda"
+msgstr "In coda"
+
 #. placeholder {0}: clock ?? ''
 #: src/renderer/src/components/AgentSendRow.tsx
 msgid "In coda per {name} · parte alle {0}"
 msgstr "In coda per {name} · parte alle {0}"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "in corso"
 msgstr "in corso"
 
 #: src/renderer/src/components/AgentSteps.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
@@ -6334,17 +6277,13 @@ msgstr "In esecuzione"
 msgid "In Libreria"
 msgstr "In Libreria"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotColumn.tsx
 msgid "in pausa"
 msgstr "in pausa"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "In pausa"
 msgstr "In pausa"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "In pausa — nessun lavoro in corso"
-msgstr "In pausa — nessun lavoro in corso"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "In pausa dopo i turni attivi"
@@ -6459,6 +6398,7 @@ msgstr "Indirizzo del server {0}"
 msgid "Ingrandisci"
 msgstr "Ingrandisci"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Ingrandisci il pannello"
 msgstr "Ingrandisci il pannello"
@@ -6527,6 +6467,7 @@ msgstr "Integrato (sul tuo Mac)"
 msgid "Interrompe il lavoro del bot"
 msgstr "Interrompe il lavoro del bot"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "Interrompi"
 msgstr "Interrompi"
@@ -6656,7 +6597,6 @@ msgstr "istruzioni"
 
 #: src/renderer/src/components/plugin/plugin-detail.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
 msgid "Istruzioni"
 msgstr "Istruzioni"
@@ -6952,13 +6892,10 @@ msgstr "Lavora in {helps}"
 msgid "lavora…"
 msgstr "lavora…"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Lavori"
 msgstr "Lavori"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Lavori di oggi"
-msgstr "Lavori di oggi"
 
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/ui/team-look.tsx
@@ -6997,7 +6934,7 @@ msgstr "Le letture di un server valgono solo per gli strumenti che restano dichi
 msgid "Le modifiche di automazione chiedono ogni volta"
 msgstr "Le modifiche di automazione chiedono ogni volta"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotColumn.tsx
 msgid "Le pagine, i grafici e i file di questo bot finiscono qui."
 msgstr "Le pagine, i grafici e i file di questo bot finiscono qui."
 
@@ -7091,7 +7028,6 @@ msgid "Libero spazio…"
 msgstr "Libero spazio…"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Libreria"
@@ -7351,15 +7287,10 @@ msgstr "MCP diretto"
 msgid "MCP diretto di {0}"
 msgstr "MCP diretto di {0}"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Media"
-msgstr "Media"
-
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Medio"
 msgstr "Medio"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Memoria"
 msgstr "Memoria"
@@ -7408,9 +7339,14 @@ msgstr "Messaggio inviato a {0}."
 msgid "rpc.unknownMethod"
 msgstr "metodo sconosciuto: {method}"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "metti in pausa"
-msgstr "metti in pausa"
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Metti in pausa"
+msgstr "Metti in pausa"
+
+#. placeholder {0}: r.title
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Metti in pausa {0}"
+msgstr "Metti in pausa {0}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Metti in pausa dopo 5 chiamate consecutive fallite"
@@ -7482,7 +7418,6 @@ msgid "Modelli da usare, in ordine"
 msgstr "Modelli da usare, in ordine"
 
 #: src/renderer/src/components/GuideView.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Modello"
@@ -7521,7 +7456,6 @@ msgid "Modello delle approvazioni"
 msgstr "Modello delle approvazioni"
 
 #: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Modello e ragionamento"
 msgstr "Modello e ragionamento"
 
@@ -7623,10 +7557,6 @@ msgstr "Mondo"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Mostra altre"
 msgstr "Mostra altre"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Mostra altro"
-msgstr "Mostra altro"
 
 #: src/renderer/src/components/ComputerActivity.tsx
 msgid "Mostra i comandi esatti"
@@ -7895,7 +7825,6 @@ msgid "Nessun messaggio nella squadra."
 msgstr "Nessun messaggio nella squadra."
 
 #: src/renderer/src/components/BotControls.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Nessun modello"
 msgstr "Nessun modello"
 
@@ -7953,10 +7882,6 @@ msgstr "Nessun server. Aggiungine uno qui sotto, o importalo dalle altre app."
 msgid "Nessun suggerimento da questa chat."
 msgstr "Nessun suggerimento da questa chat."
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Nessun task."
-msgstr "Nessun task."
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Nessun token registrato"
 msgstr "Nessun token registrato"
@@ -7964,10 +7889,6 @@ msgstr "Nessun token registrato"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nessuna app trovata. Prova con un altro nome."
 msgstr "Nessuna app trovata. Prova con un altro nome."
-
-#: src/renderer/src/components/BotFolders.tsx
-msgid "Nessuna cartella: il bot non cerca né legge i file del Mac."
-msgstr "Nessuna cartella: il bot non cerca né legge i file del Mac."
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
@@ -7977,17 +7898,9 @@ msgstr "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
 msgid "Nessuna decisione registrata."
 msgstr "Nessuna decisione registrata."
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Nessuna descrizione."
-msgstr "Nessuna descrizione."
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Nessuna icona con questo nome"
 msgstr "Nessuna icona con questo nome"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "nessuna in programma"
-msgstr "nessuna in programma"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te."
@@ -8022,7 +7935,7 @@ msgstr "Nessuna risposta entro {seconds} secondi: riprova."
 msgid "notice.noRoutinesToResume"
 msgstr "Nessuna routine da riattivare."
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessuna routine."
 msgstr "Nessuna routine."
@@ -8056,10 +7969,6 @@ msgstr "Nessuno"
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Nessuno adatto ai lavori"
 msgstr "Nessuno adatto ai lavori"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "nessuno recente"
-msgstr "nessuno recente"
 
 #: src/renderer/src/components/DraftCard.tsx
 msgid "Nessuno strumento d'invio per questo canale: copia il testo"
@@ -8111,6 +8020,7 @@ msgstr "No"
 msgid "event.selfProfileField.name"
 msgstr "nome"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -8361,6 +8271,10 @@ msgstr "Non riesco a leggere le regole in vigore."
 msgid "Non riesco a leggere le regole in vigore. Quelle qui sopra possono essere vecchie."
 msgstr "Non riesco a leggere le regole in vigore. Quelle qui sopra possono essere vecchie."
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Non riesco a leggere le routine."
+msgstr "Non riesco a leggere le routine."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "boxSetup.imageFailed"
@@ -8407,7 +8321,6 @@ msgstr "Non rispondeva"
 msgid "Non riusciti"
 msgstr "Non riusciti"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "non riuscito"
 msgstr "non riuscito"
@@ -8542,7 +8455,6 @@ msgstr "non verificato"
 msgid "Note"
 msgstr "Note"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Notifiche"
@@ -8561,7 +8473,7 @@ msgstr "Nuova chiave API"
 msgid "card.vaultNew"
 msgstr "Nuova iscrizione · genera e salva la password in Cassaforte"
 
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Nuova routine"
 msgstr "Nuova routine"
@@ -8571,6 +8483,7 @@ msgid "Nuova sezione…"
 msgstr "Nuova sezione…"
 
 #: src/renderer/src/App.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Nuovo"
@@ -8631,7 +8544,6 @@ msgstr "Ocra"
 msgid "oggi"
 msgstr "oggi"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/lib/activity-row.ts
@@ -8817,7 +8729,6 @@ msgid "pagina"
 msgstr "pagina"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Pagina"
 msgstr "Pagina"
@@ -8869,7 +8780,6 @@ msgid "Pagina, versione {0}"
 msgstr "Pagina, versione {0}"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
 msgstr "Pagine"
 
@@ -9323,7 +9233,6 @@ msgstr "Prima riga come intestazione"
 msgid "Primo passo"
 msgstr "Primo passo"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Principale"
 msgstr "Principale"
@@ -9333,14 +9242,6 @@ msgstr "Principale"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Procede quando può verificare la richiesta. Se ha dubbi, chiede."
 msgstr "Procede quando può verificare la richiesta. Se ha dubbi, chiede."
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Profilo"
-msgstr "Profilo"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Progetto (titolo nella barra)"
-msgstr "Progetto (titolo nella barra)"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Prompt:"
@@ -9390,11 +9291,6 @@ msgstr "Proposta già gestita"
 #: src/renderer/src/components/RuleProposalCard.tsx
 msgid "Proposta ignorata"
 msgstr "Proposta ignorata"
-
-#. placeholder {0}: formatDate(r.next_run, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
-#: src/renderer/src/components/RightPanel.tsx
-msgid "prossima {0}"
-msgstr "prossima {0}"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Prossimamente"
@@ -9575,10 +9471,6 @@ msgstr "Quando colleghi un’app, la sua card qui sopra diventa «Collegata»."
 #: src/renderer/src/components/Settings.tsx
 msgid "Quando consegnare"
 msgstr "Quando consegnare"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Quando finisce o mi aspetta"
-msgstr "Quando finisce o mi aspetta"
 
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
@@ -9886,7 +9778,6 @@ msgstr "Regole per strumento"
 msgid "remoto ({0})"
 msgstr "remoto ({0})"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Rendi principale"
 msgstr "Rendi principale"
@@ -10060,6 +9951,7 @@ msgstr "ricorda…"
 msgid "Riduci"
 msgstr "Riduci"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Riduci il pannello"
 msgstr "Riduci il pannello"
@@ -10073,7 +9965,6 @@ msgid "Riduci zoom"
 msgstr "Riduci zoom"
 
 #: src/renderer/src/components/BotDialogs.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Riepilogo"
 msgstr "Riepilogo"
 
@@ -10190,17 +10081,19 @@ msgstr "Riporta in Homun"
 msgid "Riporta qui"
 msgstr "Riporta qui"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "riprendi"
-msgstr "riprendi"
-
 #: src/renderer/src/components/ApprovalCard.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Riprendi"
 msgstr "Riprendi"
+
+#. placeholder {0}: r.title
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Riprendi {0}"
+msgstr "Riprendi {0}"
 
 #: src/renderer/src/components/BoxNetworkNotice.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -10397,6 +10290,7 @@ msgstr "Riusa nella chat"
 msgid "Riuscito"
 msgstr "Riuscito"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Rivedi"
 msgstr "Rivedi"
@@ -10421,7 +10315,7 @@ msgid "Rosso"
 msgstr "Rosso"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/lib/opening-rows.ts
 msgid "Routine"
@@ -10504,6 +10398,11 @@ msgstr "Routine messa in pausa: {name}"
 msgid "rpc.routineNotFound"
 msgstr "Routine non trovata"
 
+#. placeholder {0}: describeTrigger(routine.trigger ?? null, routine.schedule, lang)
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Routine, {0}"
+msgstr "Routine, {0}"
+
 #: src/renderer/src/lib/activity-rows.ts
 msgid "Routine, completata"
 msgstr "Routine, completata"
@@ -10516,10 +10415,6 @@ msgstr "Routine:"
 #: src/shared/ui-messages.ts
 msgid "event.routineOther"
 msgstr "Routine: {action}: {name}"
-
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Ruolo"
-msgstr "Ruolo"
 
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Ruota a destra"
@@ -10568,10 +10463,6 @@ msgstr "Salva il contatto «{name}»"
 msgid "Salva il file di testo in UTF-8 o UTF-16."
 msgstr "Salva il file di testo in UTF-8 o UTF-16."
 
-#: src/renderer/src/components/InstructionEditor.tsx
-msgid "Salva istruzioni"
-msgstr "Salva istruzioni"
-
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Salva nel vault"
 msgstr "Salva nel vault"
@@ -10596,6 +10487,7 @@ msgstr "Salvata"
 msgid "Salvata cifrata"
 msgstr "Salvata cifrata"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -11185,7 +11077,6 @@ msgstr "Sessione chiusa."
 msgid "conn.sessionExpired"
 msgstr "Sessione scaduta: riconnetti"
 
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Sezione"
 msgstr "Sezione"
@@ -11300,7 +11191,6 @@ msgstr "Siti web"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Skill"
 msgstr "Skill"
@@ -11765,11 +11655,6 @@ msgstr "Titolo"
 msgid "Togli"
 msgstr "Togli"
 
-#. placeholder {0}: f.name
-#: src/renderer/src/components/BotFolders.tsx
-msgid "Togli {0}"
-msgstr "Togli {0}"
-
 #. placeholder {0}: m.name
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Togli {0} dalla squadra"
@@ -12035,7 +11920,6 @@ msgstr "tutte"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 msgid "Tutte"
 msgstr "Tutte"
 
@@ -12044,7 +11928,6 @@ msgid "Tutte le fonti"
 msgstr "Tutte le fonti"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-#: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Tutti"
 msgstr "Tutti"
@@ -12150,6 +12033,7 @@ msgstr "Ultima lettura con dati mancanti, discordanti o oltre il limite. Verific
 msgid "Ultima missione"
 msgstr "Ultima missione"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Ultima modifica"
 msgstr "Ultima modifica"
@@ -12166,10 +12050,6 @@ msgstr "Ultima risposta del coordinatore"
 msgid "Ultima riuscita"
 msgstr "Ultima riuscita"
 
-#: src/renderer/src/components/RightPanel.tsx
-msgid "Ultimi lavori"
-msgstr "Ultimi lavori"
-
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "ultimo errore"
 msgstr "ultimo errore"
@@ -12179,11 +12059,6 @@ msgstr "ultimo errore"
 #: src/renderer/src/components/Settings.tsx
 msgid "ultimo errore: {0}{1}"
 msgstr "ultimo errore: {0}{1}"
-
-#. placeholder {0}: formatTimeHHMM(lastActivityAt, i18n.locale)
-#: src/renderer/src/components/RightPanel.tsx
-msgid "ultimo lavoro alle {0}"
-msgstr "ultimo lavoro alle {0}"
 
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -12774,6 +12649,10 @@ msgstr "Preciso"
 msgid "Successivo"
 msgstr "Successivo"
 
+#: src/renderer/src/components/BotSuggestions.tsx
+msgid "Suggerimenti"
+msgstr "Suggerimenti"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Suggerimenti di routine"
 msgstr "Suggerimenti di routine"
@@ -13017,6 +12896,10 @@ msgstr "Per guardare lo schermo"
 msgid "screen.backup"
 msgstr "Riserva per lo schermo"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Rispondi"
+msgstr "Rispondi"
+
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Rispondi a {name}"
 msgstr "Rispondi a {name}"
@@ -13031,6 +12914,7 @@ msgstr "Impossibile leggere la scelta. Riprova"
 msgid "screen.failed"
 msgstr "Scelta non salvata. Riprova."
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Schede"
 msgstr "Schede"
@@ -13562,6 +13446,10 @@ msgstr "I file saranno copiati in chiaro. Controlla che non contengano credenzia
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
 msgid "I file verranno copiati in chiaro nella libreria. Le skill resteranno disattivate."
 msgstr "I file verranno copiati in chiaro nella libreria. Le skill resteranno disattivate."
+
+#: src/renderer/src/components/BotColumn.tsx
+msgid "I lavori di questo bot compaiono qui."
+msgstr "I lavori di questo bot compaiono qui."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Importazione non completata per {names}. Controlla la libreria prima di riprovare."

@@ -76,14 +76,11 @@ describe('Comandi', () => {
     expect(findAll(tree, (n) => n.attrs.class?.includes('text-destructive') ?? false).map(textOf)).toEqual(['Non riuscito'])
   })
 
-  it('C4: i giorni con lo STESSO pezzo della Libreria del pannello (stesse classi, stesso spazio)', () => {
-    const libreria = leggi('components/RightPanel.tsx')
+  it('C4: i giorni sono titoli piccoli, con l’elenco sotto', () => {
     const pezzoGiorno = '<Text size="caption" tone="muted" weight="medium" shrink={false}>'
     expect(src).toContain(pezzoGiorno)
-    expect(libreria).toContain(pezzoGiorno)
-    // il gruppo: titolo, gap-section-head, poi l'elenco a filo — come in Libreria
+    // il gruppo: titolo, gap-section-head, poi l'elenco a filo
     expect(src).toContain('<div key={g.key} className="flex flex-col gap-section-head">')
-    expect(libreria).toContain('<div key={g.key} className="flex flex-col gap-section-head">')
     expect(src).toContain('activityDayGroups(')
   })
 
@@ -113,29 +110,5 @@ describe('Comandi', () => {
     expect(textOf(detail('b'))).toContain('cat x yCodice di uscita 1')
     expect(textOf(detail('c'))).toContain('Lavoro/listini.csv42 B')
     expect(detail('b').children[0]!.children[0]!.attrs.class).toContain('font-mono')
-  })
-})
-
-describe('fase comandi leggibili: il gruppo Comandi del Riepilogo (C7)', () => {
-  const pannello = leggi('components/RightPanel.tsx')
-  const da = pannello.indexOf('<SummaryGroup id="commands"')
-  const a = pannello.indexOf('<SummaryGroup id="computer"')
-  expect(da).toBeGreaterThan(0)
-  expect(a).toBeGreaterThan(da)
-  const gruppo = pannello.slice(da, a)
-
-  it('il titolo e lo stato vengono dalla stessa funzione della scheda Comandi', () => {
-    expect(pannello).toContain("import { activityRowModel, activityStateWord, activityTitleText } from '../lib/activity-row'")
-    expect(gruppo).toContain('const row = activityRowModel(cmd, agentId)')
-    expect(gruppo).toContain('title={activityTitleText(row.title, (m) => i18n.t(m))}')
-    expect(gruppo).toContain('const word = activityStateWord(row.state)')
-    expect(gruppo).toContain('{word && <Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>}')
-  })
-
-  it('niente monospazio, niente spunta e niente icona di errore: il comando grezzo non si mostra', () => {
-    expect(gruppo).not.toContain('font-mono')
-    expect(gruppo).not.toMatch(/lucide-check|<Check\b/)
-    expect(gruppo).not.toContain('<XCircle')
-    expect(gruppo).not.toMatch(/\{cmd\.text\}/)
   })
 })

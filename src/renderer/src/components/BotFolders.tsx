@@ -1,15 +1,9 @@
-// fase cartelle-mac (CM1): la sezione «Cartelle» del foglio «Impostazioni del
-// bot» — le cartelle del Mac collegate al bot, con nome, percorso abbreviato
-// e il permesso («Solo lettura» / «Lettura e scrittura») che si cambia lì;
-// «Collega una cartella» apre la finestra di sistema (dialog:pick-folder del
-// main, solo cartelle); «togli» è un bottone solo icona, con aria-label.
-// Composta SOLO con il catalogo ui/ (Section, FlatList, FlatRow, Icon, Select,
-// Button, Text): il tetto non sale. I rifiuti del confine (casa intera,
-// radice, zone segrete) arrivano come testo dal daemon, nel catalogo UI.
+// The folders of the Mac a bot can use, with the permission on each («Solo lettura», «Lettura e
+// scrittura»). «Collega una cartella» opens the window of the system. What the daemon refuses (the whole
+// home, the root, private areas) comes back as text.
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
-import { Folder, FolderPlus, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import type { AgentFolderInfo, AgentFolderMode } from '../../../shared/types'
@@ -17,10 +11,8 @@ import { SettingsGroup } from './settings/SettingsGroup'
 import { SettingsRow, FIELD_ROW_CLS } from './settings/SettingsRow'
 import { cn } from '../lib/utils'
 import { Button } from './ui/button'
-import { FlatList, FlatRow } from './ui/flat-list'
 import { Icon } from './ui/icon'
 import { Select } from './ui/select'
-import { Section } from './ui/section'
 import { Text } from './ui/text'
 
 export interface BotFoldersProps {
@@ -36,80 +28,7 @@ export interface BotFoldersProps {
   onMode(path: string, mode: AgentFolderMode): void
 }
 
-/** La sezione, PURA: i dati e le mosse entrano dalle prop. */
-export function BotFoldersSection({ folders, error, busy, unavailable, onRetry, onLink, onRemove, onMode }: BotFoldersProps) {
-  const { i18n } = useLingui()
-  return (
-    <Section
-      title={<Trans>Cartelle</Trans>}
-      testId="bot-sheet-folders"
-      action={unavailable ? (
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onRetry} data-testid="bot-folders-retry">
-          <Trans>Riprova</Trans>
-        </Button>
-      ) : (
-        <Button variant="ghost" size="sm" disabled={busy || folders === null} onClick={onLink} data-testid="bot-folder-add">
-          <Icon icon={FolderPlus} /> <Trans>Collega una cartella</Trans>
-        </Button>
-      )}
-    >
-      {unavailable ? (
-        <Text role="alert" size="small" tone="destructive" shrink={false}>
-          <Trans>Impossibile verificare le cartelle collegate.</Trans>
-        </Text>
-      ) : folders === null ? (
-        <Text size="small" tone="muted" shrink={false}><Trans>caricamento…</Trans></Text>
-      ) : folders.length === 0 ? (
-        <Text size="small" tone="muted" shrink={false} testId="bot-folders-empty">
-          <Trans>Nessuna cartella: il bot non cerca né legge i file del Mac.</Trans>
-        </Text>
-      ) : (
-        <FlatList testId="bot-folders">
-          {folders.map((f) => (
-            <FlatRow
-              key={f.path}
-              testId="bot-folder"
-              leading={<Icon icon={Folder} />}
-              title={f.name}
-              subtitle={f.shortPath}
-              trailing={(
-                <>
-                  <Select
-                    aria-label={i18n.t(msg`Il permesso su ${f.name}`)}
-                    disabled={busy}
-                    value={f.mode}
-                    onChange={(e) => onMode(f.path, e.target.value as AgentFolderMode)}
-                    className="w-auto"
-                    data-testid="bot-folder-mode"
-                  >
-                    <option value="read"><Trans>Solo lettura</Trans></option>
-                    <option value="write"><Trans>Lettura e scrittura</Trans></option>
-                  </Select>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon
-                    aria-label={i18n.t(msg`Togli ${f.name}`)}
-                    disabled={busy}
-                    onClick={() => onRemove(f.path)}
-                    data-testid="bot-folder-remove"
-                  >
-                    <Icon icon={X} />
-                  </Button>
-                </>
-              )}
-            />
-          ))}
-        </FlatList>
-      )}
-      {error ? (
-        <Text role="alert" size="small" tone="destructive" shrink={false} testId="bot-folder-error">{error}</Text>
-      ) : null}
-    </Section>
-  )
-}
-
-/** The same folders as a group of Settings. */
+/** The folders of a bot in its page of Settings. Pure: data and moves come from the props. */
 export function FolderRows({ folders, error, busy, unavailable, onRetry, onLink, onRemove, onMode }: BotFoldersProps) {
   const { t } = useLingui()
   return <SettingsGroup label={<Trans>Cartelle</Trans>} footer={<Trans>Senza cartelle, il bot non cerca né legge i file del Mac.</Trans>}
@@ -135,8 +54,8 @@ export function FolderRows({ folders, error, busy, unavailable, onRetry, onLink,
 type FolderClient = Pick<typeof api, 'listAgentFolders' | 'pickFolder' | 'addAgentFolder' | 'removeAgentFolder' | 'setAgentFolderMode'>
 type FolderState = Pick<BotFoldersProps, 'folders' | 'error' | 'unavailable' | 'busy'>
 
-// One instance per open settings sheet. Closing it invalidates pending
-// callbacks, even when the next sheet belongs to the same bot.
+// One instance per open page of Settings. Closing it invalidates pending
+// callbacks, even when the next page belongs to the same bot.
 export function createFolderSession(agentId: string, client: FolderClient, publish: (state: FolderState) => void) {
   let closed = false
   let state: FolderState = { folders: null }
@@ -184,7 +103,7 @@ export function createFolderSession(agentId: string, client: FolderClient, publi
   }
 }
 
-export function BotFolders({ agentId, rows }: { agentId: string; rows?: boolean }) {
+export function BotFolders({ agentId }: { agentId: string }) {
   const [state, setState] = useState<FolderState>({ folders: null })
   const session = useRef<ReturnType<typeof createFolderSession> | null>(null)
   useLayoutEffect(() => {
@@ -193,9 +112,8 @@ export function BotFolders({ agentId, rows }: { agentId: string; rows?: boolean 
     void current.refresh()
     return current.close
   }, [agentId])
-  const View = rows ? FolderRows : BotFoldersSection
   return (
-    <View
+    <FolderRows
       {...state}
       onRetry={() => void session.current?.refresh()}
       onLink={() => void session.current?.link()}

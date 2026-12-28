@@ -1,0 +1,138 @@
+// The jobs of one bot for its right column, from what is already written: its tasks, the runs of its
+// routines, its helpers and what it is doing in the chat right now. Pure, and nothing here is a forecast.
+import { modelEnvelopeDisplay } from '../../../shared/agent-message'
+import type { GlobalActivityData, MemberWork, MemberWorkStep, SubagentInfo, TaskInfo, TranscriptEntry } from '../../../shared/types'
+import { activityRows, type ActivityRow } from './activity-rows'
+import { composioArgsOf, targetOfArguments } from './activity'
+import { chatRowHidden } from './chat-rows'
+import { openingRowFor, routineTitleOf } from './opening-rows'
+
+export type JobGroup = 'waiting' | 'working' | 'done'
+
+export interface BotJob {
+  key: string
+  title: string
+  group: JobGroup
+  /** how it ended, or what it is doing, in the words of «Attività» */
+  row: ActivityRow
+  /** the job the bot has in its hands: the live screen and the current action are its own */
+  now: boolean
+  from: { kind: 'task' | 'helper' | 'chat' } | { kind: 'routine'; id?: number } | { kind: 'bot'; name: string }
+  helper?: SubagentInfo
+  /** what was written while it did it; a helper has its own transcript */
+  entries: TranscriptEntry[]
+}
+
+/** Writing to you, asking you and closing the job are not steps: they are already in sight. */
+const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 'find_tools', 'use_tool', 'update_task'])
+const LATEST = 20
+
+const groupOf = (status: ActivityRow['status']): JobGroup => status === 'waiting' ? 'waiting' : status === 'running' ? 'working' : 'done'
+
+/** A message that starts something of its own in the chat of the bot. The other wake-ups go on with what was there. */
+function starts(e: TranscriptEntry): boolean {
+  if (e.kind !== 'message' || e.role !== 'user') return false
+  const kind = openingRowFor(e).kind
+  return e.meta?.initiator === 'ROUTINE' || kind === 'agent' || (kind === 'user' && e.meta?.respondedTo === undefined)
+}
+
+const elsewhere = (e: TranscriptEntry): boolean => [e.meta?.groupId, e.meta?.squadId, e.meta?.missionRoot].some((v) => v !== undefined && v !== null)
+const taskOf = (e: TranscriptEntry): number | null => typeof e.meta?.taskId === 'number' ? e.meta.taskId : null
+
+export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
+  agentId: string
+  entries: readonly TranscriptEntry[]
+  tasks: readonly TaskInfo[]
+  subagents: readonly SubagentInfo[]
+  /** null until it is read: who started a task and the runs of the routines */
+  data: GlobalActivityData | null
+  /** what the bot is doing as a whole */
+  state: 'still' | 'working' | 'waiting'
+}): BotJob[] {
+  const automatic = new Map(data?.tasks.map((t) => [t.id, t.automatic]))
+  const rows = activityRows({
+    tasks: tasks.filter((t) => t.agentId === agentId).map((t) => ({ ...t, automatic: automatic.get(t.id) ?? 0 })),
+    runs: data?.runs.filter((r) => r.agentId === agentId) ?? [],
+    waiting: []
+  }, 'all', '')
+  const chat = entries.filter((e) => taskOf(e) === null && !elsewhere(e))
+  const opened = chat.flatMap((e, i) => starts(e) ? [i] : [])
+  const from = (at: number): TranscriptEntry[] => chat.slice(at, opened.find((i) => i > at) ?? chat.length)
+  const last = entries.findLast((e) => e.kind === 'message' && e.role === 'user')
+  const busy = state !== 'still' && last !== undefined && !elsewhere(last)
+  const inTask = busy ? taskOf(last) : null
+  const latest = busy && inTask === null ? opened.at(-1) : undefined
+  const live = state === 'waiting' ? 'waiting' as const : 'running' as const
+  const runs = new Map(data?.runs.map((r) => [`run:${r.id}`, r]))
+  let shown = false
+
+  const jobs = rows.map((row): BotJob => {
+    const run = runs.get(row.key)
+    if (!run) {
+      const now = row.taskId === inTask && groupOf(row.status) !== 'done'
+      const status = now && live === 'waiting' ? live : row.status
+      return { key: row.key, title: row.title, group: groupOf(status), row: { ...row, status }, now, from: row.routine ? { kind: 'routine' } : { kind: 'task' }, entries: entries.filter((e) => taskOf(e) === row.taskId) }
+    }
+    // the run is written as it starts: its message is the first with that title from then on
+    const at = opened.find((i) => routineTitleOf(chat[i]!.meta) === run.title && chat[i]!.createdAt >= run.startedAt - 5000 && chat[i]!.createdAt <= (run.endedAt ?? Infinity))
+    const now = at !== undefined && at === latest && run.endedAt === null
+    if (now) shown = true
+    const status = now ? live : row.status
+    return { key: row.key, title: row.title, group: groupOf(status), row: { ...row, status }, now, from: { kind: 'routine', id: run.routineId }, entries: at === undefined ? [] : from(at) }
+  })
+
+  if (latest !== undefined && !shown) {
+    const opening = chat[latest]!
+    const routine = opening.meta?.initiator === 'ROUTINE'
+    const title = routine ? routineTitleOf(opening.meta) ?? '' : modelEnvelopeDisplay(opening.content).split('\n')[0]!
+    jobs.unshift({
+      key: `chat:${opening.id}`, title, group: groupOf(live), now: true, entries: from(latest),
+      from: routine ? { kind: 'routine' } : opening.meta?.fromAgentId ? { kind: 'bot', name: String(opening.meta.fromAgentName ?? '') } : { kind: 'chat' },
+      row: { key: `chat:${opening.id}`, kind: routine ? 'routine' : 'task', agentId, title, status: live, at: opening.createdAt, startedAt: opening.createdAt, summary: null, reason: null, taskId: null, routine }
+    })
+  }
+
+  for (const helper of subagents) {
+    if (helper.parentId !== agentId) continue
+    const open = helper.status === 'queued' || helper.status === 'running'
+    const status: ActivityRow['status'] = open ? (helper.agentStatus === 'paused-for-approval' || helper.pendingApprovals.length > 0 ? 'waiting' : 'running')
+      : helper.status === 'done' ? 'done' : helper.status === 'failed' || helper.status === 'expired' ? 'failed' : 'cancelled'
+    jobs.push({
+      key: `helper:${helper.id}`, title: helper.title, group: groupOf(status), now: helper.status === 'running', from: { kind: 'helper' }, helper, entries: [],
+      row: { key: `helper:${helper.id}`, kind: 'task', agentId: helper.id, title: helper.title, status, at: helper.finishedAt ?? helper.createdAt, startedAt: helper.startedAt ?? helper.createdAt, summary: helper.summary, reason: null, taskId: null, routine: false }
+    })
+  }
+  const newest = (a: BotJob, b: BotJob): number => b.row.at - a.row.at
+  return [
+    ...jobs.filter((j) => j.group === 'waiting').sort(newest),
+    ...jobs.filter((j) => j.group === 'working').sort((a, b) => Number(b.now) - Number(a.now) || newest(a, b)),
+    ...jobs.filter((j) => j.group === 'done').sort(newest).slice(0, LATEST)
+  ]
+}
+
+/** The steps really taken, in the shape the column already draws. */
+export function jobWork(key: string, entries: readonly TranscriptEntry[], running: boolean): MemberWork {
+  const calls = new Map<unknown, MemberWorkStep>()
+  const steps: MemberWorkStep[] = []
+  for (const e of entries) {
+    const meta = e.meta ?? {}
+    if (e.kind === 'tool-call' && !NOT_STEPS.has(e.content)) {
+      const input = typeof meta.arguments === 'string' ? meta.arguments : undefined
+      const args = composioArgsOf(e.content, input)
+      const step: MemberWorkStep = { tool: e.content, target: e.content.startsWith('mcp__') ? e.content.split('__')[1] ?? '' : targetOfArguments(input), at: e.createdAt, doneAt: null, failed: false,
+        ...(typeof meta.mcpApp === 'string' ? { app: meta.mcpApp } : {}), ...(args ? { args } : {}) }
+      steps.push(step)
+      if (meta.id !== undefined) calls.set(meta.id, step)
+    } else if (e.kind === 'tool-result') {
+      const step = calls.get(meta.callId)
+      if (step) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
+    }
+  }
+  return { key, message: null, startedAt: entries[0]?.createdAt ?? null, endedAt: running ? null : entries.at(-1)?.createdAt ?? null, running, steps }
+}
+
+/** What was said in a job, by you and by the bot. The first message is what was asked. */
+export function jobTalk(entries: readonly TranscriptEntry[]): TranscriptEntry[] {
+  return entries.filter((e) => (e.kind === 'send-message' || (e.kind === 'message' && (e.role === 'assistant' || starts(e) || e === entries[0]))) &&
+    e.content.trim() !== '' && !(e !== entries[0] && chatRowHidden(e, { showReasoning: false, debugSteps: false })))
+}

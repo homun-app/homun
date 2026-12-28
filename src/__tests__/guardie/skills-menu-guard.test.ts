@@ -29,9 +29,9 @@ describe("B1 → PL1: «Skill» non sta in fondo alla barra: la casa è la pagin
     const panel = readFileSync(fileURLToPath(new URL('../../renderer/src/components/PluginPanel.tsx', import.meta.url)), 'utf8')
     expect(panel).toMatch(/seg === 'skills'/)
     expect(panel).toMatch(/import \{ SkillEditor \} from '\.\/plugin\/skill-editor'/)
-    // il rimando del pannello del bot filtra sul bot (skillsFilterAgent)
-    const right = readFileSync(fileURLToPath(new URL('../../renderer/src/components/RightPanel.tsx', import.meta.url)), 'utf8')
-    expect(right).toMatch(/setSkillsFilterAgent\(activeId\); openPlugin\(\{ kind: 'segment', seg: 'skills'/)
+    // the page of the bot in Settings leads there, on that bot
+    const page = readFileSync(fileURLToPath(new URL('../../renderer/src/components/settings/BotPage.tsx', import.meta.url)), 'utf8')
+    expect(page).toMatch(/openPlugin\(\{ kind: 'segment', seg: 'skills', agentId: id \}\)/)
   })
 
   it("nella barra (larga e rotaia) non c'è più il bottone Skill", () => {

@@ -700,11 +700,6 @@
 
 /* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
 [data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
-/* G3 (fase gerarchia-pannello): nel pannello destro tra gruppi valgono i 12 px della fase spazi (la barra laterale resta a 20 px) */
-[data-testid='bot-panel'] [data-side-block='open'] + [data-side-block],
-[data-testid='members-panel'] [data-side-block='open'] + [data-side-block] {
-  margin-top: var(--spacing-section-head);
-}
 /* G1 (fase gerarchia-pannello): linee L e R del pannello dal token unico --spacing-panel-edge (20 px).
    Sul corpo scorrevole con scrollbar-gutter: stable si sottraggono i 6 px della barra scroll-thin
    così i glifi a destra restano su R sia a riposo sia quando la barra è visibile. */

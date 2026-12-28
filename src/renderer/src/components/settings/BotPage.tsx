@@ -55,6 +55,18 @@ export function BotPage({ agent, dirty, go, initial }: {
     void api.skillsLibrary().then((r) => setSkills(r.library.filter((k) => k.enabledFor.includes('*') || k.enabledFor.includes(id)).length)).catch(() => setSkills(false))
     void api.settingsGet<string[]>(MUTED, []).then((all) => setMuted(all.includes(id))).catch(() => setFailed('muted'))
   }, [id])
+  // someone asked for one part of this page: the folders, or the instructions
+  const focus = useStore((s) => s.botSettingsFocus)
+  useEffect(() => {
+    if (!focus) return
+    const wait = setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(focus === 'folders' ? '[data-testid="bot-folder-add"], [data-testid="bot-folders-retry"]' : '#permanent-instructions')
+      el?.focus()
+      el?.scrollIntoView({ block: 'center' })
+      useStore.setState({ botSettingsFocus: null })
+    }, 150)
+    return () => clearTimeout(wait)
+  }, [focus])
   const draft = useCallback((waiting: boolean) => { setPending(waiting); dirty(waiting) }, [dirty])
 
   const mainId = mainAgentId ?? agents[0]?.id ?? null
@@ -105,7 +117,7 @@ export function BotPage({ agent, dirty, go, initial }: {
         </div>
       </SettingsGroup>
 
-      <BotFolders agentId={id} rows />
+      <BotFolders agentId={id} />
 
       <SettingsGroup label={<Trans>Cosa sa</Trans>}>
         <SettingsRow title={<Trans>Memoria</Trans>}

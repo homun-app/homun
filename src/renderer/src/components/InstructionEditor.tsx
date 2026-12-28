@@ -56,8 +56,8 @@ function History({ agent, restore }: { agent: Agent; restore: (body: string) => 
   </>
 }
 
-export function InstructionEditor({ agent, dirty, autoSave }: {
-  agent: Agent; dirty?: (pending: boolean) => void; autoSave?: boolean
+export function InstructionEditor({ agent, dirty }: {
+  agent: Agent; dirty?: (pending: boolean) => void
 }) {
   const { t } = useLingui()
   const [draft, edit] = useState<{ base: string; value: string } | null>(null)
@@ -92,7 +92,7 @@ export function InstructionEditor({ agent, dirty, autoSave }: {
   const warning = stale ? <Text role="alert" tone="destructive"><Trans id="instructions.conflict">Le istruzioni sono cambiate. Copia la bozza prima di scartarla per vedere il testo aggiornato.</Trans></Text>
     : error && <Text role="alert" tone="destructive"><Trans>Salvataggio non riuscito. Riprova.</Trans></Text>
   const history = !changed && !busy && <History key={agent.description} agent={agent} restore={save} />
-  if (!autoSave) return <div className="flex flex-col gap-nav-inset mt-2">
+  return <div className="flex flex-col gap-nav-inset mt-2">
     <Textarea rows={3} id="permanent-instructions" aria-label={t`Istruzioni permanenti`} disabled={busy} value={value} onChange={field}
       placeholder={t`Es. Rispondi in italiano, breve. Nei preventivi usa sempre i prezzi senza IVA.`} />
     {warning}
@@ -101,18 +101,5 @@ export function InstructionEditor({ agent, dirty, autoSave }: {
       {changed && discard}
       {history}
     </div>
-  </div>
-  return <div className="space-y-2">
-    <Textarea min="md" data-testid="bot-instructions" placeholder={t`Descrizione / ruolo del bot (va nel system prompt)`}
-      rows={3} disabled={busy} value={value} onBlur={() => { if (changed) void save(value) }} onChange={field} />
-    {warning}
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Text size="small" tone="muted">{value.length} <Trans>caratteri</Trans></Text>
-      {changed && (error || stale) && <div className="flex items-center gap-2">
-        {discard}
-        {!stale && <Button disabled={busy} size="sm" data-testid="save-instructions" onClick={() => save(value)}><Trans>Salva istruzioni</Trans></Button>}
-      </div>}
-    </div>
-    {history}
   </div>
 }

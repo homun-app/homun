@@ -890,7 +890,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
               />
               <ComposerBar end={<>
                 <PromptContext agentId={agent.id} />
-                <PromptModel key={agent.id} agent={agent} foot={
+                <PromptModel key={agent.id} asked agent={agent} foot={
                   <Button variant="link" className="text-muted-foreground" aria-pressed={showReasoning} onClick={() => setShowReasoning(!showReasoning)}>
                     {showReasoning ? <Trans>Nascondi il ragionamento in chat</Trans> : <Trans>Mostra il ragionamento in chat</Trans>}
                   </Button>} />

@@ -29,7 +29,8 @@ const SIDEBAR = fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.u
 const APP = fileURLToPath(new URL('../App.tsx', import.meta.url))
 const STORE = fileURLToPath(new URL('../store.ts', import.meta.url))
 const CARDS = fileURLToPath(new URL('../components/ConnectorCards13.tsx', import.meta.url))
-const RIGHT = fileURLToPath(new URL('../components/RightPanel.tsx', import.meta.url))
+const SUGGESTIONS = fileURLToPath(new URL('../components/BotSuggestions.tsx', import.meta.url))
+const BOT_PAGE = fileURLToPath(new URL('../components/settings/BotPage.tsx', import.meta.url))
 const PANEL = fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta.url))
 
 const sidebarSrc = (): string => readFileSync(SIDEBAR, 'utf8')
@@ -167,13 +168,13 @@ describe('PL1: i rimandi di oggi portano alla pagina Plugin', () => {
   })
 
   it('il suggerimento «Collega <App>» del pannello apre la pagina su quell\'app', () => {
-    const src = readFileSync(RIGHT, 'utf8')
+    const src = readFileSync(SUGGESTIONS, 'utf8')
     expect(src).not.toContain('openAppsOn(')
     expect(src).toMatch(/openPlugin\(\{ kind: 'app', appId: [^}]+ \}\)/)
   })
 
-  it('la riga «Skill» del pannello del bot apre la pagina sul segmento Skill', () => {
-    const src = readFileSync(RIGHT, 'utf8')
+  it('la riga «Skill» della pagina del bot apre la pagina sul segmento Skill', () => {
+    const src = readFileSync(BOT_PAGE, 'utf8')
     expect(src).not.toContain('setSkillsOpen(true)')
     expect(src).toMatch(/openPlugin\(\{ kind: 'segment', seg: 'skills'/)
   })

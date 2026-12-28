@@ -175,13 +175,12 @@ describe('R2 (b20-ritocchi): la fascia dei 52 sospesa sul contenuto che scorre',
   }
   const has = (cls: string | null, token: string): boolean => (cls ?? '').split(/\s+/).includes(token)
 
-  it('le tre colonne con la testata SOSPESA (assoluta, in cima) hanno il velo: chat, squadra, pannello destro', () => {
+  it('le colonne con la testata SOSPESA (assoluta, in cima) hanno il velo: la chat. Nella colonna destra niente scorre sotto la testata', () => {
     // la guida non ha contenuto che scorre sotto la fascia (le sue sono strisce
     // aria-hidden di solo trascinamento, la scena è ferma): le colonne sospese
     // sono le testate posizionate in cima con dentro dei controlli
     const sospese = elements().filter((e) => e.head !== null && has(e.cls, 'absolute') && has(e.cls, 'top-0') && !e.ariaHidden)
     expect(sospese.map((e) => `${e.file} [${e.head}]`).sort()).toEqual([
-      'components/RightPanel.tsx [pannello]',
       'components/ui/chat-head.tsx [chat]'
     ])
     for (const e of sospese) expect(has(e.cls, 'col-head-velo'), `${e.file}: la fascia sospesa porta il velo`).toBe(true)
