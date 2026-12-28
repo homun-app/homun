@@ -213,7 +213,7 @@ const activeCardTab = () => sonda.eval(`
 
 // ---- le misure dello scorrimento ----
 /** Il corpo di una vista: quello dell'invaso — data-plugin-shell (fase plugin-pulita) o data-page-shell (fase design, PageShell ha preso il posto di PluginShell); sulla base il primo overflow-y-auto, oppure l'involucro `min-h-0 flex-1` delle viste che non avevano NESSUNO scorrimento. */
-const BODY_OF = (rootSel) => `(() => { const r = document.querySelector(${JSON.stringify(rootSel)}); return r ? (r.querySelector('[data-plugin-shell="body"]') ?? r.querySelector('[data-page-shell="scroll"]') ?? r.querySelector('.overflow-y-auto.scroll-thin') ?? r.querySelector('.min-h-0.flex-1')) : null })()`
+const BODY_OF = (rootSel) => `(() => { const r = document.querySelector(${JSON.stringify(rootSel)}); return r ? (r.querySelector('[data-plugin-shell="body"]') ?? r.querySelector('[data-page-shell="scroll"]') ?? r.querySelector('[data-detail-column="scroll"]') ?? r.querySelector('.overflow-y-auto.scroll-thin') ?? r.querySelector('.min-h-0.flex-1')) : null })()`
 /** L'espressione (nel renderer) della misura del corpo di una vista. */
 const MEASURE_JS = (rootSel) => `(() => {
   const body = ${BODY_OF(rootSel)}
@@ -382,7 +382,7 @@ const backToList = async () => {
     `).catch(() => 'chiusa')
     if (state === 'lista') return true
     if (state === 'dialogo') await sonda.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
-    else if (state === 'scheda') await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`)
+    else if (state === 'scheda') await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)
     else if (state === 'vista') await sonda.eval(`document.querySelector('[data-testid="plugin-page"] button[aria-label*="Torna"]')?.click(); return true`)
     else if (!(await clickTestid('sidebar-plugin'))) return false
     // l'azione fa il suo effetto: si aspetta la LISTA (o il prossimo stato), non un tempo fisso
@@ -395,7 +395,7 @@ const backToList = async () => {
 const FAKE_MCP = join(ROOT, 'scripts', 'fake-plugin-pulita-mcp.mjs')
 const N_PLUGIN = 12
 const pluginCfg = (i) => ({ id: `srv-plugin-${String(i).padStart(2, '0')}`, name: `plugin-${String(i).padStart(2, '0')}`, transport: 'stdio', command: process.execPath, args: [FAKE_MCP], enabled: true, enabledFor: ['*'] })
-const LIST_ROW_LAST = `document.querySelector('#plugin-advanced')`
+const LIST_ROW_LAST = `[...document.querySelectorAll('[data-testid^="app-row-"]')].at(-1)`
 /** La lista della pagina, a qualunque segmento (i segmenti stanno solo lì; «I tuoi» solo in «Tutto»). */
 const AT_LIST = `document.querySelector('[data-testid="plugin-segments"]')`
 const backToListFrom = async (w, h) => {
@@ -461,11 +461,8 @@ try {
         await shot(`${nome}-scuro`)
         await sonda.tema('chiaro')
       }
-      const s = await scrollChecks('PP1 la lista', PAGE, LIST_ROW_LAST, '«Per sviluppatori» (#plugin-advanced)')
-      // «Per sviluppatori» chiuso di default: la riga c'è, il contenuto no
-      const dev = await sonda.eval(`return document.querySelector('[data-testid="plugin-developers-toggle"]') ? 'chiuso' : (document.querySelector('[data-testid="plugin-advanced"]') ? 'aperto' : 'assente')`)
-      check(`lista ${w}×${h}: «Per sviluppatori» in fondo, chiuso di default`, dev === 'chiuso', dev)
-      void s
+      const s = await scrollChecks('PP1 la lista', PAGE, LIST_ROW_LAST, 'l\'ultima riga')
+          void s
     })
   }
 
@@ -478,19 +475,22 @@ try {
     const CARD = '[data-testid="plugin-card"]'
     // ---- PP4: la scheda dal vivo ----
     const head = await sonda.attendi(`(() => { const h = document.querySelector('[data-testid="plugin-card-head"]'); return h ? { text: (h.textContent ?? '').trim(), toggle: h.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-label') ?? null, switches: h.querySelectorAll('[role="switch"]').length } : null })()`, { entro: 5_000, passo: 250, motivo: 'la testata della scheda' }).catch(() => null)
-    check('PP4: la testata non ha parole di stato quando tutto va (niente «attivo», niente «Attivo» accanto all\'interruttore)', head !== null && !/attivo/i.test(head.text) && head.switches === 1 && head.toggle === 'Attivo', JSON.stringify(head))
+    check('PP4: la testata non ha parole di stato quando tutto va (niente «attivo», niente «Acceso» accanto all\'interruttore)', head !== null && !/attivo/i.test(head.text) && head.switches === 1 && head.toggle === 'Acceso', JSON.stringify(head))
     check('PP4: la testata ha la riga grigia «Server MCP · sul Mac»', head !== null && head.text.includes('Server MCP · sul Mac'), JSON.stringify(head?.text))
-    const menu = await sonda.eval(`const m = document.querySelector('[data-testid="plugin-card-menu"]'); return m ? [...m.querySelectorAll('[role="menuitem"]')].map((i) => (i.textContent ?? '').trim()) : null`)
-    check('PP4: il menu ⋯ della testata c\'è, con «Prova la connessione» e «Rimuovi»', Array.isArray(menu) && menu.includes('Prova la connessione') && menu.includes('Rimuovi') && menu.length === 2, JSON.stringify(menu))
+    // mockup: «Rimuovi» sta in fondo ad «Account e bot»; il menu ⋯ (portale: esiste solo aperto) tiene la prova della connessione
+    await clickTestid('plugin-card-menu-trigger')
+    const menu = await sonda.attendi(`(() => { const m = document.querySelector('[data-testid="plugin-card-menu"]'); return m ? [...m.querySelectorAll('[role="menuitem"]')].map((i) => (i.textContent ?? '').trim()) : null })()`, { entro: 3_000, motivo: 'il menu ⋯ aperto' }).catch(() => null)
+    check('PP4: il menu ⋯ della testata c\'è, con «Prova la connessione» (Rimuovi sta in fondo ad Account e bot)', Array.isArray(menu) && menu.length === 1 && menu[0] === 'Prova la connessione', JSON.stringify(menu))
+    await sonda.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
     const tabsLive = await sonda.eval(`const l = document.querySelector('[data-testid="plugin-card-tabs"]'); return l ? { role: l.getAttribute('role'), tabs: [...l.querySelectorAll('[role="tab"]')].map((b) => ({ t: (b.textContent ?? '').trim(), sel: b.getAttribute('aria-selected'), full: (b.className ?? '').includes('bg-foreground') })) } : null`)
     check('PP4: le schede interne sono testo (tablist, aria-selected, nessuna pillola nera)', tabsLive?.role === 'tablist' && tabsLive.tabs.length === 3 && tabsLive.tabs.filter((x) => x.sel === 'true').length === 1 && tabsLive.tabs.every((x) => !x.full), JSON.stringify(tabsLive))
-    const overviewLive = await sonda.eval(`const o = document.querySelector('[data-testid="plugin-overview"]'); return o ? { text: (o.textContent ?? ''), boxes: o.querySelectorAll('[class*="bg-muted/"]').length, labels: [...o.querySelectorAll('p.text-muted-foreground')].map((p) => (p.textContent ?? '').trim()).slice(0, 4) } : null`)
-    check('PP4: la Panoramica ha i gruppi Provenienza e Sicurezza (senza riquadri; «Dati» solo se c\'è un fatto)', overviewLive !== null && overviewLive.labels.includes('Provenienza') && overviewLive.labels.includes('Sicurezza') && overviewLive.boxes === 0 && !overviewLive.labels.includes('Dati'), JSON.stringify(overviewLive))
+    const overviewLive = await sonda.eval(`const o = document.querySelector('[data-testid="plugin-overview"]'); return o ? { text: (o.textContent ?? ''), boxes: o.querySelectorAll('[class*="bg-muted/"]').length, labels: [...o.querySelectorAll('dt')].map((p) => (p.textContent ?? '').trim()).slice(0, 4) } : null`)
+    check('PP4: la Panoramica ha le righe «Da dove viene» e Sicurezza (senza riquadri; «Dati» solo se c\'è un fatto)', overviewLive !== null && overviewLive.labels.includes('Da dove viene') && overviewLive.labels.includes('Sicurezza') && overviewLive.boxes === 0 && !overviewLive.labels.includes('Dati'), JSON.stringify(overviewLive))
     await cardTab('Autorizzazioni')
-    const permsLive = await sonda.eval(`const g = document.querySelector('[data-testid="plugin-group-read"]'); return g ? { head: (g.querySelector('[data-testid="plugin-group-head-read"] h3')?.textContent ?? '').trim(), rows: g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])').length, withBg: [...g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])')].filter((r) => [...r.classList].some((c) => /^bg-(muted|card)/.test(c))).length, divide: [...g.querySelectorAll('.divide-y')].length } : null`)
-    check('PP4: Autorizzazioni a filo: intestazione «Sola lettura · 12», 12 azioni senza fondo, separate da un filetto', permsLive !== null && permsLive.head === 'Sola lettura · 12' && permsLive.rows === 12 && permsLive.withBg === 0 && permsLive.divide >= 1, JSON.stringify(permsLive))
+    const permsLive = await sonda.eval(`const g = document.querySelector('[data-testid="plugin-group-read"]'); return g ? { head: (g.querySelector('[data-testid="plugin-group-head-read"]')?.textContent ?? '').trim(), rows: g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])').length, withBg: [...g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])')].filter((r) => [...r.classList].some((c) => /^bg-(muted|card)/.test(c))).length, divide: [...g.querySelectorAll('.divide-y')].length } : null`)
+    check('PP4: Autorizzazioni: intestazione «Sola lettura · 12», 12 azioni senza fondo (righe di ListGroup, senza filetto)', permsLive !== null && permsLive.head === 'Sola lettura · 12' && permsLive.rows === 12 && permsLive.withBg === 0 && permsLive.divide === 0, JSON.stringify(permsLive))
     await cardTab('Account e bot')
-    const botsLive = await sonda.eval(`const b = document.querySelector('[data-testid="plugin-card-bots"]'); return b ? { rows: [...b.children].map((r) => (r.textContent ?? '').trim()), switches: b.querySelectorAll('[role="switch"]').length, account: (document.querySelector('[data-testid="plugin-account-rows"]')?.textContent ?? '').includes('nessun account') } : null`)
+    const botsLive = await sonda.eval(`const b = document.querySelector('[data-testid="plugin-card-bots"]'); return b ? { rows: [...(b.children[1]?.children ?? [])].map((r) => (r.textContent ?? '').trim()), switches: b.querySelectorAll('[role="switch"]').length, account: (document.querySelector('[data-testid="plugin-account-rows"]')?.textContent ?? '').includes('nessun account') } : null`)
     check('PP4: «Bot che lo usano» a filo: «Tutti i bot» e un bot per riga, ognuno col suo interruttore', // (tra i bot c'è anche quello principale dell'app: «Bot»)
     botsLive !== null && botsLive.rows[0] === 'Tutti i bot' && bots.every((x) => botsLive.rows.includes(x.name)) && botsLive.rows.length === new Set(botsLive.rows).size && botsLive.switches === botsLive.rows.length && botsLive.account, JSON.stringify(botsLive))
     // le tre schede, chiare e scure, in cima
@@ -512,7 +512,7 @@ try {
     }
     await setViewport(1200, 800)
     // si chiude con la freccia indietro
-    check('la scheda si chiude e si torna alla lista', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
+    check('la colonna si chiude e si torna alla lista', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
   })
 
   // ============================ PP1: le viste mcp, skill-import, skill-new ============================
@@ -521,15 +521,15 @@ try {
     for (const [w, h] of [[1200, 800], [900, 600]]) {
       await setViewport(w, h)
       // mcp: l'elenco dei server (i 15 registrati) e in fondo «+ Aggiungi server MCP»
-      check(`mcp ${w}×${h}: Aggiungi › Server MCP personalizzato apre la vista`, await clickTestid('plugin-add') && await clickTestid('plugin-add-mcp') && await sonda.attendi(`document.querySelectorAll('[data-testid="mcp-server-row"]').length >= 15`, { entro: 10_000, motivo: 'le righe dei server MCP' }).catch(() => false))
-      await scrollChecks('PP1 la vista mcp', PAGE, `document.querySelector('[data-testid="mcp-import-button"]')`, '«Importa da altre app» (il fondo della vista)', { requireOverflow: false })
+      check(`mcp ${w}×${h}: Aggiungi › Server personalizzato apre la vista`, await clickTestid('plugin-add') && await clickTestid('plugin-add-mcp') && await sonda.attendi(`document.querySelectorAll('[data-testid="mcp-server-row"]').length >= 15`, { entro: 10_000, motivo: 'le righe dei server' }).catch(() => false))
+      await scrollChecks('PP1 la vista Server personalizzato', PAGE, `document.querySelector('[data-testid="mcp-server-form"]')`, 'la card «Aggiungi un server» (il fondo della vista)', { requireOverflow: false })
       await backToListFrom(w, h)
       // skill-import: le 12 skill della HOME finta, in fondo la barra con «Importa»
       check(`skill-import ${w}×${h}: Aggiungi › Importa skill apre la vista`, await clickTestid('plugin-add') && await clickTestid('plugin-add-skill-import') && await sonda.attendi(`document.querySelectorAll('[data-testid="plugin-skill-import-row"]').length >= 12`, { entro: 15_000, motivo: 'le righe delle skill importabili' }).catch(() => false))
       await scrollChecks('PP1 la vista skill-import', PAGE, `document.querySelector('[data-testid="plugin-skill-import"] > :last-child')`, 'la barra «Importa»', { requireOverflow: false })
       await backToListFrom(w, h)
       // skill-new: l'editor, in fondo i suoi pulsanti
-      check(`skill-new ${w}×${h}: Aggiungi › Crea una skill apre la vista`, await clickTestid('plugin-add') && await clickText('Crea una skill', { scope: 'document.querySelector(\'[data-testid="plugin-add-menu"]\')' }) && await sonda.attendi(`!!document.querySelector('[data-testid="plugin-page"] form, [data-testid="plugin-page"] textarea')`, { entro: 8_000, motivo: 'l\'editor della skill' }).catch(() => false))
+      check(`skill-new ${w}×${h}: Aggiungi › Crea una skill apre la vista`, await clickTestid('plugin-add') && await clickTestid('plugin-add-skill-new') && await sonda.attendi(`!!document.querySelector('[data-testid="plugin-page"] form, [data-testid="plugin-page"] textarea')`, { entro: 8_000, motivo: 'l\'editor della skill' }).catch(() => false))
       await scrollChecks('PP1 la vista skill-new', PAGE, `(() => { const b = ${BODY_OF(PAGE)}; return b ? b.lastElementChild : null })()`, 'l\'ultimo elemento dell\'editor', { requireOverflow: false })
       await backToListFrom(w, h)
     }
@@ -542,16 +542,15 @@ try {
     await resetScroll(PAGE)
     // PP4: un solo segnale di stato per riga
     const rowSpento = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-spento"]')?.textContent ?? ''`)
-    check('PP4: il server spento dall\'utente dice «spento»', /spento/.test(rowSpento), rowSpento.slice(0, 100))
+    check('PP4: il server spento dall\'utente dice «Spento, tutti i bot» (mockup)', /Spento/.test(rowSpento), rowSpento.slice(0, 100))
     const rowRotto = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-rotto"]')?.textContent ?? ''`)
-    check('PP4: il server rotto dice «non parte» con «Vedi perché»', /non parte/.test(rowRotto) && /Vedi perché/.test(rowRotto), rowRotto.slice(0, 100))
+    check('PP4: il server rotto dice «Non parte» con «Vedi perché»', /Non parte/.test(rowRotto) && /Vedi perché/.test(rowRotto), rowRotto.slice(0, 100))
     const rowOk = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-plugin-01"]')?.textContent ?? ''`)
-    check('PP4: la riga di un server che funziona non ha parole di stato (niente «attivo») e non dice «Tutti i bot»', !/attivo|active/.test(rowOk) && !/Tutti i bot/.test(rowOk), rowOk.slice(0, 140))
-    check('PP4: la riga dice «Server MCP · sul Mac» (la riga grigia resta)', /Server MCP · sul Mac/.test(rowOk), rowOk.slice(0, 140))
+    check('PP4: la riga di un server che funziona dice «Attivo, tutti i bot» (mockup), senza la riga grigia (sta nella colonna)', /Attivo, tutti i bot/.test(rowOk) && !/Server MCP · sul Mac/.test(rowOk), rowOk.slice(0, 140))
     const logo = await sonda.eval(`const img = document.querySelector('[data-testid="plugin-row-server:srv-plugin-01"] img, [data-testid="plugin-row-server:srv-plugin-01"] span'); const r = img?.getBoundingClientRect(); return r ? Math.round(r.width) : null`)
     check('PP4: il logo della riga è da 32px', logo === 32, `largo ${logo}px`)
     const rowBots = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-spento"]')?.textContent ?? ''`)
-    check('PP4: la riga non elenca i bot quando valgono per tutti', !rowBots.includes(bots[0]?.name ?? 'Competitoor'), rowBots.slice(0, 120))
+    check('PP4: la riga non elenca i bot quando valgono per tutti («tutti i bot», non «solo …»)', !rowBots.includes(bots[0]?.name ?? 'Competitoor') && !/solo /.test(rowBots), rowBots.slice(0, 120))
     // la riga di un server SOLO per un bot dice «Solo <bot>»: lo si fa dalla
     // scheda (Account e bot), come l'utente — spento «Tutti i bot», acceso UN bot
     const soloBot = bots[1]?.name ?? 'Ricerche'

@@ -63,7 +63,8 @@ export function ListRow({ segno, titolo, sottotitolo, preview, metadato, azione,
           {...extra}
           onClick={onClick}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
+            // a key pressed on a button inside the row belongs to that button
+            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
               e.preventDefault()
               onClick?.()
             }

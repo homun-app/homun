@@ -178,7 +178,7 @@ export const openPage = async (s, page, ctx) => {
     await s.attendi(`return !document.querySelector('[data-testid="approvals-center"]')`, { entro: 4_000, motivo: 'il centro approvazioni si chiuda' }).catch(() => undefined)
   }
   for (let i = 0; i < 3 && (await s.eval(`return !!document.querySelector('[data-testid="plugin-card"]')`).catch(() => false)); i++) {
-    await s.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)
     await s.attendi(`return !document.querySelector('[data-testid="plugin-card"]')`, { entro: 4_000, motivo: 'la scheda del plugin si chiuda' }).catch(() => undefined)
   }
   for (let i = 0; i < 4 && (await s.eval(`return !!document.querySelector('[data-testid="plugin-page"]')`).catch(() => false)); i++) {
@@ -248,7 +248,8 @@ export const openPage = async (s, page, ctx) => {
       }
       if (page.open === 'plugin-server') { await s.clic('plugin-add'); await s.clic('plugin-add-mcp'); await ok(`!!document.querySelector('[data-testid="mcp-server-row"]')`, 'la vista Server MCP') }
       if (page.open === 'plugin-importa') { await s.clic('plugin-add'); await s.clic('plugin-add-skill-import'); await ok(`!!document.querySelector('[data-testid="plugin-skill-import"]')`, 'la vista Importa skill') }
-      if (page.open === 'plugin-crea') { await s.clic('plugin-add'); await s.clicTesto('Crea una skill', `document.querySelector('[data-testid="plugin-add-menu"]')`); await ok(`!!document.querySelector('[data-testid="plugin-page"] form, [data-testid="plugin-page"] textarea')`, 'la vista Crea una skill') }
+      // the «Aggiungi» menu is the catalog's (a portal that exists only while open): the entry is found by its testid
+      if (page.open === 'plugin-crea') { await s.clic('plugin-add'); await s.clic('plugin-add-skill-new'); await ok(`!!document.querySelector('[data-testid="plugin-page"] form, [data-testid="plugin-page"] textarea')`, 'la vista Crea una skill') }
       break
     case 'libreria': case 'libreria-lista': case 'documento':
       await s.clicAria('Libreria')

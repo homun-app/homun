@@ -121,19 +121,19 @@ describe('B3: la riga in ogni esito del clic — mai muta, mai senza via d\'usci
     // i testid di prima restano al loro posto: la riga, «Connetti», «Annulla», il conflitto
     expect(byId(render(null).root, 'app-connect-spotify')).not.toBeNull()
     expect(APPS_SRC).toContain('data-testid={`app-cancel-${row.app.id}`}')
-    expect(APPS_SRC).toContain('data-testid={`app-conflict-${row.app.id}`}')
+    expect(APPS_SRC).toContain('testId={`app-conflict-${row.app.id}`}')
     expect(APPS_SRC).toContain('testId={`app-row-${row.app.id}`}')
   })
 })
 
 describe('B3: il cablaggio — la pagina passa alla riga l\'esito del flusso', () => {
-  it('PluginPanel passa flow E failure a ogni AppRow che disegna (consigliati e connettori)', () => {
-    const uses = PANEL_SRC.match(/<AppRow[\s\S]*?\/>/g) ?? []
+  it('la riga cablata (CatalogAppRow) passa flow E failure all\'AppRow; la pagina la usa per i consigliati e per i connettori', () => {
+    const wired = APPS_SRC.slice(APPS_SRC.indexOf('export function CatalogAppRow('))
+    expect(wired).toContain('flow={flows.flowOf(row)}')
+    expect(wired).toContain('failure={flows.failureOf(row)}')
+    const uses = PANEL_SRC.match(/<CatalogAppRow[\s\S]*?\/>/g) ?? []
     expect(uses.length).toBe(2)
-    for (const use of uses) {
-      expect(use).toContain('flow={flows.flowOf(r)}')
-      expect(use).toContain('failure={flows.failureOf(r)}')
-    }
+    expect(PANEL_SRC).not.toMatch(/<AppRow\b/)
   })
   it('useConnectFlows è solo il cablaggio del flusso PURO: niente più Richiesta appesa senza tempo massimo, niente catch che ingoia l\'errore', () => {
     expect(APPS_SRC).toContain('createAppConnectFlows({')

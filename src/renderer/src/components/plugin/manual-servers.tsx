@@ -1,112 +1,66 @@
-// PL7 (fase plugin) → C0 (fase linguaggio): i PEZZI della vecchia finestra
-// «Server MCP» — la finestra non esiste più (la casa è la pagina «Plugin»):
-// ManualServers (l'elenco dei server col test, il form stdio/http con le
-// variabili e l'import) in un file suo di components/plugin/; l'elenco di
-// import è in import-list.tsx, accanto.
-//
-// Fase design (DS4): ai token, nella vista «Server MCP» della pagina.
-//  - I SERVER sono righe a filo come quelle di «I tuoi» (FlatRow): prima ogni
-//    server era un riquadro tondo col suo fondo, con il nome, il comando, le
-//    variabili e i bot su righe scritte a mano. Ora: logo 32 (o l'iniziale),
-//    il nome, e SOTTO le righe grigie (comando, variabili, bot) — la stessa
-//    casa della lista, così un server si riconosce in tutta la pagina.
-//  - LE AZIONI per riga restano ICONE (U1: nessun testo visibile, il nome
-//    accessibile) e sono Button ghost solo-icona: 32 px, tondi. Erano scritte
-//    qui a mano, 28 px, con un raggio loro.
-//  - I CAMPI sono alti 36 col raggio dei controlli (erano più bassi, e col
-//    testo più piccolo di quello dell'interfaccia); i bottoni sono Button.
-//  - IL BADGE del tipo di server non è più in maiuscoletto (DS1: nessun
-//    maiuscoletto): «stdio», «http», nel testo dei badge.
-//  - L'IMPORT è un pannello (racchiude ciò che è stato TROVATO e si sceglie)
-//    con gruppi a filo: il logo dell'app a 32, poi le righe.
-import { useEffect, useRef, useState } from 'react'
+// «Server personalizzato» (approved mockups of 27 December 2026), a page of
+// the Plugins area: the servers of the person as rows (name, what they are
+// and who uses them, with «Prova», «Modifica», «Elimina»), then the card
+// that adds one — name, the type («Comando locale · Indirizzo»), command and
+// arguments or address, the key (saved encrypted) and the variables. The
+// import from the other apps (Cursor, Claude, ZCode…) stays as the action of
+// the list: the scan starts ONLY at the click, the files are read in the
+// main. U5: every server created or saved receives the connection test at
+// once (the result in its row); the servers «da compilare» (needsAuth) are
+// not tested: they wait for the person's values. The key fields never show a
+// saved value: a secret is replaced, not read.
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans, Plural } from '@lingui/react/macro'
-import { PlugZap, Pencil, Trash2, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { api, useStore } from '../../store'
 import type { McpServerInfo, McpServerSecret } from '../../../../shared/types'
 import { serverCommandLine } from '../../lib/mcp-row'
-import { cn } from '../../lib/utils'
-// E1 (fase mcp-env): le righe «Variabili» del form stdio
+// E1: the «Variabili» rows of the stdio form
 import { envRowsFromServer, saveEnvPayload, newEnvRow, envNameLooksSecret, type EnvRow } from '../../lib/mcp-env'
-// U2 (fase mcp-ui): l'elenco di import raggruppato per origine
-import { groupImportRows, importRowKey, type ImportGroupUi, type ImportScanRow, type ImportSkipRow, type ImportSource } from '../../lib/mcp-import-groups'
-// K4 (fase team-bot): il logo VERO dell'app quando il file c'è nel repo
-import { logoUrlForName, LOGO_CLASS, LOGO_TILE_CLASS } from '../../lib/app-logos'
-// X2 (fase sicurezza-beta16): l'errore del test si mostra tagliato a 300
+// U2: the import list grouped by origin
+import { groupImportRows, importRowKey, type ImportScanRow, type ImportSkipRow } from '../../lib/mcp-import-groups'
+// K4: the REAL logo of the app when the file is in the repo
+import { logoUrlForName, LOGO_CLASS } from '../../lib/app-logos'
+// X2: the error of the test is shown cut at 300
 import { clipErrorText } from '../../../../main/mcp/error-category'
-// C0 (fase linguaggio): l'elenco di import in un file suo, sempre di plugin/
 import { ImportList } from './import-list'
-import { FlatList, FlatRow } from '../ui/flat-list'
-import { Section } from '../ui/section'
+import { AppLogo } from '../ui/app-logo'
 import { Button } from '../ui/button'
+import { Card } from '../ui/card'
+import { Checkbox } from '../ui/checkbox'
+import { Field } from '../ui/field'
+import { Icon } from '../ui/icon'
+import { Input } from '../ui/input'
+import { ListGroup } from '../ui/list-group'
+import { ListRow } from '../ui/list-row'
+import { Row } from '../ui/row'
+import { Segmented } from '../ui/segmented'
+import { Stack } from '../ui/stack'
+import { Tag } from '../ui/tag'
 import { Text } from '../ui/text'
 
-/**
- * Il campo di testo del form di un server (DS1): 36 px — la misura dei campi
- * — col raggio dei controlli e il testo di riga. Sta sui pannelli tenui del
- * form, dunque sul fondo della scheda; dentro il pannello delle variabili
- * (che è già chiaro) si dice bg-muted.
- */
-const FIELD = 'h-control min-w-0 rounded-control bg-card px-3 text-body outline-none placeholder:text-muted-foreground'
+/** The empty form: what the card shows when nothing is being edited. */
+const EMPTY: McpServerInfo = { id: '', name: '', transport: 'stdio', command: '', args: [], enabled: true }
 
 /**
- * U1 (fase mcp-ui): il bottone ICONA delle azioni per riga — grigio, più
- * scuro al passaggio (elimina: rosso). NESSUN testo visibile: l'etichetta
- * tradotta sta in aria-label e title (l'accessibilità resta).
- * Fase design (DS4): è un Button ghost solo-icona — tondo, 32 px, il
- * controllo piccolo di righe e fasce. Il colore lo porta la variante ghost.
- */
-function IconButton({ label, disabled, danger, testid, onClick, children }: {
-  label: string
-  disabled?: boolean
-  danger?: boolean
-  testid?: string
-  onClick(): void
-  children: React.ReactElement
-}): React.ReactNode {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      {...(testid ? { 'data-testid': testid } : {})}
-      className={danger ? 'hover:text-destructive' : undefined}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  )
-}
-
-/**
- * U1/U5 (fase mcp-ui): il risultato del test di connessione nella riga — un
- * PALLINO (verde «N strumenti», rosso con l'errore leggibile) col messaggio
- * completo nel suggerimento. Niente testo che allarga la riga: l'etichetta è
- * troncata, il messaggio intero sta nel title.
+ * U1/U5: the outcome of the connection test in the row — the green tag «N
+ * strumenti» or the red one with the readable error; the whole message in the
+ * tip. While it runs, the grey «test in corso…».
  */
 function RowTestStatus({ test }: { test: { ok: boolean; error?: string; tools?: string[]; pending?: boolean } }): React.ReactNode {
   const { t } = useLingui()
   const n = test.tools?.length ?? 0
-  // X2 (fase sicurezza-beta16): l'errore completo resta SOLO qui nella UI,
-  // tagliato a 300 e come testo — mai al bot, mai HTML
+  // X2: the whole error stays ONLY here in the UI, cut at 300 and as text — never to the bot, never HTML
   const error = test.error ? clipErrorText(test.error) : ''
   const tip = test.pending ? t`test in corso…` : test.ok ? t`${n} strumenti: ${(test.tools ?? []).join(', ')}` : error
   return (
-    <span
-      className="flex min-w-0 shrink-0 items-center gap-2"
-      data-testid="mcp-row-status"
-      title={tip}
-    >
-      <span className={`size-2 shrink-0 rounded-full ${test.pending ? 'bg-muted-foreground/50' : test.ok ? 'bg-chart-2' : 'bg-destructive'}`} />
-      {!test.pending && (
-        <span className={`max-w-48 truncate text-small ${test.ok ? 'text-chart-2' : 'text-destructive'}`}>
-          {test.ok ? <Plural value={n} one="# strumento" other="# strumenti" /> : error}
-        </span>
-      )}
-    </span>
+    <Tag tone={test.pending ? 'muted' : test.ok ? 'ok' : 'error'} className="max-w-48 truncate" testId="mcp-row-status" >
+      <span title={tip} className="truncate">
+        {test.pending
+          ? <Trans>test in corso…</Trans>
+          : test.ok ? <Plural value={n} one="# strumento" other="# strumenti" /> : error}
+      </span>
+    </Tag>
   )
 }
 
@@ -114,17 +68,17 @@ export function ManualServers() {
   const { t } = useLingui()
   const agents = useStore((s) => s.agents)
   const [servers, setServers] = useState<McpServerInfo[]>([])
+  // null: the card adds a server; otherwise the server being edited (its key fields start EMPTY: a secret is replaced, not read)
   const [edit, setEdit] = useState<McpServerInfo | null>(null)
-  // fase 5: bearer token del server manuale (salvato CIFRATO, mai nei settings)
+  const form = edit ?? EMPTY
   const [editBearer, setEditBearer] = useState('')
-  // E1 (fase mcp-env): le righe Variabili del server stdio manuale
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
-  const [tests, setTests] = useState<Record<string, { ok: boolean; error?: string; tools?: string[] }>>({})
-  // E2 (fase mcp-env): l'import da Cursor/Claude/ZCode — la scansione parte
-  // SOLO al clic del bottone (i file si leggono nel main, solo allora).
-  // U2 (fase mcp-ui): l'elenco è RAGGRUPPATO per origine (ImportList)
+  const [tests, setTests] = useState<Record<string, { ok: boolean; error?: string; tools?: string[]; pending?: boolean }>>({})
+  // the server whose «Elimina» waits for the confirmation
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
+  // E2: the import from Cursor/Claude/ZCode — the scan starts ONLY at the click (the files are read in the main, only then)
   const [importRows, setImportRows] = useState<ImportScanRow[] | null>(null)
-  // U7: le voci saltate col motivo (collegato all'elenco)
+  // U7: the entries skipped with the reason (linked to the list)
   const [importSkipped, setImportSkipped] = useState<ImportSkipRow[]>([])
   const [importPicks, setImportPicks] = useState<Record<string, boolean>>({})
 
@@ -134,9 +88,7 @@ export function ManualServers() {
   useEffect(() => { void refresh() }, [])
 
   /**
-   * U5 (fase mcp-ui): il test di connessione di un server — parte da solo
-   * dopo ogni import/aggiunta/modifica e anche dal bottone icona (U1); la
-   * riga mostra il pallino «in corso» finché non risponde.
+   * U5: the connection test of a server — it starts by itself after every import/add/change and also from «Prova»; the row shows «test in corso…» until it answers.
    */
   const latest = useRef(new Map<string, symbol>())
   const clearTest = (id: string) => {
@@ -157,10 +109,8 @@ export function ManualServers() {
   }
 
   /**
-   * U2: la conferma dell'import — le voci SPIATE diventano server manuali
-   * (i doppioni non si sovrascrivono, i segreti vanno cifrati nel main).
-   * U5: ogni server CREATO riceve subito il test di connessione (il pallino
-   * della riga, verde «N strumenti» o rosso con l'errore).
+   * U2: the confirmation of the import — the spied entries become manual servers (the doubles are not overwritten, the secrets are encrypted in the main).
+   * U5: every server CREATED receives the connection test at once.
    */
   const applyImport = async (): Promise<Array<{ name: string; outcome: string }>> => {
     if (!importRows) return []
@@ -177,182 +127,238 @@ export function ManualServers() {
     for (const o of outcomes) {
       if (o.outcome !== 'created') continue
       const created = list.find((s) => s.name === o.name)
-      // U7: i server «da compilare» (needsAuth) non si testano: aspettano i
-      // valori dell'utente (lo stesso vale per la nota del daemon)
+      // U7: the servers «da compilare» (needsAuth) are not tested: they wait for the values of the person
       if (created && !created.needsAuth) void runTest(created.id, 'save')
     }
     return outcomes
   }
 
+  const setForm = (next: McpServerInfo): void => setEdit(next)
+  const botsOf = (s: McpServerInfo): string | null => {
+    if (!s.enabledFor) return null
+    return s.enabledFor.includes('*')
+      ? t`usato da tutti i bot`
+      : t`usato da ${s.enabledFor.map((id) => agents.find((a) => a.id === id)?.name ?? id).join(', ')}`
+  }
   return (
-    <Section size="body" title={<Trans>Server MCP personalizzato</Trans>}>
-      <Text size="small" tone="muted" shrink={false}><Trans>Server MCP manuali (stdio o HTTP, con header/bearer salvati cifrati).</Trans></Text>
-      {servers.length > 0 && (
-        <FlatList>
-          {servers.map((s) => (
-            <FlatRow
-              key={s.id}
-              testId="mcp-server-row"
-              leading={logoUrlForName(s.name)
-                // K4: il logo dell'app quando c'è (per nome: «Mattermost»); se manca, l'iniziale sulla piastrella tenue
-                ? <img src={logoUrlForName(s.name)!} alt="" data-testid="mcp-server-logo" className={`${LOGO_CLASS} size-8`} />
-                : <span className={`grid size-8 place-items-center ${LOGO_TILE_CLASS} text-body`} aria-hidden="true">{s.name.slice(0, 1).toUpperCase()}</span>}
-              title={(
-                <span className="flex items-center gap-2">
-                  {/* acceso o spento: il pallino davanti al nome */}
-                  <span className={`size-2 shrink-0 rounded-full ${s.enabled ? 'bg-chart-2' : 'bg-muted-foreground/40'}`} aria-hidden="true" />
-                  <span className="truncate">{s.name}</span>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground">{s.transport}</span>
-                  {/* U7: le variabili riferite importate «da compilare» */}
-                  {s.needsAuth && (
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption text-muted-foreground" data-testid="mcp-needs-fill">{t`da compilare`}</span>
-                  )}
-                </span>
-              )}
-              subtitle={(
-                <>
-                  <span className="block truncate" data-testid="mcp-row-command">{serverCommandLine(s)}</span>
-                  {/* E1 (fase mcp-env): i NOMI delle variabili del server stdio — i
-                      valori segreti mai, solo •••• */}
-                  {(s.envSpec?.length ?? 0) > 0 && (
-                    <span className="block truncate" data-testid="mcp-env-names">
-                      {s.envSpec!.map((v) => `${v.name} = ${v.secret ? '••••' : (s.envValues?.[v.name] ?? '')}`).join(', ')}
-                    </span>
-                  )}
-                  {/* M2: da quali bot è usato, quando il dato esiste già (enabledFor) */}
-                  {s.enabledFor && (
-                    <span className="block truncate">
-                      {s.enabledFor.includes('*') ? t`usato da tutti i bot`
-                        : t`usato da: ${s.enabledFor.map((id) => agents.find((a) => a.id === id)?.name ?? id).join(', ')}`}
-                    </span>
-                  )}
-                </>
-              )}
-              trailing={(
-                <>
-                  {/* U1: il risultato del test come PALLINO nella riga (U5: parte da solo) */}
-                  {tests[s.id] && <RowTestStatus test={tests[s.id]!} />}
-                  {/* U1: test, modifica ed elimina come ICONE (niente testo visibile) */}
-                  <IconButton label={t`Test della connessione`} testid="mcp-test-button" disabled={!!s.needsAuth} onClick={() => { void runTest(s.id) }}>
-                    <PlugZap className="size-4" />
-                  </IconButton>
-                  <IconButton label={t`Modifica il server`} testid="mcp-edit-button" onClick={() => { setEdit(s); setEditBearer(''); setEnvRows(envRowsFromServer(s)) }}>
-                    <Pencil className="size-4" />
-                  </IconButton>
-                  <IconButton label={t`Elimina il server`} testid="mcp-delete-button" danger onClick={async () => { await api.mcpDelete(s.id); clearTest(s.id); await refresh() }}>
-                    <Trash2 className="size-4" />
-                  </IconButton>
-                </>
-              )}
-            />
-          ))}
-        </FlatList>
-      )}
-      {edit ? (
-        <div className="flex flex-col gap-3 rounded-surface bg-muted p-4">
-          <div className="grid grid-cols-2 gap-3">
-            <input className={FIELD} placeholder={t`Nome (es. weather)`} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-            <select className={FIELD} value={edit.transport} onChange={(e) => setEdit({ ...edit, transport: e.target.value as 'stdio' | 'http' })}>
-              <option value="stdio">{t`stdio (comando locale)`}</option>
-              <option value="http">{t`http (URL)`}</option>
-            </select>
-          </div>
-          {edit.transport === 'stdio' ? (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <input className={FIELD} placeholder={t`Comando (es. node)`} value={edit.command ?? ''} onChange={(e) => setEdit({ ...edit, command: e.target.value })} />
-                <input className={FIELD} placeholder={t`Argomenti separati per spazio`} value={(edit.args ?? []).join(' ')} onChange={(e) => setEdit({ ...edit, args: e.target.value ? e.target.value.split(/\s+/) : [] })} />
-              </div>
-              {/* E1 (fase mcp-env): le VARIABILI del server — righe nome = valore
-                  con interruttore «segreto»; i segreti si salvano CIFRATI e in
-                  modifica si sostituiscono, non si leggono */}
-              <div className="rounded-surface bg-card p-3">
-                <div className="flex items-center justify-between">
-                  <Text as="span" weight="medium" shrink={false}><Trans>Variabili</Trans></Text>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="-mr-3"
-                    data-testid="mcp-env-add"
-                    onClick={() => setEnvRows((rows) => [...rows, newEnvRow()])}
-                  >
-                    <Trans>+ Variabile</Trans>
+    <Stack gap="none" className="gap-5" testId="mcp-servers">
+      <Text tone="muted"><Trans>Per chi sa cos’è un server MCP. Le chiavi si salvano cifrate.</Trans></Text>
+
+      <ListGroup
+        titolo={<Trans>I tuoi server</Trans>}
+        // the import from the other apps: the action of the list (the scan only at the click)
+        azione={(
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="mcp-import-button"
+            onClick={async () => {
+              const scan = await api.mcpImportScan().catch(() => ({ rows: [] as ImportScanRow[], skipped: [] as ImportSkipRow[] }))
+              setImportRows(scan.rows as ImportScanRow[])
+              setImportSkipped((scan.skipped ?? []) as ImportSkipRow[])
+              setImportPicks({})
+            }}
+          >
+            <Trans>Importa da altre app</Trans>
+          </Button>
+        )}
+      >
+        {servers.length === 0 && (
+          <Text size="small" tone="muted" shrink={false}><Trans>Nessun server. Aggiungine uno qui sotto, o importalo dalle altre app.</Trans></Text>
+        )}
+        {servers.map((s) => (
+          <ListRow
+            key={s.id}
+            testId="mcp-server-row"
+            segno={logoUrlForName(s.name)
+              // K4: the logo of the app when there is one (by name: «Mattermost»); otherwise the initial on the muted tile
+              ? <img src={logoUrlForName(s.name)!} alt="" data-testid="mcp-server-logo" className={`${LOGO_CLASS} size-8`} />
+              : <AppLogo logo={null} name={s.name} className="size-8 text-body" />}
+            titolo={s.name}
+            sottotitolo={`${s.transport === 'stdio' ? t`Comando locale` : t`Indirizzo`}${botsOf(s) ? `, ${botsOf(s)}` : ''}${s.needsAuth ? `, ${t`da compilare`}` : ''}${s.enabled === false ? `, ${t`spento`}` : ''}`}
+            below={(serverCommandLine(s) || (s.envSpec?.length ?? 0) > 0) ? (
+              <Stack gap="none">
+                {serverCommandLine(s) && <Text as="span" size="small" tone="muted" truncate className="block" data-testid="mcp-row-command">{serverCommandLine(s)}</Text>}
+                {/* E1: the NAMES of the stdio server's variables — the secret values never, only •••• */}
+                {(s.envSpec?.length ?? 0) > 0 && (
+                  <Text as="span" size="small" tone="muted" truncate className="block" data-testid="mcp-env-names">
+                    {s.envSpec!.map((v) => `${v.name} = ${v.secret ? '••••' : (s.envValues?.[v.name] ?? '')}`).join(', ')}
+                  </Text>
+                )}
+              </Stack>
+            ) : undefined}
+            // U7: the variables imported «da compilare»
+            azione={(
+              <Row gap="tight">
+                {s.needsAuth && <Tag testId="mcp-needs-fill"><Trans>da compilare</Trans></Tag>}
+                {tests[s.id] && <RowTestStatus test={tests[s.id]!} />}
+                <Button variant="secondary" size="sm" disabled={!!s.needsAuth} data-testid="mcp-test-button" onClick={() => { void runTest(s.id) }}>
+                  <Trans>Prova</Trans>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="mcp-edit-button"
+                  onClick={() => { setEdit(s); setEditBearer(''); setEnvRows(envRowsFromServer(s)); setConfirmDelete(null) }}
+                >
+                  <Trans>Modifica</Trans>
+                </Button>
+                {confirmDelete === s.id ? (
+                  <>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      data-testid="mcp-delete-confirm"
+                      onClick={async () => { await api.mcpDelete(s.id); clearTest(s.id); setConfirmDelete(null); await refresh() }}
+                    >
+                      <Trans>Elimina davvero</Trans>
+                    </Button>
+                    <Button variant="ghost" size="sm" data-testid="mcp-delete-cancel" onClick={() => setConfirmDelete(null)}>
+                      <Trans>Annulla</Trans>
+                    </Button>
+                  </>
+                ) : (
+                  // the red word; the first click asks, the second takes the server away
+                  <Button variant="destructive" size="sm" data-testid="mcp-delete-button" onClick={() => setConfirmDelete(s.id)}>
+                    <Trans>Elimina</Trans>
                   </Button>
-                </div>
-                <div data-testid="mcp-env-rows" className="mt-2 flex flex-col gap-2">
+                )}
+              </Row>
+            )}
+          />
+        ))}
+      </ListGroup>
+
+      {importRows && (
+        importRows.length === 0 ? (
+          <Text size="small" tone="muted" shrink={false} data-testid="mcp-import-list"><Trans>Nessun server trovato nelle altre app.</Trans></Text>
+        ) : (
+          <ImportList
+            groups={groupImportRows(importRows, servers.map((s) => s.name))}
+            skipped={importSkipped}
+            picks={importPicks}
+            onPicks={setImportPicks}
+            onCancel={() => { setImportRows(null); setImportPicks({}) }}
+            onImport={() => { void applyImport() }}
+          />
+        )
+      )}
+
+      {/* the card: it adds a server, or edits the one chosen («Modifica») — the key fields start empty */}
+      <Card testId="mcp-server-form">
+        <Stack gap="block">
+          <Text weight="semibold">{edit ? t`Modifica ${edit.name}` : <Trans>Aggiungi un server</Trans>}</Text>
+          <Field label={t`Nome`}>
+            <Input placeholder={t`Es. meteo`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Row><Segmented<'cmd' | 'url'>
+            label={t`Tipo`}
+            value={form.transport === 'stdio' ? 'cmd' : 'url'}
+            onChange={(v) => setForm({ ...form, transport: v === 'cmd' ? 'stdio' : 'http' })}
+            options={[
+              { value: 'cmd', label: t`Comando locale`, testId: 'mcp-type-cmd' },
+              { value: 'url', label: t`Indirizzo`, testId: 'mcp-type-url' }
+            ]}
+          /></Row>
+          {form.transport === 'stdio' ? (
+            <>
+              <Row gap="item" wrap>
+                <Field label={t`Comando`} className="min-w-0 flex-1">
+                  <Input placeholder={t`Es. node`} value={form.command ?? ''} onChange={(e) => setForm({ ...form, command: e.target.value })} />
+                </Field>
+                <Field label={t`Argomenti`} className="min-w-0 flex-1">
+                  <Input placeholder={t`Separati da uno spazio`} value={(form.args ?? []).join(' ')} onChange={(e) => setForm({ ...form, args: e.target.value ? e.target.value.split(/\s+/) : [] })} />
+                </Field>
+              </Row>
+              {/* E1: the VARIABLES of the server — rows name = value with the «segreto» checkbox; the secrets are saved ENCRYPTED and in the edit they are replaced, not read */}
+              {envRows.length > 0 && (
+                <Stack gap="tight" testId="mcp-env-rows">
                   {envRows.map((row, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input
-                        className={`${FIELD} w-2/5 bg-muted`}
+                    <Row key={i} gap="tight" wrap>
+                      <Input
+                        className="min-w-0 flex-1"
                         placeholder={t`Nome (es. MATTERMOST_URL)`}
+                        aria-label={t`Nome della variabile`}
                         value={row.name}
                         onChange={(e) => {
                           const name = e.target.value
                           setEnvRows((rows) => rows.map((r, j) => j === i ? { ...r, name, secret: name ? envNameLooksSecret(name) : r.secret } : r))
                         }}
                       />
-                      <Text as="span" size="small" tone="muted" shrink={false}>=</Text>
-                      <input
-                        className={cn(FIELD, 'min-w-0 flex-1 bg-muted')}
+                      <Text as="span" tone="muted" shrink={false}>=</Text>
+                      <Input
+                        className="min-w-0 flex-1"
                         type={row.secret ? 'password' : 'text'}
+                        aria-label={t`Valore della variabile`}
                         placeholder={row.secret && row.saved ? t`salvato cifrato — scrivi per sostituire` : t`Valore`}
                         value={row.value}
                         onChange={(e) => setEnvRows((rows) => rows.map((r, j) => j === i ? { ...r, value: e.target.value } : r))}
                       />
-                      <Text as="label" size="small" tone="muted" shrink={false} className="flex shrink-0 items-center gap-1" title={t`Segreto (salvato cifrato)`}>
-                        <input
-                          type="checkbox"
-                          className="shrink-0 accent-foreground"
+                      <label className="flex shrink-0 items-center gap-1" title={t`Segreto (salvato cifrato)`}>
+                        <Checkbox
                           data-testid="mcp-env-secret"
                           checked={row.secret}
                           onChange={(e) => setEnvRows((rows) => rows.map((r, j) => j === i ? { ...r, secret: e.target.checked } : r))}
                         />
-                        <Trans>segreto</Trans>
-                      </Text>
+                        <Text as="span" size="small" tone="muted" shrink={false}><Trans>segreto</Trans></Text>
+                      </label>
                       <Button
                         variant="ghost"
                         size="sm"
                         icon
-                        className="-mr-2 hover:text-destructive"
+                        className="hover:text-destructive"
                         aria-label={t`Togli la variabile`}
                         title={t`Togli la variabile`}
                         data-testid="mcp-env-remove"
                         onClick={() => setEnvRows((rows) => rows.filter((_, j) => j !== i))}
                       >
-                        <X className="size-4" />
+                        <Icon icon={X} />
                       </Button>
-                    </div>
+                    </Row>
                   ))}
-                </div>
-                <Text size="small" tone="muted" shrink={false} className="mt-2">
-                  <Trans>Arrivano al comando come variabili d'ambiente. Quelle segrete si salvano cifrate: nell'elenco si vedono solo i nomi.</Trans>
-                </Text>
-              </div>
+                </Stack>
+              )}
+              <Row>
+                <Button variant="secondary" size="sm" data-testid="mcp-env-add" onClick={() => setEnvRows((rows) => [...rows, newEnvRow()])}>
+                  <Trans>Aggiungi una variabile</Trans>
+                </Button>
+              </Row>
+              {envRows.length > 0 && <Text size="small" tone="muted" shrink={false}>
+                <Trans>Arrivano al comando come variabili d’ambiente. Quelle segrete si salvano cifrate: nell’elenco si vedono solo i nomi.</Trans>
+              </Text>}
             </>
           ) : (
             <>
-              <input className={`${FIELD} w-full`} placeholder={t`URL (es. http://localhost:3001/mcp)`} value={edit.url ?? ''} onChange={(e) => setEdit({ ...edit, url: e.target.value })} />
-              <input
-                className={`${FIELD} w-full`}
-                type="password"
-                placeholder={t`Bearer token (opzionale — salvato cifrato)`}
-                value={editBearer}
-                onChange={(e) => setEditBearer(e.target.value)}
-              />
+              <Field label={t`Indirizzo`}>
+                <Input placeholder={t`Es. http://localhost:3001/mcp`} value={form.url ?? ''} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+              </Field>
+              <Field label={t`Chiave, facoltativa`} aiuto={t`Salvata cifrata`}>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={t`Incolla la chiave`}
+                  value={editBearer}
+                  onChange={(e) => setEditBearer(e.target.value)}
+                />
+              </Field>
             </>
           )}
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setEdit(null)}><Trans>Annulla</Trans></Button>
+          <Row gap="tight" className="justify-end">
+            {/* «Annulla»: it leaves the edit (or empties the form of a new server); the way back to the plugins is the arrow of the header */}
+            <Button variant="ghost" data-testid="mcp-cancel" onClick={() => { setEdit(null); setEditBearer(''); setEnvRows([]) }}>
+              <Trans>Annulla</Trans>
+            </Button>
             <Button
+              data-testid="mcp-save"
+              disabled={!form.name.trim()}
               onClick={async () => {
-                // E1: le Variabili — la dichiarazione e i valori NON segreti
-                // nella config, i SEGRETI solo nel parametro cifrato
+                // E1: the variables — the declaration and the non-secret values in the config, the SECRETS only in the encrypted parameter
                 const env = saveEnvPayload(envRows)
-                const withEnv = edit.transport === 'stdio' && env.envSpec.length ? { ...edit, envSpec: env.envSpec, envValues: env.envValues } : { ...edit, envSpec: undefined, envValues: undefined }
-                const secret: McpServerSecret | undefined = edit.transport === 'http' && editBearer.trim()
+                const withEnv = form.transport === 'stdio' && env.envSpec.length ? { ...form, envSpec: env.envSpec, envValues: env.envValues } : { ...form, envSpec: undefined, envValues: undefined }
+                const secret: McpServerSecret | undefined = form.transport === 'http' && editBearer.trim()
                   ? { bearerToken: editBearer.trim() }
-                  : edit.transport === 'stdio' && Object.keys(env.envSecrets).length ? { env: env.envSecrets } : undefined
-                const id = edit.id || 'mcp_' + Date.now()
+                  : form.transport === 'stdio' && Object.keys(env.envSecrets).length ? { env: env.envSecrets } : undefined
+                const id = form.id || 'mcp_' + Date.now()
                 const list = await api.mcpSave({ ...withEnv, id }, secret)
                 const saved = list.find((server) => server.id === id)
                 clearTest(id)
@@ -364,49 +370,9 @@ export function ManualServers() {
             >
               <Trans>Salva</Trans>
             </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-block">
-          {/* aggiungere un server è l'azione di questa vista; l'import è la seconda strada */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => { setEdit({ id: '', name: '', transport: 'stdio', command: '', args: [], enabled: true }); setEditBearer(''); setEnvRows([newEnvRow()]) }}>
-              <Trans>+ Aggiungi server MCP</Trans>
-            </Button>
-            {/* E2 (fase mcp-env): i file di Cursor/Claude/ZCode si leggono SOLO
-                al clic di questo bottone, nel main; l'elenco che torna non ha
-                MAI valori segreti e niente è spuntato di default */}
-            <Button
-              variant="secondary"
-              data-testid="mcp-import-button"
-              onClick={async () => {
-                const scan = await api.mcpImportScan().catch(() => ({ rows: [] as ImportScanRow[], skipped: [] as ImportSkipRow[] }))
-                setImportRows(scan.rows as ImportScanRow[])
-                setImportSkipped((scan.skipped ?? []) as ImportSkipRow[])
-                setImportPicks({})
-              }}
-            >
-              <Trans>Importa da altre app</Trans>
-            </Button>
-          </div>
-          {importRows && (
-            importRows.length === 0 ? (
-              <div className="rounded-surface bg-muted p-4" data-testid="mcp-import-list">
-                <Text size="small" tone="muted" shrink={false}><Trans>Nessun server trovato nelle altre app.</Trans></Text>
-              </div>
-            ) : (
-              <ImportList
-                groups={groupImportRows(importRows, servers.map((s) => s.name))}
-                skipped={importSkipped}
-                picks={importPicks}
-                onPicks={setImportPicks}
-                onCancel={() => { setImportRows(null); setImportPicks({}) }}
-                onImport={() => { void applyImport() }}
-              />
-            )
-          )}
-        </div>
-      )}
-    </Section>
+          </Row>
+        </Stack>
+      </Card>
+    </Stack>
   )
 }

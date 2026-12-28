@@ -22,7 +22,7 @@ function block(name: string): string {
 }
 
 describe('K2 → PL5: la sezione «Sfoglia» sta nella pagina Plugin (segmento Skill)', () => {
-  it('sta DOPO le righe delle skill (libreria e plugin) nel segmento', () => {
+  it('sta DOPO le righe delle skill (libreria e plugin) nel segmento — «I tuoi», discreto in cima, poi il catalogo del mockup', () => {
     // fase design (DS4): il segmento è la sezione di sistema — il testid lo porta la prop testId di Section
     const atRows = src.indexOf('testId="plugin-skills"')
     const atCatalog = src.indexOf('testId="plugin-skills-catalog"')
@@ -42,21 +42,31 @@ describe('K2 → PL5: la sezione «Sfoglia» sta nella pagina Plugin (segmento S
     expect(src).toContain('api.skillsCatalog()')
   })
 
-  it('le voci sono raggruppate per categoria, coi titoletti nell\'ordine di SKILL_CATEGORIES', () => {
+  // mockup approvati (27 dicembre 2026): un elenco solo, con le categorie come
+  // segmenti; l'ordine resta quello di SKILL_CATEGORIES (la funzione condivisa
+  // del catalogo ordina per categoria, e il filtro sceglie quella da vedere)
+  it('le voci in UN elenco: la categoria si sceglie coi segmenti, l\'ordine è quello di SKILL_CATEGORIES', () => {
     expect(src).toMatch(/SKILL_CATEGORIES/)
-    expect(src).toContain('<Trans>Sfoglia</Trans>')
+    expect(src).not.toContain('<Trans>Sfoglia</Trans>')
     expect(src).toMatch(/skillCatalogDescription\(entry, lang\)/)
+    expect(src).toMatch(/searchSkillCatalog\(catalog \?\? \[\], query, lang\)/)
   })
 
-  // PP4 (fase plugin-pulita): i filtri non sono più pillole ma testo (UnderlineTabs)
-  // — «Tutte» più una per categoria; quella attiva non si ri-toglie più col
-  // clic, perché «Tutte» è una scheda a fianco
-  it('i filtri come PILLOLE: «Tutte» più una per categoria (C4: una UnderlineTabs sola per pagina)', () => {
+  it('le categorie come SEGMENTI (il mockup): «Tutte» più una per categoria, con il nome accessibile «Categorie»', () => {
     expect(src).toMatch(/skillCatFilter === 'all'/)
-    expect(src).toMatch(/data-testid="plugin-skill-filters"/)
-    expect(src).toMatch(/onSelect=\{\(\) => setSkillCatFilter\('all'\)\}/)
-    expect(src).toContain('>Tutte<')
-    expect(src).not.toMatch(/skillCatFilter === c \? 'bg-(foreground|primary)/)
+    expect(src).toMatch(/testId="plugin-skill-filters"/)
+    expect(src).toMatch(/label=\{t`Categorie`\}/)
+    expect(src).toMatch(/label: t`Tutte`, testId: 'plugin-skill-category-all'/)
+    expect(src).toMatch(/value: c, label: skillCategoryLabel\(c, lang\), testId: `plugin-skill-category-\$\{c\}`/)
+    expect(src).not.toMatch(/FilterChipsScelta/)
+  })
+
+  it('la riga del catalogo ha «Aggiungi» (secondario) a destra, come il mockup; chi è già aggiunta lo dice in grigio, chi ha un aggiornamento lo dice e offre «Aggiorna»', () => {
+    expect(src).toMatch(/testId=\{`plugin-catalog-\$\{entry\.id\}`\}/)
+    expect(src).toMatch(/state === 'installed'[\s\S]{0,200}<Trans>Aggiunta<\/Trans>/)
+    expect(src).toMatch(/state === 'update'[\s\S]{0,400}<Trans>Aggiornamento disponibile<\/Trans>/)
+    expect(src).toMatch(/<Button variant="secondary" size="sm"><Trans>Aggiorna<\/Trans><\/Button>/)
+    expect(src).toMatch(/<Button variant="secondary" size="sm"><Trans>Aggiungi<\/Trans><\/Button>/)
   })
 
   it('la ricerca in alto filtra ANCHE il catalogo, con la funzione condivisa del catalogo', () => {

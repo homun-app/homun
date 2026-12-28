@@ -9,7 +9,7 @@
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
-import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll, type HtmlNode } from './render-helper'
 import { stubApiMethod, callsOf } from './render-helper-install'
 import type { McpServerInfo, PermissionsConfig } from '../../../shared/types'
 
@@ -154,7 +154,7 @@ describe('A4.3: il selettore di gruppo mostra «Misto» quando le regole differi
 })
 
 describe('A4.4: «Per sviluppatori» chiuso di default', () => {
-  it('la pagina Plugin: il contenuto per sviluppatori NON c\'è finché la riga non si apre', () => {
+  it('la pagina Plugin: il contenuto per sviluppatori sta in una pagina sua, mai in fondo all\'elenco', () => {
     stubApiMethod('connectorsInstalled', () => ({ servers: [], plugins: [] }))
     stubApiMethod('skillsLibrary', () => ({ library: [], plugins: [] }))
     stubApiMethod('pluginsUsage', () => [])
@@ -164,15 +164,12 @@ describe('A4.4: «Per sviluppatori» chiuso di default', () => {
       connectors: [], composio: null, composioGateway: null, agents: [], skillsFilterAgent: null,
       pluginAt: null, composerPrefill: null
     })
-    const html = renderHtml(createElement(PluginPanel, {}))
-    const root = parseHtml(html)
-    // la RIGA c'è, chiusa di default
-    const row = findAll(root, (n) => (n.attrs['data-testid'] ?? '') === 'plugin-developers-toggle')[0]
-    expect(row).toBeTruthy()
-    expect(textOf(row!)).toContain('Per sviluppatori')
-    // il contenuto (gateway, marketplace, registro, chiave) NON è aperto
-    const adv = findAll(root, (n) => (n.attrs['data-testid'] ?? '') === 'plugin-advanced')
-    expect(adv.length).toBe(1)
-    expect(adv.map((n) => textOf(n)).join('\n')).not.toContain('Chiave Composio')
+    const page = (initial?: object): HtmlNode => parseHtml(renderHtml(createElement(PluginPanel, (initial ? { initial } : {}) as never)))
+    const advanced = (root: HtmlNode): string[] => findAll(root, (n) => n.attrs['data-testid'] === 'plugin-advanced').map(textOf)
+    // nell'elenco non c'è nulla: gateway, marketplace, registro e chiave stanno nella loro pagina
+    expect(advanced(page())).toEqual([])
+    const own = advanced(page({ view: 'developers' }))
+    expect(own).toHaveLength(1)
+    expect(own[0]).toContain('Prima la strada più diretta')
   })
 })

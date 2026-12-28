@@ -208,8 +208,8 @@
   --w-page: 804px;
   --w-settings: 664px;
   --w-usage: 704px;
-  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the area, from 380 to 640 (not a content width: --w-* stay the page ones) */
-  --panel-width: clamp(380px, 36cqw, 640px);
+  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the window, from 380 to 640 (not a content width: --w-* stay the page ones) */
+  --panel-width: clamp(380px, 36vw, 640px);
   --container-reading: var(--w-reading);
   --container-chat: var(--w-chat);
   --container-composer: var(--w-composer);

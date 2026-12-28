@@ -50,8 +50,9 @@ describe('E1: il modello delle righe Variabili del form stdio', () => {
 
 describe('E1: il wiring del form (guardia sul sorgente di McpWindow.tsx)', () => {
   it(String.raw`la sezione «Variabili» c'è, con righe nome = valore e aggiungi/togli`, () => {
-    expect(WIN_SRC).toContain('Variabili')
-    expect(WIN_SRC).toMatch(/data-testid="mcp-env-rows"/)
+    // the mockup: «Aggiungi una variabile» opens the rows name = value (add and remove per row)
+    expect(WIN_SRC).toContain('<Trans>Aggiungi una variabile</Trans>')
+    expect(WIN_SRC).toMatch(/testId="mcp-env-rows"/)
     expect(WIN_SRC).toMatch(/data-testid="mcp-env-add"/)
     expect(WIN_SRC).toMatch(/data-testid="mcp-env-remove"/)
   })

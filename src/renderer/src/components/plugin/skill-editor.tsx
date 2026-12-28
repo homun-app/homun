@@ -1,10 +1,12 @@
-// C0 (fase linguaggio): pezzo di SkillsWindow.tsx (smontato: non era più una
-// finestra, nessuno la montava) — va in un file suo di components/plugin/.
-// L'editor delle skill: crea (folder null), modifica (folder) o mostra il
-// dettaglio (embedded). Salvataggio con validazione S1 ed errori sul campo;
-// «Bot che la usano»; File in sola lettura; Avanzate con versioni, Finder,
-// esporta; Rimuovi rosso con conferma. PL1 (fase plugin): la pagina Plugin
-// lo riusa per «Crea una skill».
+// The skill editor (plugin/skill-editor): creates (`folder` null), edits
+// (`folder`) or shows the detail (`embedded`). Approved mockups of 27
+// December 2026: «Crea una skill» is a page of the Plugins area (`page`:
+// name, what it does and when to use it, the instructions, then «Annulla»
+// and «Salva» — the way back is the arrow of the header). The sheet that
+// edits a skill keeps today's groups: the bots that use it, the files in
+// read-only mode, the advanced block with versions, Finder, export, and
+// «Rimuovi» in red with a confirmation. Saving validates (S1) and the errors
+// land on the field.
 import { useEffect, useMemo, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { ChevronLeft } from 'lucide-react'
@@ -17,24 +19,26 @@ import { SettingsGroup } from '../settings/SettingsGroup'
 import { SettingsRow } from '../settings/SettingsRow'
 import { Toggle } from '../Settings'
 import { Button } from '../ui/button'
+import { Field } from '../ui/field'
+import { Input } from '../ui/input'
+import { Row } from '../ui/row'
+import { Stack } from '../ui/stack'
+import { Textarea } from '../ui/textarea'
 import { SkillTransferDialog } from './skill-transfer-preview'
 import { BACK, issueText } from './skill-bits'
 import { Text } from '../ui/text'
 
-/**
- * Il campo dell'editor (DS1): 36 px — la misura dei campi — col raggio dei
- * controlli e il testo di riga. Sta dentro le schede tenui dei gruppi di
- * impostazioni, dunque sul fondo della pagina (bg-background).
- */
-const FIELD = 'h-control w-full rounded-control bg-background px-3 text-body outline-none placeholder:text-muted-foreground'
 /** L'azione rossa che non riempie: testo (ghost) nel colore del distruttivo, anche al passaggio. */
 const QUIET_RED = 'text-destructive hover:bg-destructive/10 hover:text-destructive'
 
-export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
+export function SkillEditor({ folder, onDone, onCancel, embedded = false, page = false }: {
   folder: string | null
   onDone(): void
   onCancel(): void
+  /** the sheet inside the page (a skill being edited, or the read-only detail) */
   embedded?: boolean
+  /** «Crea una skill» as a page: the fields and «Annulla» · «Salva»; the way back is the arrow of the header */
+  page?: boolean
 }): React.ReactNode {
   const { i18n, t } = useLingui()
   const agents = useStore((s) => s.agents)
@@ -148,71 +152,92 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false }: {
 
   if (loading) return <p className="py-6 text-center text-small text-muted-foreground"><Trans>caricamento…</Trans></p>
 
+  /** The fields of the skill: name, what it does and when to use it, the instructions (markdown, with the preview). The errors of the last saving stay under them. */
+  const fields = (
+    <>
+      <Field label={<Trans>Nome</Trans>}>
+        <Input
+          placeholder={page ? t`Es. Offerta per i clienti` : undefined}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          data-testid="skill-field-name"
+        />
+      </Field>
+      <Field label={page ? <Trans>Cosa fa e quando usarla</Trans> : <Trans>Descrizione (cosa fa e quando usarla)</Trans>}>
+        <Textarea
+          min="sm"
+          placeholder={page ? t`Es. Prepara un’offerta con i nostri prezzi quando un cliente la chiede.` : undefined}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          data-testid="skill-field-description"
+        />
+      </Field>
+      <Stack gap="tight">
+        <Row className="justify-between">
+          <Text as="span" weight="medium"><Trans>Istruzioni</Trans></Text>
+          <Button variant="ghost" size="sm" onClick={() => setPreview(!preview)}>
+            {preview ? t`modifica` : t`anteprima`}
+          </Button>
+        </Row>
+        {preview ? (
+          <div className="scroll-thin max-h-72 overflow-y-auto rounded-field border border-input bg-popover px-3 py-2" data-testid="skill-body-preview">
+            <ReactMarkdown>{body}</ReactMarkdown>
+          </div>
+        ) : (
+          <Textarea
+            min="lg"
+            className={page ? undefined : 'font-mono text-small'}
+            placeholder={page ? t`Scrivi i passaggi come li spiegheresti a un collega.` : undefined}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            data-testid="skill-field-body"
+          />
+        )}
+      </Stack>
+      {issues.length > 0 && (
+        <Stack gap="none" role="alert" testId="skill-field-errors">
+          {issues.map((i, idx) => <Text size="small" tone="destructive" shrink={false} key={idx}>{issueText(i, i18n)}</Text>)}
+        </Stack>
+      )}
+      {note && <Text size="small" tone="muted" shrink={false}>{note}</Text>}
+    </>
+  )
+
+  if (page) {
+    return (
+      <Stack gap="block" testId="skill-editor-new">
+        {fields}
+        <Row gap="tight" className="justify-end">
+          <Button variant="ghost" onClick={onCancel}>
+            <Trans>Annulla</Trans>
+          </Button>
+          <Button onClick={() => void save()} data-testid="skill-save">
+            <Trans>Salva</Trans>
+          </Button>
+        </Row>
+      </Stack>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-block" data-testid={folder === null ? 'skill-editor-new' : 'skill-editor'}>
-      {/* Indietro: torna all'elenco (dal foglio) o chiude il modulo (nuova) */}
+      {/* Indietro: back to the list (from the sheet) or closes the form (new) */}
       <div>
         <button type="button" className={BACK} onClick={onCancel} data-testid="skill-back">
           <ChevronLeft className="size-4" /><Trans>Indietro</Trans>
         </button>
       </div>
 
-      {/* nome, descrizione, istruzioni: editor semplice con anteprima markdown */}
+      {/* name, description, instructions: a simple editor with the markdown preview */}
       <SettingsGroup label={<Trans>Skill</Trans>}>
-        <div className="flex flex-col gap-3 px-4 py-3">
-          <label className="block">
-            <Text as="span" size="small" tone="muted" shrink={false} className="mb-1 block"><Trans>Nome</Trans></Text>
-            <input
-              className={FIELD}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              data-testid="skill-field-name"
-            />
-          </label>
-          <label className="block">
-            <Text as="span" size="small" tone="muted" shrink={false} className="mb-1 block"><Trans>Descrizione (cosa fa e quando usarla)</Trans></Text>
-            <textarea
-              className="min-h-16 w-full resize-y rounded-control bg-background px-3 py-2 text-body outline-none"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              data-testid="skill-field-description"
-            />
-          </label>
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <Text as="span" size="small" tone="muted" shrink={false}><Trans>Istruzioni (markdown)</Trans></Text>
-              <button type="button" className="h-control-sm text-small text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline" onClick={() => setPreview(!preview)}>
-                {preview ? t`modifica` : t`anteprima`}
-              </button>
-            </div>
-            {preview ? (
-              <div className="max-h-72 overflow-y-auto rounded-control bg-background px-3 py-2 text-body" data-testid="skill-body-preview">
-                <ReactMarkdown>{body}</ReactMarkdown>
-              </div>
-            ) : (
-              <textarea
-                className="min-h-40 w-full resize-y rounded-control bg-background px-3 py-2 font-mono text-small outline-none"
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                data-testid="skill-field-body"
-              />
-            )}
-          </div>
-          {issues.length > 0 && (
-            <div className="flex flex-col gap-1 rounded-control bg-destructive/10 px-3 py-2" data-testid="skill-field-errors" role="alert">
-              {issues.map((i, idx) => <Text size="small" tone="destructive" shrink={false} key={idx}>{issueText(i, i18n)}</Text>)}
-            </div>
-          )}
-          {note && <Text size="small" tone="muted" shrink={false}>{note}</Text>}
-          <div className="flex justify-end">
-            <Button
-              onClick={() => void save()}
-              data-testid="skill-save"
-            >
+        <Stack gap="block" className="px-4 py-3">
+          {fields}
+          <Row className="justify-end">
+            <Button onClick={() => void save()} data-testid="skill-save">
               <Trans>Salva</Trans>
             </Button>
-          </div>
-        </div>
+          </Row>
+        </Stack>
       </SettingsGroup>
 
       {/* K4 (fase skill · catalogo): le note per Homun della voce, in sola lettura */}

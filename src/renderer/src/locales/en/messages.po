@@ -171,10 +171,6 @@ msgstr "(unnamed)"
 msgid "(server manuale)"
 msgstr "(manual server)"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "(sola lettura: cambia con l'originale)"
-msgstr "(read-only: it changes with the original)"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "open.takeoverDone"
@@ -237,9 +233,7 @@ msgstr "{0, plural, one {One bot} =2 {Two bots} =3 {Three bots} =4 {Four bots} =
 msgid "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono nel cloud di Ollama, a consumo}}"
 msgstr "{0, plural, one {One is in Ollama’s cloud, pay as you go} other {# are in Ollama’s cloud, pay as you go}}"
 
-#. placeholder {0}: skillCategoryLabel(c)
 #. placeholder {0}: tk.status
-#: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "{0}"
 msgstr "{0}"
@@ -384,11 +378,6 @@ msgstr "{0} proposes a change of delivery time zone"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "{0} propone un cambio di modello"
 msgstr "{0} proposes a change of model"
-
-#. placeholder {0}: picked.length
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "{0} selezionate"
-msgstr "{0} selected"
 
 #. placeholder {0}: bulkIds.length
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -972,14 +961,6 @@ msgstr "•••• {0}"
 msgid "•••• salvato"
 msgstr "•••• saved"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "+ Aggiungi server MCP"
-msgstr "+ Add MCP server"
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "+ Variabile"
-msgstr "+ Variable"
-
 #. placeholder {0}: count - 2
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "+{0} altri"
@@ -1101,6 +1082,7 @@ msgstr "Turn on"
 msgid "Accendo il servizio"
 msgstr "I turn on the service"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/lib/computer-card.ts
 msgid "Acceso"
@@ -1138,6 +1120,7 @@ msgstr "Access: with a token"
 msgid "Accetta consegna"
 msgstr "Accept delivery"
 
+#: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -1199,6 +1182,7 @@ msgstr "Agents"
 #: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
+#: src/renderer/src/components/PluginPanel.tsx
 msgid "Aggiorna"
 msgstr "Refresh"
 
@@ -1300,10 +1284,6 @@ msgstr "Add a contact"
 msgid "Aggiungi un login"
 msgstr "Add a login"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Aggiungi un marketplace"
-msgstr "Add a marketplace"
-
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Aggiungi un modello"
 msgstr "Add a model"
@@ -1311,6 +1291,10 @@ msgstr "Add a model"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Aggiungi un segreto"
 msgstr "Add a secret"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Aggiungi un server"
+msgstr "Add a server"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -1324,6 +1308,10 @@ msgstr "Add a rule"
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Aggiungi una scheda"
 msgstr "Add a tab"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Aggiungi una variabile"
+msgstr "Add a variable"
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Aggiungo…"
@@ -1372,6 +1360,10 @@ msgstr "Working"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "almeno {usd}"
 msgstr "at least {usd}"
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Alternativa"
+msgstr "Alternative"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Al lavoro: le card di approvazione del figlio compaiono qui."
@@ -1579,7 +1571,7 @@ msgstr "nothing yet"
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/plugin/skill-transfer-preview.tsx
-#: src/renderer/src/components/PluginCard.tsx
+#: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -1916,10 +1908,6 @@ msgstr "Arguments (args) are not valid JSON"
 msgid "Argomenti dello strumento"
 msgstr "Tool arguments"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Argomenti separati per spazio"
-msgstr "Arguments separated by space"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "args JSON, es. {\"query\":\"x\"}"
 msgstr "args JSON, e.g. {\"query\":\"x\"}"
@@ -1929,8 +1917,8 @@ msgid "Arriva un’e-mail"
 msgstr "An email arrives"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Arrivano al comando come variabili d'ambiente. Quelle segrete si salvano cifrate: nell'elenco si vedono solo i nomi."
-msgstr "They reach the command as environment variables. Secret ones are saved encrypted: the list shows names only."
+msgid "Arrivano al comando come variabili d’ambiente. Quelle segrete si salvano cifrate: nell’elenco si vedono solo i nomi."
+msgstr "They reach the command as environment variables. Secret ones are saved encrypted: the list shows only their names."
 
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Artefatti"
@@ -2023,11 +2011,6 @@ msgstr "Active, {active}"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Attività"
 msgstr "Activity"
-
-#: src/renderer/src/components/PluginCard.tsx
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Attivo"
-msgstr "Active"
 
 #. placeholder {0}: toolsCount ?? 0
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -2181,17 +2164,9 @@ msgstr "Sidebar"
 msgid "Basso"
 msgstr "Low"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Bearer token (opzionale — salvato cifrato)"
-msgstr "Bearer token (optional — stored encrypted)"
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Bilancia"
 msgstr "Scales"
-
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "blocca"
-msgstr "block"
 
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -2460,10 +2435,6 @@ msgstr "Vault"
 msgid "Categorie"
 msgstr "Categories"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Categorie delle skill"
-msgstr "Skill categories"
-
 #: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -2731,10 +2702,6 @@ msgstr "asks for a team action"
 msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
 msgstr "Requesting a plan uses the coordinator’s model and may incur a charge. The team will wait for your confirmation."
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "chiedi"
-msgstr "ask"
-
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Chiedi"
 msgstr "Ask"
@@ -2832,6 +2799,7 @@ msgid "Chiudi la barra (⌘\\)"
 msgstr "Close the sidebar (⌘\\)"
 
 #: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/components/PluginCard.tsx
 msgid "Chiudi la colonna"
 msgstr "Close the column"
 
@@ -2889,10 +2857,6 @@ msgstr "Claude Code"
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Claude Desktop"
 msgstr "Claude Desktop"
-
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Cliccando una riga si apre la sua scheda. «Da sistemare» raccoglie quelli che non partono o hanno l'accesso scaduto, così non restano rotti in silenzio."
-msgstr "Clicking a row opens its card. «To fix» collects the ones that do not start or whose access expired, so they don't stay silently broken."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -2978,8 +2942,8 @@ msgstr "Connection not saved. Try again."
 
 #. placeholder {0}: yourRows.length
 #: src/renderer/src/components/PluginPanel.tsx
-msgid "Collegati · {0}"
-msgstr "Connected · {0}"
+msgid "Collegati, {0}"
+msgstr "Connected, {0}"
 
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "collegato"
@@ -3016,10 +2980,6 @@ msgstr "Commands"
 msgid "mcp.commandNotFound"
 msgstr "command \"{command}\" not found: use the full path"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Comando (es. node)"
-msgstr "Command (e.g. node)"
-
 #. placeholder {0}: r.pattern
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Comando {0}"
@@ -3034,6 +2994,10 @@ msgstr "command that runs other commands (never-auto)"
 msgid "comando con una variabile non risolta"
 msgstr "command with an unresolved variable"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Comando locale"
+msgstr "Local command"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.rcUnparsable"
@@ -3043,6 +3007,10 @@ msgstr "command cannot be parsed reliably"
 #: src/renderer/src/lib/approval-app.ts
 msgid "Comando sul Mac: {0}"
 msgstr "Command on the Mac: {0}"
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Come"
+msgstr "How"
 
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Come gli altri"
@@ -3061,6 +3029,10 @@ msgstr "Same as the other bots"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Come gli altri bot, {0}"
 msgstr "Same as the other bots, {0}"
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Come importare"
+msgstr "How to import"
 
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Come lavora"
@@ -3129,6 +3101,7 @@ msgstr "Completed"
 msgid "Completato in {dur}"
 msgstr "Completed in {dur}"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Composio"
 msgstr "Composio"
@@ -3434,7 +3407,6 @@ msgstr "Allow for 10 minutes on {0}"
 msgid "Consenti per questa missione"
 msgstr "Allow for this mission"
 
-#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Consenti sempre"
 msgstr "Always allow"
@@ -3761,6 +3733,10 @@ msgstr "What needs verification?"
 msgid "Cosa deve fare ogni volta"
 msgstr "What to do each time"
 
+#: src/renderer/src/components/plugin/skill-editor.tsx
+msgid "Cosa fa e quando usarla"
+msgstr "What it does and when to use it"
+
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Cosa sa"
 msgstr "What it knows"
@@ -3873,6 +3849,10 @@ msgstr "Created by bots"
 msgid "Arco"
 msgstr "Arch"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Argomenti"
+msgstr "Arguments"
+
 #. placeholder {0}: secretRefs.join(', ')
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Credenziali usate: {0}"
@@ -3908,20 +3888,14 @@ msgstr "invalid cron: \"{cron}\" (5 fields, e.g. \"0 9 * * *\")"
 msgid "Cursor"
 msgstr "Cursor"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Cursor, Codex, ZCode, Claude Code…"
-msgstr "Cursor, Codex, ZCode, Claude Code…"
-
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Cursor, Codex, ZCode…"
-msgstr "Cursor, Codex, ZCode…"
-
 #. placeholder {0}: formatTimeHHMM(updatedAt, i18n.locale)
 #: src/renderer/src/components/RightPanel.tsx
 msgid "da {0}"
 msgstr "since {0}"
 
 #. placeholder {0}: m.authorName
+#. placeholder {0}: r.sources.join(', ')
+#: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Da {0}"
 msgstr "From {0}"
@@ -4013,6 +3987,10 @@ msgstr "Revise"
 msgid "onboarding.focusAskAny"
 msgstr "Where do you want to start?"
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Da dove viene"
+msgstr "Where it comes from"
+
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Da fare"
 msgstr "To do"
@@ -4061,6 +4039,10 @@ msgstr "By you"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Da un contenuto esterno"
 msgstr "From external content"
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Da un plugin"
+msgstr "From a plugin"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Da verificare"
@@ -4345,6 +4327,10 @@ msgstr "After this many hours away, the bot checks what changed."
 msgid "Dopo questi giorni di assenza, le routine si fermano."
 msgstr "After this many days away, routines pause."
 
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Dove gira"
+msgstr "Where it runs"
+
 #. placeholder {0}: message.name
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Dove gira: sul server {0} che indichi tu"
@@ -4413,6 +4399,7 @@ msgstr "List"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
@@ -4446,13 +4433,13 @@ msgstr "Also delete the bots created for this team"
 msgid "Elimina bot"
 msgstr "Delete bot"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Elimina davvero"
+msgstr "Delete for good"
+
 #: src/renderer/src/components/settings/BotPage.tsx
 msgid "Elimina il bot"
 msgstr "Delete the bot"
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Elimina il server"
-msgstr "Delete the server"
 
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Elimina la squadra"
@@ -4566,6 +4553,18 @@ msgstr "E.g. Read the new mail and tell me what is urgent."
 msgid "es. llama-3.2-3b-instruct"
 msgstr "e.g. llama-3.2-3b-instruct"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Es. meteo"
+msgstr "E.g. weather"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Es. node"
+msgstr "E.g. node"
+
+#: src/renderer/src/components/plugin/skill-editor.tsx
+msgid "Es. Offerta per i clienti"
+msgstr "E.g. Quote for customers"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. order.status"
 msgstr "e.g. order.status"
@@ -4573,6 +4572,10 @@ msgstr "e.g. order.status"
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. paid"
 msgstr "e.g. paid"
+
+#: src/renderer/src/components/plugin/skill-editor.tsx
+msgid "Es. Prepara un’offerta con i nostri prezzi quando un cliente la chiede."
+msgstr "E.g. Prepares a quote with our prices when a customer asks for one."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. price"
@@ -5011,14 +5014,14 @@ msgstr "Time zone (e.g. Europe/Rome)"
 msgid "rpc.tzInvalid"
 msgstr "Invalid time zone: \"{tz}\""
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "gateway, marketplace, registro, chiave"
-msgstr "gateway, marketplace, log, key"
-
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Cerchio"
 msgstr "Circle"
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Cerco le skill delle altre app sul tuo Mac. Si importano solo file di testo: nessuno script viene eseguito."
+msgstr "I look for the skills of other apps on your Mac. Only text files are imported: no script is run."
 
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Gemini CLI"
@@ -5398,6 +5401,10 @@ msgstr "I paused your routines while you were away to avoid useless spending. Sh
 msgid "group.summaryPosted"
 msgstr "I published the summary in the team “{name}”"
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Homun"
+msgstr "Homun"
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Homun crea il client e chiede a Composio l'elenco delle app: se riesce, la chiave viene salvata cifrata sul tuo Mac."
 msgstr "Homun creates the client and asks Composio for the list of apps: if it works, the key is saved encrypted on your Mac."
@@ -5419,10 +5426,6 @@ msgstr "Homun can’t read the keys that protect your secrets. If macOS asked fo
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Homun tiene fino a cinque copie precedenti agli aggiornamenti."
 msgstr "Homun keeps up to five copies from before updates."
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "http (URL)"
-msgstr "http (URL)"
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "https://rossi.example"
@@ -5502,10 +5505,6 @@ msgstr "the steps of the turn"
 msgid "notice.reversedResults"
 msgstr "The results show the reverse journey. I stopped before proceeding."
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "i segreti stanno cifrati sul tuo Mac"
-msgstr "secrets are stored encrypted on your Mac"
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "I tuoi"
 msgstr "Yours"
@@ -5518,6 +5517,10 @@ msgstr "your data"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "I tuoi dati"
 msgstr "Your data"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "I tuoi server"
+msgstr "Your servers"
 
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Icona"
@@ -6094,6 +6097,10 @@ msgstr "server \"{name}\" requires the values {keys}: the user enters them in Se
 msgid "conn.pluginNeedsAuth"
 msgstr "server \"{name}\" requires the values {keys}: the user enters them in Settings"
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Il server del fornitore"
+msgstr "The provider’s server"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.noUrl"
@@ -6197,6 +6204,7 @@ msgid "Immagine"
 msgstr "Image"
 
 #. placeholder {0}: picked.length
+#. placeholder {0}: r.name
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Importa {0}"
 msgstr "Import {0}"
@@ -6386,6 +6394,7 @@ msgid "Incolla come testo"
 msgstr "Paste as text"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Incolla la chiave"
 msgstr "Paste the key"
@@ -6423,6 +6432,7 @@ msgstr "Additional instructions (optional)"
 msgid "Indietro"
 msgstr "Back"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -6645,14 +6655,11 @@ msgid "event.selfProfileField.role"
 msgstr "instructions"
 
 #: src/renderer/src/components/plugin/plugin-detail.tsx
+#: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
 msgid "Istruzioni"
 msgstr "Instructions"
-
-#: src/renderer/src/components/plugin/skill-editor.tsx
-msgid "Istruzioni (markdown)"
-msgstr "Instructions (markdown)"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "Istruzioni del turno"
@@ -6973,9 +6980,9 @@ msgstr "work, personal…"
 msgid "Le azioni su {0} non chiederanno per 10 minuti"
 msgstr "Actions on {0} will not ask again for 10 minutes"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Le cartelle con SKILL.md delle altre app che trovo sul tuo Mac. Si importano SOLO file di testo: nessuno script viene eseguito."
-msgstr "The SKILL.md folders of the other apps on your Mac. Only text files are imported: no script is ever run."
+#: src/renderer/src/components/PluginCard.tsx
+msgid "le chiavi stanno cifrate sul tuo Mac"
+msgstr "keys are kept encrypted on your Mac"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -6993,10 +7000,6 @@ msgstr "Automation changes ask every time"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Le pagine, i grafici e i file di questo bot finiscono qui."
 msgstr "The pages, charts and files of this bot end up here."
-
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Le scelte: Consenti sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
-msgstr "The choices: Always allow · Ask · Block. After a bot reads untrusted content, write actions go back to asking even if you allowed them."
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Le versioni precedenti si conservano in .versions/ (le ultime 10)."
@@ -7547,13 +7550,16 @@ msgstr "edit"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Modifica"
 msgstr "Edit"
 
+#. placeholder {0}: edit.name
 #. placeholder {0}: r.title
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Modifica {0}"
 msgstr "Edit {0}"
@@ -7562,10 +7568,6 @@ msgstr "Edit {0}"
 #: src/shared/ui-messages.ts
 msgid "trigger.stable"
 msgstr "Change to {field} confirmed by two readings · {connector} · {idField}"
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Modifica il server"
-msgstr "Edit the server"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7779,6 +7781,7 @@ msgstr "in the shared computer: {0}"
 msgid "Nel cloud di Ollama, a consumo"
 msgstr "In Ollama’s cloud, pay as you go"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nel computer isolato"
 msgstr "In the sandboxed computer"
@@ -7942,6 +7945,10 @@ msgstr "No servers found in the other apps."
 msgid "Nessun server trovato."
 msgstr "No server found."
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Nessun server. Aggiungine uno qui sotto, o importalo dalle altre app."
+msgstr "No servers. Add one below, or import it from other apps."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessun suggerimento da questa chat."
 msgstr "No suggestions from this chat."
@@ -8030,8 +8037,8 @@ msgid "skill.err.noSkills"
 msgstr "No skills found in this repository: it needs folders with a SKILL.md."
 
 #: src/renderer/src/components/PluginPanel.tsx
-msgid "Nessuna skill trovata nelle altre app."
-msgstr "No skills found in the other apps."
+msgid "Nessuna skill trovata nelle altre app"
+msgstr "No skills found in other apps"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nessuna skill. Creane una, importala, o chiedi a un bot di salvarne una."
@@ -8105,6 +8112,7 @@ msgid "event.selfProfileField.name"
 msgstr "name"
 
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RoleTransfer.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
@@ -8126,10 +8134,6 @@ msgstr "Name (e.g. Composio)"
 msgid "Nome (es. MATTERMOST_URL)"
 msgstr "Name (e.g. MATTERMOST_URL)"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Nome (es. weather)"
-msgstr "Name (e.g. weather)"
-
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Nome cartella"
 msgstr "Folder name"
@@ -8146,6 +8150,10 @@ msgstr "Invalid server name"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Nome della sezione"
 msgstr "Section name"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Nome della variabile"
+msgstr "Variable name"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8391,6 +8399,10 @@ msgstr "I can't open Apple's installer. Try again: it doesn't need to be downloa
 msgid "Non risponde"
 msgstr "Not responding"
 
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Non rispondeva"
+msgstr "Was not responding"
+
 #: src/renderer/src/components/ActivityPanel.tsx
 msgid "Non riusciti"
 msgstr "Failed"
@@ -8513,6 +8525,10 @@ msgstr "No tools: it can only answer"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Non usarlo"
 msgstr "Don’t use it"
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "non valida"
+msgstr "not valid"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Non valido"
@@ -8974,6 +8990,10 @@ msgstr "To enable it, macOS asks for your approval"
 msgid "Per bot"
 msgstr "By bot"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Per chi sa cos’è un server MCP. Le chiavi si salvano cifrate."
+msgstr "For those who know what an MCP server is. Keys are saved encrypted."
+
 #: src/renderer/src/components/ComputerTerminal.tsx
 msgid "Per chi sa usarlo. Hai gli stessi permessi del bot."
 msgstr "For those who know how to use it. You have the same permissions as the bot."
@@ -9029,7 +9049,6 @@ msgstr "For this turn"
 msgid "notice.needModel"
 msgstr "I need a model to answer you."
 
-#: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Per sviluppatori"
 msgstr "For developers"
@@ -9068,7 +9087,6 @@ msgid "Periodo"
 msgstr "Period"
 
 #: src/renderer/src/components/GuideView.tsx
-#: src/renderer/src/components/PluginPanel.tsx
 msgid "Permessi"
 msgstr "Permissions"
 
@@ -9396,6 +9414,7 @@ msgstr "Protection"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Prova"
 msgstr "Test"
@@ -9425,10 +9444,6 @@ msgstr "Test the connection"
 #: src/renderer/src/components/PageView.tsx
 msgid "Proveniente da dati esterni"
 msgstr "From external data"
-
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Provenienza"
-msgstr "Origin"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Provider e modello"
@@ -10577,6 +10592,10 @@ msgstr "saved"
 msgid "Salvata"
 msgstr "Saved"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Salvata cifrata"
+msgstr "Saved encrypted"
+
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/RightPanel.tsx
@@ -10693,10 +10712,6 @@ msgstr "Choose"
 msgid "Scegli «Tutti» per vedere gli altri lavori."
 msgstr "Choose “All” to see the other jobs."
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Scegli cosa i bot possono fare da soli. Le regole valgono per tutti i bot che usano questo plugin."
-msgstr "Choose what bots can do on their own. The rules apply to every bot that uses this plugin."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.groupCoordinatorRequired"
@@ -10707,10 +10722,6 @@ msgstr "Pick the coordinator: they must be one of the members."
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Scegli un modello"
 msgstr "Choose a model"
-
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Scegli una cartella…"
-msgstr "Choose a folder…"
 
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Schede del plugin"
@@ -10869,6 +10880,10 @@ msgstr "Write more, it is read at the next step"
 msgid "Scrivi i due prezzi in dollari, per esempio 0,50."
 msgstr "Write both prices in dollars, for example 0.50."
 
+#: src/renderer/src/components/plugin/skill-editor.tsx
+msgid "Scrivi i passaggi come li spiegheresti a un collega."
+msgstr "Write the steps as you would explain them to a colleague."
+
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "Scrivi il nome…"
 msgstr "Type the name…"
@@ -10984,10 +10999,7 @@ msgstr "Selection not added. Check {fileName}. Use readable text, a single sheet
 msgid "Selezione parziale. Massimo 100 file e 2 GiB complessivi."
 msgstr "Partial selection. Up to 100 files and 2 GiB in total."
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "sempre"
-msgstr "always"
-
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Sempre"
 msgstr "All time"
@@ -11105,10 +11117,6 @@ msgstr "server {id} not found"
 msgid "Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti"
 msgstr "Third-party server: it can read and do whatever its tools allow"
 
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Server MCP"
-msgstr "MCP server"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "sistema.mcpServerFail"
@@ -11119,19 +11127,10 @@ msgstr "MCP server «{name}» does not start: {error}"
 msgid "sistema.mcpServerOk"
 msgstr "MCP server connected: {name} — {count, plural, one {# tool} other {# tools}}"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Server MCP manuali (stdio o HTTP, con header/bearer salvati cifrati)."
-msgstr "Manual MCP servers (stdio or HTTP, with headers/bearer stored encrypted)."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "card.openMcpWindow"
 msgstr "MCP server for {service}"
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Server MCP personalizzato"
-msgstr "Custom MCP server"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11141,6 +11140,10 @@ msgstr "server not found: {id}"
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Server personalizzati, plugin, gateway e registro: chi sa cos'è un server MCP lo trova qui."
 msgstr "Custom servers, plugins, gateways and the registry: those who know what an MCP server is will find it here."
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Server personalizzato"
+msgstr "Custom server"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11195,10 +11198,6 @@ msgstr "{0} section"
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "Sezioni"
 msgstr "Sections"
-
-#: src/renderer/src/components/PluginPanel.tsx
-msgid "Sfoglia"
-msgstr "Browse"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Si apre il browser per accedere: è la via più semplice."
@@ -11335,6 +11334,10 @@ msgstr "Read-only"
 msgid "Sola lettura — il bot non vede il tuo cursore"
 msgstr "Read-only — the bot cannot see your cursor"
 
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Sola lettura: cambia con l’originale"
+msgstr "Read only: it changes with the original"
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "soldi, messaggi a persone nuove, cancellazioni, cose fuori richiesta"
 msgstr "money, messages to new people, deletions, things outside your request"
@@ -11345,14 +11348,14 @@ msgstr "Sun"
 
 #. placeholder {0}: row.bots.names.join(', ')
 #: src/renderer/src/components/PluginPanel.tsx
-msgid "Solo {0}"
-msgstr "Only {0}"
+msgid "solo {0}"
+msgstr "only {0}"
 
 #. placeholder {0}: row.bots.names.join(', ')
 #. placeholder {1}: row.bots.extra
 #: src/renderer/src/components/PluginPanel.tsx
-msgid "Solo {0} +{1}"
-msgstr "Only {0} +{1}"
+msgid "solo {0} +{1}"
+msgstr "only {0} +{1}"
 
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 msgid "solo con /"
@@ -11548,10 +11551,6 @@ msgstr "Status"
 msgid "Stato non disponibile"
 msgstr "Status unavailable"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "stdio (comando locale)"
-msgstr "stdio (local command)"
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Stella"
 msgstr "Star"
@@ -11602,6 +11601,7 @@ msgstr "On the bot's computer"
 msgid "Sul Mac"
 msgstr "On your Mac"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Sul tuo Mac"
@@ -11685,10 +11685,6 @@ msgid "Terminale"
 msgstr "Terminal"
 
 #: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Test della connessione"
-msgstr "Test the connection"
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
 msgid "test in corso…"
 msgstr "testing…"
 
@@ -11736,6 +11732,7 @@ msgid "Ti risponde, lavora per te e coordina gli altri bot. Puoi cambiarlo quand
 msgstr "It answers you, works for you and coordinates the other bots. You can change it anytime."
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tipo"
 msgstr "Type"
@@ -11853,7 +11850,6 @@ msgstr "tool (mcp__…__…)"
 msgid "Torna a Homun"
 msgstr "Back to Homun"
 
-#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Torna ai plugin"
 msgstr "Back to plugins"
@@ -11946,6 +11942,11 @@ msgstr "Too large to preview ({0})"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Trova una nota anche se usi altre parole. Il modello pesa circa 400 MB."
 msgstr "Finds a note even if you use other words. The model is about 400 MB."
+
+#. placeholder {0}: rows.length
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Trovate, {0}"
+msgstr "Found, {0}"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
@@ -12059,6 +12060,10 @@ msgstr "All other tools"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Tutti gli esiti"
 msgstr "All outcomes"
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "tutti i bot"
+msgstr "all bots"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -12270,10 +12275,6 @@ msgstr "otpauth URI of type \"{type}\" not supported: totp is required"
 msgid "totp.badUri"
 msgstr "invalid otpauth URI: copy the base32 secret shown under the QR code"
 
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "URL (es. http://localhost:3001/mcp)"
-msgstr "URL (e.g. http://localhost:3001/mcp)"
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "URL https del server MCP"
 msgstr "MCP server https URL"
@@ -12336,11 +12337,6 @@ msgstr "Use a skill"
 msgid "usato da tutti i bot"
 msgstr "used by all bots"
 
-#. placeholder {0}: s.enabledFor.map((id) => agents.find((a) => a.id === id)?.name ?? id).join(', ')
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "usato da: {0}"
-msgstr "used by: {0}"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Uscita, dollari per milione di token"
 msgstr "Output, dollars per million tokens"
@@ -12399,6 +12395,10 @@ msgstr "Applies to this bot, in all its chats."
 msgid "Valore"
 msgstr "Value"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Valore della variabile"
+msgstr "Variable value"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Valore esatto"
 msgstr "Exact value"
@@ -12414,10 +12414,6 @@ msgstr "Saved values · Dates may appear as numbers"
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Valuta le azioni dei bot con «Approva per me». Senza, le azioni dubbie chiedono a te."
 msgstr "Reviews the bots’ actions with “Approve for me”. Without it, doubtful actions ask you."
-
-#: src/renderer/src/components/plugin/manual-servers.tsx
-msgid "Variabili"
-msgstr "Variables"
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Variabili d'ambiente"
@@ -12443,8 +12439,8 @@ msgid "Vedi"
 msgstr "See"
 
 #: src/renderer/src/components/PluginPanel.tsx
-msgid "Vedi i collegati →"
-msgstr "See connected →"
+msgid "Vedi i collegati"
+msgstr "See connected"
 
 #. placeholder {0}: link.count
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -12529,11 +12525,6 @@ msgstr "Version {version}, updated on {0} by {1}"
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione e aggiornamenti"
 msgstr "Version and updates"
-
-#. placeholder {0}: server.source.version
-#: src/renderer/src/components/PluginCard.tsx
-msgid "versione fissata {0}"
-msgstr "pinned version {0}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione nuova disponibile"
@@ -12792,6 +12783,8 @@ msgid "Applicazione"
 msgstr "Application"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/plugin/manual-servers.tsx
+#: src/renderer/src/components/PluginCard.tsx
 msgid "Comando"
 msgstr "Command"
 
@@ -12977,6 +12970,11 @@ msgstr "You find it among the archived ones."
 #: src/shared/ui-messages.ts
 msgid "screen.screenConsent"
 msgstr "Use {model} for this task only? {backup}{destination} It will receive screenshots of the isolated computer, including any visible personal data, and this goal “{goal}”. The bot receives a text report that may include data visible on screen. {price} Images affect the cost. Work stops on error."
+
+#. placeholder {0}: s.enabledFor.map((id) => agents.find((a) => a.id === id)?.name ?? id).join(', ')
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "usato da {0}"
+msgstr "used by {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -13226,6 +13224,14 @@ msgstr "No routine"
 #: src/renderer/src/components/RoleTransfer.tsx
 msgid "role.skip"
 msgstr "Event triggers, approximate timing, catch-up runs and multiple schedules cannot be transferred in this format."
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Le scelte: Sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
+msgstr "The choices: Always · Ask · Block. After a bot has read untrusted content, write actions ask again even if you allowed them."
+
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Le skill arrivano spente. Per usarle, scegli i bot e accendile."
+msgstr "Skills arrive switched off. To use them, choose the bots and turn them on."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/RoleTransfer.tsx
@@ -13646,6 +13652,10 @@ msgstr "E.g. from orders@rossi.example"
 msgid "Es. http://127.0.0.1:8000/v1"
 msgstr "E.g. http://127.0.0.1:8000/v1"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Es. http://localhost:3001/mcp"
+msgstr "E.g. http://localhost:3001/mcp"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Es. Report/vendite.csv"
 msgstr "e.g. Reports/sales.csv"
@@ -13695,6 +13705,7 @@ msgstr "Path relative to the folder"
 msgid "trigger.folderPaused"
 msgstr "Routine “{title}” paused. Check the folder and its link to the bot before resuming."
 
+#: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Scegli una cartella"
 msgstr "Choose a folder"
@@ -14199,6 +14210,10 @@ msgstr "API specification"
 msgid "Spenta"
 msgstr "Off"
 
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "spento"
+msgstr "off"
+
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Valide finché il servizio di Homun resta attivo. Solo nella chat diretta del bot scelto, con conferma a ogni richiesta."
 msgstr "Available while the Homun service is running. Only in direct chat with the selected bot, with confirmation for each request."
@@ -14314,6 +14329,10 @@ msgstr "Key verified. Encrypt previous messages too?"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "CHIAVE_MAGAZZINO"
 msgstr "WAREHOUSE_KEY"
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Chiave, facoltativa"
+msgstr "Key, optional"
 
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Chiave, se il server la chiede"
@@ -14563,6 +14582,10 @@ msgstr "Checking…"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Scegli cartella"
 msgstr "Choose folder"
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Scegli cosa i bot possono fare da soli. Vale per tutti i bot che lo usano."
+msgstr "Choose what bots can do on their own. It applies to every bot that uses it."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Copia salvata"
@@ -14855,6 +14878,10 @@ msgstr "Without a price its cost is not in the total."
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Senza, la memoria cerca solo per testo."
 msgstr "Without it, memory searches only by text."
+
+#: src/renderer/src/components/plugin/manual-servers.tsx
+msgid "Separati da uno spazio"
+msgstr "Separated by a space"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
