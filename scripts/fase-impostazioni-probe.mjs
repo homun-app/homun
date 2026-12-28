@@ -716,7 +716,8 @@ try {
     await r.shot('i4-avanzate-regole.png')
 
     // ============================ I6 · il modello nel pannello del bot ============================
-    await r.pageEval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`)
+    // the window is modal: only a real key closes it, not an event sent to the window
+    for (const type of ['rawKeyDown', 'keyUp']) await r.page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(600)
     await r.setWindowWidth(1440)
     await sleep(2500)

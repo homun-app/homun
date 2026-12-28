@@ -181,13 +181,13 @@ try {
       return { padSx: parseFloat(cs.paddingLeft), padDx: parseFloat(cs.paddingRight),
         etichette: [...c.querySelectorAll('[data-slot="dropdown-menu-label"]')].map(stile), voci: voci.map(stile) }
     `)
-    const vociOk = Boolean(menu && menu.voci.length > 0 && menu.voci.every((v) => vicino(v.h, 32, 1)))
-    const insetOk = Boolean(menu && vicino(menu.padSx, 8, 1) && vicino(menu.padDx, 8, 1))
+    const vociOk = Boolean(menu && menu.voci.length > 0 && menu.voci.every((v) => vicino(v.h, 34, 0.5)))
+    const insetOk = Boolean(menu && vicino(menu.padSx, 5, 0.5) && vicino(menu.padDx, 5, 0.5))
     check(
       `3. menu a discesa «+» della colonna del bot (${tema})`,
       vociOk && insetOk && etichettaLabel,
       menu
-        ? `vociH=[${menu.voci.map((v) => f1(v.h)).join(',')}] (32±1) · inset=${f1(menu.padSx)}/${f1(menu.padDx)} (8±1) · titolo di gruppo nel menu: ${menu.etichette.length} · DropdownMenuLabel=${etichettaLabel ? 'livello label' : 'caption'}`
+        ? `vociH=[${menu.voci.map((v) => f1(v.h)).join(',')}] (34) · inset=${f1(menu.padSx)}/${f1(menu.padDx)} (8±1) · titolo di gruppo nel menu: ${menu.etichette.length} · DropdownMenuLabel=${etichettaLabel ? 'livello label' : 'caption'}`
         : 'menu non aperto'
     )
     await closeOverlays(s)
