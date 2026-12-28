@@ -20,6 +20,7 @@ import { UI } from '../shared/ui-messages'
 import {
   createLocalModelServer, prodDeps, type LocalModelServer
 } from './local-model-server'
+import { trackLocalRequests } from '../main/agent/local-requests'
 import {
   LOCAL_MODEL_CATALOG, localModelInstalledPath, localEligibility,
   type LocalEligibility, type LocalCatalogEntry
@@ -112,11 +113,13 @@ export function getLocalModelServer(): LocalModelServer {
     pidFile: join(data, 'llama-server.pid'),
     logPath: join(data, 'logs', 'llama-server.log')
   })
+  trackLocalRequests(serverSingleton.beginRequest)
   return serverSingleton
 }
 
 /** Solo per i test: azzera il singleton. */
 export function resetLocalModelServer(): void {
+  trackLocalRequests(null)
   serverSingleton = null
 }
 

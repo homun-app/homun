@@ -66,6 +66,7 @@ import { traceLlmCall } from './llm'
 import { baseServizioLocale, ZAI_CONSUMPTION_BASE_URL, KNOWN_BASE_URLS, LOCAL_KINDS, isLocalModel, openAiCompatBase, ollamaCapabilities, ollamaWindow, ollamaThinkingInfo, ollamaThinkingLevels } from './live-models'
 import { INDIRIZZO_ASSENTE_IN_PROVA } from './local-services-address'
 import { fallbackEligible } from './model-fallback'
+import { localRequest } from './local-requests'
 
 // re-esportati per i test e i chiamanti (la regola è una sola, in live-models)
 export { ZAI_CONSUMPTION_BASE_URL, openAiCompatBase }
@@ -731,6 +732,8 @@ export interface PiStreamMeta {
    * off → "none" e il predefinito medium di S2.4.
    */
   ollamaOffered?: ThinkingSetting[] | null
+  /** the model Homun runs itself: its requests keep it from being shut down */
+  builtIn?: boolean
 }
 
 /**
@@ -924,7 +927,11 @@ export function streamPi(
     for (let attempt = 0; ; attempt++) {
       // fase velocità (S1): i tempi si misurano dall'invio di QUESTO tentativo
       const sentAt = Date.now()
+      const over = meta.builtIn ? localRequest() : undefined
       const eventStream = models.streamSimple(streamModel, context, baseOpts)
+      // Not when the reader stops: the result settles when the request itself ends, fails or is
+      // stopped, even if nobody reads the stream any more.
+      if (over) void eventStream.result().then(over, over)
       // accumulo dei tool call in ordine di contentIndex: escono TUTTI alla fine
       const toolCallsByIndex = new Map<number, ToolCall>()
       let contentLen = 0
@@ -1063,7 +1070,7 @@ export function piLlmStream(
   const customPrice = !fromCatalog && !modelLocal ? opts.modelPrices?.[p.id]?.[modelId] : undefined
   // fase velocità (S2): i livelli offerti da /api/show per il sintetico Ollama
   const ollamaOffered = !fromCatalog && p.kind === 'ollama' ? ollamaOfferedLevels(p, modelId) : null
-  return streamPi(entry.models, model, { fromCatalog, local: modelLocal, ...(customPrice ? { customPrice } : {}), ...(ollamaOffered ? { ollamaOffered } : {}) }, messages, tools, signal, {
+  return streamPi(entry.models, model, { fromCatalog, local: modelLocal, ...(p.kind === 'homun-local' ? { builtIn: true } : {}), ...(customPrice ? { customPrice } : {}), ...(ollamaOffered ? { ollamaOffered } : {}) }, messages, tools, signal, {
     ...opts,
     // E2.2: chiave sempre esplicita; i locali senza chiave mandano
     // 'not-needed' (come l'adattatore di sempre), i provider col catalogo

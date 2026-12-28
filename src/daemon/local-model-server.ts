@@ -9,7 +9,8 @@
 //   argv, dove ps la mostrerebbe; nessun altro processo locale lo usa),
 //   argomenti fissati dalla misura L1: --jinja -c 32768 -ngl 99 --parallel 1;
 //   più chiamate concorrenti condividono lo stesso avvio;
-// - spegnimento per inattività dopo 10 minuti senza richieste (come il
+// - spegnimento per inattività dopo 10 minuti senza richieste, contati
+//   dalla FINE dell'ultima e mai mentre una risposta è in corso (come il
 //   keep_alive di Ollama: libera ~4 GB) e SEMPRE con il daemon (stop);
 // - crash: UN solo riavvio, poi un errore chiaro all'utente («memoria?»),
 //   mai un loop di riavvii. Log in <data>/logs/llama-server.log a rotazione;
@@ -80,6 +81,8 @@ export interface LocalModelServer {
   ensureRunning(): Promise<{ baseUrl: string; apiKey: string }>
   /** Una richiesta al modello: posticipa lo spegnimento per inattività. */
   noteRequest(): void
+  /** A request is being answered: no idle shutdown until the returned function is called. */
+  beginRequest(): () => void
   /** Spegne se sono passati 10 minuti dall'ultima richiesta (lo chiama il tick del daemon). */
   maybeShutdownIdle(): boolean
   /** Lo stato per la UI (scheda Integrato). */
@@ -165,6 +168,7 @@ export function createLocalModelServer(opts: {
   let port: number | null = null
   let startedAt: number | null = null
   let lastRequestAt = 0
+  let answering = 0
   let starting: Promise<{ baseUrl: string; apiKey: string }> | null = null
   let crashCount = 0
   let fatal: string | null = null
@@ -305,8 +309,18 @@ export function createLocalModelServer(opts: {
     noteRequest() {
       lastRequestAt = deps.now()
     },
+    beginRequest() {
+      answering++
+      let over = false
+      return () => {
+        if (over) return
+        over = true
+        answering--
+        lastRequestAt = deps.now()
+      }
+    },
     maybeShutdownIdle() {
-      if (!child) return false
+      if (!child || answering > 0) return false
       if (deps.now() - lastRequestAt < idleMs) return false
       writeLog('[local-model] idle shutdown (10 minutes without requests)')
       killChild()
