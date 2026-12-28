@@ -43,12 +43,12 @@ export function AppRow({ row, flow, failure, onConnect, onCancel, onConflictReso
         azione={(
           <>
             {flow === null && row.connected === 'reconnect' && (
-              <Button variant="secondary" size="sm" data-testid={`app-connect-${row.app.id}`} onClick={(e) => { stop(e); onConnect(row) }}>
+              <Button variant="secondary" size="sm" data-testid={`app-connect-${row.app.id}`} aria-label={t`Ricollega ${row.app.name}`} onClick={(e) => { stop(e); onConnect(row) }}>
                 <Trans>Ricollega</Trans>
               </Button>
             )}
             {flow === null && row.connected === null && (
-              <Button variant="secondary" size="sm" data-testid={`app-connect-${row.app.id}`} onClick={(e) => { stop(e); onConnect(row) }}>
+              <Button variant="secondary" size="sm" data-testid={`app-connect-${row.app.id}`} aria-label={t`Connetti ${row.app.name}`} onClick={(e) => { stop(e); onConnect(row) }}>
                 <Trans>Connetti</Trans>
               </Button>
             )}
@@ -79,7 +79,7 @@ export function AppRow({ row, flow, failure, onConnect, onCancel, onConflictReso
                   </Button>
                 ) : (
                   // the TEMPORARY errors (network, time out) are retried
-                  <Button variant="secondary" size="sm" data-testid={`app-retry-${row.app.id}`} onClick={(e) => { stop(e); onConnect(row) }}>
+                  <Button variant="secondary" size="sm" data-testid={`app-retry-${row.app.id}`} aria-label={t`Riprova ${row.app.name}`} onClick={(e) => { stop(e); onConnect(row) }}>
                     <Trans>Riprova</Trans>
                   </Button>
                 )}

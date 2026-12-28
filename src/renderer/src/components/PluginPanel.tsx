@@ -34,7 +34,7 @@ import { SearchField } from './ui/search-field'
 import { FilterChipsMenu, FilterChipsInterruttore } from './ui/filter-chips'
 import { UnderlineTabs } from './ui/underline-tabs'
 import { ChoiceCards } from './ui/choice-cards'
-import { Segmented } from './ui/segmented'
+import { SegmentedFit } from './ui/segmented'
 import { DataTable, Cell, type DataTableColumn } from './ui/data-table'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
@@ -617,7 +617,8 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
       {seg === 'connectors' && (
         <Stack gap="block" testId="plugin-connectors">
           <Row wrap className="min-w-0">
-            <Segmented<AppsFilter>
+            <SegmentedFit<AppsFilter>
+              more={t`Altro`}
               label={t`Categorie`}
               value={category}
               onChange={setCategory}
@@ -664,7 +665,8 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
           )}
           <Stack gap="block" testId="plugin-skills-catalog">
             <Row wrap className="min-w-0">
-              <Segmented<'all' | SkillCategoryId>
+              <SegmentedFit<'all' | SkillCategoryId>
+                more={t`Altro`}
                 label={t`Categorie`}
                 value={skillCatFilter}
                 onChange={setSkillCatFilter}
@@ -694,10 +696,10 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
                             ? (
                               <Row gap="tight">
                                 <Text as="span" size="small" tone="waiting" shrink={false}><Trans>Aggiornamento disponibile</Trans></Text>
-                                <Button variant="secondary" size="sm"><Trans>Aggiorna</Trans></Button>
+                                <Button variant="secondary" size="sm" aria-label={t`Aggiorna ${humanize(entry.id)}`}><Trans>Aggiorna</Trans></Button>
                               </Row>
                             )
-                            : <Button variant="secondary" size="sm"><Trans>Aggiungi</Trans></Button>}
+                            : <Button variant="secondary" size="sm" aria-label={t`Aggiungi ${humanize(entry.id)}`}><Trans>Aggiungi</Trans></Button>}
                       />
                     )
                   })}

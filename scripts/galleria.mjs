@@ -187,10 +187,13 @@ const MASCHERE = {
  * contano solo i ritagli DURI (hidden/clip): un controllo oltre il bordo di
  * un corpo che scorre è lo scorrimento, non un difetto. In più la BARRA
  * delle pagine di elenco non scorre in orizzontale (scrollWidth ≤ clientWidth).
+ * Una sola striscia scorre di lato per scelta: [data-strip], col suo pulsante.
  */
 const VISIBILE_JS = `
   const visibile = (el) => {
     if (!el.getClientRects().length) return false
+    // sotto una pagina aperta la chat resta nel DOM, coperta e spenta: nessuno ci arriva
+    if (el.closest('[inert]')) return false
     const r = el.getBoundingClientRect()
     if (r.width === 0 || r.height === 0) return false
     // VISIBILE = interseca la finestra: il popover «Chiedi al volo» sta nel
@@ -271,7 +274,10 @@ const CONTROLLO_TAGLI = `return (() => {
     const clipX = clippa(el, 'x')
     if (clipX) {
       const c = clipX.n.getBoundingClientRect()
-      if (fuori(r.left, c.left, c.right) || fuori(r.right, c.left, c.right)) {
+      // la striscia degli artefatti scorre di lato (mockup del 27 dicembre 2026), ma solo se
+      // accanto ha il pulsante che la fa scorrere; ciò che ne esce non è tagliato
+      const striscia = clipX.n.matches('[data-strip]') && [...clipX.n.parentElement.children].some((b) => b.matches('button') && visibile(b))
+      if (!striscia && (fuori(r.left, c.left, c.right) || fuori(r.right, c.left, c.right))) {
         problemi.push(descrizione(el) + ' tagliato in orizzontale dal contenitore (left ' + Math.round(r.left) + ', right ' + Math.round(r.right) + ' su ' + Math.round(c.left) + '–' + Math.round(c.right) + ')')
         continue
       }

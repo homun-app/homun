@@ -240,7 +240,7 @@ export function ApprovalsPage({ initial }: { initial?: ApprovalsPageInitial }) {
 
       {/* ---- I4.2 · la conferma di «Non chiedere» ---- */}
       {pendingNever && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4" onClick={() => setPendingNever(false)}>
+        <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4" onClick={() => setPendingNever(false)}>
           <div className="flex w-full max-w-md flex-col gap-block rounded-surface bg-card p-5 shadow-soft" onClick={(e) => e.stopPropagation()}>
             <Text as="strong" size="title" weight="semibold" shrink={false} className="block"><Trans>Non chiedere più?</Trans></Text>
             <Text tone="muted" shrink={false}>

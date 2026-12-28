@@ -288,5 +288,5 @@ export function AddProviderSheet({ initialKind, inline, onClose, onSaved }: AddP
     </Card>
   )
   if (inline) return card
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4" onClick={onClose}>{card}</div>
+  return <div className="no-drag fixed inset-0 z-50 grid place-items-center bg-foreground/20 p-4" onClick={onClose}>{card}</div>
 }

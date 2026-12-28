@@ -84,6 +84,15 @@ const attrText = (el: Node, name: string): string | null => {
   return '(espressione)'
 }
 
+describe('ogni controllo dentro una fascia risponde al mouse', () => {
+  it('lo dice una regola sola, non la memoria di chi lo scrive; e una finestra sopra le fasce le buca', () => {
+    const css = readFileSync(CSS_PATH, 'utf8')
+    const rule = /\.drag-region :is\(([^)]*)\) \{\s*-webkit-app-region: no-drag;/.exec(css)?.[1] ?? ''
+    for (const one of ['button', 'a', 'input', 'select', 'textarea', "[role='button']", "[role='tab']"]) expect(rule.split(', ')).toContain(one)
+    expect(css).toMatch(/\[aria-modal='true'\],[^{]*\{\s*-webkit-app-region: no-drag;/)
+  })
+})
+
 describe('DS3: ogni fascia di trascinamento è una testata (e ogni testata è una fascia)', () => {
   const elements = () => {
     const out: Array<{ file: string; cls: string | null; head: string | null }> = []

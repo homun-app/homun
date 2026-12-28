@@ -483,7 +483,7 @@ The Search window: 600 wide, the field as its header (`SearchField bare` and the
 Gallery: finestra-ricerca.
 
 ### segmented
-The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”). As a filter it is used only where the approved mockups draw it so — the categories of the connectors and of the skills in Plugins; the other filters are FilterChips. Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
+The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”). As a filter it is used only where the approved mockups draw it so — the categories of the connectors and of the skills in Plugins; the other filters are FilterChips. Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. `SegmentedFit` is for a list that can be longer than the page (the categories in Plugins): the entries without room go in a menu at the end, so none is ever cut. It brings to the catalog the piece Settings used to call SettingsSegments.
 Gallery: campi.
 
 ### identity

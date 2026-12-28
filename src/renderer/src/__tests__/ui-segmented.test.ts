@@ -4,7 +4,7 @@ import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, parseHtml, findAll, textOf } from './render-helper'
-import { Segmented } from '../components/ui/segmented'
+import { SegmentedFit, Segmented, entriesThatFit } from '../components/ui/segmented'
 
 const OPS = [
   { value: 'sistema', label: 'Sistema' },
@@ -43,5 +43,22 @@ describe('C1: Segmented — la scelta di un\'impostazione, a 36', () => {
     }
     const pieno = rootOf({ value: null, fill: true })
     expect((pieno.attrs.class ?? '').split(/\s+/)).toContain('w-full')
+  })
+})
+
+describe('SegmentedFit: nessuna voce tagliata', () => {
+  const widths = [60, 150, 140, 130, 110, 100, 150]
+  it('se c’è posto restano tutte in fila; se no le altre vanno nel menu, che ha sempre il suo posto', () => {
+    const all = 840 + 6 * 4
+    expect(entriesThatFit(widths, all, 4, 24)).toBe(7)
+    const few = entriesThatFit(widths, all - 1, 4, 24)
+    expect(few).toBeLessThan(7)
+    expect(widths.slice(0, few).reduce((a, b) => a + b + 4, 150 + 24)).toBeLessThanOrEqual(all - 1)
+    expect(entriesThatFit(widths, 10, 4, 24)).toBe(1)
+  })
+  it('prima della misura le voci ci sono tutte, senza menu', () => {
+    const html = renderHtml(createElement(SegmentedFit, { options: OPS, value: 'chiaro', onChange: () => undefined, label: 'Categorie', more: 'Altro', testId: 'x' } as never))
+    expect(findAll(parseHtml(html), (n) => n.attrs.role === 'radio')).toHaveLength(3)
+    expect(html).not.toContain('x-more')
   })
 })
