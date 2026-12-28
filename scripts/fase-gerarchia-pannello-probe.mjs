@@ -311,6 +311,8 @@ try {
 
     // --- A. Lavori (the jobs of the bot) ---
     await OVERLAYS['pannello-attivita'](s)
+    // the finished jobs start folded
+    await s.eval(`document.querySelector('[data-testid="bot-group-done"] button[aria-expanded="false"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"] [data-testid="bot-job"]')`, { entro: 6_000, motivo: 'i lavori del bot' })
     await sleep(250)
     const riep = await s.eval(`
@@ -899,6 +901,8 @@ try {
     // CONTROLLO 7: zoneDiTrascinamento (nessuna regressione)
     // =========================================================================
     await OVERLAYS['pannello-attivita'](s)
+    // the finished jobs start folded
+    await s.eval(`document.querySelector('[data-testid="bot-group-done"] button[aria-expanded="false"]')?.click(); return true`)
     await sleep(200)
     const zone = await zoneDiTrascinamento(s)
     const vZone = zone.violazioni ?? []
