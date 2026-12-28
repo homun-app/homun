@@ -3,7 +3,7 @@
 import type { MemberWork, MemberWorkStep } from '../../shared/types'
 import { bornInTeam } from '../../shared/work-cost'
 import { activityOf } from '../agent/loop-guard'
-import { db, getEntries } from './db'
+import { db, latestActions } from './db'
 import { isGroupMember, missionTeam } from './groups'
 import { activeJobForAgent } from './jobs'
 import { workOf } from './work-context'
@@ -11,6 +11,8 @@ import { workOf } from './work-context'
 /** Writing to the team, or staying silent, is not a step: the words are already on the screen. */
 const NOT_STEPS = new Set(['post_to_group', 'pass', 'find_tools', 'use_tool'])
 const LATEST_WORKS = 20
+// The column asks again every few seconds while a bot works, so a long history must not weigh.
+const LATEST_ROWS = 3000
 
 type Meta = { id?: unknown; callId?: unknown; error?: unknown; notRun?: unknown; mcpApp?: unknown; arguments?: unknown
   squadId?: unknown; workKey?: unknown; missionRoot?: unknown }
@@ -33,7 +35,8 @@ export function memberWork(groupId: number, agentId: string): MemberWork[] {
   }
   const works = new Map<string, MemberWork>()
   const calls = new Map<unknown, MemberWorkStep>()
-  for (const e of getEntries(agentId)) {
+  const rows = latestActions(agentId, LATEST_ROWS)
+  for (const e of rows) {
     const meta = (e.meta ?? {}) as Meta
     if (typeof meta.workKey !== 'string' || !ofTeam(meta)) continue
     let work = works.get(meta.workKey)
@@ -60,5 +63,7 @@ export function memberWork(groupId: number, agentId: string): MemberWork[] {
     works.delete(key)
     works.set(key, Object.assign(going, { running: true, endedAt: null }))
   }
+  // the oldest job may have lost its beginning: better not told than told by half
+  if (rows.length === LATEST_ROWS && works.size > 1) works.delete(works.keys().next().value!)
   return [...works.values()].slice(-LATEST_WORKS)
 }
