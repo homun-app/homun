@@ -25,7 +25,7 @@ export type { RoutineInfo, RoutineCard, RoutineModelPatch, EveryScheduleSpec, Sc
 export type { MemoryNoteInfo, MemoryVersionInfo, MemoryNoteDetail, MemoryHitExplain, MemorySearchHitInfo, MemoryOverview, MemoryPurgeResult } from './types/memory'
 export type { SkillSourceKind, SkillOrigin, SkillLibraryEntry, SkillLibrarySettings, SkillLibraryItem, SkillTransferPreview, SkillImportRowRpc, SkillGithubPreviewItem, SkillGithubPreview, SkillGithubUpdatePreview, SkillVersion, SkillCatalogPreview, PluginSkillGroup } from './types/skills'
 export type { TaskInfo, SubagentInfo } from './types/tasks'
-export type { GroupAuthorKind, GroupAutonomy, GroupInfo, SquadPendingApprovalInfo, ApprovalsCenterRow, ApprovalLogRow, GroupMessageInfo } from './types/groups'
+export type { GroupAuthorKind, GroupAutonomy, GroupInfo, SquadPendingApprovalInfo, ApprovalsCenterRow, ApprovalLogRow, GroupMessageInfo, MemberWork, MemberWorkStep } from './types/groups'
 export type { LibraryItemInfo, LibraryContentInfo, VaultItemInfoUi, FillGrantInfo } from './types/library'
 export type { BotTemplate, TemplateInfo } from './types/templates'
 export type { SecretKind } from './types/secrets'

@@ -210,6 +210,7 @@ const api: SandbotApi = {
   /** Q4 (fase squadra): le card di approvazione della timeline della squadra */
   groupApprovalCards: (groupId: number) => ipcRenderer.invoke('groups:approval-cards', groupId),
   /** Q5 (fase squadra): la vista del team (stati, contatori, prodotto) */
+  groupMemberWork: (groupId, agentId) => ipcRenderer.invoke('groups:member-work', groupId, agentId),
   groupOverview: (groupId: number) => ipcRenderer.invoke('groups:overview', groupId),
   // fase 12: sottoagenti del padre e bottone Ferma sulla card
   listSubagents: (parentId) => ipcRenderer.invoke('subagents:list', parentId),
