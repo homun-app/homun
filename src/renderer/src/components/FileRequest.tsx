@@ -1,5 +1,3 @@
-// The file a bot wants to save on the Mac, the same wherever you decide: its name, whether it is new or
-// replaces one, the folder. In a chat also its first lines.
 import { Trans, useLingui } from '@lingui/react/macro'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { Code } from './ui/code'
@@ -29,12 +27,12 @@ export function FileRequest({ meta, phrase, preview = false }: {
   const file = fileFacts(meta)
   if (!file) return null
   return (
-    <div className="flex flex-col gap-2" data-testid="file-write">
+    <div className="flex flex-col gap-nav-inset" data-testid="file-write">
       <div className="flex items-start gap-nav-inset">
         <Text as="span" tone="muted" className="mt-px shrink-0"><Icon icon={File} /></Text>
         <div className="min-w-0">
-          <Text size="chat" title={file.path} testId="file-write-path">{file.name}</Text>
-          <Text size="small" tone={file.replacing ? 'waiting' : 'muted'}>
+          <Text size="chat" weight="semibold" className="wrap-anywhere" title={file.path} testId="file-write-path">{file.name}</Text>
+          <Text size="small" className="wrap-anywhere" tone={file.replacing ? 'waiting' : 'muted'}>
             {file.replacing
               ? t`Sostituisce il file esistente nella cartella ${file.folder}. Il file precedente va nel Cestino.`
               : t`File nuovo, nella cartella ${file.folder}`}

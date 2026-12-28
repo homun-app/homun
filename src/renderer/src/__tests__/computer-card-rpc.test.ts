@@ -21,7 +21,7 @@ import { stubApiMethod, callsOf } from './render-helper-install'
 import type { SandbotEvent, BoxRuntime } from '../../../shared/types'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
-vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
+vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: (p: { status?: unknown }) => p.status ?? null }))
 
 const { RightPanel } = await import('../components/RightPanel')
 const { useStore } = await import('../store')
@@ -39,10 +39,11 @@ const agent = () => ({
   createdAt: 1
 })
 
-/** Il pannello destro col bot attivo (la card «Computer» sta nella scheda Attività). */
+/** Il pannello destro col bot attivo sulla pagina Computer, con lo stato accanto al nome. */
 function renderPanel(over: Record<string, unknown> = {}) {
   setStoreStateForRender(useStore, {
     rightPanel: true,
+    panelTab: 'computer',
     openGroupId: null,
     activeId: 'bot-1',
     agents: [agent()],
@@ -82,7 +83,7 @@ describe('CCK1: la risposta della RPC box:runtime ENTRA nello store', () => {
   })
 
   it('l\'effetto della card chiama le letture (guardia sul sorgente: nel render statico l\'effetto non gira)', () => {
-    const SRC = readFileSync(fileURLToPath(new URL('../components/RightPanel.tsx', import.meta.url)), 'utf8')
+    const SRC = readFileSync(fileURLToPath(new URL('../components/BotColumn.tsx', import.meta.url)), 'utf8')
     expect(SRC).toContain('readBoxRuntime()')
     expect(SRC).toContain('readBoxInUse()')
     expect(SRC).not.toContain('void api.boxRuntime()')

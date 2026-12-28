@@ -1,9 +1,5 @@
-// fase cartelle-mac (CM1): la sezione «Cartelle» del foglio «Impostazioni del
-// bot» — il CONTRATTO reso in node (componente VERO, props iniettate). Cosa
-// mostra (nome, percorso abbreviato, permesso), come si toglie (un bottone
-// solo icona, con l'aria-label che nomina la cartella), lo stato vuoto e il
-// rifiuto del daemon; e SOLO catalogo ui/: in BotFolders.tsx il tetto è zero
-// (nessun tag a mano, nessuna classe visiva).
+// The folders of a bot in its page of Settings: what is shown, how one is taken away, the empty state,
+// the refusal of the daemon, and no hand-made style (its ceiling is zero).
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
@@ -13,19 +9,19 @@ import { renderHtml, parseHtml, findAll, textOf, accessibleName, type HtmlNode }
 import { violazioniDi } from '../../../__tests__/guardie/tetto-regole'
 import type { BotFoldersProps } from '../components/BotFolders'
 
-const { BotFoldersSection, createFolderSession } = await import('../components/BotFolders')
+const { FolderRows, createFolderSession } = await import('../components/BotFolders')
 
 const FOLDERS: NonNullable<BotFoldersProps['folders']> = [
   { path: '/Users/test/Documenti/Fatture', name: 'Fatture', shortPath: '~/Documenti/Fatture', mode: 'read', addedAt: 1 },
   { path: '/Users/test/Projects/competitoor', name: 'competitoor', shortPath: '~/Projects/competitoor', mode: 'write', addedAt: 2 }
 ]
 const noop = (): void => undefined
-const render = (props: Partial<BotFoldersProps>): HtmlNode => parseHtml(renderHtml(createElement(BotFoldersSection, { folders: null, onLink: noop, onRemove: noop, onMode: noop, ...props })))
+const render = (props: Partial<BotFoldersProps>): HtmlNode => parseHtml(renderHtml(createElement(FolderRows, { folders: null, onLink: noop, onRemove: noop, onMode: noop, ...props })))
 const byTestid = (root: HtmlNode, id: string): HtmlNode[] => findAll(root, (n) => n.attrs['data-testid'] === id)
 /** Il testo delle <option> scelte (React segna il selected del <select value>). */
 const selectedOf = (select: HtmlNode): string[] => findAll(select, (n) => n.tag === 'option' && 'selected' in n.attrs).map(textOf)
 
-describe('CM1: la sezione «Cartelle» del foglio «Impostazioni del bot»', () => {
+describe('CM1: la sezione «Cartelle» della pagina del bot', () => {
   it('due cartelle: due righe con nome, percorso abbreviato e il permesso scelto (una in lettura, una in scrittura)', () => {
     const tree = render({ folders: FOLDERS })
     const rows = byTestid(tree, 'bot-folder')
@@ -61,21 +57,17 @@ describe('CM1: la sezione «Cartelle» del foglio «Impostazioni del bot»', () 
       expect(b.tag).toBe('button')
       expect(textOf(b)).toBe('Collega una cartella')
     }
-    // sta nella riga del titolo «Cartelle»
-    const section = byTestid(render({ folders: [] }), 'bot-sheet-folders')[0]!
-    expect(findAll(section, (n) => n.tag === 'h2').map(textOf)).toEqual(['Cartelle'])
   })
 
-  it('senza cartelle: lo stato vuoto in parole, niente righe né permessi', () => {
+  it('senza cartelle dice che cosa vuol dire, senza righe né permessi', () => {
     const tree = render({ folders: [] })
     expect(byTestid(tree, 'bot-folder')).toEqual([])
     expect(byTestid(tree, 'bot-folder-mode')).toEqual([])
-    expect(textOf(byTestid(tree, 'bot-folders-empty')[0]!)).toBe('Nessuna cartella: il bot non cerca né legge i file del Mac.')
+    expect(textOf(tree)).toContain('Senza cartelle, il bot non cerca né legge i file del Mac.')
   })
 
   it('null = sta caricando; il rifiuto del daemon si mostra com’è, in rosso', () => {
-    expect(byTestid(render({ folders: null }), 'bot-folders-empty')).toEqual([])
-    expect(textOf(render({ folders: null }))).toContain('caricamento…')
+    expect('disabled' in byTestid(render({ folders: null }), 'bot-folder-add')[0]!.attrs).toBe(true)
     const tree = render({ folders: [], error: '«~/.ssh» è una zona privata (chiavi, password, profili del browser, posta): resta chiusa anche dentro una cartella collegata.' })
     const err = byTestid(tree, 'bot-folder-error')[0]!
     expect(textOf(err)).toMatch(/^«~\/\.ssh» è una zona privata/)
@@ -87,9 +79,6 @@ describe('CM1: la sezione «Cartelle» del foglio «Impostazioni del bot»', () 
   it('SOLO catalogo ui/: in BotFolders.tsx nessun tag a mano e nessuna classe visiva (il tetto non sale)', () => {
     const src = readFileSync(fileURLToPath(new URL('../components/BotFolders.tsx', import.meta.url)), 'utf8')
     expect(violazioniDi(src)).toBe(0)
-    // i pezzi con cui è composta: del catalogo, nessuna icona lucide scritta a mano con la sua misura
-    expect(src).toMatch(/from '\.\/ui\/section'/)
-    expect(src).toMatch(/from '\.\/ui\/flat-list'/)
     expect(src).toMatch(/from '\.\/ui\/button'/)
     expect(src).not.toMatch(/className="[^"]*size-/)
   })
@@ -107,8 +96,6 @@ describe('folder settings lifecycle', () => {
   it('distinguishes an unavailable list from loading and confirmed empty', () => {
     const tree = render({ folders: null, unavailable: true, onRetry: noop })
     expect(textOf(tree)).toContain('Impossibile verificare le cartelle collegate.')
-    expect(textOf(tree)).not.toContain('caricamento')
-    expect(byTestid(tree, 'bot-folders-empty')).toHaveLength(0)
     expect(byTestid(tree, 'bot-folders-retry')[0]?.tag).toBe('button')
     expect(byTestid(tree, 'bot-folder-add')).toHaveLength(0)
   })

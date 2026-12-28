@@ -7,13 +7,15 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
-export type StackGap = 'none' | 'tight' | 'block' | 'section'
+export type StackGap = 'none' | 'tight' | 'block' | 'chat' | 'section'
 export type StackAlign = 'start' | 'center' | 'stretch'
 
 const GAP: Record<StackGap, string> = {
   none: '',
   tight: 'gap-2',
   block: 'gap-block',
+  // the same distance as between two messages
+  chat: 'gap-chat-gap',
   section: 'gap-section'
 }
 

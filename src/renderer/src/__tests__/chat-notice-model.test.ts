@@ -90,7 +90,6 @@ describe('RV4: «Scegli un modello» apre il selettore del BOT della chat', () =
     ;(btn!.props.onClick as () => void)()
     const s = useStore.getState()
     expect(s.botModelOpen).toBe(true)
-    expect(s.rightPanel).toBe(true)
     expect(s.settingsOpen).toBe(false)
   })
 

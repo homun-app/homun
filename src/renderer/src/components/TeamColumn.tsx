@@ -38,10 +38,10 @@ type Group = 'waiting' | 'working' | 'idle' | 'done'
 const groupOf = (m: Member): Group =>
   m.state === 'aspetta-te' ? 'waiting' : m.state === 'lavora' ? 'working' : m.state === 'finito' ? 'done' : 'idle'
 
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** «adesso», the time today, «ieri», then the day. */
-function useWhen(): (at: number) => string {
+export function useWhen(): (at: number) => string {
   const { t } = useLingui()
   return (at) => {
     const day = (n: number): string => new Date(n).toDateString()
@@ -165,7 +165,7 @@ function TeamWork({ group, list, back, initial = [] }: { group: GroupInfo; list:
               const said = last.get(m.agentId)
               return <PanelRow key={m.agentId} testId="team-member" state={m.state} mark={agent && <Portrait agent={agent} size={24} />} name={m.name}
                 detail={detail(m)} waiting={id === 'waiting'} hint={hint(m)} when={id === 'waiting' || id === 'working' ? t`adesso` : said && when(said.createdAt)}
-                onClick={() => show({ agent: m.agentId })} below={id === 'working' && <LiveScreen id={m.agentId} />} />
+                onClick={() => show({ agent: m.agentId })} below={id === 'working' && <LiveScreen id={m.agentId} onOpen={() => show({ agent: m.agentId })} />} />
             })}
           </PanelList>
         </PanelGroup>
@@ -191,7 +191,7 @@ function ArtifactMenu({ a, go }: { a: TeamArtifact; go(a: Pick<TeamArtifact, 'ro
 }
 
 /** Whether a bot has a browser open on its computer. */
-function useBrowser(id: string): boolean {
+export function useBrowser(id: string): boolean {
   const known = useStore((s) => s.screenStatus[id]?.browser)
   const [read, setRead] = useState<string>()
   useEffect(() => {
@@ -202,10 +202,10 @@ function useBrowser(id: string): boolean {
   return (known ?? read) === 'running'
 }
 
-function LiveScreen({ id }: { id: string }): ReactNode {
+export function LiveScreen({ id, onOpen }: { id: string; onOpen(): void }): ReactNode {
   const running = useBrowser(id)
   const away = useStore((s) => s.pipAgentId === id)
-  return running && !away && <ScreenThumb mini agentId={id} browserRunning onOpen={() => useStore.getState().showInTeam({ agent: id })} onDetach={() => void api.pipOpen(id).catch(() => undefined)} />
+  return running && !away && <ScreenThumb mini agentId={id} browserRunning onOpen={onOpen} onDetach={() => void api.pipOpen(id).catch(() => undefined)} />
 }
 
 /** One bot of the team: what it was asked, what it says, its screen. */

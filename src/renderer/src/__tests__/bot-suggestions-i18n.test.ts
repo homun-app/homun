@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parsePo } from './po-helper'
 
-const PANEL = fileURLToPath(new URL('../components/RightPanel.tsx', import.meta.url))
+const PANEL = fileURLToPath(new URL('../components/BotSuggestions.tsx', import.meta.url))
 const MODEL = fileURLToPath(new URL('../lib/bot-suggestions.ts', import.meta.url))
 const I18N = fileURLToPath(new URL('../lib/i18n.ts', import.meta.url))
 const panelSrc = readFileSync(PANEL, 'utf8')

@@ -208,8 +208,8 @@
   --w-page: 804px;
   --w-settings: 664px;
   --w-usage: 704px;
-  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the area, from 380 to 640 (not a content width: --w-* stay the page ones) */
-  --panel-width: clamp(380px, 36cqw, 640px);
+  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the window, from 380 to 640 (not a content width: --w-* stay the page ones) */
+  --panel-width: clamp(380px, 36vw, 640px);
   --container-reading: var(--w-reading);
   --container-chat: var(--w-chat);
   --container-composer: var(--w-composer);
@@ -388,6 +388,14 @@
  */
 :root {
   color-scheme: light;
+  /* The small sheets of the library are paper: light on a light desk, in the dark theme too (never redefined there) */
+  --sheet-desk: oklch(0.962 0.007 185);
+  --sheet: oklch(1 0 0);
+  --sheet-line: oklch(0.896 0.006 183);
+  --sheet-title: oklch(0.494 0.009 197);
+  --sheet-cell: oklch(0.806 0.01 181);
+  --sheet-text: oklch(0.845 0.009 180);
+  --sheet-mark: oklch(0.523 0.088 183);
   /* Tema Impresa — chiaro */
   --background: oklch(1 0 0);
   --card: oklch(1 0 0);
@@ -700,11 +708,6 @@
 
 /* A2.5 / A3.5 (fase aspetto): spazio sopra una sezione laterale — 20 px dopo chat/riquadro stato/sezione aperta con righe, 0 dopo sezione chiusa o vuota */
 [data-side-block='open'] + [data-side-block] { margin-top: var(--spacing-side-section); }
-/* G3 (fase gerarchia-pannello): nel pannello destro tra gruppi valgono i 12 px della fase spazi (la barra laterale resta a 20 px) */
-[data-testid='bot-panel'] [data-side-block='open'] + [data-side-block],
-[data-testid='members-panel'] [data-side-block='open'] + [data-side-block] {
-  margin-top: var(--spacing-section-head);
-}
 /* G1 (fase gerarchia-pannello): linee L e R del pannello dal token unico --spacing-panel-edge (20 px).
    Sul corpo scorrevole con scrollbar-gutter: stable si sottraggono i 6 px della barra scroll-thin
    così i glifi a destra restano su R sia a riposo sia quando la barra è visibile. */

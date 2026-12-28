@@ -15,7 +15,7 @@ import { toolDisplayName } from '../../../../shared/tool-names'
 import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../../lib/approval-app'
 import { readApprovals, changeApprovalsMode, changeApprovalsRules, type ApprovalsView } from '../../lib/approvals-settings'
 import { ruleInForce, type PermissionsChange } from '../../../../shared/permissions-tools'
-import { ALWAYS_ALLOWED, changeRules, loosens, mayStillAsk, type RulesOutcome } from '../../lib/permission-edit'
+import { ALWAYS_ALLOWED, changeRules, loosens, mayStillAsk, ONLY_PROPOSES, type RulesOutcome } from '../../lib/permission-edit'
 import { cn } from '../../lib/utils'
 import { Button } from '../ui/button'
 import { ChoiceCards } from '../ui/choice-cards'
@@ -354,7 +354,7 @@ function ToolRules({ permissions, initial, error, onRead, onChange }: {
             key={`${r.tool}|${r.pattern}`}
             title={name}
             description={onOneCommand(r) ? undefined : <code className="font-mono text-caption">{r.tool}{r.pattern !== '*' ? ` · ${r.pattern}` : ''}</code>}
-            control={ALWAYS_ALLOWED.has(r.tool) ? <Text as="span" size="small" tone="muted"><Trans>Sempre consentito</Trans></Text> : <>
+            control={ALWAYS_ALLOWED.has(r.tool) ? <Text as="span" size="small" tone="muted">{ONLY_PROPOSES.has(r.tool) ? <Trans>Può proporlo, decidi tu</Trans> : <Trans>Sempre consentito</Trans>}</Text> : <>
               <ModeSelect label={name} value={r.mode} disabled={busy}
                 onChange={(mode) => void change(r, r.mode, mode)} />
               {onOneCommand(r) && <Button variant="destructive" size="sm" disabled={busy}

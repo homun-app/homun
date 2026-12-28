@@ -115,7 +115,7 @@ export function ComputerActivity({ agentId, active, filter, footer, onErrorCount
       {error && (
         <PageColumn inset="panel">
           <Notice tone="destructive" icon={<XCircle className="size-4" aria-hidden="true" />}
-            action={<Button variant="ghost" size="sm" onClick={() => void load()}><Trans>Riprova</Trans></Button>}>
+            action={<Button variant="secondary" onClick={() => void load()}><Trans>Riprova</Trans></Button>}>
             {error}
           </Notice>
         </PageColumn>

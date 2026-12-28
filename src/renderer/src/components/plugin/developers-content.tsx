@@ -359,7 +359,7 @@ export function DevelopersContent({ scrollTo, footer }: { scrollTo?: 'gateway' |
 
   const found = registry ?? []
   return (
-    <Section size="title" title={<Trans>Per sviluppatori</Trans>}>
+    <Section size="title">
       <Text size="small" tone="muted" shrink={false}><Trans>Server personalizzati, plugin, gateway e registro: chi sa cos'è un server MCP lo trova qui.</Trans></Text>
       {/* U3: il GATEWAY per primo (è qui che porta il link della finestra
           «Server MCP»), poi i plugin, poi il registro */}

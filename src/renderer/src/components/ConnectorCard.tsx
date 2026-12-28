@@ -1,31 +1,21 @@
-// Card dell'offerta di connessione (fase 5, funnel §3ter T2-T3): il bottone
-// "Connetti" è dell'UTENTE — l'agente può solo proporre l'app. Quando la
-// connessione riesce l'entry viene marcata meta.connected e il bot riceve un
-// messaggio di sistema (CONNECTOR_CONNECTED) per proseguire.
-// La stessa card con etichetta "Riconnetti" appare quando un token scade.
-// Fase Composio OAuth (C5): le card «Collega <app> tramite Composio»
-// (connectorId composio-app:<slug>) nascono dal flusso MANAGE_CONNECTIONS
-// del server Composio — il clic apre il link nel browser e il daemon aspetta
-// il login (WAIT_FOR_CONNECTIONS, 5 minuti, annullabile), la card si aggiorna
-// a «Collegata» o «Non riuscito».
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
-import { Plug } from 'lucide-react'
+import { Trans } from '@lingui/react/macro'
+import { Check } from 'lucide-react'
 import { api, useStore } from '../store'
 import type { TranscriptEntry } from '../../../shared/types'
 import { logoUrlForSlug } from '../lib/app-logos'
 import { composioRouteFor } from '../lib/connector-route'
 // B3 (fase b20-bug): l'esito che il daemon pubblica per i flussi in background (stessa regola della riga)
 import { appConnectPublishedFailure } from '../lib/app-connect-flow'
-// K2 (fase conversione-chat): la card è LOGICA — i dati e i clic — sopra ProposalCard, l'oggetto del catalogo (a sua volta sopra ChatCard, il guscio): la testata col logo o col segno, l'etichetta, le righe, lo stato e la riga delle azioni sono suoi slot; qui non si disegna più niente (stessi testi, azioni e testid di prima)
-import { ProposalCard } from './ui/proposal-card'
-import { Stack } from './ui/stack'
-import { Tag } from './ui/tag'
+// La card è LOGICA — i dati e i clic — sopra ChatCard, il guscio del catalogo, nella sua forma su una riga
+import { ChatCard } from './ui/chat-card'
+import { Icon } from './ui/icon'
+import { Row } from './ui/row'
+import { Notice } from './ui/notice'
 import { Text } from './ui/text'
 import { Button } from './ui/button'
 
 export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
-  const { t } = useLingui()
   const message = (entry.meta?.message ?? {}) as { connectorId?: string; name?: string; reason?: string }
   const [status, setStatus] = useState<'pending' | 'connecting' | 'connected' | 'failed'>(
     entry.meta?.connected ? 'connected' : 'pending'
@@ -42,8 +32,7 @@ export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
   const gatewayKey = entry.meta?.gatewayKey as string | undefined
   const composioGateway = useStore((s) => s.composioGateway)
   const refreshComposioGateway = useStore((s) => s.refreshComposioGateway)
-  // V6 (prova vera): l'utente ha annullato DALLA CARD → torna a «Collega»;
-  // il flag distingue l'annullo volontario dall'attesa finita male (Riprova)
+  // A local cancellation reopens the offer. A timeout offers a retry.
   const cancelledHere = useRef(false)
   // B3 (fase b20-bug): sulla strada di apps:connect il motivo quando non è
   // partito (dalla risposta, o dall'esito che il daemon pubblica per i flussi
@@ -188,14 +177,14 @@ export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
   // la card torna a «Collega»
   const cancelGateway = async (): Promise<void> => {
     cancelledHere.current = true
-    try { await api.composioGatewayCancel() } catch { /* il gateway può essere già fermo */ }
+    try { await api.composioGatewayCancel() } catch { /* The gateway may have stopped. */ }
     await refreshComposioGateway().catch(() => undefined)
     setStatus('pending')
   }
 
   const cancelRoute = async (): Promise<void> => {
     if (!route) return
-    try { await api.appsCancelConnect(route.appId) } catch { /* già fermo */ }
+    try { await api.appsCancelConnect(route.appId) } catch { /* The connection may have closed. */ }
     void refreshConnectors()
     void refreshComposioGateway()
     setStatus('pending')
@@ -216,95 +205,81 @@ export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
     }
   }
 
-  // K2: le righe grigie — la strada (Composio), la sessione scaduta, cosa fa il bottone
-  const righe = (
+  const name = message.name || message.connectorId
+  const viaComposio = isComposio || isGatewayApp || !!route
+  const login = <Trans>In attesa del login nel browser…</Trans>
+  const expired = needsAuth && status === 'pending'
+  const details = (
     <>
-      {(isComposio || isGatewayApp || route) && <Text size="small" tone="muted"><Trans>Tramite Composio: login e azioni passano dai suoi server</Trans></Text>}
-      {needsAuth && !entry.meta?.connected && <Text size="small" tone="muted"><Trans>Il bot ha provato a usare questa app ma la sessione è scaduta.</Trans></Text>}
-      {isGatewayApp && (
-        <Text size="small" tone="muted">
-          <Trans>Il bottone apre la pagina di login dell'app nel browser: finisci lì, poi la card si aggiorna da sola.</Trans>
-        </Text>
-      )}
+      {message.reason}
+      {viaComposio && <Text size="small" tone="muted"><Trans>Tramite Composio: login e azioni passano dai suoi server</Trans></Text>}
     </>
   )
 
-  // la coda: lo stato finale, oppure la riga delle azioni (con accanto, quando serve, lo stato che dura)
-  let stato: ReactNode
+  if (expired) {
+    return (
+      <Notice
+        fill
+        tone="destructive"
+        testId="connector-card"
+        description={message.reason || viaComposio ? details : undefined}
+        action={<Button variant="secondary" onClick={() => void connect()}><Trans>Riconnetti</Trans></Button>}
+      >
+        <Trans>Il collegamento a {name} è scaduto.</Trans>
+      </Notice>
+    )
+  }
+
+  // One line, as in the mockup: the app on the left, what to do or how it ended on the right.
   let azioni: ReactNode
   if (status === 'connected') {
-    // fase 16b: lo stato «collegato» è testo verde, non un badge
-    stato = <Text tone="ok"><Trans>✓ Collegata — il bot può usarla</Trans></Text>
-  } else if (status === 'failed' && isGatewayApp) {
-    // V6 (prova vera): l'attesa è finita male (timeout, errore) — Riprova
-    // chiede un link NUOVO, perché quello vecchio è monouso
+    azioni = <Text as="span" tone="primary"><Row gap="tight"><Icon icon={Check} /><Trans>Collegata</Trans></Row></Text>
+  } else if (status === 'connecting' && (route || isGatewayApp)) {
     azioni = (
-      <>
-        <Text tone="destructive"><Trans>Non riuscito</Trans></Text>
-        <Button onClick={() => void retryGateway()}>
-          <Trans>Riprova</Trans>
-        </Button>
-      </>
+      <Button variant="secondary" onClick={() => void (route ? cancelRoute() : cancelGateway())}>
+        <Trans>Annulla</Trans>
+      </Button>
     )
-  } else if (status === 'failed') {
-    // verifica impostazioni: il motivo vero (dallo stato del connettore),
-    // non solo «non riuscito»
-    stato = (
-      <Stack gap="tight">
-        <Text tone="destructive"><Trans>Non riuscito: chiedi al bot di riprovare il collegamento.</Trans></Text>
-        {liveError && <Text size="small" tone="muted">{liveError}</Text>}
-        {/* B3: sulla strada di Composio il motivo in parole (per esempio: l'app senza configurazione di accesso) */}
-        {routeError && <Text size="small" tone="muted" testId="connector-card-error">{routeError}</Text>}
-      </Stack>
-    )
-  } else if (status === 'connecting' && route) {
-    // la strada della finestra App: anche qui Annulla durante l'attesa
-    azioni = (
-      <>
-        <Text tone="muted"><Trans>In attesa del login nel browser…</Trans></Text>
-        <Button variant="ghost" onClick={() => void cancelRoute()}>
-          <Trans>Annulla</Trans>
-        </Button>
-      </>
-    )
-  } else if (status === 'connecting' && isGatewayApp) {
-    // V6 (prova vera): durante l'attesa c'è ANNULLA — la card torna a «Collega»
-    azioni = (
-      <>
-        <Text tone="muted"><Trans>In attesa del login nel browser…</Trans></Text>
-        <Button variant="ghost" onClick={() => void cancelGateway()}>
-          <Trans>Annulla</Trans>
-        </Button>
-      </>
-    )
-  } else {
+  } else if (status !== 'failed') {
     azioni = (
       <Button disabled={status === 'connecting'} onClick={() => void connect()}>
-        {status === 'connecting'
-          ? <Trans>In attesa del login nel browser…</Trans>
-          : needsAuth
-            ? <Trans>Riconnetti</Trans>
-            : isGatewayApp
-              ? <Trans>Collega</Trans>
-              : <Trans>Connetti</Trans>}
+        {status === 'connecting' ? login : <Trans>Connetti</Trans>}
       </Button>
     )
   }
 
   return (
-    <ProposalCard
+    <ChatCard
+      inLinea
       testId="connector-card"
       logo={catalogLogo}
-      icona={catalogLogo ? undefined : Plug}
-      titolo={isGatewayApp
-        // C5 punto 1: «Collega <app> tramite Composio» — il link NON sta nel testo
-        ? t`Collega ${message.name ?? ''} tramite Composio`
-        : (message.name ?? message.connectorId)}
-      nota={needsAuth ? <Tag tone="error">{t`token scaduto`}</Tag> : undefined}
-      righe={righe}
-      perché={message.reason ? <Text>{message.reason}</Text> : undefined}
-      stato={stato}
+      nome={name}
+      titolo={name}
+      sottotitolo={message.reason || viaComposio ? (
+        <>
+          {message.reason && <Text as="span" size="small" tone="muted" shrink={false} className="block">{message.reason}</Text>}
+          {viaComposio && <Text as="span" size="small" tone="muted" shrink={false} className="block"><Trans>Tramite Composio: login e azioni passano dai suoi server</Trans></Text>}
+          {status === 'connecting' && (route || isGatewayApp) && <Text as="span" size="small" tone="muted" shrink={false} className="block">{login} <Trans>La scheda si aggiorna da sola.</Trans></Text>}
+        </>
+      ) : undefined}
       azioni={azioni}
-    />
+    >
+      {status === 'failed' && (
+        <Notice
+          fill
+          tone="destructive"
+          action={isGatewayApp && <Button variant="secondary" onClick={() => void retryGateway()}><Trans>Riprova</Trans></Button>}
+          description={!isGatewayApp && (
+            <>
+              <Trans>Chiedi al bot di riprovare il collegamento.</Trans>
+              {liveError && <Text size="small">{liveError}</Text>}
+              {routeError && <Text size="small" testId="connector-card-error">{routeError}</Text>}
+            </>
+          )}
+        >
+          <Trans>Non riuscito</Trans>
+        </Notice>
+      )}
+    </ChatCard>
   )
 }

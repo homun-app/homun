@@ -15,8 +15,12 @@
 // del sistema, staccato della larghezza dell'offset.
 import * as React from 'react'
 import { cn } from '../../lib/utils'
+import { ChevronRight } from './glyphs'
+import { Text } from './text'
 
-export function ChoiceRow({ lettera, scelta, primaria = false, className, children, ...props }: React.ComponentProps<'button'> & {
+export function ChoiceRow({ lettera, scelta, primaria = false, example, className, children, ...props }: React.ComponentProps<'button'> & {
+  /** First chat: an example below the topic and a chevron in place of a letter. */
+  example?: React.ReactNode
   /** la lettera (o il segno) nel quadratino da 20, davanti alla risposta */
   lettera?: React.ReactNode
   /** le domande a più risposte: questa risposta è tra quelle scelte (il fondo della voce scelta). Nelle domande a risposta sola non si dà */
@@ -36,6 +40,7 @@ export function ChoiceRow({ lettera, scelta, primaria = false, className, childr
           : scelta
             ? 'border-input bg-secondary'
             : 'border-input hover:bg-accent',
+        example && 'rounded-field px-4 py-3',
         className
       )}
       {...props}
@@ -45,7 +50,13 @@ export function ChoiceRow({ lettera, scelta, primaria = false, className, childr
           {lettera}
         </span>
       )}
-      {children}
+      {example ? <>
+        <span className="min-w-0 flex-1">
+          <Text as="span" size="chat" weight="medium" className="block">{children}</Text>
+          <Text as="span" tone="muted" className="block">{example}</Text>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </> : children}
     </button>
   )
 }

@@ -65,14 +65,16 @@ export function ReasoningControl({ agent }: { agent: Agent }) {
 }
 
 /** The model of a bot in the row under the text: one panel, the same as everywhere, reasoning included. */
-export function PromptModel({ agent, foot }: { agent: Agent; foot?: React.ReactNode }) {
+export function PromptModel({ agent, foot, asked }: { agent: Agent; foot?: React.ReactNode; /** a notice of this chat can open it */ asked?: boolean }) {
   const { t, i18n } = useLingui()
   const resolved = useResolvedModel(agent.id)
   const provider = useStore(s => s.providers.find(p => p.id === resolved?.providerId))
+  const shown = useStore(s => s.botModelOpen)
   const level = agent.thinking && agent.thinking !== 'default' && THINKING_LABELS[agent.thinking]
   const model = resolved?.model ? shortModelName(resolved.model) : ''
   // the panel is placed on the whole field, not on this button
   return <BotModelSelect agentId={agent.id} className="static" popoverClassName="composer-panel" foot={foot}
+    {...(asked ? { open: shown, onOpenChange: (open: boolean) => useStore.setState({ botModelOpen: open }) } : {})}
     trigger={({ open, ...props }) => <ComposerPill {...props} data-testid="prompt-model" title={provider && `${resolved!.model}, ${providerGroupLabel(provider)}`}
       aria-label={[t`Modello e ragionamento`, model || t`Nessun modello`, level && i18n._(level)].filter(Boolean).join(', ')}>
       {model ? <>

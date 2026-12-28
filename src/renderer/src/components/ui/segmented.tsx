@@ -3,7 +3,8 @@
 // Automatico · Non chiedere»), non un filtro (quelli sono FilterChips).
 // Porta al catalogo il pezzo che le Impostazioni chiamavano SettingsSegments,
 // alla misura dei controlli di pagina; è un radiogroup con nome, la voce
-// attiva piena, le altre grigie, ogni voce raggiungibile col Tab.
+// attiva piena, le altre grigie, ogni voce raggiungibile col Tab. Too many
+// entries for the width scroll inside the pill, without a bar.
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
@@ -33,7 +34,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
       role="radiogroup"
       {...(label ? { 'aria-label': label } : {})}
       {...(testId ? { 'data-testid': testId } : {})}
-      className={cn('inline-flex h-row-side max-w-full items-center gap-1 rounded-segment border border-input p-seg-pad', (fill || wide) && 'flex w-full')}
+      className={cn('inline-flex h-row-side max-w-full overflow-x-auto [&::-webkit-scrollbar]:hidden items-center gap-1 rounded-segment border border-input p-seg-pad', (fill || wide) && 'flex w-full')}
     >
       {options.map((o) => {
         const active = o.value === value

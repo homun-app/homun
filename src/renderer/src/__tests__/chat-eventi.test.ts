@@ -1,7 +1,3 @@
-// fase chat-eventi (CE1–CE3): la vista in Chat — gruppo richiudibile con
-// intestazione a conteggi, gruppo vivo con al massimo 6 righe («+N prima»),
-// ultimo errore aperto fuori dal gruppo, tutte le notice in grigio attenuato
-// con icone distinte per severità (Info, TriangleAlert, CircleAlert).
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
@@ -65,8 +61,8 @@ function renderChat(entries: TranscriptEntry[], status: 'idle' | 'running' | 'th
   return renderHtml(createElement(Chat, {}))
 }
 
-describe('CE3: in chat tutte le notice sono grigie (text-muted-foreground), con icone diverse per severità', () => {
-  it('info, warning ed error si rendono tutte in tono neutro (mai text-waiting né text-destructive) con icone Info, TriangleAlert, CircleAlert', () => {
+describe('Avvisi nella chat', () => {
+  it('mantiene le informazioni in riga e distingue avvisi ed errori nel riquadro', () => {
     const infoEntry = entry(1, { content: 'Turno ripreso dopo un’interruzione.', meta: { ui: { id: 'notice.resume' } } })
     const warnEntry = entry(3, { content: 'Coda piena: messaggio scartato.', meta: { ui: { id: 'notice.queueFull' } } })
     const errEntry = entry(5, { content: 'Errore dal modello: Request timed out.', meta: { ui: { id: 'notice.modelError', values: { message: 'Request timed out.' } } } })
@@ -74,11 +70,17 @@ describe('CE3: in chat tutte le notice sono grigie (text-muted-foreground), con 
     const root = parseHtml(renderChat([infoEntry, botMsg(2), warnEntry, botMsg(4), errEntry]))
     const notices = findAll(root, (n) => 'data-notice' in n.attrs)
     expect(notices).toHaveLength(3)
-    for (const n of notices) {
+    for (const [i, n] of notices.entries()) {
       const cls = (n.attrs.class ?? '').split(/\s+/)
-      expect(cls).toContain('text-muted-foreground')
+      expect(cls).toContain(i === 0 ? 'text-muted-foreground' : 'text-foreground')
+      expect(cls.includes('bg-muted')).toBe(i !== 0)
+      expect(n.attrs.role).toBe(i === 0 ? undefined : 'alert')
       expect(cls).not.toContain('text-waiting')
       expect(cls).not.toContain('text-destructive')
+      if (i !== 0) {
+        const sign = findAll(n, c => c.tag === 'svg')[0]!.parent!
+        expect(sign.attrs.class).toContain(i === 1 ? 'text-waiting' : 'text-destructive')
+      }
     }
     const svgs = notices.map((n) => findAll(n, (c) => c.tag === 'svg')[0]?.attrs.class ?? '')
     expect(svgs[0]).toContain('lucide-info')
@@ -228,4 +230,39 @@ describe('CE6: dentro il gruppo aperto nessuna notice mostra bottoni d’azione;
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'need-model-choose')).toHaveLength(1)
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'notice-choose-model')).toHaveLength(1)
   })
+})
+
+it('la regola mostra prima la domanda, poi la condizione e la scelta', () => {
+  for (const kind of ['allow', 'block']) {
+    const message = { type: 'rule', kind, text: 'legge i listini dei fornitori.' }
+    const root = parseHtml(renderChat([entry(1, { kind: 'send-message', role: 'assistant', meta: { message } })]))
+    const add = findAll(root, n => n.tag === 'button' && textOf(n) === 'Aggiungi regola')[0]!
+    const card = add.parent!.parent!
+    expect(card.children.map(textOf)).toEqual([
+      kind === 'allow' ? 'Vuoi che lo faccia sempre da solo?' : 'Vuoi che ti chieda sempre il permesso?',
+      kind === 'allow' ? 'Regola proposta: continua da solo quando legge i listini dei fornitori.' : 'Regola proposta: fermati e chiedimi sempre quando legge i listini dei fornitori.',
+      'Aggiungi regolaIgnora'
+    ])
+    expect(add.parent!.children[1]!.attrs.class).toContain('border-input')
+    expect(findAll(card, n => n.tag === 'svg')).toHaveLength(0)
+  }
+})
+
+it('il collegamento scaduto offre Riconnetti e conserva il motivo, senza promettere la ripresa', () => {
+  const message = { type: 'connector', connectorId: 'gmail', name: 'Gmail', reason: 'Per controllare la posta.' }
+  const root = parseHtml(renderChat([entry(1, { kind: 'send-message', role: 'assistant', meta: { message, needsAuth: true } })]))
+  const alert = findAll(root, n => n.attrs['data-testid'] === 'connector-card')[0]!
+  expect(alert.attrs.role).toBe('alert')
+  const [messageRow, actions] = alert.children
+  expect(messageRow!.children.at(-1)!.text).toBe('Il collegamento a Gmail è scaduto.')
+  expect(textOf(messageRow!.children.at(-1)!.children[0]!).trim()).toBe('Per controllare la posta.Tramite Composio: login e azioni passano dai suoi server')
+  expect(textOf(actions!)).toBe('Riconnetti')
+  expect(findAll(alert, n => n.tag === 'button')[0]!.attrs.class).toContain('border-input')
+})
+
+it('la regola proposta mostra i caratteri nascosti prima di «Aggiungi regola»', () => {
+  const message = { type: 'rule', kind: 'allow', text: 'legge i\u202e listini', why: 'per\u200b te' }
+  const text = textOf(parseHtml(renderChat([entry(1, { kind: 'send-message', role: 'assistant', meta: { message } })])))
+  expect(text).toContain('legge i\\u{202e} listini')
+  expect(text).toContain('per\\u{200b} te')
 })

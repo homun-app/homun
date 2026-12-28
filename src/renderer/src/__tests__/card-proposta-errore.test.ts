@@ -6,7 +6,7 @@
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
-import { renderHtml, parseHtml, textOf, findAll, type HtmlNode } from './render-helper'
+import { renderHtml, parseHtml, textOf, findAll } from './render-helper'
 import { stubApiMethod } from './render-helper-install'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -55,13 +55,13 @@ describe('K2: la card di proposta in errore dice il MOTIVO', () => {
   it('McpServerCard: la card in errore che risale dal transcript dice il testo che il daemon ha salvato in meta.error', () => {
     const t = testo(McpServerCard, entryOf(SERVER, { status: 'error', error: 'registry entry not found: context7' }))
     expect(t).toContain('registry entry not found: context7')
-    expect(t).toContain('chiudi')
+    expect(t).toContain('Chiudi')
   })
 
   it('PluginInstallProposal: lo stesso, per il plugin che non si è installato', () => {
     const t = testo(PluginInstallProposal, entryOf(PLUGIN, { status: 'error', error: 'plugin download failed: 404' }))
     expect(t).toContain('plugin download failed: 404')
-    expect(t).toContain('chiudi')
+    expect(t).toContain('Chiudi')
   })
 
   it('se il motivo è un CODICE del catalogo UI ({id, values}), la card lo dice nella lingua attiva', () => {
@@ -72,7 +72,7 @@ describe('K2: la card di proposta in errore dice il MOTIVO', () => {
   it('senza alcun motivo salvato (le entry vecchie) la card non resta muta: dice «Non riuscito» prima di «chiudi»', () => {
     const t = testo(PluginInstallProposal, entryOf(PLUGIN, { status: 'error' }))
     expect(t).toContain('Non riuscito')
-    expect(t).toContain('chiudi')
+    expect(t).toContain('Chiudi')
   })
 
   it('erroreOfMeta: il testo com\'è · il codice tradotto · null senza errore (così la card usa il risultato del click, o la frase di ripiego)', () => {
@@ -103,7 +103,7 @@ describe('K3 (a): il motivo dell\'errore in italiano; il testo tecnico solo nei 
       status: 'error', error: 'not installable here: the entry exposes neither remotes nor npm packages', errorCode: 'proposta.nonInstallabile'
     }))
     expect(fuori).toContain('Non si può installare qui')
-    expect(fuori).toContain('chiudi')
+    expect(fuori).toContain('Chiudi')
     expect(fuori).not.toContain('not installable here')
     expect(dentro).toContain('Dettagli tecnici')
     expect(dentro).toContain('not installable here: the entry exposes neither remotes nor npm packages')
@@ -161,48 +161,29 @@ describe('K3 (a): il motivo dell\'errore in italiano; il testo tecnico solo nei 
   })
 })
 
-/** K4a: le classi di un nodo, come lista. */
-const classiDi = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter((t) => t !== '')
-
-/**
- * K4a, difetto: il CONTENITORE che porta il trattino davanti al bottone
- * «chiudi». Risalendo dal bottone, è il primo antenato il cui testo PROPRIO
- * contiene «—»: prima della correzione era la riga intera (il <p> della
- * frase), e lì il trattino poteva andare a capo da solo, staccato dalla frase.
- */
-const contenitoreDelTrattino = (bottone: HtmlNode): HtmlNode | null => {
-  for (let a = bottone.parent; a; a = a.parent) if (a.text.includes('—')) return a
-  return null
-}
-
-/** La parte visibile della card in errore (prima dei «Dettagli tecnici»), resa e letta. */
-const visibile = (card: unknown, entry: TranscriptEntry): HtmlNode => {
-  const html = renderHtml(createElement(card as never, { entry } as never))
-  const i = html.indexOf('<details')
-  expect(i, 'la card in errore porta i «Dettagli tecnici»').toBeGreaterThan(-1)
-  return parseHtml(html.slice(0, i))
-}
-
-describe('K4a, difetto: nella card di proposta in errore «— chiudi» resta attaccato alla fine della frase', () => {
+describe('Avviso di errore nella proposta', () => {
   for (const [nome, card, message] of [
     ['McpServerCard', McpServerCard, SERVER],
     ['PluginInstallProposal', PluginInstallProposal, PLUGIN]
   ] as const) {
-    it(`${nome}: il trattino e il bottone «chiudi» stanno nello stesso contenitore, e quel contenitore non va a capo`, () => {
-      const albero = visibile(card, entryOf(message, { status: 'error', error: 'boom', errorCode: 'proposta.nonTrovata' }))
-      const bottone = findAll(albero, (n) => n.tag === 'button' && textOf(n) === 'chiudi')[0]
-      expect(bottone, 'il bottone «chiudi»').toBeTruthy()
-      const contenitore = contenitoreDelTrattino(bottone!)
-      expect(contenitore, 'il contenitore del trattino').toBeTruthy()
-      // il gruppo SENZA A CAPO: il trattino è scritto DENTRO questo contenitore, col bottone
-      expect(classiDi(contenitore!), 'il gruppo che non va a capo').toContain('whitespace-nowrap')
-      expect(contenitore!.text.trim()).toBe('—')
-      expect(findAll(contenitore!, (n) => n.tag === 'button')).toHaveLength(1)
-      expect(textOf(contenitore!)).toBe('— chiudi')
-      // e NON è la riga della frase: la frase sta tutta prima, nel testo proprio della riga
-      const riga = contenitore!.parent!
-      expect(riga.text.trim().endsWith('—')).toBe(false)
-      expect(riga.children.includes(contenitore!)).toBe(true)
+    it(`${nome} mostra Chiudi a destra della frase, prima dei dettagli tecnici`, () => {
+      const entry = entryOf(message, { status: 'error', error: 'boom', errorCode: 'proposta.nonTrovata' })
+      const tree = parseHtml(renderHtml(createElement(card as never, { entry } as never)))
+      const alert = findAll(tree, n => n.attrs.role === 'alert')[0]!
+      expect(alert.attrs.class).toContain('bg-muted')
+      const [messageRow, actions] = alert.children
+      expect(textOf(messageRow!)).toBe('Non trovato nel catalogo: controlla l’indirizzo esatto')
+      expect(textOf(messageRow!)).not.toContain('—')
+      expect(actions!.attrs.class).toContain('ml-auto')
+      expect(actions!.attrs.class).toContain('flex-wrap')
+      const buttons = findAll(actions!, n => n.tag === 'button')
+      expect(buttons.map(textOf)).toEqual(['Chiudi'])
+      expect(buttons[0]!.attrs.class).toContain('border-input')
+      expect(buttons[0]!.attrs.class).toContain('whitespace-nowrap')
+      const details = findAll(tree, n => n.tag === 'details')[0]!
+      expect(details.attrs.open).toBeUndefined()
+      expect(textOf(details)).toContain('boom')
+      expect(alert.parent!.children.indexOf(details)).toBeGreaterThan(alert.parent!.children.indexOf(alert))
     })
   }
 })

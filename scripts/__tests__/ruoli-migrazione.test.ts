@@ -139,7 +139,7 @@ describe('M4a — ruoli.json sul repo vero', () => {
 
   it('ruoli dell’elenco chiuso, certezza «alta» o «letta», a-mano col suo motivo', () => {
     // the inventory is there and is not empty: it was 430 at the start and goes down as pages move to the catalogue
-    expect(dati.voci.length).toBeGreaterThan(200)
+    expect(dati.voci.length).toBeGreaterThan(100)
     for (const x of dati.voci) {
       expect(TUTTI.has(x.ruolo), `${x.file}:${x.riga}`).toBe(true)
       expect(['alta', 'letta'], `${x.file}:${x.riga}`).toContain(x.certezza)
@@ -152,11 +152,11 @@ describe('M4a — ruoli.json sul repo vero', () => {
 
   it('i 14 casi di controllo letti dal revisore', () => {
     const casi: Array<[string, string]> = [
-      ['components/Sidebar.tsx:147', 'icona'], ['App.tsx:84', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
-      ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:772', 'scelta'], ['components/PluginCard.tsx:347', 'riga'],
-      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
-      ['DocumentMarkdown.tsx:161', 'codice'], ['BotDialogs.tsx:180', 'indicatore'], ['components/RightPanel.tsx:530', 'interruttore'],
-      ['MemoryEngineNotice.tsx:40', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
+      ['components/Sidebar.tsx:147', 'icona'], ['App.tsx:85', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
+      ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:774', 'scelta'], ['components/plugin/skill-editor.tsx:276', 'riga'],
+      ['GuideView.tsx:147', 'tessera'], ['GuideView.tsx:172', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
+      ['DocumentMarkdown.tsx:161', 'codice'], ['GuideModelStep.tsx:448', 'indicatore'], ['components/Sidebar.tsx:1203', 'azione-secondaria'],
+      ['plugin/skill-editor.tsx:420', 'avviso'], ['App.tsx:78', 'azione-principale']
     ]
     for (const [dove, ruolo] of casi) {
       const v = dati.voci.find((x) => `${x.file}:${x.riga}`.endsWith(dove) || `${x.file}:${x.riga}` === dove)

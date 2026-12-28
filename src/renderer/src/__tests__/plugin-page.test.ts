@@ -2,9 +2,12 @@
 // La voce fissa tra «Da approvare» e «Attività» (anche in rotaia); dal menu
 // dell'account SPARISCONO «Collega app», «Skill» e «Server MCP»; i rimandi
 // di oggi portano alla pagina Plugin nel punto giusto; la pagina occupa
-// l'area centrale come Libreria e Attività (B1) con ricerca, segmenti e il
-// menu «Aggiungi» con le sei voci. Senza DOM (niente jsdom): guardie sul
-// sorgente + render vero del componente con l'api finta, come gli altri.
+// l'area centrale come Libreria e Attività (B1) con ricerca, le schede e il
+// menu «Aggiungi». Aspetto dei mockup approvati (27 dicembre 2026): le
+// schede «Tutto · Connettori · Skill · Collegati, N», le righe dicono lo
+// stato coi bot, la tabella «Collegati» ha le colonne del mockup e la scheda
+// di un plugin si apre nella colonna a destra. Senza DOM (niente jsdom):
+// guardie sul sorgente + render vero del componente con l'api finta.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -14,12 +17,20 @@ import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll, dialogP
 import { callsOf, stubApiMethod } from './render-helper-install'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
+// the «Aggiungi» menu is a Radix menu (portaled when open): here it is rendered pass-through, so the entries can be read without a click
+vi.mock('../components/ui/dropdown-menu', async (orig) => {
+  const m = (await orig()) as Record<string, unknown>
+  const pass = (tag: string) => ({ children, className, ...rest }: { children?: unknown; className?: string } & Record<string, unknown>) =>
+    createElement('div', { 'data-mock': tag, className, ...rest }, children as never)
+  return { ...m, DropdownMenu: pass('dropdown-menu'), DropdownMenuContent: pass('dropdown-menu-content'), DropdownMenuTrigger: pass('dropdown-menu-trigger'), DropdownMenuItem: pass('dropdown-menu-item'), DropdownMenuSeparator: pass('dropdown-menu-separator') }
+})
 
 const SIDEBAR = fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.url))
 const APP = fileURLToPath(new URL('../App.tsx', import.meta.url))
 const STORE = fileURLToPath(new URL('../store.ts', import.meta.url))
 const CARDS = fileURLToPath(new URL('../components/ConnectorCards13.tsx', import.meta.url))
-const RIGHT = fileURLToPath(new URL('../components/RightPanel.tsx', import.meta.url))
+const SUGGESTIONS = fileURLToPath(new URL('../components/BotSuggestions.tsx', import.meta.url))
+const BOT_PAGE = fileURLToPath(new URL('../components/settings/BotPage.tsx', import.meta.url))
 const PANEL = fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta.url))
 
 const sidebarSrc = (): string => readFileSync(SIDEBAR, 'utf8')
@@ -33,6 +44,7 @@ function navBlock(): string {
   return m[0]!
 }
 
+const byId = (root: HtmlNode, id: string) => findAll(root, (n) => n.attrs['data-testid'] === id)
 /** Il blocco di un componente della Sidebar (dalla `function Nome` alla successiva). */
 function sidebarBlock(name: string): string {
   const src = sidebarSrc()
@@ -156,13 +168,13 @@ describe('PL1: i rimandi di oggi portano alla pagina Plugin', () => {
   })
 
   it('il suggerimento «Collega <App>» del pannello apre la pagina su quell\'app', () => {
-    const src = readFileSync(RIGHT, 'utf8')
+    const src = readFileSync(SUGGESTIONS, 'utf8')
     expect(src).not.toContain('openAppsOn(')
     expect(src).toMatch(/openPlugin\(\{ kind: 'app', appId: [^}]+ \}\)/)
   })
 
-  it('la riga «Skill» del pannello del bot apre la pagina sul segmento Skill', () => {
-    const src = readFileSync(RIGHT, 'utf8')
+  it('la riga «Skill» della pagina del bot apre la pagina sul segmento Skill', () => {
+    const src = readFileSync(BOT_PAGE, 'utf8')
     expect(src).not.toContain('setSkillsOpen(true)')
     expect(src).toMatch(/openPlugin\(\{ kind: 'segment', seg: 'skills'/)
   })
@@ -205,12 +217,10 @@ describe('PL3: la tabella «Collegati» (tavola 10)', () => {
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
     // le righe della tabella: Notion (diretto del catalogo), Trello
     // (Composio del gateway) e Mattermost (server MCP manuale rotto)
-    expect(texts).toContain('Collegati · 3')
+    expect(texts).toContain('Collegati, 3')
     expect(texts).toContain('Da sistemare · 1')
     expect(texts).toContain('Mattermost')
-    expect(texts).toContain('npx @donach/mattermost-mcp')
-    expect(texts).toContain('1 sempre · 1 blocca')
-    expect(texts).toContain('31 questa settimana')
+    expect(texts).toContain('questa settimana')
     expect(texts).toContain('fabio')
     // lo store del file è condiviso: si ripulisce per i test dopo
     setStoreStateForRender(useStore, { connectors: [], composio: null, composioGateway: null })
@@ -243,15 +253,15 @@ describe('PL5: le skill in pagina come le altre (libreria, plugin, catalogo)', (
     } as never))
     const root = parseHtml(out)
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    // la riga grigia giusta per ciascuna (il nome della libreria si umanizza)
+    // le skill della libreria (il nome si umanizza) e quelle dei plugin sono righe di «I tuoi» (il nome della libreria si umanizza)
     expect(texts).toContain('Fatture')
-    expect(texts).toContain('Skill · Homun')
-    expect(texts).toContain('rag')
-    expect(texts).toContain('Skill · da plugin · rag-docs')
-    // il catalogo con le sue categorie (la ricerca e le categorie valgono anche per le skill)
-    expect(texts).toContain('Sfoglia')
+    expect(byId(root, 'plugin-row-skill:fatture')).toHaveLength(1)
+    expect(byId(root, 'plugin-row-pluginskill:rag-docs/rag')).toHaveLength(1)
+    expect(texts).toContain('I tuoi')
+    // il catalogo con le sue categorie come segmenti (la ricerca in alto vale anche per le skill)
     expect(texts).toContain('Scrittura')
     expect(texts).toContain('Descrizioni di job')
+    expect(findAll(root, (n) => n.attrs.role === 'radiogroup' && n.attrs['aria-label'] === 'Categorie').length).toBeGreaterThanOrEqual(1)
     setStoreStateForRender(useStore, { connectors: [], composio: null, composioGateway: null })
   })
 })
@@ -301,14 +311,14 @@ describe('PL6: «Importa skill» da altre app', () => {
     expect(texts).toContain('già presente')
     expect(texts).toContain('Copia nella libreria di Homun')
     expect(texts).toContain('Usa la cartella originale')
-    expect(texts).toContain('Scegli una cartella…')
+    expect(texts).toContain('Scegli una cartella')
     expect(callsOf('skillsImportApply').length).toBe(0)
     setStoreStateForRender(useStore, { connectors: [], composio: null, composioGateway: null })
   })
 })
 
 describe('PL1: la pagina Plugin (render vero, api finta)', () => {
-  it('titolo, frase, ricerca, segmenti e bottone Aggiungi con le SEI voci', async () => {
+  it('titolo, ricerca, le quattro schede e il bottone Aggiungi col menu del mockup (più la voce discreta delle API di lettura)', async () => {
     const { PluginPanel } = await import('../components/PluginPanel')
     const { useStore } = await import('../store')
     stubApiMethod('connectorsInstalled', () => ({ servers: [], plugins: [] }))
@@ -328,18 +338,17 @@ describe('PL1: la pagina Plugin (render vero, api finta)', () => {
     expect(texts).toContain('Tutto')
     expect(texts).toContain('Connettori')
     expect(texts).toContain('Skill')
-    expect(texts).toContain('Collegati · 0')
+    expect(texts).toContain('Collegati, 0')
     expect(texts).toContain('Aggiungi')
-    // il menu Aggiungi con le sei voci (aperto dal bottone: qui si rende visibile)
+    // il menu Aggiungi nell'ordine del mockup (reso passante: le voci si leggono senza clic)
     const menu = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-add-menu')[0]
     expect(menu).toBeTruthy()
-    const menuTexts = textOf(menu!)
-    for (const voce of ['Importa da altre app', 'Server MCP personalizzato', 'Importa skill', 'Crea una skill', 'Crea con il bot', 'Aggiungi un marketplace']) {
-      expect(menuTexts).toContain(voce)
-    }
+    const voci = findAll(menu!, (n) => (n.attrs['data-mock'] ?? '') === 'dropdown-menu-item').map((n) => textOf(n))
+    expect(voci).toEqual(['Crea con il bot', 'Crea una skill', 'Importa da altre app', 'Server personalizzato', 'Per sviluppatori', 'API di lettura'])
+    expect(textOf(menu!)).not.toContain('Server MCP personalizzato')
   })
 
-  it('«I tuoi»: la riga di un connettore collegato con la riga grigia — e SENZA parola di stato quando tutto va (i dati api arrivano col sonda sul DOM vero)', async () => {
+  it('«I tuoi»: la riga di un connettore collegato dice «Attivo, tutti i bot»; la riga grigia «tipo · strada» sta nella colonna che si apre (i dati api arrivano con la sonda sul DOM vero)', async () => {
     const { PluginPanel } = await import('../components/PluginPanel')
     const { useStore } = await import('../store')
     stubApiMethod('connectorsInstalled', () => ({ servers: [], plugins: [] }))
@@ -358,28 +367,27 @@ describe('PL1: la pagina Plugin (render vero, api finta)', () => {
       composioGateway: null,
       agents: [{ id: 'a-1', name: 'Competitoor', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }]
     })
-    const out = renderHtml(createElement(PluginPanel, {}))
+    const out = renderHtml(createElement(PluginPanel, { initial: { card: { appId: 'notion' } } } as never))
     const root = parseHtml(out)
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
     expect(texts).toContain('I tuoi')
     expect(texts).toContain('Notion')
-    expect(texts).toContain('Connettore · MCP diretto di Notion')
-    // PP4 (fase plugin-pulita): un solo segnale di stato — quando tutto va
-    // nessuna parola (prima qui la riga diceva «attivo»; l'interruttore resta)
-    expect(texts).not.toContain('attivo')
+    // la riga come nel mockup: lo stato e i bot (il connettore verificato lo dice)
+    expect(textOf(byId(root, 'plugin-row-app:notion')[0]!)).toContain('Attivo, tutti i bot')
     expect(texts).toContain('verificato')
-    expect(texts).toContain('Collegati · 1')
+    expect(texts).toContain('Collegati, 1')
+    // la riga grigia e l'interruttore Acceso stanno nella colonna a destra
+    expect(textOf(byId(root, 'plugin-card-gray')[0]!)).toBe('Connettore · MCP diretto di Notion')
+    expect(byId(root, 'plugin-card-active')).toHaveLength(1)
+    // l'interruttore non è più nella riga: dalla lista spegnere passa dalla colonna
+    expect(byId(root, 'plugin-active-app:notion')).toHaveLength(0)
     expect(callsOf('connectorsInstalled').length).toBeGreaterThanOrEqual(0)
   })
 })
 
-// ---- Fase design (DS4): «Collegati» è la tabella unica (DataTable), larga wide ----
-// Prima era una <table> scritta qui, con le sue regole: intestazioni in
-// MAIUSCOLETTO, testo che andava a capo («Tutti i / bot», «tramite / Composio»),
-// righe e misure sue. Ora: intestazioni text-caption grigie in tono normale,
-// righe da 52 che si aprono, NIENTE A CAPO (troncate, col valore intero nel
-// suggerimento), e — sul solo segmento «Collegati» — la colonna larga 1120.
-describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina è larga wide', () => {
+// ---- «Collegati» (approved mockups of 27 December 2026): the table with the mockup's columns ----
+// «Collegamento · Dove gira · Account · Bot · Ultimo uso · Stato». The rules written for a plugin are read in its column. No wrapping: every cell truncates and the whole value sits in the tip. The road filters stay in the bar (the mockup does not show them): one menu and «Da sistemare».
+describe('«Collegati»: la tabella del mockup, con «Dove gira» al posto della pillola della strada', () => {
   const has = (node: HtmlNode, cls: string): boolean => (node.attrs.class ?? '').split(/\s+/).includes(cls)
   // un render solo per tutti i test del gruppo: è pesante (carica il catalogo delle app)
   let rendered: Promise<HtmlNode> | null = null
@@ -405,9 +413,7 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
         initial: {
           installed: { servers: [
             { id: 'srv-mm', name: 'Mattermost', transport: 'stdio', command: 'npx', args: ['@donach/mattermost-mcp'], enabled: true, enabledFor: ['*'], stateStatus: 'error', serverSlug: 'mattermost' },
-            // R4 (b20-ritocchi): il comando di un server può arrivare come PERCORSO
-            // ASSOLUTO (node di fnm, script locale): la riga mostra il NOME, il
-            // percorso intero resta nel suggerimento
+            // R4 (b20-ritocchi): the command of a server can come as an ABSOLUTE PATH (fnm's node, a local script): the row shows the NAME, the whole path stays in the tip
             { id: 'srv-fake', name: 'Plugin Pulita', transport: 'stdio', command: '/Users/test/.local/share/fnm/node-versions/v24.22.1/installation/bin/node', args: ['/Users/test/Projects/Bot/sandbot/scripts/fake-plugin-pulita-mcp.mjs'], enabled: true, enabledFor: ['*'], stateStatus: 'ok' }
           ], plugins: [] },
           usage: [
@@ -429,11 +435,11 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
     return rendered
   }
 
-  it('sette intestazioni in tono normale (text-caption grigie: niente maiuscoletto); le righe sono da 52, si aprono (tasto e clic) e portano il loro testid; il logo è da 32 nella prima cella', async () => {
+  it('le intestazioni del mockup in tono normale (text-body grigie: niente maiuscoletto); le righe si aprono (tasto e clic) col loro testid; nella prima cella il nome', async () => {
     const root = await renderConnected()
     const table = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected-table')[0]!
     const th = findAll(table, (n) => n.tag === 'th')
-    expect(th.map((x) => textOf(x))).toEqual(['Collegamento', 'Strada', 'Account', 'Stato', 'Permessi', 'Bot', 'Ultimo uso'])
+    expect(th.map((x) => textOf(x))).toEqual(['Collegamento', 'Dove gira', 'Account', 'Bot', 'Ultimo uso', 'Stato'])
     for (const x of th) {
       expect(has(x, 'text-body')).toBe(true)
       expect(has(x, 'text-muted-foreground')).toBe(true)
@@ -447,74 +453,66 @@ describe('DS4 (fase design): «Collegati» è la tabella unica, e lì la pagina 
       expect(has(r, 'border-b')).toBe(true)
       // apribile da tastiera: il tasto c'è solo alle righe che si aprono
       expect(r.attrs.tabindex).toBe('0')
-      // la prima cella: lo slot del logo (la casa da 32) col logo o l'iniziale dentro
-      const slot = r.children[0]!.children[0]!.children[0]!
-      expect(has(slot, 'min-w-6')).toBe(true)
-      expect(has(slot.children[0]!, 'size-8')).toBe(true)
-      expect(has(slot.children[0]!, 'rounded-control')).toBe(true)
     }
-    // i valori di prima, tutti: comando, permessi in breve, ultimo uso, l'account onesto
+    expect(rows.map((r) => textOf(r.children[0]!)).sort()).toEqual(['Mattermost', 'Notion', 'Plugin Pulita', 'Trello'])
+    // ultimo uso in breve, l'account onesto
     const texts = findAll(table, () => true).map((n) => textOf(n)).join('\n')
-    for (const valore of ['npx @donach/mattermost-mcp', 'node fake-plugin-pulita-mcp.mjs', '1 sempre · 1 blocca', '31 questa settimana', 'fabio', 'Tutti i bot', 'mai', 'non parte']) expect(texts).toContain(valore)
+    for (const valore of ['questa settimana', 'fabio', 'Tutti i bot', 'mai', 'Non parte']) expect(texts).toContain(valore)
     // il PERCORSO ASSOLUTO non si vede: nella riga c'è il nome del comando
     expect(texts).not.toContain('/Users/test')
   }, 20_000)
 
-  it('niente a capo: il badge della strada è una pillola su una riga (se non entra si tronca LEI); ogni cella tronca, e il valore intero sta nel suggerimento', async () => {
+  it('«Dove gira» in parole dalla strada («Server del fornitore», «Composio», «Sul tuo Mac»), mai il nome che il dato non porta; ogni cella tronca e il valore intero sta nel suggerimento; chi non va è rosso', async () => {
     const root = await renderConnected()
     const table = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected-table')[0]!
-    const pills = findAll(table, (n) => has(n, 'rounded-full') && has(n, 'text-caption'))
-    expect(pills.map((p) => textOf(p)).sort()).toEqual(['MCP diretto di Notion', 'sul Mac', 'sul Mac', 'tramite Composio'])
-    for (const p of pills) {
-      // R4 (b20-ritocchi): la pillola mostra il nome INTERO — niente truncate,
-      // niente max-w-full — e MAI inline-block: col token --spacing-block la
-      // classe genera ANCHE inline-size: var(--spacing-block) = 16 px, e la
-      // pillola si schiacciava fino a una «s» in un cerchio
-      for (const cls of ['inline-flex', 'whitespace-nowrap', 'px-2', 'py-1']) expect(has(p, cls)).toBe(true)
-      expect(has(p, 'truncate'), 'la pillola non trona').toBe(false)
-      expect(has(p, 'max-w-full'), 'la pillola non si restringe').toBe(false)
-      expect(has(p, 'inline-block'), 'mai inline-block: collide con la scala degli spazi').toBe(false)
-      expect(p.attrs.title).toBe(textOf(p))
-    }
-    const cells = findAll(table, (n) => n.tag === 'td')
-    expect(cells).toHaveLength(28)
-    for (const c of cells) expect(findAll(c, (x) => has(x, 'truncate')).length).toBeGreaterThanOrEqual(1)
+    const celle = findAll(table, (n) => n.tag === 'td')
+    const dove = celle.filter((_, i) => i % 6 === 1).map((c) => textOf(c))
+    expect(dove.sort()).toEqual(['Composio', 'Server del fornitore', 'Sul tuo Mac', 'Sul tuo Mac'])
+    for (const c of celle) expect(findAll(c, (x) => has(x, 'truncate')).length).toBeGreaterThanOrEqual(1)
     // il valore intero al passaggio: le celle di testo lo portano nel title quando è una stringa
-    const command = findAll(table, (n) => textOf(n) === 'npx @donach/mattermost-mcp')[0]!
-    expect(command.attrs.title).toBe('npx @donach/mattermost-mcp')
-    // R4: il nome del comando nella riga, il PERCORSO INTERO nel suggerimento
-    const brief = findAll(table, (n) => textOf(n) === 'node fake-plugin-pulita-mcp.mjs')[0]!
-    expect(brief.attrs.title).toBe('/Users/test/.local/share/fnm/node-versions/v24.22.1/installation/bin/node /Users/test/Projects/Bot/sandbot/scripts/fake-plugin-pulita-mcp.mjs')
-    // chi va bene è grigio, chi non va è rosso (PP4: un solo segnale di stato)
-    const stato = findAll(table, (n) => textOf(n) === 'non parte' && n.attrs.title === 'non parte')[0]!
-    expect(has(stato, 'text-destructive')).toBe(true)
-    expect(stato.attrs.title).toBe('non parte')
+    const tip = (name: string): string | undefined => findAll(table, (n) => textOf(n) === name && !!n.attrs.title)[0]?.attrs.title
+    expect(tip('Mattermost')).toBe('npx @donach/mattermost-mcp')
+    // R4: il PERCORSO INTERO sta solo nel suggerimento
+    expect(tip('Plugin Pulita')).toBe('/Users/test/.local/share/fnm/node-versions/v24.22.1/installation/bin/node /Users/test/Projects/Bot/sandbot/scripts/fake-plugin-pulita-mcp.mjs')
+    expect(findAll(table, (n) => textOf(n) === 'questa settimana' && !!n.attrs.title).some((n) => n.attrs.title!.includes('31 questa settimana'))).toBe(true)
+    // chi non va è rosso, chi va bene sta nel colore del testo (il mockup scrive «Attivo» per i collegamenti che funzionano)
+    const stato = findAll(table, (n) => textOf(n) === 'Non parte' && has(n, 'text-destructive'))
+    expect(stato).toHaveLength(1)
+    const attivo = findAll(table, (n) => textOf(n) === 'Attivo' && has(n, 'text-destructive'))
+    expect(attivo).toHaveLength(0)
+    expect(celle.filter((_, i) => i % 6 === 5).map((c) => textOf(c)).sort()).toEqual(['Attivo', 'Attivo', 'Attivo', 'Non parte'])
   }, 20_000)
 
-  it('la tabella al minimo: due colonne che crescono (160 ciascuna) e cinque fisse, la Strada larga quanto la pillola più lunga (R4) — a 1280 ci sta senza scorrere, sotto scorre DENTRO la tabella', async () => {
+  it('la tabella al minimo: il nome cresce (almeno 160) e le altre sono fisse, la «Dove gira» larga quanto la parola più lunga — sta nella colonna della pagina senza scorrere, sotto scorre DENTRO la tabella', async () => {
     const root = await renderConnected()
     const table = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected-table')[0]!
     expect(table.attrs.class ?? '').toContain('overflow-x-auto')
     expect(table.children[0]!.tag).toBe('table')
-    // 460 = le quattro fisse (96+136+132+96) + le due che crescono (160 × 2 =
-    // 320); la Strada la decide la pillola più lunga presente
-    // («MCP diretto di Notion»)
-    const { stradaColumnWidth } = await import('../lib/plugins-view')
-    const min = 460 + 160 * 2 + stradaColumnWidth(['MCP diretto di Notion', 'sul Mac', 'tramite Composio'])
+    // fisse: Account 88 + Bot 104 + Ultimo uso 144 + Stato 128; la «Dove gira» la decide la parola più lunga presente («Server del fornitore»)
+    const fisse = 88 + 104 + 144 + 128
+    const dove = Math.ceil('Server del fornitore'.length * 7.2) + 28
+    const min = fisse + 160 + dove
     expect(table.children[0]!.attrs.style).toBe(`min-width:${min}px`)
-    expect(min).toBeGreaterThan(940)
+    expect(min).toBeLessThanOrEqual(804)
   }, 20_000)
 
-  it('la larghezza è UNA (wide, C2): anche su «Collegati» — e i filtri per strada stanno nella BARRA (C3), la tabella da sola nel corpo', async () => {
+  it('la larghezza è UNA (page) su «Collegati» come sulle altre schede — e i filtri per strada stanno nella BARRA, la tabella da sola nel corpo', async () => {
     const root = await renderConnected()
     const page = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-page')[0]!
     const columns = findAll(page, (n) => 'data-page-content' in n.attrs)
     expect(columns.length).toBeGreaterThanOrEqual(2)
-    for (const c of columns) expect(c.attrs.style).toBe('max-width:var(--w-wide)')
-    // C3: i filtri per strada stanno nella BARRA (fuori dal segmento), la tabella da sola nel corpo
+    for (const c of columns) expect(c.attrs.style).toBe('max-width:var(--w-page)')
+    // i filtri per strada stanno nella BARRA (fuori dal segmento), la tabella da sola nel corpo
     const segment = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected')[0]!
     expect(findAll(segment, (n) => n.attrs['data-testid'] === 'plugin-connected-filters')).toHaveLength(0)
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'plugin-connected-filters')).toHaveLength(1)
+    expect(findAll(findAll(root, (n) => n.attrs['data-page-shell'] === 'toolbar')[0]!, (n) => n.attrs['data-testid'] === 'plugin-connected-filters')).toHaveLength(1)
     expect(findAll(segment, (n) => n.attrs['data-testid'] === 'plugin-connected-table')).toHaveLength(1)
+    // il clic su una riga apre la colonna a destra, non una pagina sopra
+    const page_ = readFileSync(PANEL, 'utf8')
+    expect(page_).toMatch(/panel=\{\(cardApp \?\? cardServer\) && card \? \(/)
+    expect(page_).not.toMatch(/<DetailPage\b/)
+    // ogni plugin ha la SUA colonna: una chiave a metà o una rimozione da confermare non passano al successivo
+    expect(page_).toMatch(/<PluginCard\s+key=\{card\.serverId \?\? `app:\$\{card\.appId\}`\}/)
   }, 20_000)
 })

@@ -94,3 +94,23 @@ export function DisclosureSummary({ icon: Icon, children, tone = 'neutral', test
     </summary>
   )
 }
+
+/**
+ * The plain line that opens what is optional («Altre scelte», «Prove», «Dettagli»): the
+ * `<summary>` of a native `<details>`, grey words in the size of the page after the
+ * triangle of the browser, with no row of its own (approved mockups of 27 December 2026). The hover and the focus ring cover
+ * the line, which hangs 8 px outside the text on each side.
+ */
+export function DisclosurePlain({ children, testId }: {
+  children: ReactNode
+  testId?: string
+}): ReactNode {
+  return (
+    <summary
+      className="-mx-2 cursor-pointer rounded-control px-2 text-chat text-muted-foreground select-none transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      {...(testId ? { 'data-testid': testId } : {})}
+    >
+      {children}
+    </summary>
+  )
+}

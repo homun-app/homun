@@ -1,17 +1,5 @@
-// B3 (fase beta.4): il messaggio del bot a UN ALTRO BOT (send_to_agent verso
-// un bot creato o a cui si delega) nella chat dell'utente era una bolla piena
-// — refusi compresi. Diventa UNA riga sola, «Ha chiesto a Notizie Tech: …»
-// (≤ 100 caratteri), che si apre per leggere tutto, come le righe dei tool.
-// D2 (fase deleghe): sotto la riga, lo STATO della delega fermata da un
-// limite temporaneo — «In coda per <bot> · parte alle HH:MM» con Annulla,
-// «Consegnato» quando parte — finché il risultato non arriva e la riga di
-// stato sparisce. Icone lucide, mai emoji.
-//
-// Fase design (DS4): è una riga di sistema come le altre — la riga che si
-// apre è SystemRow (Notice), il testo intero un blocco di codice, e anche lo
-// stato della delega è Notice (con la sua azione, il bottone del sistema).
 import { Trans } from '@lingui/react/macro'
-import { ArrowRight, Check, Clock, X } from 'lucide-react'
+import { ArrowRight, Check, Clock } from 'lucide-react'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { SystemRow, SystemText } from './DecidedRow'
@@ -58,12 +46,11 @@ export function AgentSendRow({ name, content, status, cancel, clock }: {
       {status?.state === 'queued' && (
         <Notice
           icon={<Clock className="size-4" />}
-          testId="delegation-status"
+          size="body" testId="delegation-status"
           className="mt-1"
           action={
             cancel ? (
-              <Button variant="ghost" size="sm" data-testid="delegation-cancel" onClick={cancel}>
-                <X className="size-4" aria-hidden="true" />
+              <Button variant="secondary" size="sm" data-testid="delegation-cancel" onClick={cancel}>
                 <Trans>Annulla</Trans>
               </Button>
             ) : undefined
@@ -73,7 +60,7 @@ export function AgentSendRow({ name, content, status, cancel, clock }: {
         </Notice>
       )}
       {status?.state === 'delivered' && (
-        <Notice icon={<Check className="size-4" />} testId="delegation-status" className="mt-1">
+        <Notice icon={<Check className="size-4" />} size="body" testId="delegation-status" className="mt-1">
           <Trans>Consegnato</Trans>
         </Notice>
       )}

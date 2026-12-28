@@ -1,13 +1,3 @@
-// Fase 16b (S6): la domanda del bot, pulita. Ogni opzione porta la sua
-// lettera (A/B/C) in un quadratino; «Scrivi tu…» è tratteggiato. Dopo la
-// risposta la card diventa UNA riga («Hai scelto: B · Preparare le fatture»),
-// riapribile in sola lettura. La logica non cambia: stessa RPC widget:respond.
-// K4a (fase conversione-chat): la card è LOGICA sopra ChatCard, il guscio di
-// ogni card in chat — la domanda è il titolo grande, «Chiudi» (il focus)
-// contro il bordo destro, le scelte sono ChoiceRow, la risposta libera è
-// Input dashed con il secondario sulla card, «Conferma» sta nella riga delle
-// azioni in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove
-// viene l'aspetto.
 import { useEffect, useRef } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -19,7 +9,9 @@ import { DecidedRow } from './DecidedRow'
 import { Button } from './ui/button'
 import { ChatCard } from './ui/chat-card'
 import { ChoiceRow } from './ui/choice-row'
+import { Notice } from './ui/notice'
 import { Input } from './ui/input'
+import { Stack } from './ui/stack'
 import { Text } from './ui/text'
 
 type Widget = Extract<SendMessagePayload, { type: 'widget' }>
@@ -67,20 +59,84 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
 
   const letterOf = (value: string): string => LETTERS[widget.options.findIndex((o) => o.value === value)] ?? '·'
 
+  const reply = (
+    <>
+      {widget.allowCustom && !closed && (
+        <div className="flex gap-2">
+          {/* «Scrivi tu…» è tratteggiato: un campo che non è una delle scelte */}
+          <Input
+            dashed
+            data-testid="widget-custom-input"
+            placeholder={t`Scrivi tu…`}
+            value={custom}
+            disabled={confirming}
+            onChange={(e) => edit(entry.id, { custom: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && custom.trim()) send(custom.trim())
+            }}
+          />
+          <Button variant="secondary" surface="card" disabled={confirming || !custom.trim()} onClick={() => send(custom.trim())}>
+            <Trans>Invia</Trans>
+          </Button>
+        </div>
+      )}
+      {!closed && draft?.status === 'retry' && (
+        <Notice fill tone="destructive"><Trans>Risposta non registrata. Riprova.</Trans></Notice>
+      )}
+      {!closed && draft?.status === 'unknown' && (
+        <div ref={actions}>
+          <Notice fill tone="warning" action={
+            <Button variant="secondary" onClick={() => void respond(entry.agentId, entry.id)}>
+              <Trans>Verifica risposta</Trans>
+            </Button>
+          }>
+            <Trans>Esito della risposta da verificare.</Trans>
+          </Notice>
+        </div>
+      )}
+    </>
+  )
+
+  if (focus && !closed) {
+    // The topic codes determine which apps the bot offers to connect.
+    const examples = new Map([
+      ['posta', t`Riassumere la posta e preparare gli appuntamenti`],
+      ['lavoro', t`Scrivere un sollecito gentile per una fattura non pagata`],
+      ['ricerca', t`Confrontare fornitori, prezzi o offerte`],
+      ['tutto', t`Organizzare la settimana e preparare una riunione`]
+    ])
+    const order = [...examples.keys()]
+    const rank = (value: string) => examples.has(value) ? order.indexOf(value) : order.length
+    return (
+      <Stack className="gap-6">
+        <Stack gap="tight" role="group" aria-label={widget.prompt}>
+          {widget.helpText && <Text size="small" tone="muted">{widget.helpText}</Text>}
+          {[...widget.options].sort((a, b) => rank(a.value) - rank(b.value)).map(o => (
+            <ChoiceRow key={o.value} data-testid={`widget-option-${o.value}`} disabled={confirming}
+              example={o.description || examples.get(o.value)} onClick={() => send(o.value)}>
+              {o.label}
+            </ChoiceRow>
+          ))}
+        </Stack>
+        <Stack gap="tight">
+          <div className="flex items-center justify-between gap-2">
+            <Text size="chat" tone="muted"><Trans>Oppure scrivi qui sotto quello che ti serve.</Trans></Text>
+            {/* OA4: il focus si può CHIUDERE senza scegliere */}
+            <Button variant="ghost" data-testid="focus-dismiss" onClick={() => { void api.onboardingFocusDismiss(entry.id) }}>
+              <Trans>Chiudi</Trans>
+            </Button>
+          </div>
+          {reply}
+        </Stack>
+      </Stack>
+    )
+  }
+
   const body = (
     <ChatCard
       // DS4: la domanda è il titolo grande della card
       titoloGrande
       titolo={widget.prompt}
-      nota={focus && !responded && !dismissed
-        ? (
-            // OA4: il focus si può CHIUDERE senza scegliere — un bottone
-            // secondario, su fondo card perché la card è già muted
-            <Button variant="secondary" size="sm" surface="card" data-testid="focus-dismiss" onClick={() => { void api.onboardingFocusDismiss(entry.id) }}>
-              <Trans>Chiudi</Trans>
-            </Button>
-          )
-        : undefined}
       azioni={!closed && widget.multiSelect && selected.length > 0 && !confirming
         ? (
             <div ref={actions}>
@@ -114,36 +170,7 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
           </ChoiceRow>
         )
       })}
-      {widget.allowCustom && !closed && (
-        <div className="flex gap-2">
-          {/* «Scrivi tu…» è tratteggiato: un campo che non è una delle scelte */}
-          <Input
-            dashed
-            data-testid="widget-custom-input"
-            placeholder={t`Scrivi tu…`}
-            value={custom}
-            disabled={confirming}
-            onChange={(e) => edit(entry.id, { custom: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && custom.trim()) send(custom.trim())
-            }}
-          />
-          <Button variant="secondary" surface="card" disabled={confirming || !custom.trim()} onClick={() => send(custom.trim())}>
-            <Trans>Invia</Trans>
-          </Button>
-        </div>
-      )}
-      {!closed && draft?.status === 'retry' && (
-        <div role="status"><Text size="small"><Trans>Risposta non registrata. Riprova.</Trans></Text></div>
-      )}
-      {!closed && draft?.status === 'unknown' && (
-        <div role="status" ref={actions} className="flex items-center gap-2">
-          <Text size="small"><Trans>Esito della risposta da verificare.</Trans></Text>
-          <Button variant="secondary" surface="card" onClick={() => void respond(entry.agentId, entry.id)}>
-            <Trans>Verifica risposta</Trans>
-          </Button>
-        </div>
-      )}
+      {reply}
     </ChatCard>
   )
 

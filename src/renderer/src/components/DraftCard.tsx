@@ -1,18 +1,5 @@
-// Fase 16b (S6): la bozza da inviare, pulita. Icona del canale, destinatario,
-// oggetto e corpo su fondo chiaro; Invia primario, Modifica, Scarta. Dopo la
-// decisione: UNA riga («Inviata a x@y.it · 11:02» o «Scartata», col suo
-// segno), riapribile in sola lettura. La logica NON cambia: l'invio vero
-// resta al click, passando dal gate; gli argomenti non mappati restano
-// visibili (D1).
-// Fase design (DS4): ai token di DS1 (in DraftCard le misure di testo, i
-// blocchi su fondo card e i bottoni del sistema).
-// K4a (fase conversione-chat): la card è LOGICA sopra ChatCard, il guscio di
-// ogni card in chat — la testata (l'icona del canale · il canale · l'account
-// come riga grigia · lo stato contro il bordo destro), il corpo (i blocchi a
-// 8 px: Text, CardBlock, Code, TechDetails, Textarea) e la riga delle azioni
-// in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove viene
-// l'aspetto.
-import { UI } from '../../../shared/ui-messages'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { Notice } from './ui/notice'
 import { DraftConnection } from './DraftConnection'
 import { useDraftActions } from '../lib/use-draft-actions'
 import { useLingui, Trans } from '@lingui/react/macro'
@@ -36,7 +23,6 @@ import { Textarea } from './ui/textarea'
 type Draft = Extract<SendMessagePayload, { type: 'draft' }>
 
 const CHANNEL_ICON = { email: Mail, slack: MessageSquare, other: SendIcon } as const
-const CHANNEL_LABEL = { email: 'Email', slack: 'Slack', other: '' } as const
 
 export function DraftCard({ entry }: { entry: TranscriptEntry }) {
   const { t } = useLingui()
@@ -54,6 +40,8 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
   const noChannel = !draft.via
   const bodyLocked = draft.bodyLocked === true
   const Icon = CHANNEL_ICON[draft.channel]
+  // what is sent never changes: only its hidden characters are spelled out before «Invia»
+  const shownBody = markHiddenCharacters(draft.body)
   // K7 (ritocchi): se l'invio passa da Composio (il blocco o un composio__),
   // la regola A7 vuole l'etichetta su OGNI superficie — anche sulla bozza
   const composioVia = composioViaInfo(draft.via)
@@ -64,9 +52,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
 
   // K4a: lo stato della bozza, contro il bordo destro del titolo
   const uncertain = entry.meta?.dispatchPending === true
-  const stato = uncertain ? i18n.t(UI.draftUnverified) : status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : status === 'error' ? t`errore` : t`scartata`
-  // R2 (fase app — ritocchi): l'esito dell'invio e il nome tecnico dello
-  // strumento vivono in un «Dettagli» CHIUSO — mai JSON grezzo in chat
+  const stato = status === 'pending' ? t`bozza — si invia solo se confermi` : status === 'sent' ? t`inviata` : t`scartata`
   const dettagli = (status === 'sent' || status === 'error')
     ? [draft.via?.tool, typeof meta.sendResult === 'string' ? meta.sendResult : ''].filter(Boolean).join('\n')
     : null
@@ -99,8 +85,8 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
         </Text>
       )}
       <Text size="small" tone="muted">
-        <Trans>A: {draft.to || t`(nessun destinatario)`}</Trans>
-        {draft.subject && (<><br /><Trans>Oggetto: {draft.subject}</Trans></>)}
+        <Trans>A: {markHiddenCharacters(draft.to || t`(nessun destinatario)`)}</Trans>
+        {draft.subject && (<><br /><Trans>Oggetto: {markHiddenCharacters(draft.subject)}</Trans></>)}
       </Text>
 
       {/* D1: argomenti di via.args non coperti dai campi visibili: sempre visibili */}
@@ -109,7 +95,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
           <Text size="small" tone="muted"><Trans>Altri parametri (verranno inviati così):</Trans></Text>
           {draft.extraArgs.map((p) => (
             <Text key={p.key} size="small">
-              <Code inline tone="muted">{p.key}:</Code> <Code inline tone="card">{p.value}</Code>
+              <Code inline tone="muted">{markHiddenCharacters(p.key)}:</Code> <Code inline tone="card">{markHiddenCharacters(p.value)}</Code>
             </Text>
           ))}
         </CardBlock>
@@ -117,15 +103,13 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
 
       {/* M1: la bozza non ha uno strumento d'invio — lo si vede SUBITO, non al clic */}
       {draft.sendHint && status === 'pending' && (
-        <CardBlock>
-          <Text size="small" tone="muted">
-            {draft.sendHint === 'no-tool' || draft.sendHint === 'missing-required' ? (
-              <Trans>Nessuno strumento d'invio per questo canale: copia il testo</Trans>
-            ) : (
-              <Trans>Più strumenti d'invio per questo canale: chiedi al bot di sceglierne uno</Trans>
-            )}
-          </Text>
-        </CardBlock>
+        <Notice fill tone="warning">
+          {draft.sendHint === 'no-tool' || draft.sendHint === 'missing-required' ? (
+            <Trans>Nessuno strumento d'invio per questo canale: copia il testo</Trans>
+          ) : (
+            <Trans>Più strumenti d'invio per questo canale: chiedi al bot di sceglierne uno</Trans>
+          )}
+        </Notice>
       )}
 
       {dettagli !== null && (
@@ -133,10 +117,13 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
       )}
 
       {actions.connection && !uncertain && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
-      {actions.failed && !uncertain && <Text role="alert" tone="destructive"><Trans>Operazione non riuscita.</Trans></Text>}
+      {actions.failed && !uncertain && <Notice fill tone="destructive"><Trans>Operazione non riuscita.</Trans></Notice>}
       {editing && !uncertain ? (
         <div className="flex flex-col gap-2">
           {/* in modifica l'incavo del corpo (fondo card) si fa modificabile: è lo stesso blocco */}
+          {shownBody !== draft.body && (
+            <Notice fill tone="warning"><Trans>Il testo contiene caratteri che non si vedono.</Trans></Notice>
+          )}
           <Textarea
             min="md"
             surface="card"
@@ -157,7 +144,7 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
       ) : bodyLocked ? null : (
         // il corpo della bozza: testo da leggere (Text), che scorre dentro se è lungo
         <CardBlock className="max-h-64 overflow-auto scroll-thin">
-          <Text className="whitespace-pre-wrap">{draft.body}</Text>
+          <Text className="whitespace-pre-wrap">{shownBody}</Text>
         </CardBlock>
       )}
     </>
@@ -167,9 +154,9 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
     <ChatCard
       // CA3: «Email · da lavoro (fabio@azienda.it)» — l'account nella testata
       icona={Icon}
-      titolo={CHANNEL_LABEL[draft.channel] || t`invio esterno`}
+      titolo={draft.channel === 'email' ? t`Email` : draft.channel === 'slack' ? t`Slack` : t`Invio esterno`}
       sottotitolo={accountLabel ? t`da ${accountLabel}` : undefined}
-      nota={uncertain ? undefined : <Text size="small" tone="muted">{stato}</Text>}
+      nota={uncertain || status === 'error' ? undefined : <Text size="small" tone="muted">{stato}</Text>}
       azioni={!closed && !uncertain
         ? (noChannel
             // M1: il perché di un «Invia» disattivato, SOTTO i bottoni
@@ -183,7 +170,13 @@ export function DraftCard({ entry }: { entry: TranscriptEntry }) {
         : undefined}
       testId="draft-card"
     >
-      {uncertain && <Text size="small" tone="muted" className="wrap-anywhere">{stato}</Text>}
+      {uncertain ? (
+        <Notice fill tone="warning" description={<Trans>Controlla nell’app prima di riprovare.</Trans>}>
+          <Trans>Invio non confermato.</Trans>
+        </Notice>
+      ) : status === 'error' && (
+        <Notice fill tone="destructive"><Trans>Invio non riuscito.</Trans></Notice>
+      )}
       {content}
     </ChatCard>
   )

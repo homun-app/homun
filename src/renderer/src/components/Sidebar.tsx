@@ -679,7 +679,8 @@ function RowMenu(props: RowMenuProps) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        align={props.agentId !== undefined ? 'start' : 'end'}
+        className={props.agentId !== undefined ? 'min-w-47.5' : undefined}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           const fn = afterCloseRef.current
@@ -705,12 +706,13 @@ function RowMenu(props: RowMenuProps) {
               {props.moveTo && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Trans>Sposta in</Trans></DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className="min-w-45" sideOffset={8}>
                     {props.moveTo.sections.map((section) => (
                       <DropdownMenuItem key={section} disabled={section === props.moveTo?.current} onClick={() => props.moveTo?.onMove(section)}>{section}</DropdownMenuItem>
                     ))}
-                    <DropdownMenuItem disabled={props.moveTo.current === ''} onClick={() => props.moveTo?.onMove('')}><Trans>Bot (senza sezione)</Trans></DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                    {props.moveTo.current !== '' && (
+                      <DropdownMenuItem onClick={() => props.moveTo?.onMove('')}><Trans>Bot (senza sezione)</Trans></DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.moveTo?.onNewSection() }}><Trans>Nuova sezione…</Trans></DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -718,7 +720,7 @@ function RowMenu(props: RowMenuProps) {
             </>
           )
         )}
-        {props.pin && <DropdownMenuSeparator />}
+        {props.pin && props.groupId !== undefined && <DropdownMenuSeparator />}
         {props.onSettings && (
           <>
             <DropdownMenuItem onClick={props.onSettings}><Trans>Apri impostazioni della squadra</Trans></DropdownMenuItem>
@@ -1122,24 +1124,25 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
   const total = r.archivedTeams.length + r.archivedBots.length + r.deletedTeams.length + r.deletedBots.length
   if (total === 0 && !problem) return null
   const restoreRow = (kind: 'agent' | 'group', id: string | number, name: string, deleted: boolean, face: React.ReactNode): React.ReactNode => (
-    <div key={`${kind}-${id}`} className="flex h-row-side shrink-0 items-center gap-nav-inset pl-nav-inset text-body text-muted-foreground">
+    <Text as="div" key={`${kind}-${id}`} tone="muted" className="flex h-row-side shrink-0 items-center gap-nav-inset pl-nav-inset">
       {face}
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      <Button variant="ghost" size="sm" className="px-nav-inset text-muted-foreground hover:bg-sidebar-hover" data-testid={`archived-restore-${kind}-${id}`}
+      <Text as="span" truncate className="flex-1" title={name}>{name}</Text>
+      <Button variant="ghost" size="sm" className="px-nav-inset hover:bg-sidebar-hover" data-testid={`archived-restore-${kind}-${id}`}
         disabled={busy || (problem?.id === id && problem.issue !== 'restore')}
         aria-label={t({ id: 'archive.restoreNamed', message: `Ripristina ${name}` })}
         onClick={() => void restore(kind, id, name, deleted)}
       >
-        <Trans>Ripristina</Trans>
+        <Text as="span" tone="muted"><Trans>Ripristina</Trans></Text>
       </Button>
-    </div>
+    </Text>
   )
   const team = (g: GroupInfo): React.ReactNode => <TeamMark icon={g.icon} color={g.color} />
   return (
     <div className={SECTION}>
-      <Title open={open} onToggle={() => setOpen(!open)} testid="archived-section">
-        <Trans>Archiviati</Trans>
-      </Title>
+      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="archived-section"
+        className="justify-start rounded-control px-item-pad hover:bg-sidebar-hover">
+        <Text as="span" size="small" tone="muted" truncate testId="section-title-text"><Trans>Archiviati</Trans></Text>
+      </Button>
       {open && (
         <>
           {problem && <div role="alert" data-testid="archive-error" className="mx-row-inset my-2 space-y-1">
@@ -1159,7 +1162,7 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false, <Portrait agent={a} size={18} />))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
             <div className={SECTION}>
-              <Text size="small" tone="muted" className="flex min-h-row-side shrink-0 items-center px-nav-inset"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
+              <Text size="small" tone="muted" className="flex min-h-control shrink-0 items-center px-nav-inset py-label-gap"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
               {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team(g)))}
               {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true, <Portrait agent={a} size={18} />))}
             </div>

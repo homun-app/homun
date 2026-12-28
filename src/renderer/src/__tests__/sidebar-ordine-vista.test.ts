@@ -331,15 +331,21 @@ describe('BO2 vista: il menu dell\'intestazione', () => {
 })
 
 describe('BO2 vista: «Sposta in ›» nel menu della riga del bot', () => {
-  it('il sottomenu: le sezioni in ordine, «Bot (senza sezione)», un separatore, «Nuova sezione…»', () => {
+  it('un bot già fuori dalle sezioni vede solo le destinazioni e «Nuova sezione…»', () => {
     renderSidebar(layoutFull, { sidebarSectionOrder: ['s:Lavoro', 'teams', 'bots', 's:Editoria'] })
     // nell'ordine in cui si leggono: le voci del sottomenu stanno sotto il suo «Sposta in»
-    expect(labelsOf('data-agent', 'b1').slice(0, 6)).toEqual(['Fissa in alto', 'Lavoro', 'Editoria', 'Bot (senza sezione)', 'Nuova sezione…', 'Rinomina'])
+    expect(labelsOf('data-agent', 'b1')).toEqual(['Fissa in alto', 'Lavoro', 'Editoria', 'Nuova sezione…', 'Rinomina', 'Archivia', 'Elimina'])
+    expect(menuOf('data-agent', 'b1').filter(e => e.type === dd.DropdownMenuSeparator)).toHaveLength(0)
   })
   it('la sezione in cui il bot sta già è spenta; la voce scelta sposta il bot', async () => {
     renderSidebar()
     expect(item('data-agent', 'b3', 'Lavoro')!.props.disabled).toBe(true)
-    expect(item('data-agent', 'b3', 'Bot (senza sezione)')!.props.disabled).toBe(false)
+    const out = item('data-agent', 'b3', 'Bot (senza sezione)')
+    expect(out).toBeDefined()
+    expect(out!.props.disabled).toBeUndefined()
+    await click(out)
+    expect(callsOf('updateAgent').map((c) => c.args)).toEqual([['b3', { section: '' }]])
+    fakeApiCalls.length = 0
     await click(item('data-agent', 'b1', 'Lavoro'))
     expect(callsOf('updateAgent').map((c) => c.args)).toEqual([['b1', { section: 'Lavoro' }]])
   })

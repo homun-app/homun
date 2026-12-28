@@ -153,18 +153,18 @@ export function LibraryPreview({ item }: { item: Pick<LibraryItemInfo, 'id' | 'k
   return (
     <svg viewBox="0 0 140 84" className="block h-auto! w-full!" aria-hidden="true">
       {preview.text && <title>{preview.text}</title>}
-      <rect width="140" height="84" fill="var(--muted)" />
-      <rect x="24" y="12" width="92" height="80" rx="4" fill="var(--background)" stroke="var(--input)" />
-      <rect x="32" y="21" width={table ? 46 : 38} height="5" rx="2" fill="var(--muted-foreground)" />
+      <rect width="140" height="84" fill="var(--sheet-desk)" />
+      <rect x="24" y="12" width="92" height="80" rx="4" fill="var(--sheet)" stroke="var(--sheet-line)" />
+      <rect x="32" y="21" width={table ? 46 : 38} height="5" rx="2" fill="var(--sheet-title)" />
       {table ? [36, 48, 60, 72].map((y) => (
-        <g key={y} fill="var(--muted-foreground)" fillOpacity=".4">
-          <path d={`M32 ${y}h76`} stroke="var(--input)" />
+        <g key={y} fill="var(--sheet-cell)">
+          <path d={`M32 ${y}h76`} stroke="var(--sheet-line)" />
           <rect x="32" y={y + 4} width="22" height="3" rx="1.5" />
-          <rect x="66" y={y + 4} width="14" height="3" rx="1.5" {...(y === 36 && { fill: 'var(--primary)', fillOpacity: 1 })} />
+          <rect x="66" y={y + 4} width="14" height="3" rx="1.5" {...(y === 36 && { fill: 'var(--sheet-mark)' })} />
           <rect x="92" y={y + 4} width="14" height="3" rx="1.5" />
         </g>
       )) : [74, 68, 76, 50, 72, 64].map((width, i) => (
-        <rect key={i} x="32" y={34 + i * 8} width={width} height="3" rx="1.5" fill="var(--muted-foreground)" fillOpacity=".32" />
+        <rect key={i} x="32" y={34 + i * 8} width={width} height="3" rx="1.5" fill="var(--sheet-text)" />
       ))}
     </svg>
   )

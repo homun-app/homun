@@ -266,18 +266,6 @@ export function serverCommandBriefOf(s: { command?: string; args?: string[] }): 
   return [brief(s.command), ...(s.args ?? []).map(brief)].join(' ')
 }
 
-/**
- * R4 (b20-ritocchi): la larghezza della colonna «Strada»: quanto la pillola
- * più lunga PRESENTE nella tabella (più il suo respiro), minimo 160 — la
- * pillola non trona mai, dunque la colonna la contiene per intero. Il conto
- * è prudente in eccesso (7,2 px per carattere di text-caption + il respiro
- * della cella): un pixel in più si vede, un pixel in meno taglia.
- */
-export function stradaColumnWidth(labels: string[]): number {
-  const widest = labels.reduce((n, l) => Math.max(n, l.length), 0)
-  return Math.min(280, Math.max(160, Math.ceil(widest * 7.2) + 28))
-}
-
 /** La chiave d'origine di una skill (la traduce la UI, il fatto sta qui). */
 export function skillOriginKey(s: SkillLibraryItem): 'homun' | 'user' | 'bot' | 'github' | 'migrated' | 'app' {
   if (s.source === 'app') return 'app'
@@ -309,6 +297,23 @@ export function stradaLabel(strada: PluginStrada, origin: string | undefined, la
     case 'plugin': return via('da plugin', 'from a plugin')
     case 'gateway': return via('gateway', 'gateway')
     case 'skill': return via('Homun', 'Homun')
+  }
+}
+
+/**
+ * «Dove gira» (the «Collegati» table): who serves the connection, said from
+ * the road alone — the words of the approved mockups, never a name that the
+ * data does not carry.
+ */
+export function whereItRunsOf(strada: PluginStrada, lang: 'it' | 'en'): string {
+  const via = (it: string, en: string): string => (lang === 'en' ? en : it)
+  switch (strada) {
+    case 'direct': case 'registry': case 'gateway': return via('Server del fornitore', 'The provider’s server')
+    case 'composio': return via('Composio', 'Composio')
+    case 'mac': return via('Sul tuo Mac', 'On your Mac')
+    case 'box-npm': return via('Nel computer isolato', 'In the sandboxed computer')
+    case 'plugin': return via('Da un plugin', 'From a plugin')
+    case 'skill': return via('In Homun', 'In Homun')
   }
 }
 

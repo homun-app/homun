@@ -1,15 +1,3 @@
-// C1 (fase linguaggio): ProposalCard — UN oggetto per «il bot propone, tu
-// clicchi»: la card di proposta in chat (app Composio, server MCP, plugin da
-// accendere, plugin da installare). La VISTA sta tutta qui — la testata col
-// logo, le righe della COSA, il PERCHÉ del bot, l'AVVISO, le AZIONI, lo
-// STATO finale («Collegata», «Non riuscito») — mentre ConnectorCard.tsx e
-// ConnectorCards13.tsx restano LOGICA: i dati e i clic, sopra questa card.
-//
-// K2 (fase conversione-chat): sta SOPRA ChatCard, il guscio di ogni card in
-// chat (la superficie, larga quanto la colonna, la testata con il segno e il
-// titolo, la riga delle azioni in fondo): qui restano solo gli slot della
-// PROPOSTA. Il ritmo è chiuso: i blocchi a 8 px, le righe grigie a 4, lo
-// stato e il modulo a 12 da ciò che li precede, le azioni a 16.
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { ChatCard, type ChatCardTone } from './chat-card'
@@ -73,8 +61,8 @@ export function ProposalCard({ tone, avviso, logo, nome, icona, titolo, sottotit
     >
       {righe !== undefined && <div className="flex min-w-0 flex-col gap-1">{righe}</div>}
       {perché}
-      {configurazione !== undefined && <div className="mt-1 flex min-w-0 flex-col gap-2">{configurazione}</div>}
-      {stato !== undefined && <div className="mt-1">{stato}</div>}
+      {configurazione !== undefined && <div className="flex min-w-0 flex-col gap-nav-inset">{configurazione}</div>}
+      {stato}
     </ChatCard>
   )
 }

@@ -39,6 +39,8 @@ try {
   await s.scrivi('form textarea', brief)
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Cliente e importo')
+  // «Avvia missione» sits behind «Altre scelte», the switches behind «Verifica tu»
+  await s.clic('mission-more')
   await s.clicTesto('Avvia missione')
   const rows = async () => (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).map(m => m.mission)
   const cards = "document.querySelectorAll('[data-testid=team-mission]')"
@@ -50,7 +52,7 @@ try {
   const feedback = move(first.result) + ' e aggiungi codice ' + code
   assert.ok(model.requests.some(r => r.lastUser.includes(brief)))
   const before = model.requests.length
-  await s.clicTesto('Chiedi correzione')
+  await s.clicTesto('Contesta')
   await s.scrivi('[aria-label="Correzione"]', feedback)
   revising = true
   await s.clicTesto('Invia correzione')
@@ -65,6 +67,7 @@ try {
   const valid = draft => draft.trim() === 'Alfa, 400 EUR ' + code
   assert.ok(!valid(first.result))
   assert.ok(valid(current.result), current.result)
+  await s.clicTesto('Verifica tu')
   assert.ok(await s.eval(`return [...${cards}[1].querySelectorAll('button')].find(b => b.innerText === 'Accetta consegna')?.disabled`))
   console.log(variant, 'correction received, retained constraint, stale draft rejected, approval pending')
 } finally {

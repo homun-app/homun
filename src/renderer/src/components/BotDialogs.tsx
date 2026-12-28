@@ -2,17 +2,20 @@ import { RoleTransfer } from './RoleTransfer'
 import { useRef, useState } from 'react'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
-import { Checkbox } from './ui/checkbox'
+import { ChoiceCards } from './ui/choice-cards'
+import { Field } from './ui/field'
+import { ReviewDetails } from './ui/review'
+import { Row } from './ui/row'
+import { Switch } from './ui/switch'
 import { nextLook } from '../bot/next-look'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
-import { Check, Shuffle } from 'lucide-react'
 import { api, useStore } from '../store'
 import { Button } from './ui/button'
 import { Bot } from '../bot/Bot'
-import { BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
+import { BOT_FAMILIES } from '../../../shared/avatar'
 import type { BotColor, BotFamily, ApprovalsMode } from '../../../shared/types'
 import { Text } from './ui/text'
 
@@ -28,7 +31,9 @@ export const FAMILY_NAMES: Record<BotFamily, MessageDescriptor> = {
   pixel: msg`Gemma`
 }
 
-const btn = 'rounded-surface px-4 py-2 text-body transition hover:opacity-90'
+const dialogSize = 'w-130 max-w-[calc(100%_-_--spacing(12))] max-h-[calc(100dvh_-_--spacing(12))]'
+const footer = 'flex-row items-center justify-between pt-2 sm:justify-between'
+const colors: BotColor[] = ['c1', 'c2', 'c6', 'c4', 'c5', 'c7', 'c3']
 
 /** La griglia famiglia+colore condivisa dai due dialoghi. */
 function AvatarPicker({
@@ -47,32 +52,26 @@ function AvatarPicker({
   const { t, i18n } = useLingui()
   return (
     <>
-      <div className="grid grid-cols-5 gap-2">
+      <Row wrap gap="tight" role="group" aria-label={t`Forma`}>
         {BOT_FAMILIES.map((f) => (
-          <button
-            key={f}
-            onClick={() => onFamily(f)}
-            aria-label={i18n.t(FAMILY_NAMES[f])}
-            className={`grid place-items-center gap-1 rounded-surface border p-2 text-caption transition ${
-              family === f ? 'border-foreground' : 'border-border hover:border-muted-foreground'
-            }`}
-          >
-            <Bot primary={primary} family={f} color={color} state="idle" size={48} track={false} />
-            {i18n.t(FAMILY_NAMES[f])}
-          </button>
+          <Button key={f} variant="ghost" aria-label={i18n.t(FAMILY_NAMES[f])} aria-pressed={family === f} onClick={() => onFamily(f)}
+            className="h-23 w-20 flex-col gap-2 rounded-menu px-0 aria-pressed:border-primary [&_svg]:size-control">
+            <Bot primary={primary} family={f} color={color} state="idle" size={32} still />
+            <Text as="span" size="small">{i18n.t(FAMILY_NAMES[f])}</Text>
+          </Button>
         ))}
-      </div>
-      <div className={`flex flex-wrap gap-2 ${primary ? 'bot-primary-swatches' : ''}`}>
-        {BOT_COLORS.map((col) => (
-          <button
-            key={col}
-            aria-label={t`Colore ${col}`}
-            onClick={() => onColor(col)}
-            className={`size-7 rounded-full transition ${color === col ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background' : ''}`}
-            style={{ background: `var(--bot-soft-${col})` }}
-          />
-        ))}
-      </div>
+      </Row>
+      <Row wrap gap="tight" role="group" aria-label={t`Colore`} className={primary ? 'bot-primary-swatches' : undefined}>
+        {colors.map((c) => {
+          const label = primary && c === 'c3' ? t`Verde` : i18n.t(tones[c])
+          return (
+            <Button key={c} variant="ghost" title={label} aria-label={label} aria-pressed={color === c}
+              onClick={() => onColor(c)}
+              className="size-row-nav rounded-full border-2 p-seg-pad hover:border-input aria-pressed:border-foreground"
+              style={{ backgroundColor: `var(--bot-soft-${c})`, backgroundClip: 'content-box' }} />
+          )
+        })}
+      </Row>
     </>
   )
 }
@@ -85,7 +84,7 @@ const tones = {
 const options = [
   ['ask', msg`Chiede prima`, msg`Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.`],
   ['auto', msg`Approva per me`, msg`Procede quando può verificare la richiesta. Se ha dubbi, chiede.`],
-  ['never', msg`Accesso completo`, msg`Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.`]
+  ['never', msg`Accesso completo`, msg`Agisce senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.`]
 ] as const
 
 export function NewBotDialog({ onClose }: { onClose: () => void }) {
@@ -136,120 +135,78 @@ export function NewBotDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const heading = step === 1 ? t`Come si chiamerà?` : step === 2 ? t`Che aspetto avrà?` : t`Quanto può fare da solo?`
+  const hint = step === 1 ? t`Per iniziare basta il nome.` : step === 2 ? t`Lo cambi quando vuoi.` : t`Controlla e crea.`
+  const locked = busy || !!created.current
   return (
     <Dialog open onOpenChange={open => { if (!open && !pending.current) onClose() }}>
-      <DialogContent data-testid="new-bot" className="gap-5 rounded-surface [@media(max-height:700px)]:gap-3 [@media(max-height:700px)]:py-4" showCloseButton={!busy}>
-        <DialogHeader>
+      <DialogContent data-testid="new-bot" className={`${dialogSize} pt-2`} showCloseButton={!busy} aria-describedby={undefined}>
+        <DialogHeader className="gap-2">
           <div ref={title} tabIndex={-1} className="outline-none">
-            <DialogTitle className="text-left" aria-live="polite">
-              <Trans>Nuovo bot</Trans><span className="ml-3"><Trans>{step} di 3</Trans></span>
+            <DialogTitle className="flex min-h-control items-center pr-8" aria-live="polite">
+              <Text as="span" tone="muted" weight="normal"><Trans>Nuovo bot, {step} di 3</Trans></Text>
             </DialogTitle>
           </div>
+          <Row gap="block" className="text-left">
+            <div key={family + color} className={step === 2 ? 'new-bot-face' : undefined} title={step === 2 ? botName : undefined}>
+              <Bot family={family} color={color} state="idle" size={64} />
+            </div>
+            <div>
+              <Text as="h2" size="title" weight="semibold">{heading}</Text>
+              <Text size="chat" tone="muted">{hint}</Text>
+              {step === 2 && <span className="sr-only" aria-live="polite">{botName} · {i18n.t(FAMILY_NAMES[family])} · {i18n.t(tones[color])}</span>}
+            </div>
+          </Row>
         </DialogHeader>
         {step === 1 && <>
-          <div className="flex items-center gap-4">
-            <Bot family={family} color={color} state="idle" size={62} />
-            <div>
-              <Text as="h2" size="page" weight="semibold"><Trans>Come si chiamerà?</Trans></Text>
-              <Text tone="muted"><Trans>Per iniziare basta il nome.</Trans></Text>
-            </div>
-          </div>
-          <label className="grid gap-2">
-            <Text as="span" weight="medium"><Trans>Nome</Trans></Text>
-            <Input autoFocus id="sandbot-new-bot-name" maxLength={40} placeholder={t`Es. Viola`} value={name}
+          <Field label={t`Nome`} htmlFor="sandbot-new-bot-name">
+            <Input autoFocus id="sandbot-new-bot-name" maxLength={40} placeholder={t`Viola`} value={name}
               onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void advance() } }}
               onChange={e => setName(e.target.value)} />
-          </label>
-          <label className="grid gap-2">
-            <Text as="span" weight="medium"><Trans>Descrizione</Trans>{' '}
-              <Text as="span" tone="muted"><Trans>(facoltativa)</Trans></Text>
-            </Text>
-            <Textarea data-testid="bot-purpose" min="md" rows={3} maxLength={400} value={description}
+          </Field>
+          <Field label={t`Descrizione, facoltativa`} htmlFor="bot-purpose" aiuto={t`Lascia vuoto per creare un bot generico.`}>
+            <Textarea id="bot-purpose" data-testid="bot-purpose" rows={3} maxLength={400} value={description}
               placeholder={t`Es. Confronta i listini dei fornitori e segnalami gli aumenti di prezzo.`}
               onChange={e => { setDescription(e.target.value); setEdited(undefined) }} />
-            <Text as="span" size="caption" tone="muted"><Trans>Lascia vuoto per creare un bot generico.</Trans></Text>
-          </label>
-          <div className="flex flex-col items-start"><RoleTransfer close={onClose} disabled={busy} /></div>
+          </Field>
+          <RoleTransfer close={onClose} disabled={busy} />
         </>}
         {step === 2 && <>
-          <Text as="h2" size="page" weight="semibold" className="text-center"><Trans>Che aspetto avrà?</Trans></Text>
-          <div className="grid justify-items-center gap-2">
-            <div key={family + color} className="new-bot-face">
-              <Bot family={family} color={color} state="idle" size={106} />
-            </div>
-            <span className="h-1.5 w-16 rounded-full bg-foreground/10" />
-            <div className="flex max-w-full items-center gap-2" aria-live="polite">
-              <Bot family={family} color={color} state="idle" still size={16} />
-              <Text as="span" weight="medium" truncate>{botName}</Text>
-              <span className="sr-only">{i18n.t(FAMILY_NAMES[family])} · {i18n.t(tones[color])}</span>
-            </div>
-          </div>
-          <div className="grid grid-cols-5 gap-1" role="group" aria-label={t`Forma`}>
-            {BOT_FAMILIES.map(f => (
-              <button key={f} type="button" aria-label={i18n.t(FAMILY_NAMES[f])} aria-pressed={f === family} onClick={() => setLook({ family: f, color })}
-                className="grid justify-items-center gap-1 rounded-control border border-transparent py-2 hover:border-primary/40 aria-pressed:border-primary aria-pressed:bg-primary/10">
-                <Bot family={f} color={color} state="idle" size={34} still />
-                <Text as="span" size="caption">{i18n.t(FAMILY_NAMES[f])}</Text>
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap justify-center gap-3" role="group" aria-label={t`Colore`}>
-            {BOT_COLORS.map(c => (
-              <button key={c} type="button" title={i18n.t(tones[c])} aria-label={i18n.t(tones[c])} aria-pressed={c === color}
-                onClick={() => setLook({ family, color: c })}
-                className="grid size-8 place-items-center rounded-full ring-offset-background aria-pressed:ring-2 aria-pressed:ring-foreground aria-pressed:ring-offset-2"
-                style={{ background: `var(--bot-soft-${c})`, color: 'var(--bot-ink)' }}>
-                {c === color && <Check className="size-4" aria-hidden="true" />}
-              </button>
-            ))}
-          </div>
-          <Button variant="link" className="justify-self-center" data-testid="shuffle-look" onClick={() => setLook(nextLook({ family, color }))}>
-            <span className="inline-flex items-center gap-2"><Shuffle className="size-4" aria-hidden="true" /><Trans>Sorprendimi</Trans></span>
+          <AvatarPicker primary={false} family={family} color={color}
+            onFamily={f => setLook({ family: f, color })} onColor={c => setLook({ family, color: c })} />
+          <Button variant="secondary" className="justify-self-start" data-testid="shuffle-look" onClick={() => setLook(nextLook({ family, color }))}>
+            <Trans>Sorprendimi</Trans>
           </Button>
         </>}
         {step === 3 && <>
-          <div className="flex min-w-0 items-center gap-4">
-            <Bot family={family} color={color} state="idle" size={48} />
-            <div className="min-w-0">
-              <Text size="small" tone="muted">{role ? <Trans>Riepilogo</Trans> : <Trans>Bot generico</Trans>}</Text>
-              <Text as="h2" size="title" weight="semibold" className="wrap-anywhere">{botName}</Text>
-            </div>
-          </div>
-          {purpose && <label className="grid gap-2">
-            <Text as="span" weight="medium"><Trans>Ruolo (facoltativo)</Trans></Text>
-            <Textarea data-testid="bot-role" rows={2} maxLength={2000} disabled={busy || !!created.current}
-              value={edited ?? role} onChange={e => setEdited(e.target.value)} />
-          </label>}
-          <fieldset className="min-w-0" disabled={busy || !!created.current} data-testid="bot-autonomy">
-            <Text as="legend" weight="semibold" className="mb-2"><Trans>Autonomia</Trans></Text>
-            {options.map(([value, label, detail]) => (
-              <div key={value} className={mode === value ? 'rounded-control bg-primary/10 ring-1 ring-inset ring-primary/40' : undefined}>
-                <label className="group flex cursor-pointer items-center gap-3 p-3 [@media(max-height:700px)]:py-2">
-                  <input type="radio" name="bot-mode" className="size-4 shrink-0 cursor-pointer accent-primary not-checked:group-hover:ring-4 not-checked:group-hover:ring-primary/15 rounded-full" value={value}
-                    checked={mode === value} onChange={() => { setMode(value); setConfirmed(false) }} />
-                  <span>
-                    <Text as="span" className="block" weight="medium">{i18n.t(label)}</Text>
-                    <Text as="span" className="block" size="caption" tone="muted">{i18n.t(detail)}</Text>
-                  </span>
-                </label>
-                {value === 'never' && full && (
-                  <label className="mx-3 flex cursor-pointer items-center gap-3 border-t border-primary/25 py-3 [@media(max-height:700px)]:py-2">
-                    <Checkbox checked={confirmed} className="size-4 shrink-0 cursor-pointer" onChange={e => setConfirmed(e.target.checked)} />
-                    <Text as="span" weight="semibold"><Trans>Confermo l’accesso completo per questo bot.</Trans></Text>
-                  </label>
-                )}
-              </div>
-            ))}
+          <ReviewDetails lines="dialog" rows={[
+            { label: t`Nome`, value: botName },
+            {
+              label: purpose ? <Text as="label" size="inherit" htmlFor="bot-role"><Trans>Compito</Trans></Text> : t`Compito`,
+              value: purpose ? (
+                <Textarea id="bot-role" data-testid="bot-role" rows={2} maxLength={2000} disabled={locked}
+                  title={t`Ruolo (facoltativo)`} placeholder={t`Bot generico`}
+                  value={edited ?? role} onChange={e => setEdited(e.target.value)} />
+              ) : t`Bot generico`
+            }
+          ]} />
+          <fieldset className="min-w-0" disabled={locked} data-testid="bot-autonomy">
+            <ChoiceCards<ApprovalsMode> radioName="bot-mode" label={t`Autonomia`} value={mode} disabled={locked}
+              options={options.map(([value, label, detail]) => ({ value, label: i18n.t(label), description: i18n.t(detail) }))}
+              onChange={value => { setMode(value); setConfirmed(false) }} />
           </fieldset>
+          {full && <Text as="label" size="chat" className="flex cursor-pointer items-center gap-3">
+            <Switch label={t`Confermo l’accesso completo`} checked={confirmed} disabled={locked} onChange={setConfirmed} />
+            <Trans>Confermo l’accesso completo per questo bot.</Trans>
+          </Text>}
         </>}
         {error && <Text role="alert" tone="destructive" className="wrap-anywhere">{error}</Text>}
-        <DialogFooter className="flex-row items-center justify-between border-t pt-4 sm:justify-between">
-          <Button variant="ghost" disabled={busy} onClick={() => step === 1 || created.current ? onClose() : move(step - 1)}>
+        <DialogFooter className={footer}>
+          <Button variant="ghost" data-testid="bot-back" disabled={busy} onClick={() => step === 1 || created.current ? onClose() : move(step - 1)}>
             {created.current ? <Trans>Chiudi</Trans> : step === 1 ? <Trans>Annulla</Trans> : <Trans>Indietro</Trans>}
           </Button>
           <Button data-testid="bot-next" disabled={!canContinue} onClick={() => void advance()}>
-            {created.current ? <Trans>Apri bot</Trans> : step < 3 ? <Trans>Continua</Trans> :
-              full ? <Trans>Crea con accesso completo</Trans> : <Trans>Crea bot</Trans>}
+            {created.current ? <Trans>Apri bot</Trans> : step < 3 ? <Trans>Continua</Trans> : <Trans>Crea bot</Trans>}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -265,18 +222,18 @@ export function ChangeAvatarDialog({ agentId, current, onClose }: { agentId: str
   const [busy, setBusy] = useState(false)
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className={dialogSize} aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle><Trans>Cambia aspetto</Trans></DialogTitle>
+          <Row gap="block">
+            <Bot primary={primary} family={family} color={color} state="happy" size={64} />
+            <DialogTitle><Trans>Cambia aspetto</Trans></DialogTitle>
+          </Row>
         </DialogHeader>
-        <div className="grid place-items-center rounded-surface bg-muted p-5">
-          <Bot primary={primary} family={family} color={color} state="happy" size={130} />
-        </div>
         <AvatarPicker primary={primary} family={family} color={color} onFamily={setFamily} onColor={setColor} />
-        <DialogFooter>
-          <button className={`${btn} bg-muted`} onClick={onClose}>
+        <DialogFooter className={footer}>
+          <Button variant="ghost" onClick={onClose}>
             <Trans>Annulla</Trans>
-          </button>
+          </Button>
           <Button
             disabled={busy}
             onClick={async () => {

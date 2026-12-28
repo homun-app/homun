@@ -76,10 +76,10 @@ describe('U3 → PL7: la pagina Plugin non è un Dialog (niente anello di focus)
     expect(src).not.toContain('data-testid="apps-search"')
   })
 
-  it('i pezzi non mettono autoFocus su un bottone: al più sui campi', () => {
+  it('i pezzi non mettono autoFocus su un bottone: al più sui campi (anche il pezzo Input)', () => {
     for (const m of src.matchAll(/autoFocus/g)) {
       const tag = src.slice(src.lastIndexOf('<', m.index), m.index)
-      expect(tag).toMatch(/^<(input|textarea)\b/)
+      expect(tag).toMatch(/^<(input|textarea|Input)\b/)
     }
   })
 })

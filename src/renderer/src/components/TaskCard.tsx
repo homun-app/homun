@@ -1,9 +1,3 @@
-// Card del task thread (fase 8, §3bis L7): l'unica riga del task nella chat
-// principale — titolo, stato live, ultima attività, "Apri" (vista del
-// sotto-transcript) e "Interrompi". Lo stato arriva dalla tabella tasks
-// (aggiornata via eventi), non dal testo del modello.
-// Fase design (DS4): ai token di DS1 — le misure di testo, le distanze e i
-// bottoni del sistema; la logica non cambia.
 import { taskTitle } from '../lib/task-list'
 import { useStore } from '../store'
 import { useLingui, Trans } from '@lingui/react/macro'
@@ -11,25 +5,25 @@ import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { TranscriptEntry, SendMessageMeta, SendMessagePayload } from '../../../shared/types'
 import type { TaskInfo } from '../../../shared/types'
-import { CardShell } from './DecidedRow'
+import { ChatCard } from './ui/chat-card'
 import { Button } from './ui/button'
 // P6 (fase uso-permessi): lo stato col SEGNO della barra, niente emoji
 import { StateSign } from './StateSign'
-import { Text } from './ui/text'
+import { Text, type TextTone } from './ui/text'
 
 const STATUS_LABEL: Record<TaskInfo['status'], MessageDescriptor> = {
   working: msg`in corso`,
-  needs_input: msg` attende la tua risposta`,
+  needs_input: msg`attende la tua risposta`,
   done: msg`completato`,
   failed: msg`non riuscito`,
   cancelled: msg`annullato`
 }
-const STATUS_CLS: Record<TaskInfo['status'], string> = {
-  working: 'text-primary',
-  needs_input: 'text-destructive',
-  done: 'text-chart-2',
-  failed: 'text-destructive',
-  cancelled: 'text-muted-foreground'
+const STATUS_TONE: Record<TaskInfo['status'], TextTone> = {
+  working: 'primary',
+  needs_input: 'waiting',
+  done: 'ok',
+  failed: 'destructive',
+  cancelled: 'muted'
 }
 
 /** P6 (fase uso-permessi): lo stato della card come stato della BARRA (StateSign, mai emoji). */
@@ -63,35 +57,35 @@ export function TaskCard({ entry }: { entry: TranscriptEntry }) {
   const now = Date.now()
 
   return (
-    // DS4, l'anatomia di una card della chat: in cima l'etichetta (text-caption
-    // grigia) con lo stato a destra; il titolo text-body in peso medio; la
-    // seconda riga text-small grigia; le azioni a 16 px dal resto, e sono i
-    // bottoni del sistema (la principale è una pillola, le altre testo)
-    <CardShell>
-      <div className="flex items-center justify-between gap-2">
-        <Text as="span" size="caption" tone="muted" shrink={false}><Trans>Task</Trans></Text>
-        {/* P6: il segno della barra accanto alla parola — mai emoji di stato */}
-        <span className={`flex items-center gap-2 text-caption font-medium ${STATUS_CLS[status]}`} data-testid="task-stato">
+    <ChatCard
+      tone={status === 'failed' ? 'error' : 'muted'}
+      titolo={task?.title.trim() ? taskTitle(task, tasks) : message.title}
+      sottotitolo={<Trans>Attività</Trans>}
+      nota={
+        <Text as="span" size="small" weight="medium" tone={STATUS_TONE[status]} className="flex items-center gap-2" testId="task-stato">
           <StateSign state={STATUS_SIGN[status]} testid="task-segno" />
           {i18n.t(STATUS_LABEL[status])}
-        </span>
-      </div>
-      <p className="mt-2 text-body font-medium text-foreground">{task ? taskTitle(task, tasks) : message.title}</p>
+        </Text>
+      }
+      azioni={
+        <>
+          <Button variant={status === 'failed' ? 'secondary' : 'primary'} onClick={() => openTask(message.taskId)}>
+            <Trans>Apri</Trans>
+          </Button>
+          {open && (
+            <Button variant="secondary" onClick={() => cancelTask(message.taskId)}>
+              <Trans>Interrompi</Trans>
+            </Button>
+          )}
+        </>
+      }
+    >
       {task && (
-        <Text size="small" tone="muted" shrink={false}>
-          <Trans>ultima attività {i18n.t(fmtAgo(task.updatedAt, now))}{status === 'needs_input' ? t` — rispondi dalla vista del task (Apri)` : ''}</Trans>
+        <Text size="small" tone="muted">
+          <Trans>Ultima attività {i18n.t(fmtAgo(task.updatedAt, now))}</Trans>
+          {status === 'needs_input' && t` · Premi «Apri» per rispondere.`}
         </Text>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button onClick={() => openTask(message.taskId)}>
-          <Trans>Apri</Trans>
-        </Button>
-        {open && (
-          <Button variant="ghost" onClick={() => cancelTask(message.taskId)}>
-            <Trans>Interrompi</Trans>
-          </Button>
-        )}
-      </div>
-    </CardShell>
+    </ChatCard>
   )
 }

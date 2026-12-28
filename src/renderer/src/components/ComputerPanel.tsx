@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { TriangleAlert, X } from 'lucide-react'
@@ -18,7 +18,7 @@ import { PanelBack } from './ui/side-panel'
 import { cn } from '../lib/utils'
 import { Text } from './ui/text'
 
-export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId: string; onClose: () => void; embedded?: boolean }) {
+export function ComputerPanel({ agentId, onClose, embedded = false, status }: { agentId: string; onClose: () => void; embedded?: boolean; status?: ReactNode }) {
   const { t, i18n } = useLingui()
   const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name)
   const shared = name && (
@@ -125,7 +125,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
     <section data-testid="computer-panel" className={cn('flex min-h-0 flex-1 flex-col',
       !embedded && 'mx-5 mt-3 max-h-7/10 min-h-105 overflow-hidden rounded-surface border bg-card shadow-soft')}>
       {embedded && (
-        <PanelBack name={name ? t`Computer di ${name}` : t`Computer del bot`} onBack={onClose} />
+        <PanelBack name={name ? t`Computer di ${name}` : t`Computer del bot`} onBack={onClose}>{status}</PanelBack>
       )}
       <header className="panel-edge flex shrink-0 items-center gap-2 py-3">
         {!embedded && <Text weight="medium"><Trans>Computer del bot</Trans></Text>}

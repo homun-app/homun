@@ -46,7 +46,7 @@ describe('U3 → PL7: il foglio non c\'è più — il contenuto sta in «Avanzat
     expect(b).toMatch(/id="developers-gateway"/)
   })
 
-  it('la pagina Plugin incorpora DevelopersContent in «Avanzate» (id plugin-advanced)', () => {
+  it('la pagina Plugin incorpora DevelopersContent in «Per sviluppatori» (id plugin-advanced)', () => {
     const panel = readFileSync(fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta.url)), 'utf8')
     expect(panel).toMatch(/<DevelopersContent scrollTo=\{null\} \/>/)
     expect(panel).toMatch(/id="plugin-advanced"/)
@@ -62,8 +62,9 @@ describe('U3 → PL7: lo scroll alle sezioni resta (dal menù Aggiungi al market
     expect(b).toMatch(/developers-marketplace/)
   })
 
-  it('il menù «Aggiungi un marketplace» della pagina scorre ad Avanzate', () => {
+  it('la voce «Per sviluppatori» del menù Aggiungi apre la sua pagina', () => {
     const panel = readFileSync(fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta.url)), 'utf8')
-    expect(panel).toMatch(/getElementById\('plugin-advanced'\)\?\.scrollIntoView/)
+    expect(panel).toMatch(/onSelect=\{\(\) => setView\('developers'\)\}/)
+    expect(panel).toMatch(/if \(view === 'developers'\)/)
   })
 })

@@ -1004,7 +1004,7 @@ export function useDirectDraft(id: string | null, drafts?: Map<string, DirectDra
     menu: (command?: () => void) => <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-59">
       <DropdownMenuItem onSelect={() => input.current?.click()}><Icon icon={FileGlyph} />{t`File o immagini`}</DropdownMenuItem>
       <DropdownMenuItem onSelect={browse}><Icon icon={LibraryGlyph} />{t`Dalla Libreria`}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => useStore.getState().openBotSheet('folders')}><Icon icon={Folder} />{t`Collega una cartella`}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => useStore.getState().openBotSettings('folders')}><Icon icon={Folder} />{t`Collega una cartella`}</DropdownMenuItem>
       {command && <DropdownMenuItem onSelect={command}><Icon icon={List} />{t`Usa una skill`}</DropdownMenuItem>}
       <DropdownMenuItem onSelect={() => useStore.getState().openPlugin()}><Icon icon={Plug} />{t`Plugin`}</DropdownMenuItem>
     </DropdownMenuContent>,

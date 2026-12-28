@@ -69,6 +69,8 @@ try {
   await s.scrivi('form textarea', 'Controlla il totale della proposta.')
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il totale')
+  // «Avvia missione» sits behind «Altre scelte»
+  await s.clic('mission-more')
   await s.clicTesto('Avvia missione')
   const mission = async () => (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission
   await s.attendiTestid('mission-escalation')

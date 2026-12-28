@@ -41,7 +41,7 @@ export function MessageResults({ found, busy = !found, onOpen }: { found: Found 
         const agent = agents.find((a) => a.id === hit.id)
         const team = groups.find((g) => g.id === hit.id)
         return (
-          <ListRow key={`${typeof hit.id}${hit.id}:${hit.post}`} testId="message-hit" onClick={() => onOpen(hit)}
+          <ListRow naturalSign key={`${typeof hit.id}${hit.id}:${hit.post}`} testId="message-hit" onClick={() => onOpen(hit)}
             segno={agent ? <Portrait agent={agent} size={22} /> : <TeamMark icon={team?.icon} color={team?.color} />}
             titolo={hit.name} sottotitolo={<span dir="auto">{hit.preview}</span>} metadato={hitTime(hit.time)} />
         )
@@ -101,9 +101,9 @@ export function SearchDialog({ onClose, initialQuery = '' }: { onClose(): void; 
       <SearchGroup title={<Trans>Bot e squadre</Trans>}>
         {places.length === 0 && <SearchNote><Trans>Nessun bot o squadra con questo nome</Trans></SearchNote>}
         {places.map((p) => 'team' in p
-          ? <ListRow key={`g${p.team.group.id}`} testId="search-place" onClick={() => open(p.team.group.id)} segno={<TeamMark icon={p.team.group.icon} color={p.team.group.color} />} titolo={p.team.group.name}
+          ? <ListRow naturalSign key={`g${p.team.group.id}`} testId="search-place" onClick={() => open(p.team.group.id)} segno={<TeamMark icon={p.team.group.icon} color={p.team.group.color} />} titolo={p.team.group.name}
               sottotitolo={<Plural value={p.team.members.length + (p.team.coordinator ? 1 : 0)} one="Squadra, # agente" other="Squadra, # agenti" />} />
-          : <ListRow key={p.agent.id} testId="search-place" onClick={() => open(p.agent.id)} segno={<Portrait agent={p.agent} size={22} />} titolo={p.agent.name}
+          : <ListRow naturalSign key={p.agent.id} testId="search-place" onClick={() => open(p.agent.id)} segno={<Portrait agent={p.agent} size={22} />} titolo={p.agent.name}
               sottotitolo={p.agent.id === model.main?.id ? <Trans>la tua chat</Trans> : p.agent.description || <Trans>Bot</Trans>} />)}
       </SearchGroup>
       {term.length >= MESSAGE_SEARCH_FROM && <MessageResults found={found?.result} busy={found?.key !== key} onOpen={openHit} />}

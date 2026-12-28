@@ -942,12 +942,10 @@ try {
       const grp = document.querySelector('[data-testid="system-events-group"]')
       const toggle = grp?.querySelector('[data-testid="system-events-toggle"]')
       if (!grp || !toggle) return { motivo: 'gruppo avvii mancante' }
-      // Trova la bolla di risposta del bot subito prima del gruppo
       let prev = grp.previousElementSibling
-      while (prev && !prev.className?.includes('max-w-[85%]') && !prev.querySelector?.('.max-w-\\\\[85\\\\%\\\\]')) {
-        prev = prev.previousElementSibling
-      }
-      const botBubble = prev?.className?.includes('max-w-[85%]') ? prev : prev?.querySelector?.('[class*="max-w-[85%]"]')
+      const reply = '[data-testid="chat-reply"]'
+      while (prev && !prev.matches(reply) && !prev.querySelector(reply)) prev = prev.previousElementSibling
+      const botBubble = prev?.matches(reply) ? prev : prev?.querySelector(reply)
       if (!botBubble) return { motivo: 'risposta del bot sopra il gruppo non trovata' }
       const br = botBubble.getBoundingClientRect()
       const botTextLeft = firstCharRect(botBubble)?.left ?? null
@@ -1070,22 +1068,24 @@ try {
       ${DOM_HELPERS}
       const row = [...document.querySelectorAll('[data-notice]')].find((n) => (n.textContent ?? '').includes('Risposta vuota') && n.getClientRects().length > 0)
       if (!row) return { motivo: 'riga «Risposta vuota» non trovata' }
-      // G7.3: la riga può stare nell'involucro della colonna del bot (dopo la correzione) o nuda (prima)
-      const el = row.parentElement?.classList.contains('max-w-[85%]') ? row.parentElement : row
+      const el = row.closest('[class*="max-w-[85%]"]') ?? row
+      const reply = '[data-testid="chat-reply"]'
       let prev = el.previousElementSibling
-      while (prev && !(prev.classList.contains('max-w-[85%]') && !prev.querySelector('[data-notice]'))) prev = prev.previousElementSibling
-      if (!prev) return { motivo: 'risposta del bot sopra la riga non trovata' }
-      const br = prev.getBoundingClientRect()
-      const botTextLeft = firstCharRect(prev)?.left ?? null
-      const leadIcon = row.querySelector(':scope > span:first-child svg')
-      const rowLeft = leadIcon ? leadIcon.getBoundingClientRect().left : (firstCharRect(row)?.left ?? null)
-      const rowText = row.querySelector(':scope > span:nth-child(2)') ?? row
+      while (prev && !prev.matches(reply) && !prev.querySelector(reply)) prev = prev.previousElementSibling
+      const bot = prev?.matches(reply) ? prev : prev?.querySelector(reply)
+      if (!bot) return { motivo: 'risposta del bot sopra la riga non trovata' }
+      const br = bot.getBoundingClientRect()
+      const botTextLeft = firstCharRect(bot)?.left ?? null
+      const leadIcon = row.querySelector('svg')
       const rr = row.getBoundingClientRect()
+      const rowLeft = rr.left
+      const inset = leadIcon ? leadIcon.getBoundingClientRect().left - rowLeft : null
+      const rowText = row.firstElementChild?.lastElementChild ?? row
       return {
         testo: (row.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 90),
         avvolto: el !== row,
         botLeft: r1(botTextLeft), botRight: r1(br.right),
-        rowLeft: r1(rowLeft),
+        rowLeft: r1(rowLeft), inset,
         dxLeft: rowLeft !== null && botTextLeft !== null ? r1(Math.abs(rowLeft - botTextLeft)) : null,
         rowTextLeft: r1(firstCharRect(rowText)?.left ?? null),
         rowRight: r1(rr.right), rowW: r1(rr.width),
@@ -1094,7 +1094,7 @@ try {
     `)
     check(
       `11. G7.3 riga «Risposta vuota» nella colonna del bot (${tag})`,
-      !g73.motivo && g73.dxLeft !== null && g73.dxLeft <= 0.5 && g73.overflowRight <= 0.5,
+      !g73.motivo && g73.inset !== null && Math.abs(g73.inset - 16) <= 0.5 && g73.dxLeft !== null && g73.dxLeft <= 0.5 && g73.overflowRight <= 0.5,
       g73.motivo ?? `«${g73.testo}» avvolta=${g73.avvolto} dxL=${g73.dxLeft}(≤0.5) overR=${g73.overflowRight}(≤0.5) riga sx=${g73.rowLeft} testo riga sx=${g73.rowTextLeft} dx riga=${g73.rowRight}/${g73.botRight} (larga ${g73.rowW})`
     )
   }

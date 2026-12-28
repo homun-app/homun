@@ -45,8 +45,8 @@ const hasClass = (root: HtmlNode, cls: string) => findAll(root, (n) => (n.attrs.
 describe('Schermo nel pannello', () => {
   it('in diretta mostra prima lo schermo, poi lo stato e le azioni', () => {
     const tree = screen('connected', { busy: true })
-    expect(textOf(tree)).toBe('In direttaFerma e usa tu')
-    expect(names(tree)).toEqual(['Stacca in una finestra', 'Ferma e usa tu'])
+    expect(textOf(tree)).toBe('In direttaFerma e prendi il controllo')
+    expect(names(tree)).toEqual(['Stacca in una finestra', 'Ferma e prendi il controllo'])
     const detach = byId(tree, 'bot-screen-detach')
     expect(textOf(detach)).toBe('')
     for (const token of ['h-control-sm', 'w-control-sm', 'rounded-control', 'text-muted-foreground']) expect(detach.attrs.class).toContain(token)

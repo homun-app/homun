@@ -39,13 +39,16 @@ import { ImageGalleryCard } from '../components/ImageGalleryCard'
 import { TakeoverCard } from '../components/TakeoverCard'
 import { RoutineCreatedRow } from '../components/RoutineCreatedRow'
 import { RoutineTzAsk } from '../components/routine-tz-ask'
+import { MissionCard } from '../components/TeamMission'
+import type { MissionInfo } from '../../../shared/types/groups'
 
 /** Le sezioni della pagina (componenti.tsx, SEZIONI) con l'elenco QUI: la pagina le riconosce da questa lista. */
 export const SEZIONI_CARD = [
   'card-proposta-1', 'card-proposta-2', 'card-plugin', 'card-connettore', 'card-in-corso',
   'card-approvazione-1', 'card-approvazione-2', 'card-regola', 'card-compositore',
   'card-bozza-1', 'card-bozza-2', 'card-widget',
-  'card-aiutante', 'card-aiutante-aspetta', 'card-compito', 'card-attivita', 'card-presa', 'card-routine'
+  'card-aiutante', 'card-aiutante-aspetta', 'card-compito', 'card-attivita', 'card-presa', 'card-routine',
+  'card-missione'
 ] as const
 export type IdCard = (typeof SEZIONI_CARD)[number]
 export const isSezioneCard = (id: string): id is IdCard => (SEZIONI_CARD as readonly string[]).includes(id)
@@ -174,7 +177,8 @@ const presa = (id: number, takeover?: 'pending' | 'done' | 'expired'): Transcrip
   return card(id, { type: 'takeover-request', reason }, takeover ? { takeover } : {}, 10)
 }
 
-const ROUTINE = 'Riassunto mattina'
+const ROUTINE = 'Controllo del listino Rossi'
+const ORARIO = { enabled: 0, schedule: '', trigger: { type: 'schedule', kind: 'every', every: 'week', mode: 'at', weekday: 1, at: '09:00' } } as const
 const routineCreata = (id: number, automation: Record<string, unknown>): TranscriptEntry => riga(id, 'event', `Routine creata (in pausa): ${ROUTINE}`, { automation }, 8)
 
 // ---- il negozio del modulo, seminato per sezione ----
@@ -228,14 +232,7 @@ const Griglia = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap gap-6">{children}</div>
 )
 
-/**
- * Lo stato che si raggiunge SOLO con un clic e resta (la riga decisa che si
- * riapre in sola lettura, «mostra tutto», «Modifica», le scelte del widget):
- * il campione preme lui i bottoni, in ordine, appena sono nel DOM. Sono stati
- * interni della card: nessuna chiamata al daemon parte da qui (l'unica è
- * «Attiva» della routine, che il daemon rifiuta: la riga finisce lo stesso
- * «attivata», com'è nel prodotto).
- */
+// Simulate only local actions that leave the card open.
 const AutoClick = ({ passi }: { passi: Array<{ selettore: string; testo?: string }> }) => {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -268,8 +265,7 @@ const PASSI_FISSI: Record<string, Array<{ selettore: string; testo?: string }>> 
   riapri: [{ selettore: 'button' }],
   mostraTutto: [{ selettore: '[data-testid="compito-mostra-tutto"]' }],
   modifica: [{ selettore: 'button', testo: 'Modifica' }],
-  altreScelte: [{ selettore: '[data-testid="approval-altre-scelte"]' }],
-  attiva: [{ selettore: '[data-testid="routine-activate"]' }, { selettore: '[data-testid="routine-tz-confirm"]' }]
+  altreScelte: [{ selettore: '[data-testid="approval-altre-scelte"]' }]
 }
 /** Il clic del campione, con i passi FISSI (l'effetto li legge una volta sola). */
 const Clic = ({ passi }: { passi: keyof typeof PASSI_FISSI }) => <AutoClick passi={PASSI_FISSI[passi]} />
@@ -279,6 +275,23 @@ const Sezione = ({ titolo, testId, children }: { titolo: string; testId: string;
     <Griglia>{children}</Griglia>
   </Section>
 )
+
+// ---- la missione di una squadra (MissionCard): i dati finti e FISSI ----
+
+const OBIETTIVO = 'Scegli i fornitori di gennaio e prepara gli ordini.'
+const PIANO = '1. Confrontare i tre listini.\n2. Controllare i prezzi sui siti.\n3. Preparare i due ordini.'
+const CONSEGNA = 'Finito: farina da Rossi, olio da Bianchi. I due ordini sono pronti, li invii tu.'
+const NOMI: Record<string, string> = { capo: 'Capo', conti: 'Conti', ricerche: 'Ricerche', scrittura: 'Scrittura' }
+const nome = (id: string) => NOMI[id]
+
+/** Una missione com'è nel negozio, con lo stato e i campi che il campione decide. */
+const missione = (più: Partial<MissionInfo>): MissionInfo => ({
+  root: 741, coordinator: 'capo', version: 742, previous: null, plan: null, feedback: null, criteria: ['Ogni prezzo ha la sua fonte', 'Consegna entro il 7 gennaio'],
+  charges: [], escalations: [], delegations: [], decisions: [], requiredDecisions: [null, null], needsInspection: false, correctionsLeft: 3, quality: null,
+  sources: [], citation: null, excerpt: null, citationMissing: false, excerptMissing: false, document: null, specialistCount: 3, reviewedCriteria: null,
+  revisionTargets: null, comparison: null, cost: null, calls: 2, unknown: 2, result: null, unboundPlan: false,
+  ...più
+}) as MissionInfo
 
 /** La vera pagina di una sezione «Card in chat». */
 export const CardInChat = ({ id }: { id: IdCard }) => {
@@ -316,7 +329,7 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
         <Sezione titolo="ConnectorCard — collegare un’app" testId="galleria-section-card-connettore">
           <Campione card="connettore" stato="in attesa (diretta)"><ConnectorCard entry={card(15, connettore('notion', 'Notion'))} /></Campione>
           <Campione card="connettore" stato="in attesa (tramite Composio)"><ConnectorCard entry={card(17, connettore('composio:github', 'GitHub'))} /></Campione>
-          <Campione card="connettore" stato="token scaduto"><ConnectorCard entry={card(19, connettore('notion', 'Notion'), { needsAuth: true })} /></Campione>
+          <Campione card="connettore" stato="token scaduto"><ConnectorCard entry={card(19, { ...connettore('gmail', 'Gmail'), reason: 'Accedi di nuovo per controllare la posta.' }, { needsAuth: true })} /></Campione>
           <Campione card="connettore" stato="errore: non riuscito"><ConnectorCard entry={card(21, connettore('composio-app:slack', 'Slack'), { gatewayKey: 'gall-key-21' })} /></Campione>
         </Sezione>
       )
@@ -361,10 +374,10 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
     case 'card-regola':
       return (
         <Sezione titolo="RuleProposalCard — la regola proposta dal bot" testId="galleria-section-card-regola">
-          <Campione card="regola" stato="in attesa: continua da solo"><RuleProposalCard entry={regola(113, 'allow', 'comandi git status dentro il computer del bot', 'È un controllo in sola lettura: non cambia niente.')} /></Campione>
-          <Campione card="regola" stato="in attesa: si ferma e chiede"><RuleProposalCard entry={regola(116, 'block', 'eliminare file fuori dalla cartella del bot', 'Non voglio cancellare niente di tuo per sbaglio.', undefined)} /></Campione>
-          <Campione card="regola" stato="decisa: aggiunta"><RuleProposalCard entry={regola(114, 'allow', 'comandi ls dentro il computer del bot', 'È un controllo in sola lettura: non cambia niente.', 'added')} /></Campione>
-          <Campione card="regola" stato="decisa: ignorata"><RuleProposalCard entry={regola(115, 'block', 'eliminare file fuori dalla cartella del bot', 'Non voglio cancellare niente di tuo per sbaglio.', 'dismissed')} /></Campione>
+          <Campione card="regola" stato="in attesa: continua da solo"><RuleProposalCard entry={regola(113, 'allow', 'legge i listini dei fornitori.', '')} /></Campione>
+          <Campione card="regola" stato="in attesa: si ferma e chiede"><RuleProposalCard entry={regola(116, 'block', 'elimini file fuori dalla cartella del bot.', 'Non voglio cancellare niente di tuo per sbaglio.', undefined)} /></Campione>
+          <Campione card="regola" stato="decisa: aggiunta"><RuleProposalCard entry={regola(114, 'allow', 'elenca i file del computer del bot.', 'È un controllo in sola lettura: non cambia niente.', 'added')} /></Campione>
+          <Campione card="regola" stato="decisa: ignorata"><RuleProposalCard entry={regola(115, 'block', 'elimini file fuori dalla cartella del bot.', 'Non voglio cancellare niente di tuo per sbaglio.', 'dismissed')} /></Campione>
         </Sezione>
       )
     case 'card-compositore':
@@ -448,12 +461,33 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
     case 'card-routine':
       return (
         <Sezione titolo="RoutineCreatedRow e RoutineTzAsk — la routine appena creata" testId="galleria-section-card-routine">
-          <Campione card="routine-creata" stato="in attesa: da attivare"><RoutineCreatedRow entry={routineCreata(9501, { action: 'create', id: 401, name: ROUTINE })} /></Campione>
+          <Campione card="routine-creata" stato="in attesa: da attivare"><RoutineCreatedRow timing={ORARIO} entry={routineCreata(9501, { action: 'create', id: 401, name: ROUTINE })} /></Campione>
           <Campione card="routine-creata" stato="solo l'avviso (nessuna routine)"><RoutineCreatedRow entry={routineCreata(9502, { action: 'create' })} /></Campione>
           <Campione card="fuso-orario" stato="chiede il fuso"><RoutineTzAsk routineId={401} onDone={() => undefined} /></Campione>
           <Campione card="routine-creata" stato="decisa: attivata">
-            <RoutineCreatedRow entry={routineCreata(9503, { action: 'create', id: 401, name: ROUTINE })} />
-            <Clic passi="attiva" />
+            <RoutineCreatedRow timing={{ ...ORARIO, enabled: 1 }} entry={routineCreata(9503, { action: 'create', id: 401, name: ROUTINE })} />
+          </Campione>
+        </Sezione>
+      )
+    case 'card-missione':
+      return (
+        <Sezione titolo="MissionCard — la missione di una squadra: il piano, la consegna, il lavoro" testId="galleria-section-card-missione">
+          <Campione card="missione" stato="piano da confermare">
+            <MissionCard group={1} objective={OBIETTIVO} info={missione({ state: 'plan-review', plan: PIANO })} owner="Capo" memberName={nome} />
+          </Campione>
+          <Campione card="missione" stato="consegnata: da verificare">
+            <MissionCard group={1} objective={OBIETTIVO} info={missione({ state: 'review', result: CONSEGNA,
+              sources: [{ criterion: 0, citation: 'Listino Rossi, dicembre', excerpt: 'Farina 00, sacco 25 kg: 18,40 €', document: null, citationMissing: false, excerptMissing: false }],
+              quality: { mode: 'model', checks: [
+              { criterion: 0, status: 'supported', evidence: '«Listino Rossi, dicembre»', reason: 'Ogni prezzo rimanda al listino.' },
+              { criterion: 1, status: 'uncertain', evidence: '', reason: 'La data di consegna non è scritta da nessuna parte.' }
+            ] } })} owner="Capo" memberName={nome} />
+          </Campione>
+          <Campione card="missione" stato="in corso">
+            <MissionCard group={1} objective={OBIETTIVO} info={missione({ state: 'working', plan: PIANO, calls: 0 })} owner="Capo" memberName={nome} />
+          </Campione>
+          <Campione card="missione" stato="consegna accettata">
+            <MissionCard group={1} objective={OBIETTIVO} info={missione({ state: 'accepted', result: CONSEGNA, plan: PIANO })} owner="Capo" memberName={nome} />
           </Campione>
         </Sezione>
       )
