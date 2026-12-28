@@ -7356,6 +7356,8 @@ describe('fase 11b: il browser del bot nel loop', () => {
       await runTurn(AGENT,'Cerca un hotel a Roma',emit)
       const results = h.db.entries.filter(e=>e.kind === 'tool-result')
       expect(results.at(-1)!.content).toMatch(/<pagina_web[\s\S]*Searches sent in this turn[\s\S]*Dove: Roma \| Ospiti: 1 adulto/)
+      // Our own request stands after the page, never inside it
+      expect(results.at(-1)!.content).toMatch(/<\/pagina_web>[\s\S]*\nIn the answer say for each site/)
       expect(results.find(e=>e.meta?.formCompared)!.content).not.toContain('Searches sent in this turn')
     } finally {for(const spy of spies) spy.mockRestore()}
   })

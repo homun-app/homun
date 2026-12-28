@@ -10,13 +10,24 @@ describe('what each site was asked', () => {
     const log = new SearchLog()
     log.sent(HOME, ['Da: Milano', 'Passeggeri: 1 Giovane'])
     log.sent('https://rail.example/it.html', ['Da: Milano', '1 Adulto Passeggeri: 1 Adulto'])
-    const note = log.takeNote()
+    const { values: note, request } = log.takeNote()
     expect(note).toContain('- trains.example: Da: Milano | Passeggeri: 1 Giovane')
     expect(note).toContain('- rail.example: Da: Milano | 1 Adulto Passeggeri: 1 Adulto')
+    // What we ask stays apart from what the pages said
+    expect(note).not.toContain('In the answer')
+    expect(request).toContain('travellers')
     // Said once for each search, not at every step
-    expect(log.takeNote()).toBe('')
+    expect(log.takeNote()).toEqual({ values: '', request: '' })
     log.sent(HOME, ['Passeggeri: 2 Adulti'])
-    expect(log.takeNote()).toMatch(/2 Adulti\n- rail\.example/)
+    expect(log.takeNote().values).toMatch(/2 Adulti\n- rail\.example/)
+  })
+
+  it('says nothing after a plain search box, and still counts a site it could not read beside one it did', () => {
+    const log = new SearchLog()
+    log.sent('https://cameras.example/', null)
+    expect(log.takeNote()).toEqual({ values: '', request: '' })
+    log.sent(HOME, ['Da: Milano', 'Passeggeri: 1 Adulto'])
+    expect(log.takeNote().values).toContain('- cameras.example: the form could not be read\n- trains.example: Da: Milano')
   })
 
   it('knows a search filled in and never started', () => {
@@ -28,6 +39,14 @@ describe('what each site was asked', () => {
     expect(log.unfinished()).toEqual(['trains.example'])
     log.moved(HOME, 'https://tickets.trains.example/results')
     expect(log.unfinished()).toEqual([])
+  })
+
+  it('does not take a clear button for a second field, and takes a date on a button for one', () => {
+    const log = new SearchLog()
+    log.sent(HOME, ['Cosa cerchi: scarpe', 'Cancella'])
+    expect(log.takeNote().request).toBe('')
+    log.sent(HOME, ['Destinazione: Roma', '2 adulti · 0 bambini'])
+    expect(log.takeNote().request).not.toBe('')
   })
 
   it('does not call unfinished a page without a search, nor a site already searched', () => {
