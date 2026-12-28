@@ -649,7 +649,7 @@ try {
   const c12b = await s.eval(`
     const panel = document.querySelector('[data-testid="bot-panel"]')
     const status = panel.querySelectorAll('[data-testid="bot-computer-status"]')
-    return { status: status.length, testo: (status[0]?.textContent ?? '').trim(), prep: panel.querySelectorAll('[data-testid="bot-prep-row"]').length }
+    return { status: status.length, testo: status[0]?.getAttribute('aria-label') ?? '', prep: panel.querySelectorAll('[data-testid="bot-prep-row"]').length }
   `)
   await s.clic('bot-tab-activity')
   await sleep(200)

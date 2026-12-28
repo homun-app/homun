@@ -175,6 +175,11 @@ export function PanelBack({ name, mark, onBack, children }: { name: string; mark
   )
 }
 
+/** A state as a dot of its colour, on the right line of the column. Its name shows under the pointer and is read aloud. */
+export function PanelDot({ tone, label, testId }: { tone: string; label: string; testId?: string }): ReactNode {
+  return <span role="img" aria-label={label} title={label} data-testid={testId} className="mr-label-gap grid size-5 shrink-0 place-items-center"><span className={cn('size-2 rounded-full', tone)} /></span>
+}
+
 /** What someone asked, on the right as in a chat, with who asked it. */
 export function PanelAsk({ children, from, own }: { children: ReactNode; from?: ReactNode; own?: boolean }): ReactNode {
   return (

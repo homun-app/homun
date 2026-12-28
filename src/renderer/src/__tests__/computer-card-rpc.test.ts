@@ -16,7 +16,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, dialogPassThroughMock } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, dialogPassThroughMock } from './render-helper'
 import { stubApiMethod, callsOf } from './render-helper-install'
 import type { SandbotEvent, BoxRuntime } from '../../../shared/types'
 
@@ -56,10 +56,10 @@ function renderPanel(over: Record<string, unknown> = {}) {
   return { html, tree: parseHtml(html) }
 }
 
-/** Il testo dello stato della card «Computer» (bot-computer-status), o null. */
+/** Il nome dello stato del computer (il pallino bot-computer-status lo dice al passaggio e a voce), o null. */
 const cardStatusOf = (tree: ReturnType<typeof parseHtml>): string | null => {
   const el = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-status')[0] ?? null
-  return el ? textOf(el) : null
+  return el ? el.attrs['aria-label']! : null
 }
 
 describe('CCK1: la risposta della RPC box:runtime ENTRA nello store', () => {

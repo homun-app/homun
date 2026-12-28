@@ -27,7 +27,7 @@ function activity(expanded: string | null = null, filter: 'all' | 'errors' = 'al
     { ...command, id: 'c', source: 'action', kind: 'write_file', text: 'Lavoro/listini.csv', status: 'ok', bytes: 42 }
   ]
   data.expanded = expanded
-  return parseHtml(renderHtml(createElement(ComputerActivity, { agentId: 'bot', active: true, filter, onErrorCountChange: () => undefined })))
+  return parseHtml(renderHtml(createElement(ComputerActivity, { agentId: 'bot', active: true, filter, onFilter: () => undefined })))
 }
 
 describe('Comandi', () => {
@@ -84,25 +84,14 @@ describe('Comandi', () => {
     expect(src).toContain('activityDayGroups(')
   })
 
-  it('C6/C8.3: niente terza riga di pillole — il filtro è UN interruttore «Errori · N» nella riga delle sotto-schede (l\'header di ComputerPanel)', () => {
-    // nella scheda: la riga di pillole «Tutto · Errori» non c'è più; il filtro arriva dal pannello
-    expect(src).not.toContain('FilterChipsRow')
-    expect(src).not.toContain('FilterChipsScelta')
-    expect(src).not.toContain('<Trans>Tutto</Trans>')
-    expect(src).not.toContain('computer-activity-filters')
-    expect(src).toContain('filter: ActivityFilter')
+  it('«Errori · N» sta sopra l\'elenco, non accanto alle voci di Computer: lì le tagliava', () => {
+    const errors = (tree: ReturnType<typeof parseHtml>) => findAll(tree, (n) => n.attrs['data-testid'] === 'computer-activity-errors')
+    expect(errors(activity()).map(textOf)).toHaveLength(1)
+    expect(textOf(errors(activity())[0]!)).toContain('Errori')
+    const pannello = leggi('components/ComputerPanel.tsx')
+    expect(pannello.slice(pannello.indexOf('<header'), pannello.indexOf('</header>'))).not.toContain('FilterChips')
     // «errori» senza più errori mostra tutte le voci
     expect(src).toContain("activityDayGroups(filter === 'errors' && errorCount > 0 ? items.filter(isActivityError) : items)")
-    expect(src).toContain('onErrorCountChange(r.items.filter(isActivityError).length)')
-    // nel pannello: l'interruttore quiet sta nell\'header — solo nella scheda Comandi e solo con almeno un errore
-    const pannello = leggi('components/ComputerPanel.tsx')
-    expect(pannello).toContain("import { FilterChipsInterruttore } from './ui/filter-chips'")
-    expect(pannello).toContain("{tab === 'activity' && activityErrors > 0 && (")
-    expect(pannello).toContain('<FilterChipsInterruttore\n            variant="quiet"\n            className="ml-auto h-row-side"\n            active={activityFilter === \'errors\'}\n            count={activityErrors}')
-    expect(pannello).toContain('<Trans>Errori</Trans>')
-    const header = pannello.slice(pannello.indexOf('<header'), pannello.indexOf('</header>'))
-    expect(header).toContain('<FilterChipsInterruttore')
-    expect(header).not.toContain('<Trans>Tutto</Trans>')
   })
 
   it('il dettaglio conserva comando, percorso, dimensione e codice di uscita', () => {

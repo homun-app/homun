@@ -98,7 +98,8 @@ describe('the column of a bot', () => {
     show()
     useStore.getState().setComputerPanel(true, 'screen', 'control')
     expect([useStore.getState().panelTab, useStore.getState().rightPanel]).toEqual(['computer', true])
-    expect(textOf(at(show({ panelTab: 'computer' }), 'bot-computer-status')[0]!)).not.toBe('')
+    const dot = at(show({ panelTab: 'computer', boxInUse: true, boxRuntime: { state: 'running', since: 1 } }), 'bot-computer-status')[0]!
+    expect([dot.attrs['aria-label'], dot.attrs.title, textOf(dot)]).toEqual(['In attesa', 'In attesa', ''])
   })
 })
 

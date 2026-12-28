@@ -6,6 +6,7 @@ import { useComputerSize } from '../lib/use-computer-size'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import { dayKeyOf, activityDayGroups, activityRowModel, activityStateWord, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'
 import { Button } from './ui/button'
+import { FilterChipsInterruttore } from './ui/filter-chips'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { Code } from './ui/code'
@@ -18,12 +19,12 @@ const LIVE_REFRESH_MS = 1_500
 
 export type ActivityFilter = 'all' | 'errors'
 
-export function ComputerActivity({ agentId, active, filter, footer, onErrorCountChange }: {
+export function ComputerActivity({ agentId, active, filter, footer, onFilter }: {
   agentId: string
   active: boolean
   footer?: React.ReactNode
   filter: ActivityFilter
-  onErrorCountChange(count: number): void
+  onFilter(filter: ActivityFilter): void
 }) {
   const { t, i18n } = useLingui()
   const formatSize = useComputerSize()
@@ -42,12 +43,11 @@ export function ComputerActivity({ agentId, active, filter, footer, onErrorCount
       const r = await api.activityList(agentId)
       setError('')
       setItems(r.items)
-      onErrorCountChange(r.items.filter(isActivityError).length)
       if (r.owner) ownerRef.current = r.owner
     } catch (e) {
       setError(ipcErrorMessage(e))
     }
-  }, [agentId, onErrorCountChange])
+  }, [agentId])
 
   useEffect(() => {
     void load()
@@ -126,6 +126,12 @@ export function ComputerActivity({ agentId, active, filter, footer, onErrorCount
             <Text size="small" tone="muted" className="py-8 text-center">
               <Trans>Il bot non ha ancora usato il suo computer.</Trans>
             </Text>
+          )}
+          {errorCount > 0 && (
+            <FilterChipsInterruttore variant="quiet" className="-mb-2 self-end" active={filter === 'errors'} count={errorCount} testId="computer-activity-errors"
+              onToggle={() => onFilter(filter === 'errors' ? 'all' : 'errors')}>
+              <Trans>Errori</Trans>
+            </FilterChipsInterruttore>
           )}
           {groups.map((g) => (
             <div key={g.key} className="flex flex-col gap-section-head">

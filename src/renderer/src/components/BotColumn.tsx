@@ -28,7 +28,7 @@ import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Ellipsis, File, Maximize2, Monitor, PanelRight, Plus, RefreshCw } from './ui/glyphs'
 import { Icon } from './ui/icon'
-import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelSheet, PanelStrip, PanelThumb } from './ui/side-panel'
+import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelDot, PanelEnd, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelSheet, PanelStrip, PanelThumb } from './ui/side-panel'
 import { Text } from './ui/text'
 import { UnderlineTabs } from './ui/underline-tabs'
 
@@ -100,9 +100,8 @@ function ComputerStatus({ agentId }: { agentId: string }): ReactNode {
     void useStore.getState().readBoxInUse()
     return () => { live = false }
   }, [agentId])
-  return <Text as="span" size="small" tone="muted" shrink={false} data-testid="bot-computer-status">
-    {i18n.t(computerCardState({ boxRuntime, activity, browser: known ?? browser, boxSetupPhase: phase, boxInUse }).label)}
-  </Text>
+  const state = computerCardState({ boxRuntime, activity, browser: known ?? browser, boxSetupPhase: phase, boxInUse })
+  return <PanelDot testId="bot-computer-status" tone={state.dot} label={i18n.t(state.label)} />
 }
 
 function BotWork({ agentId, list, onBack, show, initial }: { agentId: string; list: boolean; onBack?(): void; show(tab: 'activity' | 'library' | 'computer', more?: object): void; initial: BotColumnInitial }): ReactNode {

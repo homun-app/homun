@@ -16,9 +16,9 @@ import type { BoxRuntime, BoxSetupPhase, ScreenStatus } from '../../../shared/ty
 import { boxSetupActive } from './box-setup-rows'
 import { activityPhrase, isComputerTool, type BotActivity } from './activity'
 
-/** il pallino verde dello stato attivo (la classe di oggi). */
-export const DOT_ON = 'bg-chart-2'
-/** il pallino d'attesa (in preparazione e in attesa). */
+/** il pallino verde: il computer è acceso, che lavori o che aspetti (lo stesso di uno schermo dal vivo). */
+export const DOT_ON = 'bg-primary'
+/** il pallino d'attesa (in preparazione e in avvio): un computer pronto che non lavora non chiede attenzione. */
 export const DOT_WAITING = 'bg-waiting'
 /** il pallino grigio (spento, non in uso). */
 export const DOT_OFF = 'bg-muted-foreground/40'
@@ -75,7 +75,7 @@ export function computerCardState(f: ComputerCardFacts): ComputerCardView {
   if (f.boxRuntime?.state === 'running') {
     return busy
       ? { status: 'on', dot: DOT_ON, label: msg`Acceso`, line }
-      : { status: 'waiting', dot: DOT_WAITING, label: msg`In attesa`, line }
+      : { status: 'waiting', dot: DOT_ON, label: msg`In attesa`, line }
   }
   // BRB5 (fase browser-riavvio-box): il box non gira MA un'attività del
   // computer è in corso → il box sta PARTENDO per quel comando (dal vivo,

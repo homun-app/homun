@@ -10,8 +10,7 @@ import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
 import { ComputerActivity, type ActivityFilter } from './ComputerActivity'
 import { Button } from './ui/button'
-import { FilterChipsInterruttore } from './ui/filter-chips'
-import { Segmented } from './ui/segmented'
+import { SegmentedFit } from './ui/segmented'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
 import { PanelBack } from './ui/side-panel'
@@ -28,26 +27,17 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
   )
   const panel = useStore((s) => s.computerPanel)
   const setPanel = useStore((s) => s.setComputerPanel)
-  const [hasScreen, setHasScreen] = useState(false)
-  const [hasTerminal, setHasTerminal] = useState(false)
+  // null until it is read: the tabs come all together, never one after the other
+  const [place, setPlace] = useState<{ screen: boolean; terminal: boolean } | null>(null)
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
-  const [activityErrors, setActivityErrors] = useState(0)
   useEffect(() => {
     void api.settingsGet<string>('sandbox.mode', 'host')
       .then(async (mode) => {
         const box = mode === 'box' || mode === 'docker'
-        setHasTerminal(box)
-        if (!box) {
-          setHasScreen(false)
-          return
-        }
-        const network = await api.settingsGet<string>('sandbox.network', 'bridge')
-        setHasScreen(network === 'bridge')
+        const network = box ? await api.settingsGet<string>('sandbox.network', 'bridge') : null
+        setPlace({ screen: network === 'bridge', terminal: box })
       })
-      .catch(() => {
-        setHasScreen(false)
-        setHasTerminal(false)
-      })
+      .catch(() => setPlace({ screen: false, terminal: false }))
   }, [])
 
   const [boxMode, setBoxMode] = useState(false)
@@ -107,18 +97,18 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
   const notice = boxMode ? computerNotice(engine, boxSetup?.phase ?? null) : null
 
   const available = (tab: ComputerTab): boolean =>
-    tab === 'files' || tab === 'activity' || (tab === 'screen' ? hasScreen : hasTerminal)
+    tab === 'files' || tab === 'activity' || !!(tab === 'screen' ? place?.screen : place?.terminal)
   const tab: ComputerTab = available(panel.tab) ? panel.tab : 'activity'
-  const [visited, setVisited] = useState<Set<ComputerTab>>(new Set([tab]))
+  const [visited, setVisited] = useState<Set<ComputerTab>>(new Set())
   useEffect(() => {
-    setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab)))
-  }, [tab])
+    if (place) setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab)))
+  }, [tab, place])
 
   const tabs: Array<{ value: ComputerTab; label: string }> = [
-    ...(hasScreen ? [{ value: 'screen' as const, label: t`Schermo` }] : []),
+    ...(place?.screen ? [{ value: 'screen' as const, label: t`Schermo` }] : []),
     { value: 'files', label: t`File` },
     { value: 'activity', label: t`Comandi` },
-    ...(hasTerminal ? [{ value: 'terminal' as const, label: t`Terminale` }] : [])
+    ...(place?.terminal ? [{ value: 'terminal' as const, label: t`Terminale` }] : [])
   ]
 
   return (
@@ -129,23 +119,9 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
       )}
       <header className="panel-edge flex shrink-0 items-center gap-2 py-3">
         {!embedded && <Text weight="medium"><Trans>Computer del bot</Trans></Text>}
-        <div className="flex min-w-0 overflow-x-auto scroll-thin">
-          <div className="flex shrink-0">
-            <Segmented label={t`Computer`} options={tabs} value={tab} onChange={(next) => setPanel(true, next)} />
-          </div>
+        <div className="h-row-side min-w-0 flex-1">
+          {place && <SegmentedFit label={t`Computer`} more={t`Altro`} options={tabs} value={tab} onChange={(next) => setPanel(true, next)} />}
         </div>
-        {tab === 'activity' && activityErrors > 0 && (
-          <FilterChipsInterruttore
-            variant="quiet"
-            className="ml-auto h-row-side"
-            active={activityFilter === 'errors'}
-            count={activityErrors}
-            onToggle={() => setActivityFilter((f) => (f === 'errors' ? 'all' : 'errors'))}
-            testId="computer-activity-errors"
-          >
-            <Trans>Errori</Trans>
-          </FilterChipsInterruttore>
-        )}
         {!embedded && (
           <Button variant="ghost" size="sm" icon className="-mr-row-inset" aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
             <X className="size-4" />
@@ -233,7 +209,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
               active={tab === 'activity'}
               footer={shared}
               filter={activityFilter}
-              onErrorCountChange={setActivityErrors}
+              onFilter={setActivityFilter}
             />
           )}
         </div>

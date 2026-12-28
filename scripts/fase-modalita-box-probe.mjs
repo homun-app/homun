@@ -369,7 +369,7 @@ const cardFacts = async () => {
   return pageEval(`return (() => {
     const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
     if (!status) return null
-    const testo = status.textContent.trim()
+    const testo = status.getAttribute('aria-label') ?? ''
     return { all: testo, status: testo, line: '' }
   })()`)
 }

@@ -46,7 +46,7 @@ describe('CC3: una riga per ogni stato della tabella', () => {
     const v = computerCardState(facts({ activity: { tool: 'run-command', target: 'ls /usr/bin' } }))
     expect(v.status).toBe('on')
     expect(i18n.t(v.label)).toBe('Acceso')
-    expect(v.dot).toBe('bg-chart-2')
+    expect(v.dot).toBe('bg-primary')
     const line = i18n.t(v.line!)
     expect(line).toBe('esegue un comando…')
     expect(line).not.toContain('ls')
@@ -56,7 +56,7 @@ describe('CC3: una riga per ogni stato della tabella', () => {
     const v = computerCardState(facts())
     expect(v.status).toBe('waiting')
     expect(i18n.t(v.label)).toBe('In attesa')
-    expect(v.dot).toBe('bg-waiting')
+    expect(v.dot).toBe('bg-primary')
     expect(v.line).toBeNull()
   })
 

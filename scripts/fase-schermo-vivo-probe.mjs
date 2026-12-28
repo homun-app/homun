@@ -579,7 +579,7 @@ async function runOnce(run) {
       const status = await rpc(`screenStatus(${JSON.stringify(bot.id)})`)
       const stato = await pageEval(`
         const s = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
-        return { cera: !!s, canvas: !!document.querySelector('[data-testid="bot-panel"] canvas'), testo: s?.textContent.trim() ?? '' }
+        return { cera: !!s, canvas: !!document.querySelector('[data-testid="bot-panel"] canvas'), testo: s?.getAttribute('aria-label') ?? '' }
       `)
       check('1a browser SPENTO: la scheda Computer dice lo stato del computer, senza schermo (niente canvas, mai «Acceso»)',
         status.browser === 'stopped' && stato.cera && !stato.canvas && stato.testo.length > 0 && stato.testo !== 'Acceso',
