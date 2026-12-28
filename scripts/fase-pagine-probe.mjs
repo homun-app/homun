@@ -520,9 +520,7 @@ async function runOnce(run, shots) {
     await clickTestid('page-card')
     await waitDom(`!!document.querySelector('[data-testid="page-version"]')`, 5_000)
     await clickTestid('page-version')
-    // the page of the Library opens; its line of the version unfolds the history
-    await waitDom(`!!document.querySelector('[data-testid="page-version"][aria-expanded="false"]')`, 10_000)
-    await clickTestid('page-version')
+    // the page of the Library opens with its history already unfolded
     check('G2q lo storico si apre nella pagina della Libreria (Versioni, v1)', await waitDom(
       `[...document.querySelectorAll('p, span')].some((x) => x.textContent.trim() === 'Versioni') && [...document.querySelectorAll('button[aria-pressed]')].some((b) => b.textContent.trim() === 'v1')`, 10_000))
     await pageEval(`
