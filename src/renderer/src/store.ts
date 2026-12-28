@@ -458,7 +458,8 @@ interface Store {
    * Fase 19b (T1): il pannello «Computer» del bot — quattro schede (Schermo,
    * Terminale, File, Attività) e, per lo Schermo, il modo (vista/controllo).
    */
-  computerPanel: { open: boolean; tab: ComputerTab; mode: 'view' | 'control' }
+  /** `controlFor`: the only bot whose screen may open under your control; it is used once */
+  computerPanel: { open: boolean; tab: ComputerTab; mode: 'view' | 'control'; controlFor?: string }
   /** fase 19b (T1): l'ultima scheda usata PER BOT (si riparte da lì) */
   computerTabByAgent: Record<string, ComputerTab>
   /** fase 19a (V3.4): ultimo stato dello schermo per bot (evento screen) */
@@ -1858,7 +1859,8 @@ export const useStore = create<Store>((set, get) => ({
       computerPanel: {
         open,
         tab: next ?? s.computerPanel.tab,
-        mode: mode ?? s.computerPanel.mode
+        mode: mode ?? s.computerPanel.mode,
+        controlFor: mode === undefined ? s.computerPanel.controlFor : mode === 'control' ? agentId : undefined
       },
       ...(open && next && agentId ? { computerTabByAgent: { ...s.computerTabByAgent, [agentId]: next } } : {})
     })

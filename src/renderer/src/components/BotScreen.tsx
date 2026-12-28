@@ -107,7 +107,11 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
   const info = useBotInfo(agentId)
   const name = agent?.name ?? t`Bot`
   const busy = isAgentBusyForControl(agent?.status)
-  const initialMode = useStore((s) => s.computerPanel.mode)
+  // «control» asked for another bot opens this one to look at
+  const [initialMode] = useState<'view' | 'control'>(() => {
+    const { mode, controlFor } = useStore.getState().computerPanel
+    return mode === 'control' && controlFor === agentId ? 'control' : 'view'
+  })
   const pipForMe = useStore((s) => s.pipAgentId === agentId)
   const network = useStore((s) => s.boxRuntime?.network)
   const [mode, setMode] = useState<'view' | 'control'>(pipForMe ? 'view' : initialMode)
@@ -229,6 +233,7 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
         setStatus(e.status)
       }
     })
+    clearControlRequest()
     void open(initialMode)
     return () => {
       current = false
@@ -259,10 +264,10 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
     }
   }, [pipForMe])
 
-  // A control request from a card applies to this visit only.
+  // A control request applies to one visit: coming back opens the screen to look at.
   const clearControlRequest = () => {
     const state = useStore.getState()
-    if (state.activeId === agentId && state.computerPanel.mode === 'control') {
+    if (state.computerPanel.controlFor === agentId) {
       state.setComputerPanel(state.computerPanel.open, state.computerPanel.tab, 'view')
     }
   }

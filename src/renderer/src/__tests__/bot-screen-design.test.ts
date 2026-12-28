@@ -30,7 +30,7 @@ function screen(phase: string, opts: { busy?: boolean; request?: boolean; contro
   setStoreStateForRender(useStore, {
     agents: [{ id: 'a', name: 'Ricerche', status: opts.busy ? 'running' : 'idle' }],
     activeId: 'a',
-    computerPanel: { open: true, tab: 'screen', mode: opts.control ? 'control' : 'view' },
+    computerPanel: { open: true, tab: 'screen', mode: opts.control ? 'control' : 'view', controlFor: opts.control ? 'a' : undefined },
     pipAgentId: opts.detached ? 'a' : null,
     screenStatus: { a: { browser: 'running', control: false, takeoverPending: opts.request ? { reason: 'login' } : null } }
   })

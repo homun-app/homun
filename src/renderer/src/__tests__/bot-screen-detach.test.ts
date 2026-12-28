@@ -98,7 +98,7 @@ describe('SV5: la scheda Computer sa della PiP', () => {
     setStoreStateForRender(useStore, {
       agents: [agent()],
       activeId: 'bot-1',
-      computerPanel: { open: true, tab: 'screen', mode: 'control' },
+      computerPanel: { open: true, tab: 'screen', mode: 'control', controlFor: 'bot-1' },
       pipAgentId: 'bot-1'
     })
     const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true })))

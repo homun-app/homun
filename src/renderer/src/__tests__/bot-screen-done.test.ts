@@ -32,12 +32,12 @@ const agent = () => ({
   id: 'bot-1', name: 'Trello', description: '', providerId: null, model: null, status: 'offline', unread: 0, createdAt: 1
 })
 
-function renderScreen(mode: 'view' | 'control'): ReturnType<typeof parseHtml> {
+function renderScreen(mode: 'view' | 'control', controlFor = 'bot-1'): ReturnType<typeof parseHtml> {
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     agents: [agent()],
     activeId: 'bot-1',
-    computerPanel: { open: false, tab: 'screen', mode },
+    computerPanel: { open: false, tab: 'screen', mode, controlFor },
     pipAgentId: null
   })
   const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true }))
@@ -47,6 +47,11 @@ function renderScreen(mode: 'view' | 'control'): ReturnType<typeof parseHtml> {
 const captured = (testId: string) => capture.els.find((e) => e.props['data-testid'] === testId)
 
 describe('Controllo a tutta finestra', () => {
+  it('control asked for another bot opens this one only to look at', () => {
+    renderScreen('control', 'bot-2')
+    expect(captured('bot-screen-done')).toBeUndefined()
+  })
+
   it('nella testata restano Stacca e Ho finito, in fondo solo la nota', () => {
     const tree = renderScreen('control')
     const head = findAll(tree, (n) => n.tag === 'header')[0]!
