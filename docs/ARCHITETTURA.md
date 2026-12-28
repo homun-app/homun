@@ -16,7 +16,7 @@ Channels (who → whom, how):
 - **daemon → box**: spawn of the chosen engine's CLI (`src/main/sandbox/engine.ts`): `docker` (docker-engine.ts) or Apple `container` (apple-container-engine.ts, macOS ≥ 26); argv built by pure functions (docker-argv.ts, apple-container-argv.ts).
 - **daemon → llama-server**: a side child process owned by the daemon (bundle in `vendor/llama`, downloaded by `scripts/fetch-llama.mjs`); OpenAI-compatible HTTP on 127.0.0.1 free port, random key in the `LLAMA_API_KEY` env (never in argv); shutdown after 10 min of inactivity (`src/daemon/local-model-server.ts`).
 - **Engramma (memory)**: not a process — a native N-API `.node` module (vendor/engramma, prepared by `scripts/prepare-engramma.mjs`, verified via SHA256 against engramma.lock.json) loaded **in-process** by the daemon: `Engine.open` on `<data>/memory`, cells `bot-<id>` (`src/main/memory/engine.ts`).
-- **daemon → internet**: only the deliberate channels — the configured LLM providers, web search (limits in `src/shared/web-limits.ts`), Composio and the npm registry for connectors.
+- **daemon → internet**: only the deliberate channels — the configured LLM providers, web search (limits in `src/shared/web-limits.ts`), Composio, the MCP servers the user connects and the npm registry for connectors, GitHub for skills and plugins, and the model downloads the user starts.
 
 ## Where things live
 
@@ -54,9 +54,9 @@ Channels (who → whom, how):
 
 ## Local team missions
 
-In team chat, typing a goal enables **Mission**. Sending the message normally still starts a conversation. A mission requires a coordinator and one to eight user-defined criteria. The local daemon handles `groups:mission` commands and returns mission data on the corresponding root messages through `groups:messages`. Starting a mission grants no additional authority. The team’s existing tool approvals still apply.
+In team chat, the **+** menu of the message box has **Assign a mission**. Sending a message normally starts a conversation. A mission requires a coordinator and one to eight user-defined criteria. The local daemon handles `groups:mission` commands and returns mission data on the corresponding root messages through `groups:messages`. Starting a mission grants no additional authority. The team’s existing tool approvals still apply.
 
-**Request a plan** creates a durable planning job for the coordinator. The job receives the objective and criteria, without access to chat history or agent tools. It has a 60-second timeout and no transport retries. A recovered job with a prior attempt never repeats the planning call. The daemon records returned usage under the mission and leaves the proposal available for editing. Truncated or absent plans require manual input or cancellation. Only **Confirm and start** schedules the first group turn. Direct starts remain available.
+In the interface a mission starts from **Request a plan**. It creates a durable planning job for the coordinator. The job receives the objective and criteria, without access to chat history or agent tools. It has a 60-second timeout and no transport retries. A recovered job with a prior attempt never repeats the planning call. The daemon records returned usage under the mission and leaves the proposal available for editing. Truncated or absent plans require manual input or cancellation. Only **Start** on the proposed plan schedules the first group turn.
 
 The optional work plan contains up to 1,500 characters. Leave it empty to let the coordinator choose the steps. A correction starts with the previous plan. The user can edit it or clear it for the next attempt. An omitted plan on a revision preserves the prior value for older clients. Existing missions migrate with an empty plan. The plan is part of the task brief and grants no permissions.
 
