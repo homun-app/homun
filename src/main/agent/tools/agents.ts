@@ -122,7 +122,7 @@ export async function listAgentsTool(
   const names = new Map(roster.map(a => [a.id, a.name]))
   const groups = groupsMod.groupsOfMember(agentId)
   if (groups.length) {
-    lines.push('', 'GROUPS you belong to (write with post_to_group; @name calls a member, @all = everyone):')
+    lines.push('', 'GROUPS you belong to (write with post_to_group; @name calls a member, @tutti = everyone):')
     for (const g of groups) {
       const members = groupsMod.groupMemberIds(g.id).filter(id => names.has(id)).map(id => names.get(id))
       lines.push(`- ${g.name} (group id ${g.id}, members: ${members.join(', ')})${g.coordinator_id && names.has(g.coordinator_id) ? ` — coordinator: ${names.get(g.coordinator_id)}` : ''}`)

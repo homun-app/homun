@@ -28,7 +28,7 @@ import { earlierCorrections, evidenceGaps, revisionBrief, sourceBrief } from '..
 import type { DatabaseSync } from 'node:sqlite'
 import { db as storeDb, getAgent, getEntries, getSetting, updateAgent } from '../main/store/db'
 import {
-  getGroup, groupMemberIds, groupMessages, getGroupCursor, setGroupCursor,
+  getGroup, groupMemberIds, groupMessages, getGroupCursor, setGroupCursor, getDirectCursor, setDirectCursor,
   publicGroupMessage, getGroupMessage, startGroupTurn, finishGroupTurn, addGroupMessage,
   closeIfReady, suspendGroupTurns, groupTurnByNonce,
   type GroupTurnOutcome
@@ -86,20 +86,27 @@ export function readWindow(
   groupId: number,
   memberId: string,
   sourceDepth: number | null = null,
-  missionId?: number
+  missionId?: number,
+  direct = false,
+  coordinator = false,
+  /** a turn taken up again reads only what its saved opening showed */
+  upTo = Infinity
 ): { messages: ReturnType<typeof groupMessages>; lastId: number; maxDepth: number; rootId: number | null } {
   const after = missionId
     ? Number(storeDb().prepare('SELECT last_seen FROM mission_cursors WHERE root=? AND member=?').get(missionId, memberId)?.last_seen ?? 0)
-    : getGroupCursor(groupId, memberId)
+    : direct ? getDirectCursor(groupId, memberId) : getGroupCursor(groupId, memberId)
   const roots = new Set(storeDb().prepare('SELECT root FROM team_missions WHERE group_id=? UNION SELECT root FROM private_posts WHERE group_id=?').all(groupId, groupId).map(r => r.root))
   // Q4 (fase squadra): le righe relay/artifact sono di SOLA visualizzazione:
   // non entrano nella finestra che il modello legge (non svegliano, non contano)
   const messages = groupMessages(groupId, after)
     .filter(m => missionId ? m.root_id === missionId : !roots.has(m.root_id))
     .filter((m) => m.author_kind !== 'relay' && m.author_kind !== 'artifact')
+    // what the user writes to one bot alone is for that bot, and the coordinator can read it
+    .filter((m) => direct ? m.direct === memberId : !m.direct || (coordinator && m.direct !== memberId))
+    .filter((m) => m.id <= upTo)
   let lastId = after
   for (const m of messages) lastId = Math.max(lastId, m.id)
-  const { rootId, maxDepth } = readChainDepth({ messages, memberId, sourceDepth })
+  const { rootId, maxDepth } = readChainDepth({ messages: direct ? messages : messages.filter((m) => !m.direct), memberId, sourceDepth })
   return { messages, lastId, maxDepth, rootId }
 }
 
@@ -269,7 +276,13 @@ export async function runGroupTurnJob(
   // Correzione D1: la depth del messaggio che ha generato il turno è il
   // fallback quando della catena non resta nulla da leggere
   const sourceDepth = getGroupMessage(p.sourceMessageId)?.depth ?? null
-  const win = readWindow(group.id, p.memberId, sourceDepth, missionId)
+  const direct = getGroupMessage(p.sourceMessageId)?.direct === p.memberId
+  const win = readWindow(group.id, p.memberId, sourceDepth, missionId, direct, p.memberId === group.coordinator_id,
+    !missionId && typeof job.payload.readTo === 'number' ? job.payload.readTo : undefined)
+  // A closing turn sums up its own chain. What the user asked meanwhile has a turn of its own,
+  // and must still be unread when that turn starts.
+  const later = p.closing && !missionId ? win.messages.find((m) => m.root_id !== p.rootId && !m.direct) : undefined
+  if (later) win.messages = win.messages.filter((m) => m.root_id === p.rootId || m.direct)
   if (!win.messages.length && !p.closing) { quietMember(); return finish('SKIPPED') }
 
   startGroupTurn(p.nonce, deps.now())
@@ -331,12 +344,16 @@ export async function runGroupTurnJob(
   // loop farà UNA chiamata di recupero col sollecito dedicato
   const called = p.closing === true || win.messages.some((m) => {
     if (m.author_kind === 'system') return false
+    if (m.direct) return direct
     const mentions = parseMentions(m.text, agents.map((a) => ({ id: a.id, name: a.name })))
-    return mentions.all || mentions.ids.includes(p.memberId)
+    // the coordinator is the one who answers a user message that names nobody
+    return mentions.all || mentions.ids.includes(p.memberId) ||
+      (!missionId && m.author_kind === 'user' && p.memberId === group.coordinator_id && !mentions.ids.length)
   })
   const opening = assignment ? '' : buildGroupTurnOpening({
     group: { id: group.id, name: group.name, description: group.description },
-    me: { name: me.name },
+    me: { name: me.name, coordinator: p.memberId === group.coordinator_id && !missionId && !direct },
+    direct,
     // A8: la riga di ogni pari porta anche le APP abilitate per quel bot
     // (curate, server, Composio) — nomi umani, tetto e «…» in peerLine
     peers: await Promise.all(
@@ -354,11 +371,11 @@ export async function runGroupTurnJob(
       ...win.messages.filter(m => m.id !== missionId).map((m) => ({
       id: m.id,
       authorKind: m.author_kind as 'user' | 'agent' | 'system',
-      authorName: m.author_name,
+      authorName: m.direct && !direct ? `${m.author_name} (only between the user and ${getAgent(m.direct)?.name ?? 'a member'}, for you to know)` : m.author_name,
       text: m.text,
       replyTo: m.reply_to
         ? (() => {
-            const r = publicGroupMessage(group.id, m.reply_to)
+            const r = publicGroupMessage(group.id, m.reply_to, m.direct)
             return r && r.group_id === group.id && (!missionId || r.root_id === missionId) ? { authorName: r.author_name, quote: r.text.slice(0, 120) } : null
           })()
         : null
@@ -389,11 +406,16 @@ export async function runGroupTurnJob(
       readMaxDepth: win.maxDepth,
       rootId: chainRootId,
       ...(p.closing ? { closing: true } : {}),
-      ...(called ? { called: true } : {})
+      ...(called ? { called: true } : {}),
+      // it had already written when it was cut off: never twice
+      ...(!missionId && typeof job.payload.entryId === 'number' && groupMessages(group.id, win.lastId)
+        .some((m) => m.author_kind === 'agent' && m.author_id === p.memberId && m.root_id === chainRootId) ? { posted: true } : {})
     },
     ...(typeof job.payload.entryId === 'number' ? { resume: { entryId: job.payload.entryId } } : {}),
     onTurnEntry: (entryId: number): void => {
       turnEntryId = entryId
+      // first how far it reads: a restart in between must not find an opening without it
+      db.prepare("UPDATE jobs SET payload_json=json_set(payload_json,'$.readTo',?) WHERE id=?").run(win.lastId, job.id)
       setJobEntryId(db, job.id, entryId)
     },
     extraMeta: { groupId: group.id, groupTurnNonce: p.nonce }
@@ -532,7 +554,9 @@ export async function runGroupTurnJob(
   if (missionId) {
     db.prepare(`INSERT INTO mission_cursors(root,member,last_seen) VALUES(?,?,?)
       ON CONFLICT(root,member) DO UPDATE SET last_seen=MAX(last_seen, excluded.last_seen)`).run(missionId, p.memberId, win.lastId)
-  } else setGroupCursor(group.id, p.memberId, win.lastId)
+  } else if (direct) setDirectCursor(group.id, p.memberId, win.lastId)
+  // stopped meanwhile: what was dropped stays read
+  else setGroupCursor(group.id, p.memberId, Math.max(getGroupCursor(group.id, p.memberId), later ? Math.min(win.lastId, later.id - 1) : win.lastId))
 
   closeIfReady(db, p, chainRootId, missionId, emit)
 }

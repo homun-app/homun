@@ -10933,6 +10933,10 @@ msgstr "This column cannot be emptied."
 msgid "Questa copia è già stata aperta qui."
 msgstr "This copy has already been opened here."
 
+#: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa copia è stata fatta con una versione più recente di Homun. Aggiorna Homun e riprova."
+msgstr "This copy was made with a later version of Homun. Update Homun and try again."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "copyFile.intro"

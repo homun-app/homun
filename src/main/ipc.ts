@@ -68,7 +68,7 @@ export const DAEMON_RPC_CHANNELS = [
   'tasks:list', 'tasks:cancel',
   'subagents:list', 'subagents:stop',
   // fase 10: gruppi di bot (sidebar, vista gruppo, scrittura come utente)
-  'groups:list', 'groups:document', 'groups:mission', 'groups:messages', 'groups:send-user', 'groups:attachment', 'groups:chat-files',
+  'groups:list', 'groups:document', 'groups:mission', 'groups:messages', 'groups:send-user', 'groups:stop-member', 'groups:attachment', 'groups:chat-files',
   // fase 16b (S1.3): squadre create e modificate dalla UI
   'agents:seen', 'groups:seen',
   'groups:create', 'groups:update', 'groups:delete', 'groups:pending-approvals', 'groups:approval-cards', 'groups:overview',

@@ -5597,6 +5597,16 @@ describe('fase 10 (§3): post_to_group, pass e turni di gruppo nel loop', () => 
     expect(postCall?.meta?.groupId).toBe(1)
   })
 
+  it('the numbers of a team turn say which team they are of, never the private chat of the bot', async () => {
+    setupGroup()
+    const seen: Array<{ type: string; groupId?: number }> = []
+    h.llm.queue = [{ text: 'fatto' }]
+    await runTurn(AGENT, 'apertura', (e) => { seen.push(e as never) }, undefined, { groupTurn: { groupId: 1, readMaxDepth: 0, rootId: null }, untrusted: true })
+    const counts = seen.filter((e) => e.type === 'prompt-context')
+    expect(counts.length).toBeGreaterThan(0)
+    expect(counts.every((e) => e.groupId === 1)).toBe(true)
+  })
+
   it('post_to_group FUORI dal turno di gruppo: serve groupId e l\'appartenenza; il post apre una catena (depth 0)', async () => {
     setupGroup()
     // senza groupId → errore leggibile

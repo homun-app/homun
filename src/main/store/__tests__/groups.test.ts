@@ -67,7 +67,7 @@ describe('gruppi e membri', () => {
     const a1 = createAgent('Uno', '')
     const a2 = createAgent('Due', '')
     const g = createGroup('Gp', 'd', a1.id, [a2.id])
-    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'via', depth: 0 })
+    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti via', depth: 0 })
     scheduleTurnsForMessage(m, () => undefined, 5000)
     // a2 ha un turno pianificato non partito
     expect(pendingTurnNonces(g.id).length).toBeGreaterThan(0)
@@ -76,7 +76,7 @@ describe('gruppi e membri', () => {
     expect(pendingTurnNonces(g.id).map((n) => memberOfNonce(n))).not.toContain(a2.id)
     // ri-aggiunto, un messaggio nuovo genera di nuovo il suo turno
     addGroupMember(g.id, a2.id)
-    const m2 = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'ancora', depth: 0 })
+    const m2 = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti ancora', depth: 0 })
     const r = scheduleTurnsForMessage(m2, () => undefined, 6000)
     expect(r.jobs.some((j) => j.agentId === a2.id)).toBe(true)
   })
@@ -110,7 +110,7 @@ describe('registro dei turni', () => {
   it('registerPlannedTurn deduplica per nonce; start/finish aggiornano gli istanti', () => {
     const a1 = createAgent('Bot4', '')
     const g = createGroup('G4', 'd', a1.id, [])
-    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'via', depth: 0 })
+    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti via', depth: 0 })
     const nonce = `g${g.id}:${a1.id}:msg${m.id}`
     expect(registerPlannedTurn({ nonce, groupId: g.id, memberId: a1.id, sourceMessageId: m.id })).toBe(true)
     expect(registerPlannedTurn({ nonce, groupId: g.id, memberId: a1.id, sourceMessageId: m.id })).toBe(false)
@@ -127,12 +127,12 @@ describe('registro dei turni', () => {
 })
 
 describe('scheduleTurnsForMessage (la colla)', () => {
-  it('un messaggio utente senza menzioni accoda un job group-turn per ogni membro', () => {
+  it('un messaggio a @tutti accoda un job group-turn per ogni membro', () => {
     const a1 = createAgent('Bot5', '')
     const a2 = createAgent('Cinque', '')
     const a3 = createAgent('Sei', '')
     const g = createGroup('G5', 'd', a1.id, [a2.id, a3.id])
-    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'si parte', depth: 0 })
+    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti si parte', depth: 0 })
     const jobsBefore = listJobs(db()).length
     const r = scheduleTurnsForMessage(m, () => undefined, 1000)
     const jobs = listJobs(db()).slice(jobsBefore)
@@ -177,7 +177,7 @@ describe('scheduleTurnsForMessage (la colla)', () => {
     for (let i = 0; i < 40; i++) {
       addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: a1.id, authorName: 'Bot8', text: `p${i}`, depth: 1, rootId: 1 })
     }
-    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'ancora', depth: 0 })
+    const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti ancora', depth: 0 })
     const now = Date.now()
     scheduleTurnsForMessage(m, () => undefined, now)
     scheduleTurnsForMessage(addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'e ancora', depth: 0 }), () => undefined, now + 1000)
@@ -219,7 +219,7 @@ describe('correzioni fase 10: instradamento C4 e sospensione C5', () => {
     for (let i = 0; i < 3; i++) {
       addGroupMessage({ groupId: g2.id, authorKind: 'agent', authorId: spec2.id, authorName: 'Spec9b', text: `v${i}`, depth: 1, rootId: 2 })
     }
-    const m2 = addGroupMessage({ groupId: g2.id, authorKind: 'user', authorId: null, authorName: 'utente', text: 'come va?', depth: 1, rootId: 2 })
+    const m2 = addGroupMessage({ groupId: g2.id, authorKind: 'user', authorId: null, authorName: 'utente', text: '@tutti come va?', depth: 1, rootId: 2 })
     const r2 = scheduleTurnsForMessage(m2, () => undefined, Date.now())
     const planned = r2.jobs.map((j) => j.agentId)
     expect(planned).not.toContain(spec2.id)

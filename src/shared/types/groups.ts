@@ -161,6 +161,8 @@ export interface GroupMessageInfo {
   createdAt: number
   /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore */
   summary: boolean
+  /** it belongs to what the user and this bot say to each other beside the team chat */
+  direct?: string
   /** the work this bot message belongs to, for its cost */
   work?: string
 }
