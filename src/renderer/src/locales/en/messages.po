@@ -9499,6 +9499,10 @@ msgstr "Main point of contact: coordinates the other bots."
 msgid "Può leggerlo anche {0}, che coordina la squadra."
 msgstr "{0}, who coordinates the team, can read it too."
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Può proporlo, decidi tu"
+msgstr "It can propose, you decide"
+
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Puoi coinvolgere fino a cinque altri bot per messaggio."
 msgstr "You can involve up to five other bots in a message."

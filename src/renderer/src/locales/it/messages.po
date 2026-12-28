@@ -9499,6 +9499,10 @@ msgstr "Punto di contatto principale: coordina gli altri bot."
 msgid "Può leggerlo anche {0}, che coordina la squadra."
 msgstr "Può leggerlo anche {0}, che coordina la squadra."
 
+#: src/renderer/src/components/settings/ApprovalsPage.tsx
+msgid "Può proporlo, decidi tu"
+msgstr "Può proporlo, decidi tu"
+
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Puoi coinvolgere fino a cinque altri bot per messaggio."
 msgstr "Puoi coinvolgere fino a cinque altri bot per messaggio."

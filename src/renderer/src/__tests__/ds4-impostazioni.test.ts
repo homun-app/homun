@@ -770,6 +770,18 @@ describe('DS4 Impostazioni: Approvazioni', () => {
     expect(byTag(tutte, 'button').filter((b) => textOf(b) === 'Togli')).toHaveLength(1)
   })
 
+  it('ciò che il bot può solo proporre non si dice consentito: decide la persona', () => {
+    capture.els.length = 0
+    const proposte = ['install_plugin', 'add_mcp_server', 'offer_connector', 'offer_mcp_window', 'offer_enable_plugin']
+    setStoreStateForRender(useStore, {
+      settingsOpen: true,
+      permissions: { default: 'needs_approval', rules: [...proposte, 'recall_memory'].map((tool) => ({ tool, pattern: '*', mode: 'always_allow' })) }
+    } as never)
+    const testo = textOf(htmlOf(createElement(ApprovalsPage, { initial: { mode: 'ask', cfg: CFG, grants: [], allRules: true } } as never)))
+    expect(testo.split('Può proporlo, decidi tu')).toHaveLength(proposte.length + 1)
+    expect(testo.split('Sempre consentito')).toHaveLength(2)
+  })
+
   it('una regola nuova: solo gli strumenti che rispondono a una regola, e si salva senza toccare le altre', async () => {
     fakeApiCalls.length = 0
     const root = renderApprovals({ mode: 'ask', cfg: CFG, grants: [], addingRule: true })
