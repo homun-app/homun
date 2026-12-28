@@ -406,11 +406,14 @@ try {
   const detail = await rpc(`memoryNote(${JSON.stringify(bot.id)}, ${JSON.stringify(saved.id)})`)
   check('C4: il dettaglio della lapide apre (Ripristina/Dimentica per sempre)', detail.state === 'deleted' && !!detail.note)
   // la SEZIONE dal vivo: il filtro «eliminate» e i bottoni della lapide
-  await clickByText('Tutte').catch(async () => { await clickByText(bot.name) })
-  const opened = await waitDom(`[...document.querySelectorAll('button')].some((b) => /\\d+ note/.test(b.textContent ?? ''))`, 20_000)
+  // Settings (⌘,), the page of the bot, then «Apri» beside its memory
+  for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
+  await waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 10_000)
+  await pageEval(`[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(bot.name)})?.click(); return 'ok'`)
+  const opened = await waitDom(`!!document.querySelector('[data-testid="bot-memory"]')`, 20_000)
   if (opened) {
     await pageEval(`
-      const b = [...document.querySelectorAll('button')].find((x) => /\\d+ note/.test(x.textContent ?? ''))
+      const b = document.querySelector('[data-testid="bot-memory"]')
       b.click()
       return 'ok'
     `)

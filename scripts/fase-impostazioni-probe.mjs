@@ -423,6 +423,9 @@ const gotoSection = async (r, name) => {
       if (!(await ensureSettings(r))) throw new Error(`le Impostazioni non si riaprono per la sezione ${name}`)
       continue
     }
+    // below 1000 px the column is behind its button
+    await pageEval(`const nav = document.querySelector('[role="dialog"] nav'); const menu = document.querySelector('[role="dialog"] [aria-label="Apri il menu"]'); if (menu?.getClientRects().length && menu.getAttribute('aria-expanded') !== 'true') menu.click(); return !!nav`)
+    await sleep(300)
     await clickText(pageEval, want, '[role="dialog"] nav button')
     await pageEval(`document.activeElement?.blur?.(); return 'blur'`)
     await sleep(500)

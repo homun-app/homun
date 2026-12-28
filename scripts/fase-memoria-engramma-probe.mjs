@@ -324,13 +324,14 @@ try {
   // ---- la sezione Memoria: catture + Perché lo so? ----
   log('catturo la sezione Memoria (Impostazioni del bot → Memoria «N note ›»)')
   await sleep(800)
-  // il foglio «Impostazioni del bot» si apre dal pannello del bot (il link
-  // «Tutte >» delle routine lo apre sulla sezione Routine, col Profilo sopra)
-  await clickByText('Tutte').catch(async () => { await clickByText(bot.name) })
-  const opened = await waitDom(`[...document.querySelectorAll('button')].some((b) => /\\d+ note/.test(b.textContent ?? ''))`, 20_000)
+  // Settings (⌘,), the page of the bot, then «Apri» beside its memory
+  for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
+  await waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 10_000)
+  await pageEval(`[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(bot.name)})?.click(); return 'ok'`)
+  const opened = await waitDom(`!!document.querySelector('[data-testid="bot-memory"]')`, 20_000)
   if (opened) {
     await pageEval(`
-      const b = [...document.querySelectorAll('button')].find((x) => /\\d+ note/.test(x.textContent ?? ''))
+      const b = document.querySelector('[data-testid="bot-memory"]')
       b.click()
       return 'ok'
     `)
