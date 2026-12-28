@@ -529,7 +529,7 @@ try {
         const r0 = rows[0]
 
         const subId = ${JSON.stringify(subLabel.toLowerCase())}
-        const g72 = { first: null, last: null, box: null }
+        const g72 = { first: null, last: null, box: null, text: panelBody?.innerText.slice(0, 200) ?? '', html: (panelBody?.querySelector('section')?.outerHTML ?? '').slice(0, 1500) }
         if (subId === 'terminale' || subId === 'schermo') {
           const terminal = subId === 'terminale'
           const box = terminal ? panelBody.querySelector('[data-testid="computer-terminal"]') : panelBody.querySelector('section > div')
@@ -912,7 +912,7 @@ try {
       } else { parts.push('contenuto (xterm/immagine) mancante'); g72Ok = false }
       g72Parts.push(`${subLabel}[${parts.join(' · ')}]`)
     }
-    check(`10. G7.2 Terminale e Schermo su L e R (${tag})`, g72Ok, g72Parts.join(' '))
+    check(`10. G7.2 Terminale e Schermo su L e R (${tag})`, g72Ok, g72Parts.join(' ') + (g72Ok ? '' : ` — ${compSubData.Schermo?.g72?.html ?? ''}`))
 
     // =========================================================================
     // CONTROLLO 7: zoneDiTrascinamento (nessuna regressione)

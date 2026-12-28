@@ -592,10 +592,9 @@ try {
   pushText('aspetto il consenso')
   await uiSend('Crea un promemoria su Slack.')
   check('A6c la scrittura produce la CARD d\'approvazione (con la riga «tramite Composio»)',
-    await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('tramite Composio'))`, 30_000))
+    await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('tramite Composio')) && !!document.querySelector('[data-testid="composer-approval-card"] [data-testid="approval-tech-details"]')`, 30_000))
   const cardText = await pageEval(`
-    const card = [...document.querySelectorAll('div')].find((d) => d.offsetParent !== null && d.textContent.includes('tramite Composio'))
-    return card ? card.textContent : ''
+    return document.querySelector('[data-testid="composer-approval-card"]')?.textContent ?? ''
   `)
   check('A6d la card mostra «Slack · Crea promemoria» (nome umano, R4) e gli argomenti',
     cardText.includes('Slack · Crea promemoria') && cardText.includes('#sonda'), cardText.slice(0, 80))
@@ -679,10 +678,11 @@ try {
   const noticesBeforeFail = (await noticesOf()).length
   await clickByText('Invia')
   await clickByText('Conferma e invia') // a connection of one's own asks once more
-  check('R2h l\'invio fallito produce la notice «Invio non riuscito»',
-    await waitDom(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non riuscito'))`, 20_000))
+  // the server died while sending: nobody knows whether it left, and the app says so instead of «failed»
+  check('R2h the card of a send cut short says «Invio non confermato»',
+    await waitDom(`[...document.querySelectorAll('[data-testid="draft-card"]')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non confermato'))`, 20_000))
   await sleep(800)
-  const failNotices = (await noticesOf()).filter((e) => e.kind === 'notice' && e.content.includes('Invio non riuscito'))
+  const failNotices = (await noticesOf()).filter((e) => e.kind === 'notice' && e.content.includes('Invio non confermato'))
   check('R2i la notice d\'errore è UNA, senza composio__/mcp__ nel testo',
     failNotices.length === 1 && !/composio__|mcp__/.test(failNotices[0]?.content ?? ''),
     `${failNotices.length} — ${failNotices[0]?.content?.slice(0, 90)}`)
@@ -735,6 +735,9 @@ try {
   check('R1b la notice della migrazione compare nel transcript del bot principale',
     migrationEntries.length === 1,
     `notice di migrazione: ${migrationEntries.length} — ${migrationEntries[0]?.content?.slice(0, 80)}`)
+  // the notices at the end of a chat are folded in one row: open it
+  await pageEval(`[...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null && /^\\d+ avvis[io]/.test(b.textContent.trim())).pop()?.click(); return true`)
+  await sleep(400)
   check('R1b2 la notice della migrazione è VISIBILE in chat',
     await waitDom(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].some((p) => p.offsetParent !== null && p.innerText.includes(${JSON.stringify(MIGRATION_TEXT)}))`, 15_000))
   // Only the sign carries the error color.
@@ -750,19 +753,19 @@ try {
     const find = (text) => [...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].find((p) => p.offsetParent !== null && p.innerText.includes(text))
     return {
       info: (() => { const el = find(${JSON.stringify(MIGRATION_TEXT)}); return el ? getComputedStyle(el).color : null })(),
-      error: (() => { const el = find('Invio non riuscito')?.querySelector('svg'); return el ? getComputedStyle(el).color : null })(),
+      error: (() => { const el = find('Invio non confermato')?.querySelector('svg'); return el ? getComputedStyle(el).color : null })(),
       mutedRef: probe('text-muted-foreground'),
-      errorRef: probe('text-destructive')
+      errorRef: probe('text-warning')
     }
   `)
   check('R1c la notice di migrazione è GRIGIA (info): il colore calcolato è quello di text-muted-foreground',
     !!noticeColors.info && noticeColors.info === noticeColors.mutedRef, JSON.stringify(noticeColors))
-  check('R1d il segno dell\'invio fallito è ROSSO (error): il colore calcolato è quello di text-destructive',
+  check('R1d the sign of the unconfirmed send has the colour of a warning',
     !!noticeColors.error && noticeColors.error === noticeColors.errorRef, JSON.stringify(noticeColors))
-  check('R1e i due colori calcolati sono DIVERSI (info grigio ≠ error rosso)',
+  check('R1e i due colori calcolati sono DIVERSI (info grigio ≠ avviso)',
     noticeColors.info !== noticeColors.error, JSON.stringify(noticeColors))
   // catture (ritocchi): notice info (migrazione) ed error (invio fallito)
-  for (const [text, name] of [[MIGRATION_TEXT, 'notice-info'], ['Invio non riuscito', 'notice-error']]) {
+  for (const [text, name] of [[MIGRATION_TEXT, 'notice-info'], ['Invio non confermato', 'notice-error']]) {
     for (const [w, dark, tag] of VARIANTS) {
       await setWindowWidth(w)
       await setDark(dark)
