@@ -498,7 +498,9 @@ try {
         return !!b
       `)
       if (subLabel === 'File') {
-        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' })
+        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' }).catch(async (e) => {
+          throw new Error(`${e.message} — nel pannello: ${await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)}`)
+        })
       } else if (subLabel === 'Comandi') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
       }

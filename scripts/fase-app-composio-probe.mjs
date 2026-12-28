@@ -414,9 +414,11 @@ try {
   check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await setWindowWidth(1440)
 
+  const appNames = new Set(JSON.parse(readFileSync(join(ROOT, 'src/shared/app-catalog/composio-catalog.json'), 'utf8')).map((a) => a.name))
   // ============ A1: the Plugin page speaks of apps, the protocol stays with the developers ============
   check('A1a the Plugin page opens on the connectors', await openPlugins('Connettori') && await waitDom(`!!document.querySelector('[data-testid="plugin-connectors"]')`, 10_000))
-  const mainText = await pluginText()
+  // Some apps carry the word in their own name («AllTrails MCP»): only Homun's own words count
+  const mainText = (await pluginText()).replace(/[^\n]*\bMCP\n/g, (line) => appNames.has(line.trim()) ? '' : line)
   check('A1b the word «MCP» is not among the connectors', mainText.length > 0 && !mainText.includes('MCP'), `${mainText.match(/MCP/g)?.length ?? 0} times`)
   check('A1c nothing asks for a key among the connectors', !(await pageEval(`return !!document.querySelector('[data-testid="plugin-page"] input[type="password"]')`)))
   check('A1d «Aggiungi» leads to «Per sviluppatori»', await openDevelopers())

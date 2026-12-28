@@ -52,8 +52,10 @@ mkdirSync(SHOTS, { recursive: true })
 
 // ---- i 12 strumenti dalla fixture ridotta del repo (C10: senza descrizioni) ----
 const FIXTURE = JSON.parse(readFileSync(join(ROOT, 'src/main/connectors/__tests__/fixtures/composio-for-you-tools.json'), 'utf8'))
-const BATCH = 'mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL'
-const MANAGE = 'mcp__composio__COMPOSIO_MANAGE_CONNECTIONS'
+// «composio» is reserved for the project key road: the signed-in server is numbered (src/main/mcp/slug.ts)
+const PREFIX = 'mcp__composio-2__'
+const BATCH = 'mcp__composio-2__COMPOSIO_MULTI_EXECUTE_TOOL'
+const MANAGE = 'mcp__composio-2__COMPOSIO_MANAGE_CONNECTIONS'
 const CALLS_LOG = join(TMP, 'multi-execute.log')
 const LINKS_LOG = join(TMP, 'links.log')
 
@@ -606,11 +608,11 @@ try {
   const lastRequest = chatRequests.at(-1)
   const offered = offeredToolsOf(lastRequest)
   check('C3 il modello finto vede SOLO i 6 strumenti offerti (niente code tool, skill, feedback)',
-    offered.filter((n) => n.startsWith('mcp__composio__')).length === 6 &&
-    !offered.includes('mcp__composio__COMPOSIO_REMOTE_WORKBENCH') &&
-    !offered.includes('mcp__composio__COMPOSIO_SUBMIT_FEEDBACK') &&
-    !offered.includes('mcp__composio__COMPOSIO_SEARCH_SKILLS'),
-    offered.filter((n) => n.startsWith('mcp__composio__')).join(', '))
+    offered.filter((n) => n.startsWith(PREFIX)).length === 6 &&
+    !offered.includes(PREFIX + 'COMPOSIO_REMOTE_WORKBENCH') &&
+    !offered.includes(PREFIX + 'COMPOSIO_SUBMIT_FEEDBACK') &&
+    !offered.includes(PREFIX + 'COMPOSIO_SEARCH_SKILLS'),
+    offered.filter((n) => n.startsWith(PREFIX)).join(', '))
 
   // ============ C2: blocco di sole letture → NESSUNA card ============
   pushTool(BATCH, { tools: [{ tool_slug: 'GMAIL_LIST_THREADS', arguments: { max: 5 } }], thought: 'elenca', sync_response_to_workbench: true })
