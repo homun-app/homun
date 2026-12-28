@@ -482,7 +482,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
       <ApprovalsBannerElsewhere />
       {jump && (jump.state === 'missing' || jump.state === 'failed') && (
         <div role="alert" data-testid="message-jump-error" className="mx-4 mt-16">
-          <Notice fill action={<Button size="sm" variant="ghost" onClick={() => useStore.setState({ messageJump: undefined })}><Trans>Chiudi</Trans></Button>}>
+          <Notice fill action={<Button variant="secondary" onClick={() => useStore.setState({ messageJump: undefined })}><Trans>Chiudi</Trans></Button>}>
             {jump.state === 'missing' ? <Trans>Messaggio non più disponibile in questa chat.</Trans> : <Trans>Non riesco a caricare il messaggio.</Trans>}
           </Notice>
         </div>

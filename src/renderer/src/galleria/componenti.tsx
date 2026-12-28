@@ -475,14 +475,16 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'avvisi' && (
         <Section title="notice — ogni gravità, con e senza azione" testId="galleria-section-notice">
           <div className="flex flex-col gap-3">
-            <Notice icon={<CheckCircle2 className="size-4" />}>Tutto a posto: nessuna azione da fare.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="warning">Un avviso giallo, senza azione.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="destructive">Un errore permanente senza azione.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="destructive" repeat={4} action={<Button variant="secondary" size="sm">Riprova</Button>}>
-              Risposta vuota: il modello ha restituito solo ragionamento
+            <Notice size="body" icon={<Icon icon={CheckCircle2} />}><Trans>Consegnato</Trans></Notice>
+            <Notice fill tone="warning" description={<Trans>Controlla nell’app prima di riprovare.</Trans>}>
+              <Trans>Invio non confermato.</Trans>
             </Notice>
-            <Notice icon={<CircleHelp className="size-4" />} tone="destructive" action={<Button variant="ghost" size="sm">Come si risolve</Button>}>
-              Il comando non è riuscito
+            <Notice fill tone="destructive"><Trans>Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo.</Trans></Notice>
+            <Notice fill tone="destructive" repeat={4} action={<Button variant="secondary"><Trans>Riprova</Trans></Button>}>
+              <Trans>Il modello non ha risposto in tempo e il bot si è fermato.</Trans>
+            </Notice>
+            <Notice fill tone="destructive" description={<Trans>Accedi di nuovo per controllare la posta.</Trans>} action={<Button variant="secondary"><Trans>Riconnetti</Trans></Button>}>
+              <Trans>Il collegamento a Gmail è scaduto.</Trans>
             </Notice>
           </div>
         </Section>
@@ -923,7 +925,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   titolo="Aggiungi server MCP: Asana"
                   righe={<><Text size="small" tone="muted">Pubblicato da asana (dominio verificato) · remoto</Text><Text size="small" tone="muted">Accesso: con il tuo account (si apre il browser)</Text></>}
                   perché={<Text>Per cercare i task del tuo piano senza lasciare la chat.</Text>}
-                  azioni={<><Button>Aggiungi</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Aggiungi</Button><Button variant="secondary">No</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-2"
@@ -938,11 +940,11 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <div className="flex flex-col gap-4 lg:flex-row">
                 <ProposalCard
                   testId="galleria-proposal-card-3"
-                                    nome="Ricette"
+                  nome="Ricette"
                   titolo="Installa plugin: ricette-claude"
                   righe={<Text size="small" tone="muted">fiducia: marketplace ufficiale · commit 9c31f0aa2b4c · skill: ricette, spesa</Text>}
                   perché={<Text>Mi serve per salvare le ricette che trovi nei documenti.</Text>}
-                  azioni={<><Button>Installa</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Installa</Button><Button variant="secondary">No</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-4"
@@ -950,16 +952,16 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   titolo="Accendi il plugin Posta"
                   righe={<Text size="small" tone="muted">Server MCP · sul Mac · spento</Text>}
                   perché={<Text>Per cercare la mail della prenotazione che ti ho chiesto.</Text>}
-                  azioni={<><Button>Attiva</Button><Button variant="ghost">Non ora</Button></>}
+                  azioni={<><Button>Attiva</Button><Button variant="secondary">Non ora</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-5"
-                  avviso={<Notice tone="destructive" fill>Proposta fatta dopo aver letto contenuti esterni: controlla che sia quello che volevi</Notice>}
+                  avviso={<Notice tone="warning" fill description={<Trans>Controlla che sia quello che volevi.</Trans>}><Trans>Il bot ha letto contenuti esterni prima di fare questa proposta.</Trans></Notice>}
                   logo={catalogLogoUrl('gmail.svg')}
                   titolo="Collega Gmail"
                   righe={<Text size="small" tone="muted">App del catalogo · tramite Composio</Text>}
                   perché={<Text>Così posso cercare i messaggi quando me lo chiedi.</Text>}
-                  azioni={<><Button>Connetti</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Connetti</Button><Button variant="secondary">No</Button></>}
                 />
               </div>
             </div>
@@ -1006,14 +1008,10 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 >
                   <Text tone="muted">curl -s https://api.treni.example/v1/partenze</Text>
                 </ChatCard>
-                <ChatCard
-                  tone="error"
-                  titolo="L’ultimo tentativo non è partito"
-                  avviso={<Notice tone="destructive" fill>Il comando non è riuscito: controlla l’indirizzo e riprova</Notice>}
-                  azioni={<><Text tone="destructive">Non riuscito</Text><Button>Riprova</Button></>}
-                >
-                  <Text size="small" tone="muted">curl: (7) Failed to connect to api.treni.example</Text>
-                </ChatCard>
+                <Notice fill tone="destructive" action={<Button variant="secondary"><Trans>Riprova</Trans></Button>}
+                  description={<Trans>Controlla l’indirizzo e riprova.</Trans>}>
+                  <Trans>Il comando non è riuscito.</Trans>
+                </Notice>
               </div>
             </div>
             <div>

@@ -1,10 +1,3 @@
-// K4a (fase conversione-chat): DraftCard (la bozza da inviare) sopra ChatCard,
-// il guscio di ogni card in chat.
-// Il comportamento NON cambia: stessi dati, testi, azioni e testid — queste
-// prove le tengono ferme PRIMA e DOPO la conversione — e la card è il guscio
-// (la superficie, la colonna a 8 px, la riga delle azioni in fondo): quelle
-// sono rosse sulla card scritta a mano e verdi sulla convertita.
-// Render VERO con react-dom/server, come gli altri test delle card.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
@@ -74,9 +67,19 @@ describe('K4a: DraftCard — la bozza da inviare: stessi dati, testi, azioni e t
     expect(precede(card, (n) => n.text.includes('Altri parametri'), (n) => n.text.includes('In nota le spese'))).toBe(true)
   })
 
+  it('segnala i caratteri invisibili del destinatario e dei parametri prima di Invia', () => {
+    const card = conId(bozza({ ...EMAIL, to: 'anna\u200b@test.it', body: 'paga\u202e qui', extraArgs: [{ key: 'cc', value: 'r\u202e@test.it' }] }), 'draft-card')!
+    for (const address of ['anna\\u{200b}@test.it', 'paga\\u{202e} qui', 'r\\u{202e}@test.it']) {
+      expect(textOf(card)).toContain(address)
+      expect(precede(card, n => n.text.includes(address), n => n === bottone(card, 'Invia'))).toBe(true)
+    }
+  })
+
   it('in errore: lo stato lo dice, i «Dettagli» CHIUSI portano lo strumento e l’esito, e le azioni restano', () => {
     const card = conId(bozza(EMAIL, { status: 'error', sendResult: 'Error: 401 Unauthorized' }), 'draft-card')!
-    expect(textOf(card)).toContain('errore')
+    const error = findAll(card, n => n.attrs.role === 'alert')[0]!
+    expect(textOf(error)).toBe('Invio non riuscito.')
+    expect(cls(error)).toContain('bg-muted')
     const dettagli = conId(card, 'draft-details')!
     expect(dettagli.tag).toBe('details')
     expect(dettagli.attrs.open).toBeUndefined()

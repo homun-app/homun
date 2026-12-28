@@ -513,6 +513,9 @@ interface Store {
   /** the page of the open bot in Settings, on the part that is asked for */
   botSettingsFocus: 'folders' | 'description' | null
   openBotSettings(focus?: 'folders' | 'description'): void
+  /** The routine whose form Settings › Routine opens, asked by its card in chat. */
+  routineToEdit: number | null
+  editRoutine(id: number): void
   /** the model of the open bot, in the row under the text: «Scegli un modello» in a notice opens it too */
   botModelOpen: boolean
   openBotModel(): void
@@ -889,6 +892,7 @@ export const useStore = create<Store>((set, get) => ({
   skillsFilterAgent: null,
   // fase pagine (G3): il foglio Impostazioni del bot (chiuso, nessun focus)
   botSettingsFocus: null,
+  routineToEdit: null,
   // RV4 (fase beta.2): il foglio del modello del bot
   botModelOpen: false,
   // fase pagine (G2/G4): pagina aperta, precompilazione del compositore,
@@ -1848,6 +1852,9 @@ export const useStore = create<Store>((set, get) => ({
     if (get().typingAgentId !== agentId) set({ typingAgentId: agentId })
   },
 
+  editRoutine(id) {
+    set({ settingsOpen: true, settingsTab: 'routine', routineToEdit: id, sidebarDrawerOpen: false })
+  },
   openBotSettings(focus) {
     const id = get().activeId
     if (id) set({ settingsOpen: true, settingsTab: 'bot:' + id, botSettingsFocus: focus ?? null, sidebarDrawerOpen: false })

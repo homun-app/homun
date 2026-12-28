@@ -1,17 +1,3 @@
-// Fase memoria-engramma v0.6.19 (E3): gli errori delle AZIONI sulla memoria
-// si leggono. Prima salva, conferma, scarta, elimina e ripristina in
-// MemoryPanel facevano `.then(after)` senza prendere il rifiuto: se il
-// motore diceva di no (per esempio «an external note is born in quarantine»,
-// o una memoria che non c'è più) l'interfaccia non diceva nulla — una
-// promessa rifiutata senza voce. Ora ogni azione passa da run(): a riuscita
-// ricarica, al rifiuto mostra la frase che arriva dal demone.
-//
-// La frase è del CATALOGO, già nella lingua dell'interfaccia: la scrive il
-// demone dal e.code del motore (memory-rpc.ts), mai il suo messaggio inglese
-// — lo provano i test del demone (errori-interfaccia.test.ts). Qui il
-// componente che la disegna è PURO come l'avviso del motore (E1): negli
-// altri test del renderer gli effetti non girano, così l'avviso si rende
-// vero; e il collegamento delle azioni si legge nel sorgente della sezione.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
@@ -32,7 +18,7 @@ describe('E3: l’avviso di un’azione sulla memoria', () => {
 
   it('null non disegna nulla; «quasi dimenticato» e l’errore generico restano le frasi di prima', () => {
     expect(renderHtml(createElement(MemoryNotice, { notice: null }))).toBe('')
-    expect(render('pending')).toBe('Quasi dimenticato: alcuni byte restano nel registro delle scritture e vengono rimossi alla prossima scrittura del motore.')
+    expect(render('pending')).toBe('Quasi dimenticato. Alcuni byte restano nel registro delle scritture fino alla prossima scrittura del motore.')
     expect(render('error')).toBe('Operazione non riuscita.')
   })
 

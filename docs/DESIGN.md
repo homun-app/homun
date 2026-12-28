@@ -410,13 +410,15 @@ The filters of the toolbar, in THREE closed variants that look like the tabs: `S
 Gallery: ricerca.
 
 ### chat-card
-The request of the open chat is attached to the writing field (composer, `request`), and in the messages only one line points to it. Transcript cards are as wide as the column.
+ChatCard fills the chat column. The default and waiting surfaces use a thin border, a 14 px radius and 16 px vertical and 18 px horizontal padding. Blocks sit 10 px apart. An optional warning precedes the header. The header accepts a logo, an initial or an icon, a 15 px semibold title, a wrapping grey subtitle and an optional note on the right. Actions wrap in a row with an 8 px gap. Use `inLinea` for a short proposal with a single decision. It uses an 18 px icon, a medium title, a 13 px second line and right-aligned actions with 14 px gaps. The actions move below the title when the column narrows.
 
-THE SHELL OF EVERY CHAT CARD: as wide as the message column, `rounded-surface`, a thin border on the page background, 16 px above and below and 18 at the sides, long text wraps INSIDE. `tone`: muted (default) and waiting have the same surface, what is waiting says so in words · error has the soft red background and no border · match is the soft background of a search hit. Inside, the rhythm is closed, 10 px between blocks: notice on top · header (the mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in `text-chat` 600 · grey `sottotitolo` that truncates · `nota` against the right edge) · the body · `azioni` at the bottom, 8 px apart. Whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). `titoloGrande` makes the title the SENTENCE you read before deciding, and it wraps; `CardBlock` is the soft block inside the card (soft background, radius 12, 14 above and below, 16 at the sides: the arguments of an action, the text of a draft), and `tone="waiting"` gives its words the waiting color; `ChatSurface` is the surface alone. Do not use it for the surfaces of pages (that is card).
-Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
+ChatSurface provides the background alone. The error tone uses the same soft surface as Notice. The match tone highlights a search result. CardBlock groups details such as draft text and command arguments on a soft surface with a 12 px radius and 14 px vertical and 16 px horizontal padding. Its waiting tone uses amber text.
+
+The active approval request stays attached to the composer. Its transcript entry points to it.
+Gallery: card-in-chat, card-corpo, card-routine, card-regola, scelta.
 
 ### proposal-card
-THE proposal card in chat — a single object for “the bot proposes, you click”, in the variants Composio app · MCP server · plugin to enable · plugin to install. It sits on top of ChatCard (the shell: surface, header with `logo`/`nome`/`icona`, `titolo`, `sottotitolo`, `nota`, `avviso`, `azioni`) and takes its `tone`. The proposal slots are bounded: `righe` (the THING: trust, where it runs, access — small grey text, 4 px apart) · `perché` (the bot's sentence, in body) · `configurazione` (the form when something is missing, at 12) · `stato` (the final outcomes: Connected, Failed — at 12). Rows are written with Text; outcomes with the `ok`, `waiting` and `destructive` tones of Text; actions inside a sentence with the `link` button. ConnectorCard.tsx and ConnectorCards13.tsx stay LOGIC — data and clicks — on top of this card.
+ProposalCard uses ChatCard for app connections, MCP servers and plugins. Keep the warning, heading, permission details, reason, setup form, outcome and actions in that order. Use 4 px gaps between the small grey permission lines and the standard 10 px between blocks. Keep commands, destinations and access details readable before consent. Use a filled Notice for failures and TechDetails for the original diagnostic.
 Gallery: proposta.
 
 ### tag
@@ -516,8 +518,10 @@ The text field of the interface: 38 px (`h-field`), radius 10, thin border, body
 Gallery: impostazioni-approvazioni, impostazioni-modelli (connection sheet), scelta (the free answer).
 
 ### notice
-The compact system row of chat: icon · grey `text-small` text (wraps, does not truncate) · “· N times” · action on the right; tone neutral, warning or destructive; `fill` is the same row on a soft background, radius 12 (red only for errors: a warning says it in its words); K3: `size` small (the default) · body and `weight` 400 · 500 · 600 — the box at the top of chats is in body and weight 600, because it is an invitation to decide. It is only the view: grouping and counting notices lives in lib/notice-rows.ts. Do not use it for bot messages or bubbles (that is the rendered text), nor for blocks: it is a row.
-Gallery: chat-avvisi, card-in-chat (fill).
+Notice displays a system event in a row at least 32 px high. The icon is 18 px and the gap is 10 px. The default text is small and muted. Use `size="body"` for a 14 px event line. The optional repeat count follows the message. Grouping and counting live in lib/notice-rows.ts.
+
+Use `fill` with `tone="warning"` or `tone="destructive"` for an alert. The soft box has a 12 px radius, 14 px vertical and 16 px horizontal padding, and 14 px gaps. Only the sign carries the amber or red tone. The main message uses 15 px text. Use `description` for a verified consequence or next step in muted 13 px text and `action` for remedies on the right. Actions wrap below the message when necessary. Chat also identifies warnings and errors with TriangleAlert and CircleAlert on neutral rows.
+Gallery: avvisi, chat-avvisi, card-in-chat.
 
 ### page-header
 The header of a full-area page: back · icon (18, grey) or logo (24) · title in `text-chat` 500 · actions on the right, from edge to edge on the 46 px row with a hairline below; the description sits below, on its own line. The header decides the measures, not whoever uses it. Do not use it for the column headers of chat, sidebar and panels (ColumnHead without PageHeader there); controls in the actions carry `no-drag`.

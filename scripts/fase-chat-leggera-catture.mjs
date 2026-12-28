@@ -135,7 +135,7 @@ const seminaConversazione = (s, mainBot, idRoutine) => withDb(s, (db) => {
   const riga = (kind, role, content, meta) => ins.run(mainBot.id, kind, role, content, JSON.stringify(meta), ISTANTE_FERMO + (++i) * 60_000)
   riga('message', 'user', UTENTE_LUNGO, {})
   riga('message', 'assistant', RISPOSTA, {})
-  // le tre righe di sistema: la risposta a una domanda, un'approvazione decisa, la routine creata
+  // Two decisions followed by a routine awaiting activation.
   riga('send-message', 'assistant', '', {
     message: { type: 'widget', prompt: 'Creo il bot «Viaggi» e la routine per i biglietti?', options: [{ label: 'Sì, tutti e due', value: 'entrambi' }], allowCustom: true },
     respondedValue: 'Sì, tutti e due'
@@ -358,7 +358,7 @@ const MISURA = `return (() => {
   const md = sc.querySelector('.text-reading.flex-col')
   const li = md ? md.querySelector('li') : null
   const paragrafi = md ? [...md.children].filter((e) => e.tagName === 'P') : []
-  const righe = [...sc.querySelectorAll('[data-notice], button[aria-expanded]')].map((r) => {
+  const righe = [...sc.querySelectorAll('[data-notice], div.rounded-surface:has(> div > [data-testid="routine-activate"]), button[aria-expanded]')].map((r) => {
     const rr = r.getBoundingClientRect()
     return {
       testo: (r.textContent ?? '').trim().slice(0, 48),
@@ -530,7 +530,7 @@ try {
       // la conversazione deve esserci TUTTA: se manca un pezzo la cattura non è una prova
       const quante = await s.eval(`const sc = document.querySelector('main .overflow-y-auto'); return {
         bolle: sc.querySelectorAll('.justify-end > div').length,
-        righeSistema: sc.querySelectorAll('[data-notice], button[aria-expanded]').length,
+        righeSistema: sc.querySelectorAll('[data-notice], div.rounded-surface:has(> div > [data-testid="routine-activate"]), button[aria-expanded]').length,
         puntato: sc.querySelectorAll('ul li').length,
         numerato: sc.querySelectorAll('ol li').length,
         codice: sc.querySelectorAll('pre').length,
@@ -623,7 +623,7 @@ try {
         intestazione: sc.querySelector('[data-testid="system-events-toggle"]')?.textContent?.trim() ?? null,
         azioniModello: sc.querySelectorAll('[data-testid="notice-choose-model"]').length,
         dettagliTecnici: sc.querySelectorAll('[data-testid="notice-tech-details"]').length,
-        toni: [...sc.querySelectorAll('[data-notice]')].map((n) => ({ cls: String(n.className).match(/text-(?:muted-foreground|waiting|destructive)/)?.[0] ?? 'altro', testo: (n.textContent ?? '').trim().slice(0, 48) }))
+        toni: [...sc.querySelectorAll('[data-notice]')].map((n) => ({ cls: String(n.getAttribute('role') === 'alert' ? n.querySelector('svg')?.parentElement?.className : n.className).match(/text-(?:muted-foreground|waiting|destructive)/)?.[0] ?? 'altro', testo: (n.textContent ?? '').trim().slice(0, 48) }))
       } : null`)
       log('eventi:', JSON.stringify(statoEventi))
       await scatto(`eventi-1280x800-${tema}`)

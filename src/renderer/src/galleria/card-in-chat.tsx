@@ -174,7 +174,8 @@ const presa = (id: number, takeover?: 'pending' | 'done' | 'expired'): Transcrip
   return card(id, { type: 'takeover-request', reason }, takeover ? { takeover } : {}, 10)
 }
 
-const ROUTINE = 'Riassunto mattina'
+const ROUTINE = 'Controllo del listino Rossi'
+const ORARIO = { enabled: 0, schedule: '', trigger: { type: 'schedule', kind: 'every', every: 'week', mode: 'at', weekday: 1, at: '09:00' } } as const
 const routineCreata = (id: number, automation: Record<string, unknown>): TranscriptEntry => riga(id, 'event', `Routine creata (in pausa): ${ROUTINE}`, { automation }, 8)
 
 // ---- il negozio del modulo, seminato per sezione ----
@@ -228,14 +229,7 @@ const Griglia = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap gap-6">{children}</div>
 )
 
-/**
- * Lo stato che si raggiunge SOLO con un clic e resta (la riga decisa che si
- * riapre in sola lettura, «mostra tutto», «Modifica», le scelte del widget):
- * il campione preme lui i bottoni, in ordine, appena sono nel DOM. Sono stati
- * interni della card: nessuna chiamata al daemon parte da qui (l'unica è
- * «Attiva» della routine, che il daemon rifiuta: la riga finisce lo stesso
- * «attivata», com'è nel prodotto).
- */
+// Simulate only local actions that leave the card open.
 const AutoClick = ({ passi }: { passi: Array<{ selettore: string; testo?: string }> }) => {
   const ref = useRef<HTMLSpanElement>(null)
   useEffect(() => {
@@ -268,8 +262,7 @@ const PASSI_FISSI: Record<string, Array<{ selettore: string; testo?: string }>> 
   riapri: [{ selettore: 'button' }],
   mostraTutto: [{ selettore: '[data-testid="compito-mostra-tutto"]' }],
   modifica: [{ selettore: 'button', testo: 'Modifica' }],
-  altreScelte: [{ selettore: '[data-testid="approval-altre-scelte"]' }],
-  attiva: [{ selettore: '[data-testid="routine-activate"]' }, { selettore: '[data-testid="routine-tz-confirm"]' }]
+  altreScelte: [{ selettore: '[data-testid="approval-altre-scelte"]' }]
 }
 /** Il clic del campione, con i passi FISSI (l'effetto li legge una volta sola). */
 const Clic = ({ passi }: { passi: keyof typeof PASSI_FISSI }) => <AutoClick passi={PASSI_FISSI[passi]} />
@@ -316,7 +309,7 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
         <Sezione titolo="ConnectorCard — collegare un’app" testId="galleria-section-card-connettore">
           <Campione card="connettore" stato="in attesa (diretta)"><ConnectorCard entry={card(15, connettore('notion', 'Notion'))} /></Campione>
           <Campione card="connettore" stato="in attesa (tramite Composio)"><ConnectorCard entry={card(17, connettore('composio:github', 'GitHub'))} /></Campione>
-          <Campione card="connettore" stato="token scaduto"><ConnectorCard entry={card(19, connettore('notion', 'Notion'), { needsAuth: true })} /></Campione>
+          <Campione card="connettore" stato="token scaduto"><ConnectorCard entry={card(19, { ...connettore('gmail', 'Gmail'), reason: 'Accedi di nuovo per controllare la posta.' }, { needsAuth: true })} /></Campione>
           <Campione card="connettore" stato="errore: non riuscito"><ConnectorCard entry={card(21, connettore('composio-app:slack', 'Slack'), { gatewayKey: 'gall-key-21' })} /></Campione>
         </Sezione>
       )
@@ -361,10 +354,10 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
     case 'card-regola':
       return (
         <Sezione titolo="RuleProposalCard — la regola proposta dal bot" testId="galleria-section-card-regola">
-          <Campione card="regola" stato="in attesa: continua da solo"><RuleProposalCard entry={regola(113, 'allow', 'comandi git status dentro il computer del bot', 'È un controllo in sola lettura: non cambia niente.')} /></Campione>
-          <Campione card="regola" stato="in attesa: si ferma e chiede"><RuleProposalCard entry={regola(116, 'block', 'eliminare file fuori dalla cartella del bot', 'Non voglio cancellare niente di tuo per sbaglio.', undefined)} /></Campione>
-          <Campione card="regola" stato="decisa: aggiunta"><RuleProposalCard entry={regola(114, 'allow', 'comandi ls dentro il computer del bot', 'È un controllo in sola lettura: non cambia niente.', 'added')} /></Campione>
-          <Campione card="regola" stato="decisa: ignorata"><RuleProposalCard entry={regola(115, 'block', 'eliminare file fuori dalla cartella del bot', 'Non voglio cancellare niente di tuo per sbaglio.', 'dismissed')} /></Campione>
+          <Campione card="regola" stato="in attesa: continua da solo"><RuleProposalCard entry={regola(113, 'allow', 'legge i listini dei fornitori.', '')} /></Campione>
+          <Campione card="regola" stato="in attesa: si ferma e chiede"><RuleProposalCard entry={regola(116, 'block', 'elimini file fuori dalla cartella del bot.', 'Non voglio cancellare niente di tuo per sbaglio.', undefined)} /></Campione>
+          <Campione card="regola" stato="decisa: aggiunta"><RuleProposalCard entry={regola(114, 'allow', 'elenca i file del computer del bot.', 'È un controllo in sola lettura: non cambia niente.', 'added')} /></Campione>
+          <Campione card="regola" stato="decisa: ignorata"><RuleProposalCard entry={regola(115, 'block', 'elimini file fuori dalla cartella del bot.', 'Non voglio cancellare niente di tuo per sbaglio.', 'dismissed')} /></Campione>
         </Sezione>
       )
     case 'card-compositore':
@@ -448,12 +441,11 @@ export const CardInChat = ({ id }: { id: IdCard }) => {
     case 'card-routine':
       return (
         <Sezione titolo="RoutineCreatedRow e RoutineTzAsk — la routine appena creata" testId="galleria-section-card-routine">
-          <Campione card="routine-creata" stato="in attesa: da attivare"><RoutineCreatedRow entry={routineCreata(9501, { action: 'create', id: 401, name: ROUTINE })} /></Campione>
+          <Campione card="routine-creata" stato="in attesa: da attivare"><RoutineCreatedRow timing={ORARIO} entry={routineCreata(9501, { action: 'create', id: 401, name: ROUTINE })} /></Campione>
           <Campione card="routine-creata" stato="solo l'avviso (nessuna routine)"><RoutineCreatedRow entry={routineCreata(9502, { action: 'create' })} /></Campione>
           <Campione card="fuso-orario" stato="chiede il fuso"><RoutineTzAsk routineId={401} onDone={() => undefined} /></Campione>
           <Campione card="routine-creata" stato="decisa: attivata">
-            <RoutineCreatedRow entry={routineCreata(9503, { action: 'create', id: 401, name: ROUTINE })} />
-            <Clic passi="attiva" />
+            <RoutineCreatedRow timing={{ ...ORARIO, enabled: 1 }} entry={routineCreata(9503, { action: 'create', id: 401, name: ROUTINE })} />
           </Campione>
         </Sezione>
       )

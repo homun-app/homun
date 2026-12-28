@@ -1,7 +1,3 @@
-// K2 (fase conversione-chat): il rendering di ChatCard — IL GUSCIO DI OGNI
-// CARD IN CHAT. La superficie, l'85% della colonna, la testata (il segno,
-// il titolo, ciò che lo completa) e la riga delle azioni stanno qui una volta
-// sola: le card portano solo il corpo.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement, type ReactNode } from 'react'
@@ -26,7 +22,7 @@ const cls = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).
 const colonna = root
 
 describe('K2: ChatCard — il guscio di ogni card in chat', () => {
-  it('la forma della card in chat: raggio di superficie, respiro 16, larga al massimo l’85% della colonna, il lungo va a capo DENTRO; fondo tenue, senza bordo né ombra', () => {
+  it('la forma della card in chat: raggio di superficie, respiro 16, larga quanto la colonna, il lungo va a capo DENTRO; bordo sottile senza ombra', () => {
     const c = cls(root({ children: 'x' }))
     for (const k of ['w-full', 'min-w-0', 'rounded-surface', 'px-card-inset', 'py-4', 'wrap-anywhere', 'border-input', 'bg-card']) expect(c).toContain(k)
     expect(c.filter((x) => x.startsWith('border') || x.startsWith('shadow'))).toEqual(['border', 'border-input'])
@@ -39,11 +35,13 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
   it('i toni sono chiusi: l’errore cambia fondo; l’attesa NO, per scelta dei mockup: chi aspetta lo dicono il titolo e i bottoni', () => {
     expect(cls(root({ children: 'x', tone: 'waiting' }))).toEqual(cls(root({ children: 'x' })))
     expect(cls(root({ children: 'x', tone: 'error' }))).not.toEqual(cls(root({ children: 'x' })))
-    expect(cls(root({ children: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
-    for (const tone of ['waiting', 'error']) expect(cls(root({ children: 'x', tone }))).not.toContain('bg-muted')
+    const error = cls(root({ children: 'x', tone: 'error' }))
+    expect(error).toEqual(expect.arrayContaining(['rounded-menu', 'bg-muted', 'px-4', 'py-btn-inset']))
+    expect(error).not.toContain('border')
+    expect(cls(root({ children: 'x', tone: 'waiting' }))).not.toContain('bg-muted')
   })
 
-  it('il corpo è UNA colonna: i blocchi a 8 px l’uno dall’altro, e la card si riempie in larghezza', () => {
+  it('il corpo è UNA colonna: i blocchi a 10 px l’uno dall’altro, e la card si riempie in larghezza', () => {
     for (const k of ['flex', 'min-w-0', 'flex-col', 'gap-nav-inset']) expect(cls(colonna({ children: 'x' })), k).toContain(k)
   })
 
@@ -72,11 +70,12 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     expect(findAll(icona, (n) => n.tag === 'svg')[0]).toBeTruthy()
   })
 
-  it('sotto il titolo la riga grigia, che si tronca; senza titolo non nasce', () => {
+  it('sotto il titolo la riga grigia, che va a capo; senza titolo non nasce', () => {
     const titolo = colonna({ titolo: 'Gmail', sottotitolo: 'Server MCP · sul Mac' }).children[0]!.children[0]!
     expect(titolo.children.map((n) => textOf(n))).toEqual(['Gmail', 'Server MCP · sul Mac'])
     const sotto = titolo.children[1]!
-    for (const k of ['text-small', 'text-muted-foreground', 'truncate']) expect(cls(sotto), k).toContain(k)
+    for (const k of ['text-small', 'text-muted-foreground']) expect(cls(sotto), k).toContain(k)
+    expect(cls(sotto)).not.toContain('truncate')
     expect(colonna({ titolo: 'Gmail' }).children[0]!.children[0]!.children).toHaveLength(1)
   })
 
@@ -87,7 +86,7 @@ describe('K2: ChatCard — il guscio di ogni card in chat', () => {
     expect(col.children).toHaveLength(0)
   })
 
-  it('l’ordine è quello della card: avviso · testata · corpo · azioni — le azioni in fondo, a 16 dal corpo, in fila', () => {
+  it('l’ordine è quello della card: avviso · testata · corpo · azioni — le azioni in fondo, a 10 dal corpo, in fila', () => {
     const col = colonna({
       avviso: ce('p', { 'data-mark': 'avviso' }),
       titolo: 'x',
@@ -182,6 +181,7 @@ describe('K3 (fase conversione-chat): ChatCard — la superficie da sola, il tit
     const { Button } = await import('../components/ui/button')
     const tutte = new Set<string>([
       ...tutto(root({ titolo: 'x', titoloGrande: true })),
+      ...tutto(root({ titolo: 'x', inLinea: true, azioni: 'b' })),
       ...tutto(parseHtml(renderHtml(ce(ChatSurface, { tone: 'error' }, 'x')))),
       ...tutto(parseHtml(renderHtml(ce(CardBlock, {}, 'x')))),
       ...tutto(parseHtml(renderHtml(ce(CardBlock, { tone: 'waiting' }, 'x')))),

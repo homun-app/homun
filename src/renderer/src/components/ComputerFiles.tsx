@@ -293,7 +293,7 @@ export function ComputerFiles({ agentId, active, footer }: { agentId: string; ac
             <Notice
               tone="destructive"
               icon={<AlertCircle className="size-4" aria-hidden="true" />}
-              action={<Button variant="ghost" size="sm" onClick={() => void load(path)}><Trans>Riprova</Trans></Button>}
+              action={<Button variant="secondary" onClick={() => void load(path)}><Trans>Riprova</Trans></Button>}
             >
               {error}
             </Notice>

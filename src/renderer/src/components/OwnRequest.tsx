@@ -1,5 +1,3 @@
-// The requests whose yes is not «do what the tool does»: a folder to open, and a form that only the person can
-// fill in. Everywhere they can be answered they say what is really given, with the same buttons as in the chat.
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
@@ -7,6 +5,7 @@ import { folderAskDecide, folderAskLabel, folderAskOf } from '../lib/folder-ask'
 import { asksForForm } from '../lib/approvals-center'
 import { useAnswer } from '../lib/use-answer'
 import { api, useStore } from '../store'
+import { Notice } from './ui/notice'
 import { Button } from './ui/button'
 import { Code } from './ui/code'
 import { Text } from './ui/text'
@@ -28,14 +27,14 @@ export function OwnRequestBody({ meta, phrase }: { meta: Meta; phrase: string })
   if (!ask) return (
     <>
       <Text>{markHiddenCharacters(phrase)}</Text>
-      <Text tone="muted"><Trans>Si scrive nel modulo sicuro, nella chat del bot. Non passa dai messaggi.</Trans></Text>
+      <Text size="small" tone="muted"><Trans>Si scrive nel modulo sicuro, nella chat del bot. Non passa dai messaggi.</Trans></Text>
     </>
   )
   const command = (meta?.input as { command?: unknown } | undefined)?.command
   return (
     <>
       <Text className="wrap-anywhere">{markHiddenCharacters(ask.shortPath)}</Text>
-      <Text tone="muted">
+      <Text size="small" tone="muted">
         <Trans>Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura.</Trans>
       </Text>
       {typeof command === 'string' && (
@@ -80,7 +79,7 @@ export function OwnRequestActions({ meta, agentId, botId, approvalId, via, onDon
         <Button data-testid="approval-open-form" onClick={openForm}><Trans>Apri il modulo</Trans></Button>
       )}
       <Button variant="secondary" data-testid="approval-deny" disabled={busy} onClick={() => decide('no')}><Trans>Rifiuta</Trans></Button>
-      {error !== null && <Text size="small" tone="destructive" role="alert">{error}</Text>}
+      {error !== null && <Notice fill tone="destructive">{error}</Notice>}
     </>
   )
 }

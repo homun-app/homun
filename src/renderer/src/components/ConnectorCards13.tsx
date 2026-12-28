@@ -1,32 +1,9 @@
-// Card della proposta di server MCP del registro (fase 13, punto 2) e del
-// plugin di marketplace (punto 4): il bot PROPONE, l'installazione parte SOLO
-// dal click dell'utente su Aggiungi/Installa — mai "sempre", mai dal modello.
-// Tutto il contenuto lo ha costruito il CODICE del daemon (nome, fiducia,
-// come gira, cosa serve, componenti non importate): del modello c'è solo
-// `reason`. La proposta nata in un turno contaminato mostra l'avviso in cima.
-//
-// Fase mcp-setup (M4): dopo «Aggiungi» la card stessa diventa il MODULO di
-// configurazione (M3) quando manca qualcosa — il bot non manda l'utente nelle
-// Impostazioni. Lo stato si legge dal SERVER (non dalla card): alla riapertura
-// la card torna modulo finché il collegamento non riesce, poi si chiude in
-// «✓ <Nome> collegato · N strumenti».
-//
-// K2 (fase conversione-chat): le quattro card (server MCP, finestra Server
-// MCP, plugin da accendere, plugin da installare) sono LOGICA — i dati e i
-// clic — sopra ProposalCard, l'oggetto del catalogo (a sua volta sopra
-// ChatCard, il guscio): testata, righe, perché, stato e azioni sono suoi
-// slot; il testo è Text, le azioni dentro una frase sono il bottone link.
-// Qui non si disegna più niente: stessi testi, azioni e testid di prima.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-// fase 17c (C5): fiducia, runtime e disabledReason arrivano come CODICI dal
-// daemon — qui si mostrano nella lingua attiva (fallback sul campo grezzo per
-// le card salvate prima della 17c)
-import { X } from 'lucide-react'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { api, useStore } from '../store'
 import { stradaOfServer, stradaLabel } from '../lib/plugins-view'
 import { logoUrlForName } from '../lib/app-logos'
-import { Icon } from './ui/icon'
 import { Notice } from './ui/notice'
 import { ChatCard } from './ui/chat-card'
 import { ProposalCard } from './ui/proposal-card'
@@ -64,17 +41,18 @@ type StatoPlugin = 'pending' | 'activating' | 'activated' | 'failed' | 'declined
  *  fallback sul label salvato (card vecchie). */
 function RuntimeOf({ sv }: { sv: { name: string; runtimeKind?: string; runtimeDetail?: string; runtimeLabel?: string } }) {
   const { t } = useLingui()
-  if (sv.runtimeKind === 'unsupported') return <>{t`non supportato: valore in argv (${sv.runtimeDetail ?? ''})`}</>
-  if (sv.runtimeKind === 'remote') return <>{t`remoto (${sv.runtimeDetail ?? ''})`}</>
-  if (sv.runtimeKind === 'box') return <>{t`nel box: ${sv.runtimeDetail ?? ''}`}</>
-  return <>{sv.runtimeLabel ?? ''}</>
+  const detail = markHiddenCharacters(sv.runtimeDetail ?? '')
+  if (sv.runtimeKind === 'unsupported') return <>{t`non supportato: valore in argv (${detail})`}</>
+  if (sv.runtimeKind === 'remote') return <>{t`remoto (${detail})`}</>
+  if (sv.runtimeKind === 'box') return <>{t`nel box: ${detail}`}</>
+  return <>{markHiddenCharacters(sv.runtimeLabel ?? '')}</>
 }
 
 /** L'avviso in cima per le proposte nate dopo letture esterne (punto 3): la fascia rossa di Notice. */
 function UntrustedBanner(): ReactNode {
   return (
-    <Notice tone="destructive" fill>
-      <Trans>Proposta fatta dopo aver letto contenuti esterni: controlla che sia quello che volevi</Trans>
+    <Notice tone="warning" fill description={<Trans>Controlla che sia quello che volevi.</Trans>}>
+      <Trans>Il bot ha letto contenuti esterni prima di fare questa proposta.</Trans>
     </Notice>
   )
 }
@@ -123,10 +101,9 @@ function specOfCard(message: McpServerMessage): McpServerSetupSpec | null {
 function RigaErrore({ errore, onChiudi }: { errore: { frase: string; tecnico: string | null }; onChiudi: () => void }): ReactNode {
   return (
     <>
-      <Text size="small" tone="destructive">
-        <Icon icon={X} className="inline-block align-text-bottom" /> {errore.frase}{' '}
-        <span className="whitespace-nowrap">— <Button variant="link" onClick={onChiudi}><Trans>chiudi</Trans></Button></span>
-      </Text>
+      <Notice fill tone="destructive" action={<Button variant="secondary" onClick={onChiudi}><Trans>Chiudi</Trans></Button>}>
+        {errore.frase}
+      </Notice>
       {errore.tecnico !== null && <TechDetails testo={errore.tecnico} />}
     </>
   )
@@ -206,7 +183,7 @@ export function McpServerCard({ entry }: { entry: TranscriptEntry }) {
       ? hasUrlVars
         ? t`Dove gira: sul server ${message.name} che indichi tu`
         : t`remoto (${message.runtime.host})`
-      : t`nel box: ${[message.runtime.command, ...message.runtime.args].join(' ')}`
+      : t`nel box: ${markHiddenCharacters([message.runtime.command, ...message.runtime.args].join(' '))}`
   const access =
     message.setup
       ? message.setup.auth === 'oauth'
@@ -259,9 +236,9 @@ export function McpServerCard({ entry }: { entry: TranscriptEntry }) {
     ) }
   } else if (message.disabledReason) {
     coda = { slot: 'stato', nodo: (
-      <Text size="small" tone="muted">
-        {message.disabledReason === 'host-mode' ? <Trans>si installa solo nel computer dei bot (modalità docker)</Trans> : message.disabledReason} — <Button variant="link" onClick={rifiuta}><Trans>No</Trans></Button>
-      </Text>
+      <Notice fill tone="warning" action={<Button variant="secondary" onClick={rifiuta}><Trans>No</Trans></Button>}>
+        {message.disabledReason === 'host-mode' ? <Trans>Si installa solo nel computer dei bot (modalità docker).</Trans> : message.disabledReason}
+      </Notice>
     ) }
   } else if (status === 'installed') {
     coda = { slot: 'stato', nodo: <Text size="small" tone="ok"><Trans>✓ Aggiunto — il bot ha ricevuto l'esito</Trans></Text> }
@@ -273,7 +250,7 @@ export function McpServerCard({ entry }: { entry: TranscriptEntry }) {
         <Button disabled={status === 'installing'} onClick={() => void add()}>
           {status === 'installing' ? <Trans>Aggiungo…</Trans> : <Trans>Aggiungi</Trans>}
         </Button>
-        <Button variant="ghost" disabled={status === 'installing'} onClick={rifiuta}>
+        <Button variant="secondary" disabled={status === 'installing'} onClick={rifiuta}>
           <Trans>No</Trans>
         </Button>
       </>
@@ -304,7 +281,7 @@ export function McpServerCard({ entry }: { entry: TranscriptEntry }) {
           </Text>
         )}
         {message.siteUrl && (
-          <Text size="small" tone="muted" truncate>
+          <Text size="small" tone="muted">
             <Button variant="link" asChild>
               <a href={message.siteUrl} target="_blank" rel="noreferrer">{message.siteUrl}</a>
             </Button>
@@ -314,10 +291,9 @@ export function McpServerCard({ entry }: { entry: TranscriptEntry }) {
       perché={<>
         {message.reason && <Text>{message.reason}</Text>}
         {message.thirdPartyWarning && (
-          // l'ambra è il token --waiting (contrasto ≥ 4,5:1 in chiaro e in scuro)
-          <Text size="small" tone="waiting">
+          <Notice fill tone="warning">
             <Trans>Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti</Trans>
-          </Text>
+          </Notice>
         )}
       </>}
       configurazione={coda.slot === 'configurazione' ? coda.nodo : undefined}
@@ -344,10 +320,13 @@ export function McpWindowCard({ entry }: { entry: TranscriptEntry }) {
   return (
     <ProposalCard
       testId="mcp-window-card"
-      titolo={message.service
-        ? t`${message.service} non è tra le app del catalogo, ma si può collegare con un server MCP`
-        : t`Si può collegare con un server MCP`}
-      righe={<Text size="small" tone="muted"><Trans>Se lo usi già in Cursor o Claude è lo stesso server: si aggiunge con lo stesso comando o lo stesso indirizzo.</Trans></Text>}
+      titolo={message.service ? t`Collega ${message.service} con un server MCP` : t`Collega un server MCP`}
+      righe={
+        <Text size="small" tone="muted">
+          {message.service && <Trans>{message.service} non è tra le app del catalogo. </Trans>}
+          <Trans>Usa lo stesso comando o indirizzo che usi in Cursor o Claude.</Trans>
+        </Text>
+      }
       perché={message.reason ? <Text>{message.reason}</Text> : undefined}
       azioni={<Button data-testid="mcp-window-card-open" onClick={() => openPlugin({ kind: 'mcp' })}><Trans>Apri Server MCP</Trans></Button>}
     />
@@ -383,7 +362,7 @@ export function EnablePluginCard({ entry }: { entry: TranscriptEntry }) {
   const openPlugin = useStore((st) => st.openPlugin)
   const lang = i18n.locale === 'en' ? ('en' as const) : ('it' as const)
   const strada = stradaOfServer({ id: message.pluginId, name: message.name })
-  const gray = `Server MCP · ${stradaLabel(strada, undefined, lang)}`
+  const gray = t`Server MCP · ${stradaLabel(strada, undefined, lang)}`
   const logo = logoUrlForName(message.name)
   const decide = (decision: 'enable' | 'not-now'): void => {
     if (status !== 'pending') return
@@ -417,13 +396,13 @@ export function EnablePluginCard({ entry }: { entry: TranscriptEntry }) {
           </Text>
         )
         : status === 'failed' ? (
-          <Text size="small" tone="destructive" testId="enable-plugin-failed">
-            <Trans>Non parte</Trans>
-            {' · '}
-            <Button variant="link" onClick={() => openPlugin({ kind: 'server', serverId: message.pluginId })}>
+          <Notice fill tone="destructive" testId="enable-plugin-failed" action={
+            <Button variant="secondary" onClick={() => openPlugin({ kind: 'server', serverId: message.pluginId })}>
               <Trans>Vedi perché</Trans>
             </Button>
-          </Text>
+          }>
+            <Trans>Non parte</Trans>
+          </Notice>
         )
         : status === 'declined' ? <Text size="small" tone="muted"><Trans>Non ora</Trans></Text>
         : undefined}
@@ -432,7 +411,7 @@ export function EnablePluginCard({ entry }: { entry: TranscriptEntry }) {
           <Button data-testid="enable-plugin-activate" onClick={() => decide('enable')}>
             <Trans>Attiva</Trans>
           </Button>
-          <Button variant="ghost" data-testid="enable-plugin-not-now" onClick={() => decide('not-now')}>
+          <Button variant="secondary" data-testid="enable-plugin-not-now" onClick={() => decide('not-now')}>
             <Trans>Non ora</Trans>
           </Button>
         </>
@@ -489,7 +468,7 @@ export function PluginInstallProposal({ entry }: { entry: TranscriptEntry }) {
     <ProposalCard
       avviso={message.untrusted === true ? <UntrustedBanner /> : undefined}
       titolo={<Trans>Installa plugin: {message.name}</Trans>}
-      nota={<Text size="caption" tone="muted">{message.marketplace}</Text>}
+      nota={<Text size="small" tone="muted">{message.marketplace}</Text>}
       righe={<>
         <Text size="small" tone="muted">
           <Trans>fiducia: {pluginTrust} · commit {message.sha12}{message.repoUrl && <> · <Button variant="link" asChild><a href={message.repoUrl} target="_blank" rel="noreferrer">{t`repository`}</a></Button></>}</Trans>
@@ -520,7 +499,7 @@ export function PluginInstallProposal({ entry }: { entry: TranscriptEntry }) {
           <Button disabled={status === 'installing'} onClick={() => void install()}>
             {status === 'installing' ? <Trans>Installo…</Trans> : <Trans>Installa</Trans>}
           </Button>
-          <Button variant="ghost" disabled={status === 'installing'} onClick={rifiuta}>
+          <Button variant="secondary" disabled={status === 'installing'} onClick={rifiuta}>
             <Trans>No</Trans>
           </Button>
         </>

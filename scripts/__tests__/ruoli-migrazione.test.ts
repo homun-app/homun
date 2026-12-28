@@ -156,7 +156,7 @@ describe('M4a — ruoli.json sul repo vero', () => {
       ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:772', 'scelta'], ['components/plugin/skill-editor.tsx:275', 'riga'],
       ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
       ['DocumentMarkdown.tsx:161', 'codice'], ['BotDialogs.tsx:180', 'indicatore'], ['BotDialogs.tsx:277', 'azione-secondaria'],
-      ['MemoryEngineNotice.tsx:40', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
+      ['plugin/skill-editor.tsx:419', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
     ]
     for (const [dove, ruolo] of casi) {
       const v = dati.voci.find((x) => `${x.file}:${x.riga}`.endsWith(dove) || `${x.file}:${x.riga}` === dove)

@@ -1,15 +1,8 @@
-// fase cartelle-mac (CM5): la CARD DI PERMESSO «Posso cercare in Documenti?».
-// Nasce nel loop quando cerca_file o leggi_file non hanno cartelle (o il
-// percorso sta fuori da tutte): il turno aspetta, la card propone la cartella
-// in parole (mai una zona segreta, la casa o la radice: lo decide il daemon)
-// e l'utente sceglie — «Solo questa volta» (per il turno), «Collega a questo
-// bot» (l'RPC di CM1, sola lettura), «No». Dopo la scelta resta una riga che
-// dice l'esito, con la card in sola lettura. Composta SOLO col catalogo
-// (ChatCard, Text, Button): nessun tag scritto a mano, il tetto non sale.
 import { useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { FolderOpen } from 'lucide-react'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { Notice } from './ui/notice'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import { folderAskDecide, folderAskLabel } from '../lib/folder-ask'
@@ -28,7 +21,7 @@ export function FolderAskCard({ entry }: { entry: TranscriptEntry }) {
   const mode = typeof meta.resolutionMode === 'string' ? meta.resolutionMode : undefined
   const [error, setError] = useState<string | null>(null)
   if (!message || message.type !== 'folder-ask') return null
-  const folder = folderAskLabel(message, (d) => t(d))
+  const folder = markHiddenCharacters(folderAskLabel(message, (d) => t(d)))
   const pending = status === 'pending' && approvalId !== undefined
   const decide = (choice: 'once' | 'link' | 'no'): void => {
     if (!approvalId) return
@@ -38,12 +31,11 @@ export function FolderAskCard({ entry }: { entry: TranscriptEntry }) {
   const card = (
     <ChatCard
       tone="waiting"
-      icona={FolderOpen}
       titoloGrande
       titolo={message.purpose === 'leggi'
-        ? <Trans>Posso leggere i file in <b>{folder}</b>?</Trans>
-        : <Trans>Posso cercare in <b>{folder}</b>?</Trans>}
-      sottotitolo={message.shortPath}
+        ? <Trans>Posso leggere i file in {folder}?</Trans>
+        : <Trans>Posso cercare in {folder}?</Trans>}
+      sottotitolo={markHiddenCharacters(message.shortPath)}
       azioni={pending
         ? (
             <>
@@ -53,7 +45,7 @@ export function FolderAskCard({ entry }: { entry: TranscriptEntry }) {
               <Button variant="secondary" surface="card" data-testid="folder-ask-link" onClick={() => decide('link')}>
                 <Trans>Collega a questo bot</Trans>
               </Button>
-              <Button variant="destructive" data-testid="folder-ask-no" onClick={() => decide('no')}>
+              <Button variant="secondary" data-testid="folder-ask-no" onClick={() => decide('no')}>
                 <Trans>No</Trans>
               </Button>
             </>
@@ -65,7 +57,7 @@ export function FolderAskCard({ entry }: { entry: TranscriptEntry }) {
         <Trans>Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura.</Trans>
       </Text>
       {error !== null && (
-        <Text size="small" tone="destructive" shrink={false} testId="folder-ask-error">{error}</Text>
+        <Notice tone="destructive" fill testId="folder-ask-error">{error}</Notice>
       )}
     </ChatCard>
   )

@@ -698,7 +698,7 @@ try {
   const noticesBeforeFail = (await noticesOf()).length
   await clickByText('Invia')
   check('R2h l\'invio fallito produce la notice «Invio non riuscito»',
-    await waitDom(`[...document.querySelectorAll('p')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non riuscito'))`, 20_000))
+    await waitDom(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non riuscito'))`, 20_000))
   await sleep(800)
   const failNotices = (await noticesOf()).filter((e) => e.kind === 'notice' && e.content.includes('Invio non riuscito'))
   check('R2i la notice d\'errore è UNA, senza composio__/mcp__ nel testo',
@@ -754,9 +754,8 @@ try {
     migrationEntries.length === 1,
     `notice di migrazione: ${migrationEntries.length} — ${migrationEntries[0]?.content?.slice(0, 80)}`)
   check('R1b2 la notice della migrazione è VISIBILE in chat',
-    await waitDom(`[...document.querySelectorAll('p')].some((p) => p.offsetParent !== null && p.innerText.includes(${JSON.stringify(MIGRATION_TEXT)}))`, 15_000))
-  // i COLORI CALCOLATI: la notice di migrazione (info) grigia come le righe di
-  // sistema, quella d'invio fallito (error) rossa come text-destructive
+    await waitDom(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].some((p) => p.offsetParent !== null && p.innerText.includes(${JSON.stringify(MIGRATION_TEXT)}))`, 15_000))
+  // Only the sign carries the error color.
   const noticeColors = await pageEval(`
     const probe = (cls) => {
       const p = document.createElement('p')
@@ -766,17 +765,17 @@ try {
       p.remove()
       return c
     }
-    const find = (text) => [...document.querySelectorAll('p')].find((p) => p.offsetParent !== null && p.innerText.includes(text))
+    const find = (text) => [...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].find((p) => p.offsetParent !== null && p.innerText.includes(text))
     return {
       info: (() => { const el = find(${JSON.stringify(MIGRATION_TEXT)}); return el ? getComputedStyle(el).color : null })(),
-      error: (() => { const el = find('Invio non riuscito'); return el ? getComputedStyle(el).color : null })(),
+      error: (() => { const el = find('Invio non riuscito')?.querySelector('svg'); return el ? getComputedStyle(el).color : null })(),
       mutedRef: probe('text-muted-foreground'),
-      errorRef: probe('text-destructive/90')
+      errorRef: probe('text-destructive')
     }
   `)
   check('R1c la notice di migrazione è GRIGIA (info): il colore calcolato è quello di text-muted-foreground',
     !!noticeColors.info && noticeColors.info === noticeColors.mutedRef, JSON.stringify(noticeColors))
-  check('R1d la notice d\'invio fallito è ROSSA (error): il colore calcolato è quello di text-destructive',
+  check('R1d il segno dell\'invio fallito è ROSSO (error): il colore calcolato è quello di text-destructive',
     !!noticeColors.error && noticeColors.error === noticeColors.errorRef, JSON.stringify(noticeColors))
   check('R1e i due colori calcolati sono DIVERSI (info grigio ≠ error rosso)',
     noticeColors.info !== noticeColors.error, JSON.stringify(noticeColors))
@@ -785,7 +784,7 @@ try {
     for (const [w, dark, tag] of VARIANTS) {
       await setWindowWidth(w)
       await setDark(dark)
-      await pageEval(`[...document.querySelectorAll('p')].find((p) => p.offsetParent !== null && p.innerText.includes(${JSON.stringify(text)}))?.scrollIntoView({ block: 'center' })`)
+      await pageEval(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].find((p) => p.offsetParent !== null && p.innerText.includes(${JSON.stringify(text)}))?.scrollIntoView({ block: 'center' })`)
       await sleep(250)
       await shotR(`${name}-${tag}.png`)
     }

@@ -1,13 +1,3 @@
-// Fase 16b (S6): la domanda del bot, pulita. Ogni opzione porta la sua
-// lettera (A/B/C) in un quadratino; «Scrivi tu…» è tratteggiato. Dopo la
-// risposta la card diventa UNA riga («Hai scelto: B · Preparare le fatture»),
-// riapribile in sola lettura. La logica non cambia: stessa RPC widget:respond.
-// K4a (fase conversione-chat): la card è LOGICA sopra ChatCard, il guscio di
-// ogni card in chat — la domanda è il titolo grande, «Chiudi» (il focus)
-// contro il bordo destro, le scelte sono ChoiceRow, la risposta libera è
-// Input dashed con il secondario sulla card, «Conferma» sta nella riga delle
-// azioni in fondo. Stessi dati, testi, azioni e testid: cambia solo da dove
-// viene l'aspetto.
 import { useEffect, useRef } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -19,6 +9,7 @@ import { DecidedRow } from './DecidedRow'
 import { Button } from './ui/button'
 import { ChatCard } from './ui/chat-card'
 import { ChoiceRow } from './ui/choice-row'
+import { Notice } from './ui/notice'
 import { Input } from './ui/input'
 import { Text } from './ui/text'
 
@@ -134,14 +125,17 @@ export function WidgetCard({ entry }: { entry: TranscriptEntry }) {
         </div>
       )}
       {!closed && draft?.status === 'retry' && (
-        <div role="status"><Text size="small"><Trans>Risposta non registrata. Riprova.</Trans></Text></div>
+        <Notice fill tone="destructive"><Trans>Risposta non registrata. Riprova.</Trans></Notice>
       )}
       {!closed && draft?.status === 'unknown' && (
-        <div role="status" ref={actions} className="flex items-center gap-2">
-          <Text size="small"><Trans>Esito della risposta da verificare.</Trans></Text>
-          <Button variant="secondary" surface="card" onClick={() => void respond(entry.agentId, entry.id)}>
-            <Trans>Verifica risposta</Trans>
-          </Button>
+        <div ref={actions}>
+          <Notice fill tone="warning" action={
+            <Button variant="secondary" onClick={() => void respond(entry.agentId, entry.id)}>
+              <Trans>Verifica risposta</Trans>
+            </Button>
+          }>
+            <Trans>Esito della risposta da verificare.</Trans>
+          </Notice>
         </div>
       )}
     </ChatCard>
