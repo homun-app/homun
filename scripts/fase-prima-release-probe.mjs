@@ -419,13 +419,36 @@ const closeDialog = async () => {
   }
   return !(await pageEval('return !!document.querySelector(\"[role=dialog]\")'))
 }
-/** il foglio del bot si RIAPRE fresco: la sezione Routine si carica al mount (dopo una creazione la lista chiusa resta stantia). */
+/** il clic del PUNTATORE su un elemento (pointerdown/up + click): i menu a discesa si aprono così, non con un click sintetico. */
+const pointerClick = (selector) => pageEval(`
+  const el = document.querySelector(${JSON.stringify(selector)})
+  if (!el) throw new Error('non trovato (pointerClick): ' + ${JSON.stringify(selector)})
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.click()
+  return 'cliccato'
+`)
+/**
+ * Apre una scheda della colonna del bot (routines, computer, library). La colonna parte da «Lavori» sola: le altre si
+ * aggiungono da «+» e restano finché l'app non si ricarica. Poi la scheda è quella aperta.
+ */
+const openColumnTab = async (id) => {
+  if (!(await pageEval('return !!document.querySelector("[data-testid=bot-panel]")'))) await clickText('Mostra il pannello del bot')
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="bot-tab-${id}"]')`))) {
+    await pointerClick('[data-testid="bot-tab-add"]')
+    await waitDom(`!!document.querySelector('[data-testid="bot-tab-add-${id}"]')`, 5000)
+    await pointerClick(`[data-testid="bot-tab-add-${id}"]`)
+  }
+  await clickTestid(`bot-tab-${id}`)
+  return waitDom(`!!document.querySelector('[data-testid="bot-panel"] [role="tab"][data-testid="bot-tab-${id}"][aria-selected="true"]')`, 8000)
+}
+/** la scheda Routine della colonna si RIAPRE fresca: l'elenco si carica al mount (dopo una creazione la lista chiusa resta stantia). */
 const reopenBotSheet = async () => {
   for (let i = 0; i < 5 && await pageEval('return !!document.querySelector(\"[role=dialog]\")'); i++) {
     await clickText('Chiudi', { exact: true })
     await sleep(600)
   }
-  await clickText('Impostazioni del bot', { exact: true })
+  await openColumnTab('routines')
   await sleep(900)
 }
 const clickTestid = (testid) => pageEval(`
@@ -747,11 +770,10 @@ try {
   // =========== Routine: creata dal BOT, elenco, scatto da sola, pausa/elimina ===========
   // le Impostazioni si chiudono DAVVERO (un dialog aperto rubava i clic sul pannello)
   await closeDialog()
-  await clickText('Mostra il pannello del bot')
-  await sleep(600)
-  const routineTabOk = await clickText('Impostazioni del bot', { exact: true }) &&
-    await waitDom(`document.body.textContent.includes('Nessuna routine.') || document.body.textContent.includes('prossima')`, 8000)
-  check('Routine: la sezione Routine del pannello si apre (foglio del bot)', routineTabOk)
+  // le routine del bot stanno nella scheda Routine della colonna (non più nel foglio «Impostazioni del bot»)
+  const routineTabOk = await openColumnTab('routines') &&
+    await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && el.textContent.includes('Nessuna routine.') })()`, 8000)
+  check('Routine: la scheda Routine della colonna si apre, vuota', routineTabOk)
   const createZampillo = { target: 'routine', action: 'create', name: 'Zampillo', prompt: "Di' una parola gentile a chi legge.", schedule: '* * * * *', activate: true }
   callTool('update_state', createZampillo, 'creami una routine')
   callTool('update_state', createZampillo, 'creami una routine')
@@ -769,10 +791,11 @@ try {
     }
     return false
   })())
-  const sheetHasProssima = () => waitDom(`(() => { const sh = document.querySelector('[data-testid="bot-sheet-routines"]'); return !!sh && sh.textContent.includes('prossima') })()`, 10_000)
+  // la riga dice quando parte («Ogni minuto»): il prossimo orario non si scrive più
+  const routineInElenco = () => waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && [...el.querySelectorAll('[data-testid="bot-routine"]')].some((r) => r.textContent.includes('Zampillo')) })()`, 10_000)
   await reopenBotSheet()
-  const elencoOk = await sheetHasProssima()
-  check("Routine: la routine è nell'elenco del pannello col PROSSIMO orario", elencoOk)
+  const elencoOk = await routineInElenco()
+  check("Routine: la routine è nell'elenco della scheda Routine della colonna", elencoOk)
   await shot('routine-creata.png')
 
   // — scatta DA SOLA (every 1 minute: il pianificatore non scende sotto il minuto) —
@@ -814,15 +837,15 @@ try {
 
   // — pausa (non scatta più), riprendi, elimina —
   await reopenBotSheet()
-  check('Routine: «metti in pausa» (non scatta più)', await clickText('metti in pausa', { exact: true }) &&
-    await waitDom(`document.body.textContent.includes('in pausa')`, 8_000))
+  check('Routine: «Metti in pausa» (non scatta più)', await clickText('Metti in pausa', { exact: true }) &&
+    await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && el.textContent.includes('in pausa') })()`, 8_000))
   const beforePause = await countMarker()
   const pausedAt = Date.now()
   await sleep(75_000)
   const afterPause = await countMarker()
   check('Routine: in PAUSA non scatta (un minuto intero senza run)', afterPause === beforePause, `${Math.round((Date.now() - pausedAt) / 1000)} s in pausa, marker ${beforePause}→${afterPause}`)
-  check('Routine: «riprendi» la riattiva', await clickText('riprendi', { exact: true }) &&
-    await waitDom(`document.body.textContent.includes('prossima')`, 8_000))
+  check('Routine: «Riprendi» la riattiva', await clickText('Riprendi', { exact: true }) &&
+    await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && !el.textContent.includes('in pausa') })()`, 8_000))
   // elimina: le Impostazioni › Routine — si ripuliscono le card pendenti, si
   // chiude quel che c'è aperto, si aprono le Impostazioni e si clicca la loro voce Routine
   for (let i = 0; i < 3 && await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Consenti')`); i++) {
@@ -960,11 +983,9 @@ try {
   // =========== U3: la PiP — Homun resta visibile, barra sempre visibile, Riporta ===========
   startRfb() // il server RFB, per la finestra PiP + scheda Computer (U3→U9)
   try {
-    // la scheda Computer del pannello: dialog chiuso e pannello aperto
+    // la scheda Computer della colonna (si aggiunge da «+»): dialog chiuso
     await closeDialog()
-    await clickText('Mostra il pannello del bot')
-    await sleep(500)
-    await clickTestid('bot-tab-computer')
+    await openColumnTab('computer')
     await clickText('Schermo', { exact: true })
     const detachOk = await clickText('Stacca in una finestra', { exact: true })
     await sleep(800)
@@ -1009,16 +1030,9 @@ try {
     await sleep(1500)
     const pipState2 = await rpc('pipState()')
     check('U3: la PiP è CHIUSA e la principale resta visibile', pipState2?.open === false && pipState2?.mainVisible === true, JSON.stringify(pipState2))
-    // montaggio DETERMINISTICO della scheda Computer: foglio → card → chiudi
+    // montaggio DETERMINISTICO della scheda Computer: «+» → Computer → Schermo
     await closeDialog()
-    await clickText('Mostra il pannello del bot').catch(() => undefined)
-    await sleep(400)
-    await clickText('Impostazioni del bot', { exact: true })
-    await sleep(400)
-    await clickTestid('bot-computer-card')
-    await sleep(500)
-    await clickText('Chiudi', { exact: true }).catch(() => undefined)
-    await sleep(500)
+    await openColumnTab('computer')
     await clickText('Schermo', { exact: true }).catch(() => undefined)
     await sleep(600)
     check('U3: la scheda Computer mostra DI NUOVO la sezione Schermo (niente posto-PiP)', await waitDom(`!document.body.textContent.includes('finestra a parte') && [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Stacca in una finestra')`, 10_000))
@@ -1155,13 +1169,12 @@ try {
       await clickText('Riprova', { exact: true, timeoutMs: 1200 }).catch(() => undefined)
       await clickText('Apri', { exact: true, timeoutMs: 1200 }).catch(() => undefined)
       // se la scheda Computer non c'è (pannello chiuso o altra vista), si
-      // rimonta DETERMINISTICAMENTE: pannello → card Computer → scheda Schermo
+      // rimonta DETERMINISTICAMENTE: pannello → «+» → Computer → scheda Schermo
       if (!(await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Stacca in una finestra')`).catch(() => false))) {
         await pressEscape().catch(() => undefined)
         await closeDialog().catch(() => undefined)
-        await clickText('Mostra il pannello del bot', { timeoutMs: 3000 }).catch(() => undefined)
         await sleep(300)
-        await clickTestid('bot-computer-card').catch(() => undefined)
+        await openColumnTab('computer').catch(() => undefined)
         await sleep(400)
         await clickText('Schermo', { exact: true, timeoutMs: 3000 }).catch(() => undefined)
         await sleep(400)

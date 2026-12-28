@@ -14,6 +14,7 @@ import {
   preparaDeterministica,
   closeOverlays,
   OVERLAYS,
+  aggiungiScheda,
   ISTANTE_FERMO,
   GERARCHIA_FAKE_FILES,
   GERARCHIA_FAKE_LOG,
@@ -118,14 +119,15 @@ const salvaPng = async (fileNome, tema) => {
   log('OK', fileNome, `guardia[${tema}]: bodyLum=${g.bodyLum.toFixed(3)} pxLum=${g.pxLum.toFixed(3)}`)
 }
 
-const iniettaLineeLR = async () => {
+/** Le linee L e R della colonna: 20 px per Computer (panel-edge), 24 per gli elenchi (12 del corpo + 12 della riga, DESIGN.md side-panel). */
+const iniettaLineeLR = async (inset = 20) => {
   return s.eval(`
     const p = document.querySelector('[data-testid="bot-panel"]')
     if (!p) return false
     const r = p.getBoundingClientRect()
     const cs = getComputedStyle(p)
-    const L = r.left + (parseFloat(cs.borderLeftWidth) || 0) + 20
-    const R = r.right - (parseFloat(cs.borderRightWidth) || 0) - 20
+    const L = r.left + (parseFloat(cs.borderLeftWidth) || 0) + ${inset}
+    const R = r.right - (parseFloat(cs.borderRightWidth) || 0) - ${inset}
     const mk = (id, x) => {
       const d = document.createElement('div')
       d.id = id
@@ -142,7 +144,7 @@ const togliLineeLR = async () => {
   await s.eval(`document.getElementById('gp-line-L')?.remove(); document.getElementById('gp-line-R')?.remove(); return true`)
 }
 
-const scatto = async (nome, tema, { mantieniPuntatore = false, conLinee = false } = {}) => {
+const scatto = async (nome, tema, { mantieniPuntatore = false, conLinee = false, inset = 20 } = {}) => {
   if (SOLO.length > 0 && !SOLO.includes(nome)) return
   await s.eval(`await document.fonts.ready; return true`)
   if (!mantieniPuntatore) {
@@ -152,7 +154,7 @@ const scatto = async (nome, tema, { mantieniPuntatore = false, conLinee = false 
   await sleep(250)
   await salvaPng(`${TAG}-${nome}-${tema}.png`, tema)
   if (!PRIMA && conLinee) {
-    if (await iniettaLineeLR()) {
+    if (await iniettaLineeLR(inset)) {
       await sleep(120)
       await salvaPng(`${TAG}-${nome}-${tema}-linee.png`, tema)
       await togliLineeLR()
@@ -177,12 +179,14 @@ try {
     await s.viewport(1280, 800)
     await s.tema(tema)
 
-    // 1. riepilogo
+    // 1. riepilogo (i lavori del bot; il nome del file resta quello delle catture di docs)
     await OVERLAYS['pannello-attivita'](s)
-    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'Riepilogo' })
-    await scatto('riepilogo', tema, { conLinee: true })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'i lavori del bot' })
+    await s.attendiStabile('[data-testid="bot-jobs"]', { entro: 4_000 }).catch(() => undefined)
+    await scatto('riepilogo', tema, { conLinee: true, inset: 24 })
 
-    // 2. computer-comandi
+    // 2. computer-comandi («Computer» è una scheda che si aggiunge da «+»)
+    await aggiungiScheda(s, 'computer')
     await s.clic('bot-tab-computer')
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] header button').length >= 4`, { entro: 6_000, motivo: 'Computer' })
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
@@ -211,10 +215,9 @@ try {
     await sleep(400)
     await scatto('computer-schermo', tema, { conLinee: true })
 
-    // 5. libreria
-    await s.clic('bot-tab-library')
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'Libreria' })
-    await scatto('libreria', tema, { conLinee: true })
+    // 5. libreria (la scheda Artefatti)
+    await OVERLAYS['pannello-libreria'](s)
+    await scatto('libreria', tema, { conLinee: true, inset: 24 })
 
     // 6. menu-altro (⋯ aperto)
     await closeOverlays(s)

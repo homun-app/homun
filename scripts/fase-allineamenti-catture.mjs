@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO, aggiungiScheda } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
@@ -135,13 +135,13 @@ try {
     await sleep(300)
     await scatto('computer-schede', tema)
 
-    // 3. libreria-hover (una riga in hover)
-    await s.clic('bot-tab-library')
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'righe Libreria' })
+    // 3. libreria-hover (una riga in hover; la scheda Artefatti si aggiunge da «+» — il nome del file resta quello delle catture di docs)
+    await OVERLAYS['pannello-libreria'](s)
+    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'righe Artefatti' })
     await sleep(250)
     const pt = await s.eval(`
       const lib = document.querySelector('[data-testid="bot-library"]')
-      const rowBtn = [...(lib?.querySelectorAll('button') ?? [])].find((b) => !b.closest('[data-testid="bot-library-filters"]'))
+      const rowBtn = [...(lib?.querySelectorAll('button') ?? [])].find((b) => b.textContent.trim().length > 0)
       if (!rowBtn) return null
       const r = rowBtn.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }

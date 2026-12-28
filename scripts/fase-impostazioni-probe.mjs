@@ -727,14 +727,13 @@ try {
       await pointerClick(r.pageEval, `${BOTTONE_PANNELLO}[0]`)
       await sleep(700)
     }
-    // il pannello del bot → il suo ModelSelect con «Come gli altri». Fase barra-ritocchi
-    // (chiusura): le schede del pannello non ci sono più (fase pagine, G3) — il selettore sta
-    // nella sezione Avanzate del foglio «Impostazioni del bot», che si apre dal nome o dalla
-    // mascotte (UN bottone, data-testid="bot-settings-trigger"); la sonda cercava una scheda
-    // «Avanzate» da cliccare e si fermava qui («non trovato: Avanzate»)
-    await pointerClick(r.pageEval, `document.querySelector('[data-testid="bot-settings-trigger"]')`)
-    check('I6a il pannello del bot ha un solo ModelSelect con «Come gli altri»',
-      await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Impostazioni del bot') && d.textContent.includes('Avanzate')) &&
+    // il pannello del bot → il suo ModelSelect con «Come gli altri». Fase colonna 28: il
+    // foglio «Impostazioni del bot» non c'è più — il selettore sta nella pagina del bot in
+    // Impostazioni («Come lavora» › «Modello»), che apre la rotella in testa alla chat
+    // (aria-label «Impostazioni del bot»); prima erano il nome o la mascotte del pannello
+    await pointerClick(r.pageEval, `document.querySelector('[data-col-head="chat"] button[aria-label="Impostazioni del bot"]')`)
+    check('I6a la pagina del bot in Impostazioni ha un solo ModelSelect con «Come gli altri»',
+      await r.waitDom(`(() => { const dlg = document.querySelector('[role="dialog"] nav#sandbot-settings-nav')?.closest('[role="dialog"]') ?? null; return !!dlg && !!dlg.querySelector('nav [aria-current="page"][aria-label^="Impostazioni del bot"]') && dlg.textContent.includes('Come lavora') })() &&
         [...document.querySelectorAll('[role="dialog"] button[role="combobox"]')].some((b) => b.textContent.includes('Come gli altri'))`, 8000))
     await r.shot('i6-pannello-come-altri.png')
     // un modello di un ALTRO provider

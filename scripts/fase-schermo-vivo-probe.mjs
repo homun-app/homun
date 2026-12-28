@@ -6,23 +6,22 @@
 // RAW con un riquadro colorato al centro che cambia colore ogni secondo) dietro
 // il flag di test SANDBOT_TEST_FAKE_SCREEN_SOCKET; il browser acceso è quello
 // finto delle sonde di fase pagine/use-app (SANDBOT_TEST_FAKE_BROWSER_MCP).
-// Controlli (SV6):
-//   1. con il browser SPENTO la card mostra il riquadro di oggi e NESSUNA
+// Controlli (SV6), sulla colonna del bot del 27 dicembre 2026: la card «Computer» con la sua anteprima non c'è
+// più — lo stato del computer sta nella scheda Computer (si aggiunge da «+»), lo schermo dal vivo sotto un lavoro
+// in corso (LiveScreen), che questa sonda non fa partire. Restano:
+//   1. con il browser SPENTO la colonna dice lo stato del computer e NESSUNA
 //      screen:open lo avvia (nessuna connessione al socket);
-//   2. con il browser acceso l'anteprima entro pochi secondi ha pixel NON
-//      NERI del colore del server (lettura del canvas via CDP) e la zona è
-//      480 × 290;
-//   3. il colore CAMBIA nell'anteprima quando cambia nel server;
+//   2. con il browser acceso la VISTA GRANDE (Computer › Schermo) entro pochi secondi ha pixel NON
+//      NERI del colore del server (lettura del canvas via CDP);
+//   3. il colore CAMBIA nella vista quando cambia nel server;
 //   4. la finestra NASCOSTA fa cadere la connessione al socket;
-//   5. la connessione peek NON tiene vivo il browser (screen:status.held
-//      falso);
 //   6. «Stacca» apre una seconda finestra con alwaysOnTop VERO (letto dal
-//      main via RPC pip:state), l'anteprima della card si scollega e la PiP
-//      mostra il colore;
-//   7. «Chiudi» nella PiP la chiude e l'anteprima torna;
+//      main via RPC pip:state) e la PiP mostra il colore;
+//   7. «Chiudi» nella PiP la chiude e la vista grande torna;
 //   8. il browser CHIUSO mostra «Ultima immagine» (il finto MCP esce quando
-//      compare il file SANDBOT_TEST_FAKE_BROWSER_MCP_EXIT_FILE);
-//   9. MAI più di una connessione peek per bot (picco sorvegliato).
+//      compare il file SANDBOT_TEST_FAKE_BROWSER_MCP_EXIT_FILE).
+// Tolti perché l'anteprima a riposo non esiste più: il formato 480 × 290 dell'anteprima (2e), la peek che non tiene
+// vivo il browser (5), il picco di una sola connessione peek (9), l'anteprima che si scollega (6d) e che torna (7c).
 // Misura anche i byte al secondo del ponte con lo schermo FERMO e CHE CAMBIA
 // (per il REPORT di SV3). Catture CDP in docs/catture/schermo-vivo/. TRE
 // corse (PROBE_RUNS=1 per il debug), 0 daemon dopo ognuna (probe-daemons).
@@ -471,6 +470,33 @@ async function runOnce(run) {
     ;(b ?? el).click()
     return true
   `)
+  /** Il clic del PUNTATORE su un elemento: i menu a discesa si aprono con pointerdown, non con un click sintetico. */
+  const pointerClick = (selector) => pageEval(`
+    const el = document.querySelector(${JSON.stringify(selector)})
+    if (!el) return false
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+    el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+    el.click()
+    return true
+  `)
+  /**
+   * La scheda Computer della colonna del bot: è una scheda che si aggiunge da «+» (e sparisce al ricaricamento
+   * dell'app). Apre il pannello se serve, la aggiunge se manca e la apre; true quando il computer del bot è in vista.
+   * (Prima: la card «Computer» nel riepilogo del pannello.)
+   */
+  const apriComputer = async () => {
+    if (!(await pageEval(`return !!document.querySelector('[data-testid="bot-panel"]')`))) {
+      await pageEval(`const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Mostra il pannello del bot'); b?.click(); return !!b`)
+      if (!(await waitDom(`!!document.querySelector('[data-testid="bot-panel"]')`, 8_000))) return false
+    }
+    if (!(await pageEval(`return !!document.querySelector('[data-testid="bot-tab-computer"]')`))) {
+      if (!(await pointerClick('[data-testid="bot-tab-add"]'))) return false
+      if (!(await waitDom(`!!document.querySelector('[data-testid="bot-tab-add-computer"]')`, 5_000))) return false
+      if (!(await pointerClick('[data-testid="bot-tab-add-computer"]'))) return false
+    }
+    await clickTestid('bot-tab-computer')
+    return waitDom(`!!document.querySelector('[data-testid="bot-panel"] [data-testid="computer-panel"]')`, 10_000)
+  }
   /** Il colore (rgb) del pixel CENTRALE del canvas noVNC dentro un contenitore. */
   const centerPixelOf = (containerExpr) => pageEval(`
     const box = ${containerExpr}
@@ -545,18 +571,19 @@ async function runOnce(run) {
     await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
     await setWindowWidth(1440)
     // il pannello destro col bot attivo e la scheda Attività (la card «Computer»)
-    if (!(await waitDom(`!!document.querySelector('[data-testid="bot-computer-card"]')`, 15_000))) throw new Error('card «Computer» non trovata')
+    // la colonna del bot con la scheda Computer aperta (si aggiunge da «+»): da qui si legge lo stato del suo computer
+    if (!(await apriComputer())) throw new Error('la scheda Computer della colonna non si apre')
 
-    // ============ 1: browser SPENTO — il riquadro di oggi, nessun avvio ============
+    // ============ 1: browser SPENTO — lo stato del computer nella scheda Computer, nessun avvio ============
     {
       const status = await rpc(`screenStatus(${JSON.stringify(bot.id)})`)
-      const thumb = await pageEval(`
-        const t = document.querySelector('[data-testid="bot-computer-thumb"]')
-        return { cera: !!t, canvas: !!t?.querySelector('canvas'), open: t?.querySelector('[data-testid="bot-computer-thumb-open"]')?.textContent === 'Apri lo schermo', idle: t?.querySelector('[role="status"]')?.textContent === 'Il bot non ha uno schermo aperto', dashed: !!t?.querySelector('.border-dashed') }
+      const stato = await pageEval(`
+        const s = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
+        return { cera: !!s, canvas: !!document.querySelector('[data-testid="bot-panel"] canvas'), testo: s?.textContent.trim() ?? '' }
       `)
-      check('1a browser SPENTO: la card mostra il RIGUADRO di oggi (niente canvas)',
-        status.browser === 'stopped' && thumb.cera && !thumb.canvas && thumb.open && thumb.idle && thumb.dashed,
-        `browser=${status.browser} canvas=${thumb.canvas} idle=${thumb.idle}`)
+      check('1a browser SPENTO: la scheda Computer dice lo stato del computer, senza schermo (niente canvas, mai «Acceso»)',
+        status.browser === 'stopped' && stato.cera && !stato.canvas && stato.testo.length > 0 && stato.testo !== 'Acceso',
+        `browser=${status.browser} canvas=${stato.canvas} stato=«${stato.testo}»`)
       {
         const sv = await rfbView.stats()
         const sc = await rfbControl.stats()
@@ -568,7 +595,7 @@ async function runOnce(run) {
 
     // ============ 2: il browser ACCESO — l'anteprima dal vivo, 480 × 290 ============
     // si accende dalla scheda Computer (screen:open NORMALE la avvia, lazy)
-    await clickTestid('bot-computer-card')
+    await apriComputer()
     // il pannello Computer ricorda l'ULTIMA sotto-scheda: si apre quella del SCHERMO
     await clickPanelButton('Schermo')
     const panelHasScreen = await waitDom(`!!document.querySelector('[data-testid="bot-panel"] section[aria-label="Schermo del bot"] [data-testid="bot-screen-view"]')`, 20_000)
@@ -593,50 +620,27 @@ async function runOnce(run) {
     check('2a il browser del bot si ACCENDE (finto, dalla scheda Computer)', running)
     const connsBig = await waitConns(1, 15_000)
     check('2b la vista grande è collegata al socket', connsBig, `conn=${(await rfbView.stats()).connections}`)
-    // si torna alla scheda Attività: la vista grande si chiude, L'ANTEPRIMA si collega
-    await clickTestid('bot-tab-activity') // la vista grande si smonta
+    // la vista grande resta montata (Computer › Schermo): è lei che si misura — l'anteprima a riposo non c'è più
+    const vista = `document.querySelector('[data-testid="bot-screen-view"]')`
     const t0 = Date.now()
-    let canvasUp = await waitDom(`!!document.querySelector('[data-testid="bot-computer-thumb"] canvas')`, 4_000)
-    if (!canvasUp) {
-      // un secondo clic: a volte il primo non prende (rendering del pannello)
-      await clickTestid('bot-tab-activity')
-      canvasUp = await waitDom(`!!document.querySelector('[data-testid="bot-computer-thumb"] canvas')`, 6_000)
-    }
+    const canvasUp = await waitDom(`!!document.querySelector('[data-testid="bot-screen-view"] canvas')`, 8_000)
     const elapsed = Date.now() - t0
-    check('2c l\'anteprima ha il CANVAS entro pochi secondi dal ritorno in Attività', canvasUp, `${elapsed} ms`)
-    const sample = await samplePixelOf(`document.querySelector('[data-testid="bot-computer-thumb"]')`)
+    check('2c la vista grande ha il CANVAS entro pochi secondi', canvasUp, `${elapsed} ms`)
+    const sample = await samplePixelOf(vista)
     check('2d i pixel del canvas sono del COLORE del server (non neri)', sample.match, JSON.stringify(sample.pixel))
-    const zone = await pageEval(`
-      const t = document.querySelector('[data-testid="bot-computer-thumb"]')
-      const view = t.querySelector('[aria-hidden="true"]')
-      const r = view.getBoundingClientRect()
-      return { w: r.width, h: r.height, ratio: r.width / r.height, style: getComputedStyle(view).aspectRatio }
-    `)
-    check('2e la zona dell\'anteprima rispetta il formato 480 × 290 del mockup',
-      Math.abs(zone.ratio - 48 / 29) < 0.01 && /48\s*\/\s*29/.test(zone.style),
-      `${zone.w}×${zone.h} ratio=${zone.ratio.toFixed(2)}`)
     if (run === 1) await shot('01-card-anteprima-viva.png')
-
-    // il picco di connessioni mentre c'è SOLO l'anteprima (controllo 9)
-    rfbView.peakStart()
 
     // ============ 3: il colore CAMBIA ============
     {
-      const first = await samplePixelOf(`document.querySelector('[data-testid="bot-computer-thumb"]')`)
+      const first = await samplePixelOf(vista)
       await sleep(2_600)
-      const second = await samplePixelOf(`document.querySelector('[data-testid="bot-computer-thumb"]')`)
+      const second = await samplePixelOf(vista)
       const changed = first.pixel && second.pixel && JSON.stringify(first.pixel) !== JSON.stringify(second.pixel)
-      check('3 il COLORE cambia nell\'anteprima quando cambia nel server', changed && second.match,
+      check('3 il COLORE cambia nella vista quando cambia nel server', changed && second.match,
         `${JSON.stringify(first.pixel)} → ${JSON.stringify(second.pixel)}`)
     }
 
-    // ============ 5: la peek NON tiene vivo il browser ============
-    {
-      const status = await rpc(`screenStatus(${JSON.stringify(bot.id)})`)
-      check('5 la connessione peek NON tiene vivo il browser (held falso, browser acceso)',
-        status.browser === 'running' && !status.held, `browser=${status.browser} held=${status.held}`)
-    }
-
+    // (controllo 5, la connessione peek che non tiene vivo il browser: la peek era quella dell'anteprima a riposo, che non c'è più)
     // ============ 4: la finestra NASCOSTA scollega ============
     // Metodo (scritto nel REPORT): EMULAZIONE della visibilità dal CDP — si
     // sostituisce document.visibilityState e si spara visibilitychange, l'evento
@@ -657,8 +661,8 @@ async function runOnce(run) {
     await sleep(400)
     check('4a la finestra NASCOSTA fa cadere la connessione al socket', connsDropped,
       `conn-dopo-il-ripristino=${(await rfbView.stats()).connections}`)
-    const reconnected = await waitDom(`!!document.querySelector('[data-testid="bot-computer-thumb"] canvas')`, 12_000) && await waitConns(1, 8_000)
-    check('4b la finestra di nuovo visibile: l\'anteprima si RICOLLEGA', reconnected, `conn=${(await rfbView.stats()).connections}`)
+    const reconnected = await waitDom(`!!document.querySelector('[data-testid="bot-screen-view"] canvas')`, 12_000) && await waitConns(1, 8_000)
+    check('4b la finestra di nuovo visibile: la vista grande si RICOLLEGA', reconnected, `conn=${(await rfbView.stats()).connections}`)
 
     // ============ misure dei byte (SV3, per il REPORT) ============
     {
@@ -677,15 +681,13 @@ async function runOnce(run) {
       noteBytes.push(`fermo: ${Math.round(stillBps)} B/s verso il client, ${stillIn.toFixed(1)} B/s dal client; cambiando: ${Math.round(movingBps)} B/s verso il client (${(movingBps / 1024).toFixed(0)} KB/s)`)
       log(`misure corsa ${run}: ${noteBytes[noteBytes.length - 1]}`)
     }
-    // il picco va fermato QUI: da adesso si riapre la scheda Computer e la
-    // finestra PiP (connessioni NORMALI che possono sovrapporsi per un attimo)
-    const peak = await rfbView.peakStop()
-    check('9 MAI più di UNA connessione peek per bot (picco sorvegliato in Attività)', peak === 1, `picco=${peak}`)
+    // (controllo 9, il picco della connessione peek dell'anteprima: l'anteprima a riposo non c'è più)
 
     // ============ 6: «Stacca» — la PiP ============
     // si riapre la scheda Computer e si stacca da lì (bottone «Stacca» accanto
     // ai comandi), come farebbe l'utente che guarda lo schermo
-    await clickTestid('bot-computer-card')
+    // la scheda Computer è già aperta con lo schermo in vista (l'anteprima a riposo non c'è più): la vista grande resta
+    await apriComputer()
     await clickPanelButton('Schermo')
     await waitDom(`!!document.querySelector('[data-testid="bot-panel"] section[aria-label="Schermo del bot"] [data-testid="bot-screen-view"]')`, 15_000)
     await waitConns(1, 10_000) // la vista grande si ricollega (normale, tiene vivo)
@@ -707,10 +709,9 @@ async function runOnce(run) {
     // la vista grande si è scollegata (dice che lo schermo è altrove) e la PiP
     // mostra il colore
     const bigDetached = await waitDom(`document.querySelector('[data-testid="bot-panel"]')?.textContent.includes('Lo schermo è in una finestra a parte')`, 10_000)
-    const thumbCanvasGone = await pageEval(`return !document.querySelector('[data-testid="bot-computer-thumb"] canvas')`)
     const restoreThere = await pageEval(`return !!document.querySelector('[data-testid="bot-screen-restore"]')`)
     check('6c la scheda Computer dice «Lo schermo è in una finestra a parte» (con «Riporta qui»)', bigDetached && restoreThere)
-    check('6d l\'ANTEPRIMA della card si è scollegata (niente canvas)', thumbCanvasGone)
+    // (6d, l'anteprima della card che si scollega: l'anteprima a riposo non c'è più)
     const pipCdp = pip ? await openCdp(pip.webSocketDebuggerUrl) : null
     let pipColorOk = false
     if (pipCdp) {
@@ -758,11 +759,7 @@ async function runOnce(run) {
       const back = await waitConns(1, 15_000)
       const bigBack = await waitDom(`!document.querySelector('[data-testid="bot-panel"]')?.textContent.includes('Lo schermo è in una finestra a parte')`, 8_000)
       check('7b chiusa la PiP, la vista grande torna da sola', back && bigBack, `conn=${(await rfbView.stats()).connections}`)
-      // e si torna in Attività: l'ANTEPRIMA torna (canvas + colore)
-      await clickTestid('bot-tab-activity')
-      const thumbBack = await waitDom(`!!document.querySelector('[data-testid="bot-computer-thumb"] canvas')`, 8_000)
-      const s = await samplePixelOf(`document.querySelector('[data-testid="bot-computer-thumb"]')`)
-      check('7c l\'anteprima della card TORNA (canvas col colore del server)', thumbBack && s.match, JSON.stringify(s.pixel))
+      // (7c, l'anteprima della card che torna: l'anteprima a riposo non c'è più)
     } else {
       check('7 «Chiudi» nella PiP (saltato: la PiP non si era aperta)', false)
     }
@@ -774,15 +771,15 @@ async function runOnce(run) {
       stopped = (await rpc(`screenStatus(${JSON.stringify(bot.id)})`)).browser === 'stopped'
     }
     check('8a il browser del bot si SPEGNE (finto MCP uscito)', stopped)
-    const lastShown = await waitDom(`document.querySelector('[data-testid="bot-computer-thumb"]')?.textContent.includes('Ultima immagine')`, 10_000)
+    const lastShown = await waitDom(`document.querySelector('[data-testid="bot-panel"] section[aria-label="Schermo del bot"]')?.textContent.includes('Ultima immagine')`, 10_000)
     const veiled = await pageEval(`
-      const t = document.querySelector('[data-testid="bot-computer-thumb"]')
+      const t = document.querySelector('[data-testid="bot-panel"] section[aria-label="Schermo del bot"]')
       const img = t?.querySelector('img')
       return {
         img: !!img,
         velata: !!img && (img.className.includes('opacity') || img.className.includes('grayscale')),
         canvas: !!t?.querySelector('canvas'),
-        bars: t?.textContent.trim().slice(0, 40),
+        testo: t?.textContent.trim().slice(0, 40),
         label: t ? t.textContent.includes('Ultima immagine') : false
       }
     `)

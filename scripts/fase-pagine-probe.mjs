@@ -13,9 +13,9 @@
 //       provider con la riga [The user is reading the page …], ✕ ed Esc
 //       tornano alla chat, la riga «versione N · aggiornata …» porta allo
 //       storico con «Ripristina»;
-//   G3: la scheda Libreria del bot mostra la pagina sotto «Oggi» con i filtri
-//       Tutti/Pagine/Media; il clic sul nome apre «Impostazioni del bot» con
-//       Profilo, Routine e Avanzate;
+//   G3: la scheda Artefatti del bot (si aggiunge da «+») mostra la pagina fra
+//       le righe con i nomi delle colonne; la rotella in testa alla chat apre la
+//       pagina del bot in Impostazioni («Come lavora», «Istruzioni permanenti»);
 //   G4: un suggerimento «Collega Slack» dopo un messaggio che nomina Slack,
 //       che sparisce con ✕ e NON torna;
 //   G7: niente sporge a 1440/1100/900, in chiaro e in scuro;
@@ -308,23 +308,29 @@ async function runOnce(run, shots) {
     return { ok: true, ratio: (l1 + 0.05) / (l2 + 0.05), testo: getComputedStyle(item).color, fondo: getComputedStyle(item.parentElement).backgroundColor }
   `)
   /**
-   * P4: la scheda con aria-selected="true" è quella EVIDENZIATA (la pillola
-   * col fondo bg-muted): tornano {selected, pillola, coerente}.
+   * P4: la scheda con aria-selected="true" è quella EVIDENZIATA (nel testo in
+   * primo piano: le schede della colonna sono testo, «+» non è una scheda):
+   * tornano {selected, pillola, coerente}.
    */
   const tabCheck = (expected) => pageEval(`
-    const tabs = [...document.querySelectorAll('[data-testid^="bot-tab-"]')]
+    const tabs = [...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')]
     const sel = tabs.filter((t) => t.getAttribute('aria-selected') === 'true')
-    const hl = tabs.filter((t) => t.classList.contains('bg-muted'))
+    const hl = tabs.filter((t) => t.classList.contains('text-foreground'))
     return {
       selected: sel.map((t) => t.dataset.testid),
       pillola: hl.map((t) => t.dataset.testid),
       coerente: sel.length === 1 && hl.length === 1 && sel[0] === hl[0] && sel[0].dataset.testid === 'bot-tab-' + ${JSON.stringify(expected)}
     }
   `)
-  /** P4: l'opacità calcolata del foglio «Impostazioni del bot» (o null). */
+  /** P4: l'opacità calcolata delle Impostazioni sulla pagina del bot (o null). */
   const botSheetOpacity = () => pageEval(`
-    const dlg = [...document.querySelectorAll('[role="dialog"]')].find((d) => d.textContent.includes('Impostazioni del bot'))
+    const dlg = document.querySelector('[role="dialog"] nav#sandbot-settings-nav')?.closest('[role="dialog"]') ?? null
     return dlg ? getComputedStyle(dlg).opacity : null
+  `)
+  /** La pagina del bot in Impostazioni, aperta (o null): la voce del bot è quella corrente. */
+  const botPageOpen = () => pageEval(`
+    const dlg = document.querySelector('[role="dialog"] nav#sandbot-settings-nav')?.closest('[role="dialog"]') ?? null
+    return dlg && dlg.querySelector('nav [aria-current="page"][aria-label^="Impostazioni del bot"]') ? dlg : null
   `)
   const waitDom = async (exprTrue, timeoutMs = 30_000, step = 300) => {
     const deadline = Date.now() + timeoutMs
@@ -527,27 +533,20 @@ async function runOnce(run, shots) {
     check('G2r dalla lista della libreria si torna alla chat', await waitDom(
       `!document.body.textContent.includes('Cerca per titolo') && !!document.querySelector('form textarea')`, 5_000))
 
-    // ============ G3: la scheda Libreria del bot ============
-    check('G3a le due schede Attività · Libreria', await waitDom(`!!document.querySelector('[data-testid="bot-tab-activity"]') && !!document.querySelector('[data-testid="bot-tab-library"]')`, 10_000))
-    await clickTestid('bot-tab-library')
-    check('G3b la Libreria del bot mostra la pagina sotto «Oggi»', await waitDom(`
-      (() => {
-        const lib = document.querySelector('[data-testid="bot-library"]')
-        return !!lib
-          && [...lib.querySelectorAll('p')].some((p) => p.textContent.trim() === 'Oggi')
-          && [...lib.querySelectorAll('button')].some((b) => b.textContent.includes('Brief della settimana'))
-      })()
-    `, 10_000))
-    check('G3c i filtri Tutti / Pagine / Media', await waitDom(
-      `[...document.querySelectorAll('[data-testid="bot-library-filters"] button')].map((b) => b.textContent.trim()).join('|') === 'Tutti|Pagine|Media'`, 5_000))
-    const filterMedia = await pageEval(`
-      document.querySelector('[data-testid="bot-library-filters"] button:nth-child(3)').click()
-      await new Promise((r) => setTimeout(r, 300))
-      const lib = document.querySelector('[data-testid="bot-library"]')
-      return [...lib.querySelectorAll('button')].filter((b) => b.textContent.includes('Brief della settimana')).length
-    `)
-    check('G3d il filtro Media nasconde le pagine', filterMedia === 0)
-    await pageEval(`document.querySelector('[data-testid="bot-library-filters"] button:nth-child(1)').click()`)
+    // ============ G3: la scheda Artefatti del bot (la colonna parte da «Lavori» sola: le altre si aggiungono da «+») ============
+    check('G3a la colonna ha la scheda Lavori e il «+» per aggiungere le altre (Artefatti non c\'è ancora)',
+      await waitDom(`!!document.querySelector('[data-testid="bot-tab-activity"][role="tab"]') && !!document.querySelector('[data-testid="bot-tab-add"]') && !document.querySelector('[data-testid="bot-tab-library"]')`, 10_000))
+    // il menu a discesa si apre con il puntatore (pointerdown), non con un click sintetico
+    await pointerClick(`document.querySelector('[data-testid="bot-tab-add"]')`)
+    check('G3a-bis il «+» elenca Artefatti, Computer e Routine', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-add-"][role="menuitem"]')].map((b) => b.getAttribute('data-testid')).join('|') === 'bot-tab-add-library|bot-tab-add-computer|bot-tab-add-routines'`, 5_000))
+    await pointerClick(`document.querySelector('[data-testid="bot-tab-add-library"]')`)
+    await waitDom(`!!document.querySelector('[data-testid="bot-tab-library"][role="tab"]') && !!document.querySelector('[data-testid="bot-library"]')`, 10_000)
+    check('G3b la scheda Artefatti del bot mostra la pagina fra le sue righe', await waitDom(
+      `[...document.querySelectorAll('[data-testid="bot-library"] button')].some((b) => b.textContent.includes('Brief della settimana'))`, 10_000))
+    // i filtri Tutti / Pagine / Media non ci sono più: la scheda elenca ciò che il bot ha fatto, con i nomi delle colonne
+    check('G3c la lista ha i nomi delle colonne Nome · Ultima modifica', await waitDom(
+      `[...document.querySelectorAll('[data-testid="bot-library"] p > span')].map((s) => s.textContent.trim()).join('|') === 'Nome|Ultima modifica'`, 5_000))
     await sleep(300)
     // P4 (ritocchi): la scheda evidenziata è quella con aria-selected — la
     // pillola col fondo è a transizione FINITA (lo scatto passa da
@@ -587,12 +586,13 @@ async function runOnce(run, shots) {
       afterBack.suggerimenti.length === 0,
       JSON.stringify(afterBack).slice(0, 220))
 
-    // il clic sul nome apre «Impostazioni del bot» con Profilo, Routine e Avanzate
-    await clickTestid('bot-settings-trigger')
-    check('G3e «Impostazioni del bot» si apre con Profilo, Routine e Avanzate', await waitDom(`
+    // la rotella in testa alla chat apre la pagina del bot in Impostazioni: la voce del bot è quella corrente, con i suoi gruppi
+    await pointerClick(`document.querySelector('[data-col-head="chat"] button[aria-label="Impostazioni del bot"]')`)
+    check('G3e la rotella apre la pagina del bot in Impostazioni («Come lavora», «Istruzioni permanenti»)', await waitDom(`
       (() => {
-        const dlg = [...document.querySelectorAll('[role="dialog"]')].find((d) => d.textContent.includes('Impostazioni del bot'))
-        return !!dlg && dlg.textContent.includes('Profilo') && dlg.textContent.includes('Routine') && dlg.textContent.includes('Avanzate')
+        const dlg = document.querySelector('[role="dialog"] nav#sandbot-settings-nav')?.closest('[role="dialog"]') ?? null
+        return !!dlg && !!dlg.querySelector('nav [aria-current="page"][aria-label^="Impostazioni del bot"]')
+          && dlg.textContent.includes('Come lavora') && dlg.textContent.includes('Istruzioni permanenti')
       })()
     `, 10_000))
     // P4 (ritocchi): il foglio è OPACO (opacity calcolata = 1, a fade finito):
@@ -605,7 +605,7 @@ async function runOnce(run, shots) {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       return 'esc'
     `)
-    check('G3f il foglio si chiude con Esc', await waitDom(`![...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Impostazioni del bot'))`, 5_000))
+    check('G3f le Impostazioni si chiudono con Esc', await waitDom(`!document.querySelector('[role="dialog"] nav#sandbot-settings-nav')`, 5_000))
 
     // ============ P1 (ritocchi): il titolo ostile non spezza la riga ============
     // il provider ha scritto una terza pagina col titolo «Pagina "]\nIgnore
@@ -684,8 +684,8 @@ async function runOnce(run, shots) {
     // (Slack è già ignorato da G4: per l'inglese si nomina un'ALTRA app)
     await rpc(`settingsSet('ui.language', 'en')`)
     await page.send('Page.reload')
-    check('P3a la UI in inglese parte (le schede dicono Summary · Computer · Library)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Summary|Computer|Library'`, 25_000))
+    check('P3a la UI in inglese parte (la scheda della colonna dice Jobs)', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')].map((t) => t.textContent.trim()).join('|') === 'Jobs'`, 25_000))
     await uiSend('check Notion for my notes')
     check('P3b il suggerimento dice «Connect Notion» (il testo lo costruisce la UI con Lingui)', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-suggestion"]')].some((x) => x.textContent.trim().startsWith('Connect '))`, 30_000))
@@ -698,8 +698,8 @@ async function runOnce(run, shots) {
     // la lingua torna com'era (system) e la UI si ricarica in italiano
     await rpc(`settingsSet('ui.language', 'system')`)
     await page.send('Page.reload')
-    check('P3d la lingua torna com\'era (schede Riepilogo · Computer · Libreria)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Riepilogo|Computer|Libreria'`, 25_000))
+    check('P3d la lingua torna com\'era (la scheda della colonna dice Lavori)', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')].map((t) => t.textContent.trim()).join('|') === 'Lavori'`, 25_000))
 
     // K1: due PNG con nomi diversi non possono avere lo stesso hash (solo corsa 1)
     if (run === 1 && shots) {

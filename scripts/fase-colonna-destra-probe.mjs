@@ -105,6 +105,31 @@ const apriPannelloBot = async () => {
   await sleep(200)
 }
 
+/** The true click of the pointer on an element: the menus of the column open so, not with a synthetic click. */
+const clicVeroSelettore = async (selector) => {
+  const pt = await s.eval(`
+    const el = document.querySelector(${JSON.stringify(selector)})
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+  `)
+  if (!pt) throw new Error(`Elemento non trovato: ${selector}`)
+  await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
+  await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
+  await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
+}
+
+/** The Computer of the bot is a tab added from «+»: if it is not there yet, it gets added. Then it is open. */
+const apriComputer = async () => {
+  if (await s.eval(`return !!document.querySelector('[data-testid="bot-tab-computer"]')`)) {
+    await s.eval(`document.querySelector('[data-testid="bot-tab-computer"]')?.click(); return true`)
+  } else {
+    await clicVeroSelettore('[data-testid="bot-tab-add"]')
+    await clicVeroSelettore('[data-testid="bot-tab-add-computer"]')
+  }
+  await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'Computer aperto' })
+}
+
 let porta = null
 
 try {
@@ -120,70 +145,45 @@ try {
   await apriPannelloBot()
   await sleep(300)
 
-  // ---- Controllo 1: testata del pannello h-col-head (±1), mascotte, pillola modello, ⋯ e ✕ sulla stessa riga (centro y ±2).
-  // fase aspetto A3.1: la mascotte è da 16 px (prima ≤ 24) e il NOME del bot esce dalla testata — resta come aria-label del pannello ----
+  // ---- Controllo 1: the head of the column is one line (the token of the heads), with its tabs, «+» and ✕ on the same row (center y ±2);
+  // the name of the bot is not written in it: it is the accessible name of the column. The mascot and the pill of the model
+  // are no longer here: the model is chosen under the text (control 7), the settings from the gear in the head of the chat ----
   const c1 = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')
     const head = aside?.querySelector('[data-col-head="pannello"]')
     if (!head) return { ok: false, motivo: 'manca [data-col-head="pannello"]' }
     const hr = head.getBoundingClientRect()
-    const colHeadPx = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-col-head')) || 52
-    // A3.1: la mascotte è decorativa (il nome accessibile è quello del bottone) — sta nel bottone delle Impostazioni del bot
-    const mascot = head.querySelector('[data-testid="bot-settings-trigger"] svg, svg[role="img"], [role="img"] svg, [data-testid="bot-panel-mascot"] svg')
-    const nameEl = head.querySelector('[data-testid="bot-panel-name"]')
+    const colHeadPx = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-col-head')) || 46
     const ariaName = (aside.getAttribute('aria-label') ?? '').trim()
-    const pillEl = head.querySelector('[data-testid="bot-model-pill"]')
-    const menuEl = head.querySelector('[data-testid="bot-panel-menu"]')
-    const closeEl = head.querySelector('[data-testid="bot-panel-close"]') ?? head.querySelector('button[aria-label="Chiudi"]')
-    const cy = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 }
-    const mr = mascot?.getBoundingClientRect() ?? null
-    const items = [
-      ['mascot', mascot], ['pill', pillEl], ['menu', menuEl], ['close', closeEl]
-    ]
+    const tabs = [...head.querySelectorAll('[role="tab"]')]
+    const items = [['scheda-1', tabs[0]], ['piu', head.querySelector('[data-testid="bot-tab-add"]')], ['chiudi', head.querySelector('[data-testid="bot-panel-close"]')]]
     const missing = items.filter(([, el]) => !el).map(([k]) => k)
     const headH = Math.round(hr.height * 10) / 10
-    if (missing.length > 0) {
-      const legacyMascot = aside.querySelector('[data-testid="bot-settings-trigger"] svg')
-      const legacyH = legacyMascot ? Math.round(legacyMascot.getBoundingClientRect().height) : null
-      return { ok: false, headH, colHeadPx, missing, legacyMascotH: legacyH }
-    }
+    if (missing.length > 0) return { ok: false, headH, colHeadPx, missing }
+    const cy = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2 }
     const cys = items.map(([k, el]) => ({ k, cy: Math.round(cy(el) * 10) / 10 }))
-    const minCy = Math.min(...cys.map((x) => x.cy))
-    const maxCy = Math.max(...cys.map((x) => x.cy))
-    const spreadY = Math.round((maxCy - minCy) * 10) / 10
-    const mascotW = Math.round(mr.width * 10) / 10
-    const mascotH = Math.round(mr.height * 10) / 10
-    // A3.1 / G2–G3 (fase gerarchia-pannello): testata 48 px (prima 52), mascotte 20 px (prima 16), nessun nome in vista
-    const noName = !nameEl
-    const ok = Math.abs(headH - 48) <= 1 && Math.abs(mascotW - 20) <= 1 && Math.abs(mascotH - 20) <= 1 && spreadY <= 2 && noName && ariaName.length > 0
-    return { ok, headH, expectedHeadH: 48, mascotW, mascotH, spreadY, cys, noName, ariaName }
+    const spreadY = Math.round((Math.max(...cys.map((x) => x.cy)) - Math.min(...cys.map((x) => x.cy))) * 10) / 10
+    // no name in sight: no text of the head says the bot's name
+    const botName = ${JSON.stringify(ctx.mainName)}
+    const nameWritten = [...head.querySelectorAll('*')].some((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue.trim()).join('') === botName)
+    const ok = Math.abs(headH - colHeadPx) <= 1 && spreadY <= 2 && !nameWritten && ariaName === botName
+    return { ok, headH, expectedHeadH: colHeadPx, spreadY, cys, nameWritten, ariaName }
   `)
-  check('1. testata del pannello di una riga (48 ±1, mascotte 20 px, nessun nome, tutti allineati ±2; G2–G3: prima 52 / 16)', c1.ok, JSON.stringify(c1))
+  check('1. testata della colonna su una riga (la misura delle testate ±1): schede, «+» e ✕ allineati ±2, nessun nome scritto', c1.ok, JSON.stringify(c1))
 
-  // ---- Controllo 2: UN solo tablist fuori da Computer con Riepilogo, Computer, Libreria; nessun nome scheda duplicato nel pannello ----
+  // ---- Controllo 2: ONE tablist outside Computer, and it starts with «Lavori» alone: Artefatti, Computer and Routine come from «+».
+  // With Computer added, no name of its sub-tabs says like a tab of the column ----
   const c2 = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')
     const tablists = [...aside.querySelectorAll('[role="tablist"]')].filter((tl) => !tl.closest('[data-testid="computer-panel"]'))
-    const tabLabels = tablists.length === 1
-      ? [...tablists[0].querySelectorAll('[role="tab"]')].map((t) => (t.textContent ?? '').trim())
-      : []
-    const expected = ['Riepilogo', 'Computer', 'Libreria']
-    const exactMatch = tablists.length === 1 && tabLabels.length === 3 && expected.every((e, i) => tabLabels[i] === e)
-    return { exactMatch, tablistsCount: tablists.length, tabLabels }
+    const tabLabels = tablists.length === 1 ? [...tablists[0].querySelectorAll('[role="tab"]')].map((t) => (t.textContent ?? '').trim()) : []
+    return { tablistsCount: tablists.length, tabLabels }
   `)
-  // apriamo anche Computer temporaneamente per verificare che nessun nome scheda sia duplicato nel pannello
-  const c2dup = await s.eval(`
-    const aside = document.querySelector('[data-testid="bot-panel"]')
-    const topTabs = [...aside.querySelectorAll('[role="tablist"] [role="tab"]')].map((t) => (t.textContent ?? '').trim())
-    const compTabBtn = aside.querySelector('[data-testid="bot-tab-computer"]')?.closest('button')
-    let innerTabs = []
-    if (compTabBtn) {
-      compTabBtn.click()
-    } else {
-      aside.querySelector('[data-testid="bot-computer-card"]')?.click()
-    }
-    return { topTabs, clicked: !!compTabBtn || !!aside.querySelector('[data-testid="bot-computer-card"]') }
-  `)
+  await clicVeroSelettore('[data-testid="bot-tab-add"]')
+  const c2menu = await s.attendi(`(() => { const voci = [...document.querySelectorAll('[data-slot="dropdown-menu-content"] [data-testid^="bot-tab-add-"]')].filter((el) => el.getClientRects().length > 0); return voci.length > 0 ? voci.map((v) => v.getAttribute('data-testid')) : false })()`, { entro: 4_000, motivo: 'il menu «+» della colonna' }).catch(() => false)
+  const c2addOk = Array.isArray(c2menu) && ['bot-tab-add-library', 'bot-tab-add-computer', 'bot-tab-add-routines'].every((id) => c2menu.includes(id))
+  await clicVeroSelettore('[data-testid="bot-tab-add-computer"]')
+  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-computer"][role="tab"]') && !!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer, aggiunta da «+», sia aperta' })
   await sleep(250)
   const c2inner = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')
@@ -191,127 +191,81 @@ try {
     const innerTabs = [...aside.querySelectorAll('[data-testid="computer-panel"] header button')].map((b) => (b.textContent ?? '').trim()).filter(Boolean)
     const all = [...topTabs, ...innerTabs]
     const dups = all.filter((x, i) => all.indexOf(x) !== i)
-    // torna a Riepilogo/Attività
-    const back = aside.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')
-    back?.click()
+    document.querySelector('[data-testid="bot-tab-activity"]')?.click()
     return { topTabs, innerTabs, dups }
   `)
   await sleep(200)
-  const c2Ok = c2.exactMatch && c2inner.dups.length === 0
-  check('2. un solo tablist fuori da Computer (Riepilogo·Computer·Libreria), 0 nomi duplicati', c2Ok, JSON.stringify({ ...c2, innerTabs: c2inner.innerTabs, dups: c2inner.dups }))
+  const c2Ok = c2.tablistsCount === 1 && c2.tabLabels.join('|') === 'Lavori' && c2addOk && c2inner.topTabs.join('|') === 'Lavori|Computer' && c2inner.dups.length === 0
+  check('2. un solo tablist fuori da Computer: «Lavori», e «Computer» arriva da «+» (con Artefatti e Routine); 0 nomi duplicati', c2Ok, JSON.stringify({ ...c2, menu: c2menu, topTabs: c2inner.topTabs, innerTabs: c2inner.innerTabs, dups: c2inner.dups }))
 
-  // ---- Controllo 3: nel Riepilogo il riquadro di stato è il primo blocco sotto le schede e dice uno stato riconosciuto con l'ora.
-  // fase aspetto A3.4: due righe — «cosa succede» (bot-status-text: il testo di stato, o «In pausa — nessun lavoro in corso» da fermo) e l'ora in caption (bot-status-time); prima erano l'intestazione «Fermo · aggiornato 16:30» e il corpo ----
+  // ---- Controllo 3: what the bot is doing now is said by its jobs. The helper at work is under «In corso · 1» with «adesso», the finished ones
+  // (two tasks and the helper that ended) under «Finiti · 3», folded until asked. The status box of the old summary is gone ----
   const c3 = await s.eval(`
-    const scroll = document.querySelector('[data-testid="bot-panel-scroll"]')
-    const box = scroll?.querySelector('[data-testid="bot-status-box"]')
-    if (!box) return { ok: false, motivo: 'manca [data-testid="bot-status-box"]' }
-    const firstBlock = scroll.querySelector('[data-testid="riepilogo-root"] > :first-child')
-    const isFirst = firstBlock === box
-    const text = (box.querySelector('[data-testid="bot-status-text"]')?.textContent ?? '').trim()
-    const time = (box.querySelector('[data-testid="bot-status-time"]')?.textContent ?? '').trim()
-    // A3.4: da fermo una frase sola; mai «Online» o «Fermo» da soli come testo principale
-    const hasState = text.length > 0 && !/^(Online|Fermo)$/i.test(text)
-    const hasTime = /\\b\\d{1,2}:\\d{2}\\b/.test(time)
-    const cs = getComputedStyle(box)
-    const noBorder = ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'].every((k) => parseFloat(cs[k]) === 0)
-    return { ok: isFirst && hasState && hasTime && noBorder, isFirst, text, time, noBorder }
+    const body = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-jobs"]')
+    if (!body) return { ok: false, motivo: 'manca [data-testid="bot-jobs"]' }
+    const vecchi = !!document.querySelector('[data-testid="bot-status-box"], [data-testid="cd-group"], [data-testid="riepilogo-root"]')
+    const gruppi = [...body.querySelectorAll('[data-testid^="bot-group-"]')].map((g) => ({ id: g.getAttribute('data-testid'), titolo: (g.querySelector('button[aria-expanded]')?.textContent ?? '').trim(), aperto: g.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') }))
+    const working = body.querySelector('[data-testid="bot-group-working"]')
+    const alLavoro = [...(working?.querySelectorAll('[data-testid="bot-job"]') ?? [])].map((r) => ({ stato: r.getAttribute('data-state'), testo: (r.textContent ?? '').trim() }))
+    return { vecchi, gruppi, alLavoro }
   `)
-  check('3. riquadro di stato primo blocco del Riepilogo: cosa succede e l\'ora (due righe, senza bordo)', c3.ok, JSON.stringify(c3))
-
-  // ---- Controllo 4: Aiutanti ha 2 righe con i due stati; Comandi ne ha 5 + «Tutti ›»; clic su comando apre Computer › Comandi ----
-  const c4pre = await s.eval(`
-    const subGrp = document.querySelector('[data-testid="cd-group"][data-group="subagents"]')
-    const cmdGrp = document.querySelector('[data-testid="cd-group"][data-group="commands"]')
-    if (!subGrp || !cmdGrp) return { ok: false, motivo: 'gruppi mancanti', hasSub: !!subGrp, hasCmd: !!cmdGrp }
-    const subRows = [...subGrp.querySelectorAll('[data-testid="cd-group-row"]')]
-    const subStates = subRows.map((r) => r.getAttribute('data-subagent-status') ?? r.querySelector('[data-subagent-status]')?.getAttribute('data-subagent-status') ?? '')
-    const cmdRows = [...cmdGrp.querySelectorAll('[data-testid="cd-group-row"]')]
-    const allBtn = cmdGrp.querySelector('[data-testid="cd-commands-all"]')
-    const allTxt = (allBtn?.textContent ?? '').trim()
-    return {
-      subCount: subRows.length,
-      subStates,
-      cmdCount: cmdRows.length,
-      hasAllBtn: !!allBtn && allTxt.includes('Tutti'),
-      allTxt
-    }
+  // «Finiti» starts folded: one asks for it
+  await s.eval(`const b = document.querySelector('[data-testid="bot-group-done"] button[aria-expanded]'); if (b?.getAttribute('aria-expanded') === 'false') b.click(); return true`)
+  await sleep(150)
+  const c3done = await s.eval(`
+    const g = document.querySelector('[data-testid="bot-group-done"]')
+    return { titolo: (g?.querySelector('button[aria-expanded]')?.textContent ?? '').trim(), righe: [...(g?.querySelectorAll('[data-testid="bot-job"]') ?? [])].map((r) => ({ stato: r.getAttribute('data-state'), testo: (r.textContent ?? '').trim() })) }
   `)
-  let c4clickOk = false
-  let c4clickDetail = ''
-  if (c4pre.cmdCount > 0) {
-    await s.eval(`document.querySelector('[data-testid="cd-group"][data-group="commands"] [data-testid="cd-group-row"]')?.click(); return true`)
-    await sleep(300)
-    const afterClick = await s.eval(`
-      const cp = document.querySelector('[data-testid="computer-panel"]')
-      const activeBtn = cp ? [...cp.querySelectorAll('header button')].find((b) => b.getAttribute('aria-checked') === 'true') : null
-      const comandiBtn = cp ? [...cp.querySelectorAll('header button')].find((b) => (b.textContent ?? '').trim() === 'Comandi') : null
-      // torna a Riepilogo
-      document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
-      return { hasComputer: !!cp, activeText: (activeBtn?.textContent ?? '').trim(), comandiActive: comandiBtn?.getAttribute('aria-checked') === 'true' }
-    `)
-    c4clickOk = afterClick.hasComputer && (afterClick.comandiActive || afterClick.activeText === 'Comandi')
-    c4clickDetail = JSON.stringify(afterClick)
-    await sleep(200)
-  }
-  const c4Ok = c4pre.subCount === 2 &&
-    c4pre.subStates?.includes('done') && c4pre.subStates?.includes('running') &&
-    c4pre.cmdCount === 5 && c4pre.hasAllBtn && c4clickOk
-  check('4. Aiutanti 2 righe (done+running), Comandi 5 + Tutti ›, clic apre Computer › Comandi', c4Ok, JSON.stringify({ ...c4pre, click: c4clickDetail }))
+  const c3Ok = !c3.vecchi && c3.gruppi.map((g) => g.id).join('|') === 'bot-group-working|bot-group-done' && c3.gruppi.find((g) => g.id === 'bot-group-done')?.aperto === 'false' &&
+    c3.alLavoro.length === 1 && c3.alLavoro[0].stato === 'running' && c3.alLavoro[0].testo.includes('Controllo orari musei') && c3.alLavoro[0].testo.includes('adesso') &&
+    c3done.titolo === 'Finiti · 3' && c3done.righe.length === 3 && c3done.righe.every((r) => r.stato === 'done') && c3done.righe.some((r) => r.testo.includes('Confronto tariffe treni'))
+  check('3. i lavori dicono cosa fa il bot: «In corso · 1» (l’aiutante al lavoro, «adesso»), «Finiti · 3» piegati; niente riquadro di stato', c3Ok, JSON.stringify({ ...c3, finiti: c3done }))
 
-  // ---- Controllo 5: l'altezza di OGNI riga dei gruppi è 32 ±2 px (fase aspetto A3.7: prima 28 ±2) ----
+  // ---- Controllo 4: the commands are no longer listed in the column: they are all in Computer › Comandi, that opens from its tab ----
+  const c4colonna = await s.eval(`const t = document.querySelector('[data-testid="bot-jobs"]')?.textContent ?? ''; return { comandi: ['git status', 'npm run build', 'estrai_prezzi'].some((c) => t.includes(c)) }`)
+  await apriComputer()
+  await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
+  const c4righe = await s.attendi(`(() => { const r = [...document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')]; return r.length >= 6 ? r.map((x) => (x.textContent ?? '').trim()) : false })()`, { entro: 6_000, motivo: 'le sei righe Comandi' }).catch(() => false)
+  await s.eval(`document.querySelector('[data-testid="bot-tab-activity"]')?.click(); return true`)
+  await sleep(200)
+  const c4 = { ok: !c4colonna.comandi && Array.isArray(c4righe) && c4righe.length === 6 && ['git status --short', 'python3 scripts/estrai_prezzi.py', 'npm run build -- --watch'].every((c) => c4righe.some((t) => t.includes(c))) }
+  check('4. i comandi non stanno più nella colonna: in Computer › Comandi ci sono tutti e 6', c4.ok, JSON.stringify({ colonna: c4colonna, righe: Array.isArray(c4righe) ? c4righe.length : c4righe }))
+
+  // ---- Controllo 5: every job row is as tall as its two lines and their padding (2 × item-pad + 2 × the line of the body, from the tokens), all the same ----
   const c5 = await s.eval(`
-    const scroll = document.querySelector('[data-testid="bot-panel-scroll"]')
-    const cdRows = [...scroll.querySelectorAll('[data-testid="cd-group-row"]')]
-    if (cdRows.length > 0) {
-      const heights = cdRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-      // fase gerarchia-pannello G2: righe del pannello 36 px (prima 32)
-      const out = heights.filter((h) => h < 34 || h > 38)
-      return { ok: out.length === 0, count: heights.length, min: Math.min(...heights), max: Math.max(...heights), out }
-    }
-    // PRIMA del codice nuovo: misura le FlatRow presenti in bot-panel-scroll
-    const legacyRows = [...scroll.querySelectorAll('.min-h-row, .min-h-row-text')]
-    const heights = legacyRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    return { ok: false, legacy: true, count: heights.length, heights }
+    const root = getComputedStyle(document.documentElement)
+    const px = (name) => Number.parseFloat(root.getPropertyValue(name)) || 0
+    const atteso = 2 * px('--spacing-item-pad') + 2 * px('--text-body--line-height')
+    const righe = [...document.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"]')]
+    const heights = righe.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
+    if (heights.length === 0) return { ok: false, motivo: 'nessuna riga di lavoro' }
+    const out = heights.filter((h) => Math.abs(h - atteso) > 1)
+    return { ok: out.length === 0 && Math.max(...heights) - Math.min(...heights) <= 1, count: heights.length, atteso, min: Math.min(...heights), max: Math.max(...heights), out }
   `)
-  check('5. altezza di ogni riga dei gruppi = 36 ±2 px (G2: prima 32)', c5.ok, JSON.stringify(c5))
+  check('5. ogni riga di lavoro è alta come le sue due righe e il loro padding (dai token, ±1), tutte uguali', c5.ok, JSON.stringify(c5))
 
-  // ---- Controllo 6: chiudere un gruppo, ricaricare: resta chiuso ----
-  let c6 = { ok: false, motivo: 'toggle non trovato' }
-  const hasToggle = await s.eval(`return !!document.querySelector('[data-testid="cd-group-toggle-commands"]')`)
-  if (hasToggle) {
-    await s.eval(`
-      const b = document.querySelector('[data-testid="cd-group-toggle-commands"]')
-      if (b.getAttribute('aria-expanded') === 'true') b.click()
-      return b.getAttribute('aria-expanded')
-    `)
-    await sleep(150)
-    const closedBefore = await s.eval(`return document.querySelector('[data-testid="cd-group-toggle-commands"]')?.getAttribute('aria-expanded')`)
-    await ricarica()
-    await s.viewport(1440, 900, { scala: 1 })
-    await apriPannelloBot()
-    const closedAfter = await s.eval(`return document.querySelector('[data-testid="cd-group-toggle-commands"]')?.getAttribute('aria-expanded')`)
-    c6 = { ok: closedBefore === 'false' && closedAfter === 'false', closedBefore, closedAfter }
-    // riapre per i controlli successivi
-    await s.eval(`
-      const b = document.querySelector('[data-testid="cd-group-toggle-commands"]')
-      if (b?.getAttribute('aria-expanded') === 'false') b.click()
-      return true
-    `)
-    await sleep(150)
-  }
-  check('6. chiudere un gruppo, ricaricare: resta chiuso', c6.ok, JSON.stringify(c6))
+  // ---- Controllo 6: a group folds and unfolds — closed, its rows are gone; open, the three finished ones are there.
+  // The choice does not survive a reload any more: the column keeps it while it stays open (nothing in the store remembers it) ----
+  await s.eval(`const b = document.querySelector('[data-testid="bot-group-done"] button[aria-expanded]'); if (b?.getAttribute('aria-expanded') === 'true') b.click(); return true`)
+  await sleep(150)
+  const c6chiuso = await s.eval(`const g = document.querySelector('[data-testid="bot-group-done"]'); return { expanded: g?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), righe: g?.querySelectorAll('[data-testid="bot-job"]').length }`)
+  await s.eval(`document.querySelector('[data-testid="bot-group-done"] button[aria-expanded]')?.click(); return true`)
+  await sleep(150)
+  const c6aperto = await s.eval(`const g = document.querySelector('[data-testid="bot-group-done"]'); return { expanded: g?.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'), righe: g?.querySelectorAll('[data-testid="bot-job"]').length }`)
+  const c6 = { ok: c6chiuso.expanded === 'false' && c6chiuso.righe === 0 && c6aperto.expanded === 'true' && c6aperto.righe === 3, chiuso: c6chiuso, aperto: c6aperto }
+  check('6. un gruppo si chiude (nessuna riga) e si riapre (le 3 finite)', c6.ok, JSON.stringify(c6))
 
-  // ---- Controllo 7: clic sulla pillola modello apre il popover dello STESSO ModelSelect (fase gerarchia-pannello G7.1; prima: il DropdownMenu della tappa 1, e prima ancora bot-model-sheet); clic sulla mascotte apre Impostazioni del bot ----
+  // ---- Controllo 7: the pill of the model under the text opens the popover of the SAME ModelSelect; the gear in the head of the chat opens
+  // the page of the bot in Settings (before: the pill and the mascot in the head of the panel, and the sheet of the bot) ----
   const c7 = await s.eval(`
-    const pill = document.querySelector('[data-testid="bot-model-pill"]')
-    if (!pill) return { ok: false, motivo: 'manca [data-testid="bot-model-pill"]' }
+    const pill = document.querySelector('[data-testid="prompt-model"]')
+    if (!pill) return { ok: false, motivo: 'manca [data-testid="prompt-model"]' }
     const r = pill.getBoundingClientRect()
-    return { clickedPill: true, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
   `)
   let c7Ok = false
   let c7Detail = JSON.stringify(c7)
-  if (c7.clickedPill) {
+  if (c7.x !== undefined) {
     await s.mouse({ type: 'mouseMoved', x: c7.x, y: c7.y, button: 'none', buttons: 0 })
     await s.mouse({ type: 'mousePressed', x: c7.x, y: c7.y, button: 'left', buttons: 1, clickCount: 1 })
     await s.mouse({ type: 'mouseReleased', x: c7.x, y: c7.y, button: 'left', buttons: 0, clickCount: 1 })
@@ -319,28 +273,19 @@ try {
     await s.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await s.tasto({ type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(200)
-    // fase aspetto A3.1: il nome non c'è più in testata — il foglio lo apre il clic sulla MASCOTTE (lo stesso bottone)
-    const clickedName = await s.eval(`
-      const n = document.querySelector('[data-testid="bot-settings-trigger"]')
-      n?.click()
-      return !!n
-    `)
-    const sheetOpened = clickedName && await s.attendi(`!!document.querySelector('[data-testid="bot-sheet"]')`, { entro: 4_000, motivo: 'Impostazioni del bot' }).catch(() => false)
-    await s.eval(`document.querySelector('[data-testid="bot-sheet"] button[aria-label="Chiudi"]')?.click() ?? document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
+    const voce = `Impostazioni del bot · ${ctx.mainName}`
+    const pageOpened = await s.eval(`document.querySelector('[data-col-head="chat"] button[aria-label="Impostazioni del bot"]')?.click(); return !!document.querySelector('[data-col-head="chat"] button[aria-label="Impostazioni del bot"]')`)
+      && await s.attendi(`!!document.querySelector('[role="dialog"] nav [aria-current="page"][aria-label="${voce}"]') && document.getElementById('sandbot-settings-title')?.textContent === ${JSON.stringify(ctx.mainName)}`, { entro: 5_000, motivo: 'la pagina del bot in Impostazioni' }).catch(() => false)
+    await s.eval(`document.querySelector('[role="dialog"] button[aria-label="Chiudi"]')?.click() ?? document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true`)
+    await s.attendi(`!document.querySelector('[role="dialog"] nav')`, { entro: 4_000, motivo: 'le Impostazioni si chiudano' }).catch(() => false)
     await sleep(200)
-    c7Ok = Boolean(modelOpened && sheetOpened)
-    c7Detail = JSON.stringify({ modelOpened: Boolean(modelOpened), sheetOpened: Boolean(sheetOpened) })
+    c7Ok = Boolean(modelOpened && pageOpened)
+    c7Detail = JSON.stringify({ modelOpened: Boolean(modelOpened), pageOpened: Boolean(pageOpened) })
   }
-  check('7. clic pillola modello apre selettore; clic sulla mascotte apre Impostazioni del bot', c7Ok, c7Detail)
+  check('7. la pillola del modello sotto il testo apre il selettore; la rotella in testa alla chat apre la pagina del bot in Impostazioni', c7Ok, c7Detail)
 
-  // ---- Controllo 8: dentro Computer la scheda comandi si chiama «Comandi» e le righe sono 68 px ----
-  await s.eval(`
-    const tab = document.querySelector('[data-testid="bot-tab-computer"]')?.closest('button')
-    if (tab) tab.click()
-    else document.querySelector('[data-testid="bot-computer-card"]')?.click()
-    return true
-  `)
-  await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'Computer aperto' }).catch(() => false)
+  // ---- Controllo 8: inside Computer the sub-tab is called «Comandi» and its rows are 68 px ----
+  await apriComputer()
   await sleep(250)
   const c8 = await s.eval(`
     const cp = document.querySelector('[data-testid="computer-panel"]')
@@ -354,34 +299,29 @@ try {
   await sleep(300)
   const c8rows = await s.eval(`
     const cp = document.querySelector('[data-testid="computer-panel"]')
-    const rows = [...cp.querySelectorAll('[data-testid="activity-row"]')]
+    const rows = [...cp.querySelectorAll('[role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')]
     const twoLine = rows.filter((r) => r.querySelector('.min-w-0.flex-1')?.children.length === 2).length
     const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
     const out = heights.filter((h) => Math.abs(h - 68) > 0.5)
-    // torna a Riepilogo
-    document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
+    document.querySelector('[data-testid="bot-tab-activity"]')?.click()
     return { count: heights.length, heights, twoLine, out }
   `)
   await sleep(200)
   const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.twoLine === c8rows.count && c8rows.out.length === 0
-  check('8. dentro Computer scheda «Comandi» e righe = 68 px', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
+  check('8. dentro Computer la sotto-scheda «Comandi» e le righe di 68 px', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
 
-  // ---- Controllo 9: il primo gruppo del Riepilogo comincia vicino alla cima del pannello (niente di grosso sopra).
-  // fase aspetto A3: il disegno è 52 (testata) + 26 (schede) + 12 + 58 (riquadro di stato: 12 + 18 + 16 + 12) + 20 (spazio sopra il titolo) = 168 — prima il limite era 140 ----
+  // ---- Controllo 9: nothing stands between the head of the column and its jobs: the first block begins right under the head, at the padding of the body ----
   const c9 = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')
-    const asideTop = aside.getBoundingClientRect().top
-    const firstGroup = aside.querySelector('[data-testid="cd-group"]')
-    if (firstGroup) {
-      const y = Math.round((firstGroup.getBoundingClientRect().top - asideTop) * 10) / 10
-      return { ok: y <= 172, y, atteso: 168, target: 'cd-group' }
-    }
-    const scroll = aside.querySelector('[data-testid="bot-panel-scroll"]')
-    const firstChild = scroll?.querySelector('div > div > :first-child') ?? scroll
-    const y = firstChild ? Math.round((firstChild.getBoundingClientRect().top - asideTop) * 10) / 10 : null
-    return { ok: y !== null && y <= 172, y, atteso: 168, target: 'legacy-content' }
+    const head = aside?.querySelector('[data-col-head="pannello"]')
+    const body = aside?.querySelector('[data-testid="bot-jobs"]')
+    const primo = body?.firstElementChild
+    if (!head || !body || !primo) return { ok: false, motivo: 'manca la colonna dei lavori' }
+    const y = Math.round((primo.getBoundingClientRect().top - head.getBoundingClientRect().bottom) * 10) / 10
+    const padding = Number.parseFloat(getComputedStyle(body).paddingTop) || 0
+    return { ok: Math.abs(y - padding) <= 1, y, atteso: padding, primo: primo.getAttribute('data-testid') ?? primo.tagName }
   `)
-  check('9. primo gruppo del Riepilogo entro 172 px dalla cima del pannello (il disegno: 168)', c9.ok, JSON.stringify(c9))
+  check('9. niente sopra i lavori: il primo blocco sta subito sotto la testata, al padding del corpo (±1)', c9.ok, JSON.stringify(c9))
 
   // ---- Controllo 10: zoneDiTrascinamento nel pannello (chiaro e scuro): 0 violazioni ----
   const zChiaro = await zoneDiTrascinamento(s)

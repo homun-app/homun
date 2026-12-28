@@ -80,6 +80,39 @@ export const impostazioni = (sezione, scheda) => async (s) => {
   }
 }
 
+/** Il clic VERO del puntatore (CDP) sul centro di un selettore: i menu a discesa si aprono così, non con un click sintetico. */
+export const clicVero = async (s, selector) => {
+  const pt = await s.eval(`
+    const el = document.querySelector(${JSON.stringify(selector)})
+    if (!el) return null
+    const r = el.getBoundingClientRect()
+    return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }
+  `)
+  if (!pt) throw new Error(`Elemento non trovato: ${selector}`)
+  await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
+  await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
+  await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
+}
+
+/**
+ * The column of a bot starts with «Lavori» alone: Artefatti, Computer and Routine are added from «+»
+ * (bot-tab-add) and stay among the tabs until the app is reloaded. It adds the one asked for, if missing.
+ */
+export const aggiungiScheda = async (s, id) => {
+  if (await s.eval(`return !!document.querySelector('[data-testid="bot-tab-${id}"]')`).catch(() => false)) return false
+  await clicVero(s, '[data-testid="bot-tab-add"]')
+  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-add-${id}"]')`, { entro: 4_000, motivo: `il menu «+» della colonna elenchi ${id}` })
+  await clicVero(s, `[data-testid="bot-tab-add-${id}"]`)
+  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-${id}"][role="tab"]')`, { entro: 4_000, motivo: `la scheda ${id} sia tra quelle della colonna` })
+  return true
+}
+
+/** The page of the open bot in Settings: the gear in the line on top of its chat. */
+export const apriPaginaBot = async (s) => {
+  await s.clicAria('Impostazioni del bot')
+  await s.attendi(`!!document.querySelector('[role="dialog"] nav [aria-current="page"][aria-label^="Impostazioni del bot"]')`, { entro: 8_000, motivo: 'le Impostazioni si aprano sulla pagina del bot' })
+}
+
 /** Quel che si apre a OGNI combinazione, dopo il cambio di misura (si chiude da solo al cambio di larghezza o al tocco fuori). */
 export const OVERLAYS = {
   'finestra-cerca': async (s) => {
@@ -111,7 +144,7 @@ export const OVERLAYS = {
     await s.tasto({ type: 'keyUp', key: 'k', code: 'KeyK', modifiers: 4, windowsVirtualKeyCode: 75 })
     await s.attendi(there, { entro: 6_000, motivo: '«Chiedi al volo» si apra con ⌘K' })
   },
-  'pannello': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }) },
+  'pannello': async (s) => { if (!(await s.eval(`return !!document.querySelector('[data-testid="bot-panel"]')`).catch(() => false))) await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }) },
   'pannello-attivita': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-activity'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
   // K1 (fase conversione-chat): la coda «Da approvare» della squadra si apre dalla barra in cima alla chat («Rivedi tutte», solo con richieste in attesa: vedi GALLERIA_PAGES). Resta aperta tra una passata e l'altra: si torna al team col suo bottone
   'coda-squadra': async (s) => {
@@ -122,10 +155,10 @@ export const OVERLAYS = {
     await s.clicTesto('Rivedi tutte', `document.querySelector('[data-testid="composer-approval"]')`)
     await s.attendi(`!!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 6_000, motivo: 'la coda «Da approvare» si apra con «Rivedi tutte»' })
   },
-  'pannello-libreria': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-library'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
+  'pannello-libreria': async (s) => { await OVERLAYS['pannello'](s); await aggiungiScheda(s, 'library'); await s.clic('bot-tab-library'); await s.attendi(`!!document.querySelector('[data-testid="bot-library"]')`, { entro: 6_000, motivo: 'la scheda Artefatti si apra' }); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
   // fase allineamenti: la scheda Computer del pannello del bot (con le sotto-schede a pillola)
-  'pannello-computer': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-computer'); await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer si apra' }); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
-  // fase gerarchia-pannello: sotto-schede Computer (Comandi, File) e i due menu della testata (⋯ e modello)
+  'pannello-computer': async (s) => { await OVERLAYS['pannello'](s); await aggiungiScheda(s, 'computer'); await s.clic('bot-tab-computer'); await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer si apra' }); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
+  // fase gerarchia-pannello: sotto-schede Computer (Comandi, File) e i due menu della colonna
   'pannello-computer-comandi': async (s) => {
     await OVERLAYS['pannello-computer'](s)
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
@@ -138,32 +171,26 @@ export const OVERLAYS = {
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'File'); b?.click(); return !!b`)
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File caricate' })
   },
+  // il menu «+» della colonna: le schede che si possono aggiungere (prima era il menu ⋯ della testata)
   'pannello-menu-altro': async (s) => {
     await OVERLAYS['pannello'](s)
-    const pt = await s.eval(`const b = document.querySelector('[data-testid="bot-panel-menu"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }`)
-    if (!pt) throw new Error('bot-panel-menu non trovato')
-    await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
-    await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
-    await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
-    await s.attendi(`!!document.querySelector('[data-slot="dropdown-menu-content"]')`, { entro: 5_000, motivo: 'il menu ⋯ del pannello si apra' })
+    await s.attendiTestid('bot-tab-add', { entro: 4_000, motivo: 'il bottone «+» della colonna' })
+    await clicVero(s, '[data-testid="bot-tab-add"]')
+    await s.attendi(`!!document.querySelector('[data-slot="dropdown-menu-content"] [data-testid="bot-tab-add-library"]')`, { entro: 5_000, motivo: 'il menu «+» della colonna si apra con le schede da aggiungere' })
   },
+  // the model is chosen from the row under the text (prompt-model): the same ModelSelect, outside the column
   'pannello-menu-modello': async (s) => {
-    await OVERLAYS['pannello'](s)
-    const pt = await s.eval(`const b = document.querySelector('[data-testid="bot-model-pill"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }`)
-    if (!pt) throw new Error('bot-model-pill non trovato')
-    await s.mouse({ type: 'mouseMoved', x: pt.x, y: pt.y, button: 'none', buttons: 0 })
-    await s.mouse({ type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', buttons: 1, clickCount: 1 })
-    await s.mouse({ type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', buttons: 0, clickCount: 1 })
-    // G7.1: il menu del modello è il popover dello STESSO ModelSelect (data-slot suo); restano i selettori delle forme di prima
-    await s.attendi(`!!document.querySelector('[data-slot="model-select-popover"], [data-testid="bot-model-menu"], [data-testid="bot-model-sheet"]')`, { entro: 5_000, motivo: 'il menu del modello si apra' })
+    await s.attendiTestid('prompt-model', { entro: 4_000, motivo: 'la pillola del modello sotto il campo di scrittura' })
+    await clicVero(s, '[data-testid="prompt-model"]')
+    // G7.1: il menu del modello è il popover dello STESSO ModelSelect (data-slot suo)
+    await s.attendi(`!!document.querySelector('[data-slot="model-select-popover"]')`, { entro: 5_000, motivo: 'il menu del modello si apra' })
   },
-  // fase cartelle-mac (CM1): il foglio «Impostazioni del bot» (la mascotte del pannello) con in vista la sezione «Cartelle», dal alto: il nome del bot, Profilo e le cartelle (senza scorrere). L'elenco arriva da una RPC che NON passa per la rete del renderer: si aspetta la CONDIZIONE (le righe, o lo stato vuoto), non un tempo
+  // fase cartelle-mac (CM1): the folders are in the page of the bot in Settings. The list comes from an RPC that does
+  // NOT pass through the network of the renderer: one waits for the CONDITION (the rows, or the loaded state), not a time
   'pannello-cartelle': async (s) => {
-    await OVERLAYS['pannello'](s)
-    await s.attendiStabile('[data-testid="bot-settings-trigger"]', { entro: 4_000 })
-    await s.clic('bot-settings-trigger')
-    await s.attendi(`!!document.querySelector('[data-testid="bot-folder"], [data-testid="bot-folders-empty"]')`, { entro: 8_000, motivo: 'il foglio «Impostazioni del bot» mostri la sezione «Cartelle» carica' })
-    await s.attendiStabile('[data-testid="bot-sheet"]', { entro: 4_000 })
+    await apriPaginaBot(s)
+    await s.attendi(`!!document.querySelector('[data-testid="bot-folder"], [data-testid="bot-folder-add"]:not([disabled]), [data-testid="bot-folders-retry"]')`, { entro: 8_000, motivo: 'la pagina del bot mostri le cartelle caricate' })
+    await s.attendiStabile('[role="dialog"]', { entro: 4_000 })
   }
 }
 
@@ -320,8 +347,8 @@ export const PAGES = [
   { id: 'chat-bot', label: 'Chat di un bot', group: 'Chat', root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', open: 'bot', focus: `document.querySelector('aside button[title]')` },
   { id: 'chat-team', label: 'Chat di una squadra', group: 'Chat', root: CHAT, sizes: 'all', withSidebar: true, scroll: 'reading', open: 'team', focus: `document.querySelector('aside button[title]')` },
   { id: 'chat-pannello', label: 'Chat col pannello del bot', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', withSidebar: true, overlay: 'pannello', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
-  { id: 'pannello-attivita', label: 'Pannello del bot › Attività', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-attivita', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
-  { id: 'pannello-libreria', label: 'Pannello del bot › Libreria', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-libreria', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
+  { id: 'pannello-attivita', label: 'Pannello del bot › Lavori', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-attivita', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
+  { id: 'pannello-libreria', label: 'Pannello del bot › Artefatti', group: 'Chat', root: `document.querySelector('[data-testid="bot-panel"]')`, sizes: 'all', overlay: 'pannello-libreria', focus: `document.querySelector('[data-testid="bot-panel"] button')` },
   { id: 'popover-chiedi', label: 'Chiedi al volo (⌘K)', group: 'Chat', root: `document.querySelector('input[placeholder^="Chiedi qualcosa"]')?.closest('div.absolute') ?? null`, sizes: 'all', withSidebar: true, overlay: 'chiedi', focus: `document.querySelector('input[placeholder^="Chiedi qualcosa"]')` },
   // fase barra-ritocchi (BR6): la riga della barra al PASSAGGIO DEL MOUSE —
   // il tempo lascia il posto al «⋯» nello stesso punto. È l'unica scena col
@@ -677,18 +704,18 @@ export const GALLERIA_PAGES = [
     open: 'team', overlay: 'coda-squadra', seed: seminaCodaSquadra, unseed: pulisciCodaSquadra,
     focus: `document.querySelector('[data-testid="approvals-back"]')`
   },
-  // fase cartelle-mac (CM1): la sezione «Cartelle» del foglio «Impostazioni
-  // del bot» — con DUE cartelle seminate nel DB (una in lettura, una in
+  // fase cartelle-mac (CM1): la sezione «Cartelle» della pagina del bot in
+  // Impostazioni — con DUE cartelle seminate nel DB (una in lettura, una in
   // scrittura) e SENZA. I percorsi sono finti (una casa che non esiste): la
   // sezione li mostra, non li tocca. Il bot è quello del pannello nelle scene di prima: il principale (ctx.mainBot)
   {
-    id: 'pannello-cartelle', label: 'Pannello del bot › Impostazioni › Cartelle (due: lettura e scrittura)', group: 'Chat',
-    root: `document.querySelector('[data-testid="bot-sheet"]')`, sizes: 'all', withSidebar: true, overlay: 'pannello-cartelle',
+    id: 'pannello-cartelle', label: 'Impostazioni › Bot › Cartelle (due: lettura e scrittura)', group: 'Chat',
+    root: SETTINGS_ROOT, sizes: 'all', withSidebar: true, overlay: 'pannello-cartelle',
     seed: seminaCartelle, unseed: pulisciCartelle, focus: `document.querySelector('[data-testid="bot-folder-mode"]')`
   },
   {
-    id: 'pannello-cartelle-vuote', label: 'Pannello del bot › Impostazioni › Cartelle (nessuna)', group: 'Chat',
-    root: `document.querySelector('[data-testid="bot-sheet"]')`, sizes: 'all', withSidebar: true, overlay: 'pannello-cartelle',
+    id: 'pannello-cartelle-vuote', label: 'Impostazioni › Bot › Cartelle (nessuna)', group: 'Chat',
+    root: SETTINGS_ROOT, sizes: 'all', withSidebar: true, overlay: 'pannello-cartelle',
     focus: `document.querySelector('[data-testid="bot-folder-add"]')`
   },
   // fase cartelle-mac (CM5): la card di permesso in fondo alla chat del bot

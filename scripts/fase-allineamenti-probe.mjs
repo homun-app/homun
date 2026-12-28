@@ -8,7 +8,7 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO, aggiungiScheda } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
@@ -204,98 +204,66 @@ try {
         : `chiusa Δy=${f1(l1.closed.dy)} (≤1) · aperta Δy=${f1(l1.open.dy)} (≤1) · Δx(chiusa↔aperta)=${f1(l1.dx)} (≤0.5) · svgCx=${f1(l1.closed.svgCx)}→${f1(l1.open.svgCx)}`
     )
 
-    // ---- Controllo 2 (L2): pillole Libreria ↔ sotto-schede Computer ----
-    await OVERLAYS['pannello-libreria'](s)
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library-filters"] button').length === 3`, { entro: 6_000, motivo: 'pillole Libreria' })
-    const libPills = await misuraRigaPillole('[data-testid="bot-library-filters"] button', 0, 1)
-
-    await s.clic('bot-tab-computer')
+    // ---- Controllo 2 (L2): i segmenti di Computer. Le pillole della Libreria non ci sono più (la scheda Artefatti è una
+    // lista senza filtri): restano le misure dei segmenti, la selezione e l'hover. «Computer» si aggiunge da «+», e fra le
+    // schede della colonna e i segmenti sta la riga «Torna indietro»: la distanza dalle schede non si misura più ----
+    await OVERLAYS['pannello-computer'](s)
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] header button').length >= 2`, { entro: 6_000, motivo: 'sotto-schede Computer' })
     await sleep(250)
-    // Attiva la prima sotto-scheda così indice 0 è attiva e indice 1 inattiva come in Libreria
+    // Attiva la prima sotto-scheda così indice 0 è attiva e indice 1 inattiva
     await s.eval(`document.querySelector('[data-testid="computer-panel"] header button')?.click(); return true`)
     await sleep(250)
     const compPills = await misuraRigaPillole('[data-testid="computer-panel"] header button', 0, 1)
 
     const l2Diffs = []
-    if (libPills.motivo || compPills.motivo) {
-      l2Diffs.push(`mancanti: lib=${libPills.motivo ?? 'ok'} comp=${compPills.motivo ?? 'ok'}`)
+    if (compPills.motivo) {
+      l2Diffs.push(`mancanti: comp=${compPills.motivo}`)
     } else {
-      const expected = { firstLeftRel: 24, gapFromTabs: 58, height: 26, frameHeight: 34, radius: 8,
-        fontSize: 14, fontWeight: 400, padLeft: 12, padRight: 12, gapBetween: 4 }
+      const expected = { firstLeftRel: 24, height: 26, frameHeight: 34, radius: 8, fontSize: 14, fontWeight: 400, padLeft: 12, padRight: 12, gapBetween: 4 }
       for (const [key, value] of Object.entries(expected)) {
         if (!vicino(compPills[key], value, 0.5)) l2Diffs.push(`${key}: ${compPills[key]} ≠ ${value}`)
       }
-      const library = { firstLeftRel: 12, gapFromTabs: 12, height: 32, radius: 9, fontSize: 14, fontWeight: 400, padLeft: 10, padRight: 10, gapBetween: 4 }
-      for (const [key, value] of Object.entries(library)) {
-        if (!vicino(libPills[key], value, 0.5)) l2Diffs.push(`Libreria ${key}: ${libPills[key]} ≠ ${value}`)
-      }
-      if (libPills.activeBg !== libPills.activeHoverBg || libPills.activeBg !== libPills.inactiveBg) l2Diffs.push('Libreria hover')
       if (compPills.labels.join('|') !== 'Schermo|File|Comandi|Terminale') l2Diffs.push(compPills.labels.join('|'))
       if (compPills.checked !== 'true' || compPills.activeBg === compPills.inactiveBg || compPills.activeBg !== compPills.activeHoverBg) l2Diffs.push('selezione')
-      if (libPills.inactiveHoverBg !== compPills.inactiveHoverBg || compPills.inactiveHoverBg === compPills.inactiveBg) l2Diffs.push('hover')
+      if (compPills.inactiveHoverBg === compPills.inactiveBg) l2Diffs.push('hover')
     }
-    check(`2. L2 segmenti Computer e hover condiviso con Libreria (${tema})`, l2Diffs.length === 0, JSON.stringify({ compPills, l2Diffs }))
+    check(`2. L2 segmenti di Computer: misure, selezione e hover (${tema})`, l2Diffs.length === 0, JSON.stringify({ compPills, l2Diffs }))
 
-    // ---- Controllo 3 (L3): hover delle righe con inset 8/8, raggio rounded-control, x testo = x titolo ----
-    // 3a. Libreria
-    await s.clic('bot-tab-library')
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'righe Libreria' })
+    // ---- Controllo 3 (L3): l'hover delle righe. 3a. Artefatti: la riga è un PanelRow (DESIGN.md, side-panel) — l'hover copre la
+    // riga per intero (niente inset), col raggio dei campi, e il foglio sta a 12 px dal bordo della riga ----
+    await OVERLAYS['pannello-libreria'](s)
+    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 1`, { entro: 6_000, motivo: 'righe Artefatti' })
     await sleep(250)
     const libTarget = await s.eval(`
       const lib = document.querySelector('[data-testid="bot-library"]')
-      const rowBtn = [...(lib?.querySelectorAll('button') ?? [])].find((b) => !b.closest('[data-testid="bot-library-filters"]'))
+      const rowBtn = lib?.querySelector('button')
       if (!rowBtn) return null
       const r = rowBtn.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
     `)
-    let l3Lib = { motivo: 'riga Libreria non trovata' }
+    let l3Lib = { motivo: 'riga Artefatti non trovata' }
     if (libTarget) {
       await muoviMouse(libTarget.x, libTarget.y)
       l3Lib = await s.eval(`
         const panel = document.querySelector('[data-testid="bot-panel"]')
-        const scroll = document.querySelector('[data-testid="bot-panel-scroll"]')
         const lib = document.querySelector('[data-testid="bot-library"]')
-        const rowBtn = [...(lib?.querySelectorAll('button') ?? [])].find((b) => !b.closest('[data-testid="bot-library-filters"]'))
-        const titleP = [...(lib?.querySelectorAll('p') ?? [])].find((p) => (p.textContent ?? '').trim().length > 0)
-        if (!panel || !scroll || !rowBtn || !titleP) return { motivo: 'elementi Libreria mancanti' }
-        const textBox = (el) => {
-          const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-          let n
-          while ((n = w.nextNode())) {
-            if ((n.textContent ?? '').trim().length > 0) {
-              const range = document.createRange()
-              range.selectNodeContents(n)
-              return range.getBoundingClientRect()
-            }
-          }
-          return el.getBoundingClientRect()
-        }
+        const rowBtn = lib?.querySelector('button')
+        if (!panel || !lib || !rowBtn) return { motivo: 'elementi Artefatti mancanti' }
         const csRow = getComputedStyle(rowBtn)
-        const flat = rowBtn.firstElementChild
-        const csFlat = flat ? getComputedStyle(flat) : null
-        const hoverEl = csRow.backgroundColor !== 'rgba(0, 0, 0, 0)' ? rowBtn : (csFlat && csFlat.backgroundColor !== 'rgba(0, 0, 0, 0)' ? flat : rowBtn)
-        const csH = getComputedStyle(hoverEl)
-        const hr = hoverEl.getBoundingClientRect()
+        const hr = rowBtn.getBoundingClientRect()
         const pr = panel.getBoundingClientRect()
-        const sr = scroll.getBoundingClientRect()
-        const flatRow = flat ?? rowBtn
-        const firstInner = flatRow.firstElementChild
-        const lastInner = flatRow.lastElementChild
-        const rowTextRect = textBox(firstInner ?? flatRow)
-        const titleRect = textBox(titleP)
-        const trailRect = (lastInner ?? flatRow).getBoundingClientRect()
+        const lista = rowBtn.parentElement.getBoundingClientRect()
+        const thumb = rowBtn.querySelector(':scope > span:first-child span')
         return {
-          bg: csH.backgroundColor,
-          radius: parseFloat(csH.borderTopLeftRadius),
-          insetLeft: rowTextRect.left - hr.left,
-          insetRight: hr.right - trailRect.right,
+          bg: csRow.backgroundColor,
+          radius: parseFloat(csRow.borderTopLeftRadius),
+          radiusAtteso: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--radius-field')) || 0,
+          // the hover is the whole row: no inset from the list (12 px of the body + 12 px of the row = the line of the lists)
+          insetLeft: hr.left - lista.left,
+          insetRight: lista.right - hr.right,
+          dxThumb: thumb ? thumb.getBoundingClientRect().left - hr.left : null,
           marginPanelLeft: hr.left - (pr.left + parseFloat(getComputedStyle(panel).borderLeftWidth)),
-          // fase gerarchia-pannello G1: con R = bordo destro − 20 px e hover che sporge di 8 px (a −12 px dal pannello, 6 px prima della barra da 6 px), si misura dal bordo destro del pannello come in Comandi (12 px ≥ 8)
-          marginPanelRight: pr.right - hr.right,
-          dxTitle: Math.abs(rowTextRect.left - titleRect.left),
-          textX: rowTextRect.left - pr.left,
-          titleX: titleRect.left - pr.left
+          marginPanelRight: pr.right - hr.right
         }
       `)
       await s.puntatoreNeutro()
@@ -352,10 +320,10 @@ try {
     const l3LibOk = Boolean(
       !l3Lib.motivo &&
       l3Lib.bg !== 'rgba(0, 0, 0, 0)' &&
-      vicino(l3Lib.insetLeft, 8, 0.5) && vicino(l3Lib.insetRight, 8, 0.5) &&
-      vicino(l3Lib.radius, 8, 0.5) &&
-      l3Lib.marginPanelLeft >= 8 && l3Lib.marginPanelRight >= 8 &&
-      l3Lib.dxTitle <= 0.5
+      vicino(l3Lib.insetLeft, 0, 0.5) && vicino(l3Lib.insetRight, 0, 0.5) &&
+      l3Lib.radiusAtteso > 0 && vicino(l3Lib.radius, l3Lib.radiusAtteso, 0.5) &&
+      l3Lib.dxThumb !== null && vicino(l3Lib.dxThumb, 12, 0.5) &&
+      vicino(l3Lib.marginPanelLeft, 12, 0.5) && vicino(l3Lib.marginPanelRight, 12, 0.5)
     )
     const l3CmdOk = Boolean(
       !l3Cmd.motivo &&
@@ -365,9 +333,9 @@ try {
       l3Cmd.marginPanelLeft >= 8 && l3Cmd.marginPanelRight >= 8
     )
     check(
-      `3. L3 hover righe pannello inset 8/8 + rounded-control + x titolo (${tema})`,
+      `3. L3 hover righe: Artefatti (la riga intera, raggio dei campi, foglio a 12) · Comandi (inset 8/8, rounded-control) (${tema})`,
       l3LibOk && l3CmdOk,
-      `Lib[in=${f1(l3Lib.insetLeft)}/${f1(l3Lib.insetRight)} r=${f1(l3Lib.radius)} Δtitle=${f1(l3Lib.dxTitle)} pad=${f1(l3Lib.marginPanelLeft)}/${f1(l3Lib.marginPanelRight)} bg=${l3Lib.bg}] · Cmd[in=${f1(l3Cmd.insetLeft)}/${f1(l3Cmd.insetRight)} r=${f1(l3Cmd.radius)} pad=${f1(l3Cmd.marginPanelLeft)}/${f1(l3Cmd.marginPanelRight)} bg=${l3Cmd.bg}]`
+      `Lib[in=${f1(l3Lib.insetLeft)}/${f1(l3Lib.insetRight)} r=${f1(l3Lib.radius)}(${f1(l3Lib.radiusAtteso)}) Δfoglio=${f1(l3Lib.dxThumb)} pad=${f1(l3Lib.marginPanelLeft)}/${f1(l3Lib.marginPanelRight)} bg=${l3Lib.bg}] · Cmd[in=${f1(l3Cmd.insetLeft)}/${f1(l3Cmd.insetRight)} r=${f1(l3Cmd.radius)} pad=${f1(l3Cmd.marginPanelLeft)}/${f1(l3Cmd.marginPanelRight)} bg=${l3Cmd.bg}]`
     )
     await closeOverlays(s)
 
