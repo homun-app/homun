@@ -4,7 +4,7 @@ import { ChatFind } from './ChatFind'
 import { taskTitle } from '../lib/task-list'
 import { splitDraft } from '../../../shared/chat-draft'
 import { SentDocuments, useDirectDraft, PromptAccess, PromptContext, type DirectDraft } from './ui/draft-sheets'
-import { Portrait, Reply, PromptPicker } from './BotControls'
+import { Portrait, Reply, PromptModel } from './BotControls'
 // Chat (fase 16b, S3): niente testata. Al centro in alto un'etichetta sospesa
 // (mascotte 24 px + nome); in alto a destra il bottone tondo del pannello del
 // bot. I chip di oggi escono dalla testata: Memoria e Skill nel Profilo del
@@ -102,11 +102,11 @@ import { narrationStatusLine } from '../../../shared/narration'
 // P6 (fase pulizia): il layout (pannello docked/overlay) per il limite dei menu
 import type { LayoutResult } from '../layout'
 import { shortModelName } from './RightPanel'
-import { THINKING_LABELS, PromptLevels } from './ui/ModelPicker'
 // M1 (fase beta12-correzioni): il layout a più righe del composer (la misura
 // del textarea e l'isteresi). Il suo raggio dinamico non c'è più: fra i tre
 // raggi di DS1 il campo di scrittura è una superficie, sempre (lib/composer.ts)
-import { composerMultiFromMeasure, composerLayout, CHAT_COMPOSER_SINGLE_ROW_PX } from '../lib/composer'
+import { Icon } from './ui/icon'
+import { ComposerBar, ComposerField, ComposerFrame, ComposerSend, ComposerStop } from './ui/composer'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 // fase design (DS4): i pezzi del sistema
 import { readingDirection } from '../lib/reading-direction'
@@ -471,11 +471,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   // sentinella qui sotto copre esattamente quell'area
   const findBarRef = useRef<HTMLDivElement>(null)
   const chatColumnRef = useRef<HTMLElement>(null)
-  const chatVisibleRef = useRef<HTMLDivElement>(null)
-  const [choosing, choose] = useState<string | null>(null)
-  const modelButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => choose(null), [activeId])
-  const reasonMenuRef = useRef<HTMLDivElement>(null)
 
   const agent = agents.find((a) => a.id === activeId)
   // fase locale (L4.3): la riga discreta serve quando il bot GIra sull'Integrato
@@ -496,22 +491,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   const busy = isBusy(agent?.status)
   const draft = useDirectDraft(activeId, imageDrafts)
   const { text, setText } = draft
-  // Keep the command row stable while the writing area grows with wrapped text.
-  const layoutCls = composerLayout(true)
-  useLayoutEffect(() => {
-    const field = composerRef.current
-    if (!field) return
-    const resize = () => {
-      field.style.height = 'auto'
-      const height = field.scrollHeight
-      if (composerMultiFromMeasure(height, CHAT_COMPOSER_SINGLE_ROW_PX)) field.style.height = height + 'px'
-    }
-    resize()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(resize)
-    observer.observe(field)
-    return () => observer.disconnect()
-  }, [text])
   // fase skill (S7): le skill visibili a QUESTO bot (libreria + plugin) per
   // l'elenco `/` del compositore; il highlight della selezione.
   // K2 (fase skill ritocchi): l'elenco arriva dal RPC skills:invocable — la
@@ -571,29 +550,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   // nel menu «Ragiona» del composer (16b, S3.1/S3.4)
   const [showReasoning, setShowReasoning] = useState(false)
 
-  /**
-   * P6 (fase pulizia): il menu «Ragiona» resta DENTRO la colonna visibile
-   * della chat. Il collisionBoundary di Radix ferma l'asse verticale, ma lo
-   * shift orizzontale non lo fa (mainAxis only): appena il menu è posizionato
-   * il contenuto si ritaglia sulla colonna — col pannello in overlay a 900 px
-   * non copre mai il pannello del profilo.
-   */
-  const clampReasonMenu = (): void => {
-    const el = reasonMenuRef.current
-    const col = chatVisibleRef.current ?? chatColumnRef.current
-    if (!el || !col) return
-    const m = el.getBoundingClientRect()
-    const c = col.getBoundingClientRect()
-    const pad = 8
-    let dx = 0
-    if (m.right > c.right - pad) dx = c.right - pad - m.right
-    else if (m.left < c.left + pad) dx = c.left + pad - m.left
-    if (dx !== 0) el.style.transform = `${el.style.transform} translateX(${Math.round(dx)}px)`
-  }
-  const clampReasonMenuSoon = (): void => {
-    requestAnimationFrame(() => requestAnimationFrame(clampReasonMenu))
-    setTimeout(clampReasonMenu, 60)
-  }
   // fase 18b (H4.3 → K3): l'avviso per i modelli senza visione.
   // Fase 16c correzioni (R4): provider e modello del bot passano dal
   // selettore resolvedModelOf — anche un bot «Come gli altri» (null/null)
@@ -611,18 +567,6 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
       .catch(() => undefined)
     return () => { current = false }
   }, [visionProviderId, visionModel])
-  // i livelli di ragionamento del modello risolto (S3.4)
-  const [levels, setLevels] = useState<ThinkingSetting[]>([])
-  useEffect(() => {
-    setLevels([])
-    if (!visionProviderId || !visionModel) return
-    let current = true
-    void api.listModels(visionProviderId)
-      .then(ms => { if (current) setLevels(ms.find(m => m.id === visionModel)?.thinkingLevels ?? []) })
-      .catch(() => undefined)
-    return () => { current = false }
-  }, [visionProviderId, visionModel])
-
   // Chiedi al volo con ⌘K (S3.1): la finestra è quella di oggi
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -718,22 +662,9 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
     return <main className="flex flex-1 items-center justify-center text-muted-foreground"><Trans>Nessun agente</Trans></main>
   }
 
-  const modelLabel = visionModel ? shortModelName(visionModel) : t`Nessun modello`
-  const levelLabel = THINKING_LABELS[agent.thinking ?? 'default']
-  const reasonLabel = agent.thinking && agent.thinking !== 'default' && levelLabel ? i18n.t(levelLabel) : ''
-  const modelCaption = <><span className="truncate">{modelLabel}</span>
-    {reasonLabel && <span className="shrink-0 @max-pill:hidden">{reasonLabel}</span>}</>
-
   return (
     <main ref={chatColumnRef} className="relative flex min-w-0 flex-1 flex-col">
       <ChatFind key={activeId} bar={findBarRef} view={scrollRef} composer={composerRef} />
-      {/* P6: il limite VISIBLE dei menu del compositore (v. chatVisibleRef) */}
-      <div
-        ref={chatVisibleRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 left-0"
-        style={{ right: layout?.panel === 'overlay' ? layout.panelWidth : 0 }}
-      />
       {/* fase 16b correzioni 2 (Q3): la fascia alta — trascina la finestra —
           con UNA riga di controlli: pillola del bot al centro e bottone del
           pannello a destra. Fase design (DS3): alta 52 come la testata di
@@ -925,7 +856,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
           della colonna — non sul contenitore, così le query misurano l'area
           come nel transcript — perché il corpo che scorre riserva 6 px di barra
           per lato: le due colonne hanno la stessa larghezza utile. */}
-      <footer className="@container shrink-0 pb-4">
+      <footer className="@container shrink-0 pb-5" style={layout?.panel === 'overlay' ? { '--covered': layout.panelWidth + 'px' } as React.CSSProperties : undefined}>
         <div className="px-1.5">
           <PageColumn width="reading" className="flex flex-col">
             {/* A3 (fase approvazioni-chiare): la richiesta in attesa di QUESTO
@@ -957,46 +888,27 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                 <Trans>modello integrato · più lento</Trans>
               </p>
             )}
-            {/* Fase design (DS4): il campo è una superficie (rounded-surface) a
-                una riga come a dieci — i raggi sono tre, e la pillola di M1 con
-                i suoi angoli da 24 px non esiste più (lib/composer.ts); resta
-                il LAYOUT a più righe. I controlli sono quelli del sistema:
-                l'icona (graffetta) in un bottone da 32, le azioni da 36 */}
-            <form
-              className={`chat-composer flex items-end gap-1 rounded-surface border border-border bg-card p-3 shadow-soft ${layoutCls.form}`}
+            <ComposerFrame
               onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }}
               onDrop={e => {
                 if (!e.dataTransfer.files.length) return
                 e.preventDefault()
                 void draft.add(Array.from(e.dataTransfer.files))
               }}
-              onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) sendNow() }}
+              onSend={() => void sendNow()}
+              top={draft.tray(text, () => void sendNow(true))}
             >
-              {draft.tray(text, () => void sendNow(true))}
               {draft.input}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" icon disabled={draft.busy} aria-label={t`Aggiungi file o immagini`} data-prompt-hint={t`Aggiungi file o immagini`}>
-                    <Plus className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                {draft.menu(botSkills.length && !text ? () => {
-                  setText('/')
-                  requestAnimationFrame(() => composerRef.current?.focus())
-                } : undefined)}
-              </DropdownMenu>
-              <PromptAccess agent={agent} />
-              <textarea dir={readingDirection(text)}
+              <ComposerField dir={readingDirection(text)}
                 ref={composerRef}
                 disabled={draft.busy}
+                aria-label={t`Messaggio`}
                 onPaste={e => {
                   if (!e.clipboardData.files.length) return
                   e.preventDefault()
                   void draft.add(Array.from(e.clipboardData.files))
                 }}
-                className={`max-h-40 min-h-control min-w-30 flex-1 resize-none bg-transparent py-2 pr-5 pl-3 text-body outline-none placeholder:text-muted-foreground ${layoutCls.field}`}
-                placeholder={t`Scrivi a ${agent.name}`}
-                rows={1}
+                placeholder={busy ? t`Scrivi ancora, lo legge al prossimo passaggio` : t`Scrivi a ${agent.name}`}
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value)
@@ -1034,55 +946,30 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                   }
                 }}
               />
-              <span className={layoutCls.push} />
-              <PromptContext agentId={agent.id} />
-              {choosing === agent.id ? <PromptPicker agent={agent} close={() => {
-                choose(null)
-                requestAnimationFrame(() => {
-                  if (document.activeElement === document.body) modelButton.current?.focus()
-                })
-              }}>{modelCaption}</PromptPicker>
-              : <DropdownMenu key={'model-' + agent.id} modal={false} onOpenChange={open => { if (open) clampReasonMenuSoon() }}>
-                <DropdownMenuTrigger
-                  ref={modelButton}
-                  className={cn(buttonVariants({ variant: 'ghost', size: 'md' }), 'prompt-model')}
-                  aria-label={t`Livello di ragionamento`}
-                  aria-description={modelLabel + ' ' + reasonLabel}
-                  data-prompt-hint={t`Seleziona modello`}
-                >
-                  {modelCaption}
-                </DropdownMenuTrigger>
-                {/* P6: il menu resta DENTRO la colonna VISIBILE della chat — a
-                    900 px col pannello in overlay non lo copre, a 1100 docked resta
-                    nella colonna */}
-                <DropdownMenuContent
-                  side="top" sideOffset={8}
-                  ref={reasonMenuRef}
-                  align="end"
-                  collisionBoundary={chatVisibleRef.current ?? chatColumnRef.current}
-                >
-                  <PromptLevels model={modelLabel} selectModel={() => choose(agent.id)} options={levels} value={agent.thinking ?? 'default'}
-                    apply={thinking => { void api.updateAgent(agent.id, { thinking }).catch(() => undefined) }} />
-                  {/* la spunta sta nello spazio che la voce riserva a sinistra
-                      (pl-8): la voce non si sposta quando è scelta */}
-                  <DropdownMenuItem onClick={() => setShowReasoning(!showReasoning)}>
-                    <span className="pointer-events-none absolute top-1/2 left-2 grid size-4 -translate-y-1/2 place-items-center" aria-hidden="true">
-                      {showReasoning ? <Check className="size-4" /> : null}
-                    </span>
-                    {i18n.t(msg`Mostra il ragionamento in chat`)}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>}
-              {busy ? (
-                <Button type="button" icon aria-label={t`Ferma`} title={t`Ferma`} onClick={() => interrupt(agent.id)}>
-                  <Square className="size-4" />
-                </Button>
-              ) : (
-                <Button type="submit" icon aria-label={t`Invia`} title={t`Invia`} disabled={!text.trim() || draft.busy}>
-                  <ArrowUp className="size-4" />
-                </Button>
-              )}
-            </form>
+              <ComposerBar end={<>
+                <PromptContext agentId={agent.id} />
+                <PromptModel key={agent.id} agent={agent} foot={
+                  <Button variant="link" className="text-muted-foreground" aria-pressed={showReasoning} onClick={() => setShowReasoning(!showReasoning)}>
+                    {showReasoning ? <Trans>Nascondi il ragionamento in chat</Trans> : <Trans>Mostra il ragionamento in chat</Trans>}
+                  </Button>} />
+                {/* a message written while the bot works reaches it at its next step: both buttons then */}
+                {busy && <ComposerStop onClick={() => interrupt(agent.id)} />}
+                {(!busy || text.trim()) && <ComposerSend aria-label={t`Invia`} title={t`Invia`} disabled={!text.trim() || draft.busy} />}
+              </>}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" icon className="rounded-field aria-expanded:bg-secondary" disabled={draft.busy} aria-label={t`Aggiungi`} title={t`Aggiungi`} data-testid="composer-add">
+                      <Icon icon={Plus} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  {draft.menu(botSkills.length && !text ? () => {
+                    setText('/')
+                    requestAnimationFrame(() => composerRef.current?.focus())
+                  } : undefined)}
+                </DropdownMenu>
+                <PromptAccess agent={agent} />
+              </ComposerBar>
+            </ComposerFrame>
             {noVision && (
               <p className="mt-2 text-center text-caption text-muted-foreground">
                 <Trans>Questo modello non vede le immagini</Trans>

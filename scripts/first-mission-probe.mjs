@@ -81,7 +81,7 @@ try {
   await s.clicRigaBarra('Alfa', { team: true })
   await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', 'Bozza Alfa, 10 ore a 40 euro. Nessun invio.')
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')

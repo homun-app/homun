@@ -667,6 +667,8 @@ interface Store {
   clearApprovalsNotificationFocus(): void
   /** A2: «Rimanda» — nasconde la richiesta dal centro e dal riquadro per un'ora (setting) */
   approvalsSnooze(approvalId: string): void
+  /** the put off requests are shown again now */
+  approvalsUnsnooze(): void
   /** A3: il riquadro delle chat ridotto/riaperto (sessione) */
   setApprovalsBannerCollapsed(v: boolean): void
   /** Q2: decide dalla coda della squadra con la resolveApproval di oggi */
@@ -2112,6 +2114,11 @@ export const useStore = create<Store>((set, get) => ({
         set({ approvalsSnoozed: next })
       }
     }, ms)
+  },
+
+  approvalsUnsnooze() {
+    set({ approvalsSnoozed: {} })
+    void api.settingsSet('approvals.snoozed', {}).catch(() => undefined)
   },
 
   setApprovalsBannerCollapsed(v) {

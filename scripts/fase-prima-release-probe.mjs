@@ -9,7 +9,7 @@
 //   Cassaforte — login (aggiungi/sostituisci/elimina, password mai visibile),
 //   segreti ({{secret:API_KEY}} nei comandi: card, consenso, valore MAI in
 //   transcript/entry/log/DB — grep dei dati temporanei alla fine), contatti,
-//   concessioni («Sempre per questo sito» + revoca);
+//   concessioni («Sempre su questo sito» + revoca);
 //   Routine — creata dal BOT dalla chat (card «routine creata»), elenco col
 //   prossimo orario, scatto DA SOLO (every 1 minute), pausa/riprendi/elimina,
 //   modifica di una ATTIVA che chiede la card;
@@ -849,7 +849,7 @@ try {
   check('Routine: «elimina» la toglie (nessun turno dopo)', eliminaOk)
   await pressEscape()
 
-  // =========== Concessioni: «Sempre per questo sito» del fill, e revoca ===========
+  // =========== Concessioni: «Sempre su questo sito» del fill, e revoca ===========
   // un login da compilare + la richiesta del bot di fare il fill
   await openSettings()
   await waitDom(`[role="dialog"]`)
@@ -912,10 +912,10 @@ try {
   // sopra il campo. Il vecchio clic su «Altre opzioni» (copiato dalla sonda
   // use-app) qui non poteva trovare niente (15 s di attesa) e il controllo
   // sotto passava per il bottone già sulla card. Ora il controllo guarda LA
-  // CARD del fill: «Sempre per questo sito» con «Consenti» e «Rifiuta», lì
+  // CARD del fill: «Sempre su questo sito» con «Consenti» e «Rifiuta», lì
   // (fase prove-rilascio, PR2, tappa 2f).
   const fillChoices = await pageEval(`
-    const sempre = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Sempre per questo sito')
+    const sempre = document.querySelector('[data-testid="fill-always"]')
     if (!sempre) return { trovato: false }
     let card = sempre
     while (card && !card.textContent.includes('Compilo il login')) card = card.parentElement
@@ -929,9 +929,9 @@ try {
       bottoni
     }
   `)
-  check('Concessioni: «Sempre per questo sito» compare sulla card del fill (con «Consenti» e «Rifiuta»)', fillChoices?.sullaCard === true, JSON.stringify(fillChoices).slice(0, 300))
+  check('Concessioni: «Sempre su questo sito» compare sulla card del fill (con «Consenti» e «Rifiuta»)', fillChoices?.sullaCard === true, JSON.stringify(fillChoices).slice(0, 300))
   if (fillChoices?.sullaCard !== true) await diagnoseTurnKo('accedi al portale', 'ko-scelte-del-fill')
-  await clickText('Sempre per questo sito')
+  await clickTestid('fill-always')
   await sleep(2000)
   await openSettings()
   await waitDom(`[role="dialog"]`)

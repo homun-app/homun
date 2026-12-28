@@ -92,7 +92,7 @@ export function BotPage({ agent, dirty, go, initial }: {
         <SettingsRow title={<Trans>Modello</Trans>} control={<span className="block w-72.5 max-w-full">
           <BotModelSelect agentId={id} separateThinking popoverClassName="left-auto right-0" />
         </span>} />
-        <ReasoningControl agent={agent} expanded />
+        <ReasoningControl agent={agent} />
         <AutonomyRow agent={agent} />
         <SettingsRow title={<Trans>Notifiche</Trans>} description={failed === 'muted' ? unsaved : <Trans>Quando finisce o ti aspetta</Trans>}
           control={<Switch label={t`Notifiche`} checked={muted === false} disabled={muted === null} onChange={(on) => mute(!on)} testId="bot-notifications" />} />

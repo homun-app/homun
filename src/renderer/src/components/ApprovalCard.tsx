@@ -48,8 +48,10 @@ import { approvalAppOf, approvalTitleOf, approvalReasonPhrase, approvalTechnical
 import { accountLabelOf } from '../lib/apps-view'
 import { toolDisplayName } from '../../../shared/tool-names'
 import type { TranscriptEntry } from '../../../shared/types'
-import { visibleApprovalsRows } from '../lib/approvals-center'
+import { answeredInMessages, visibleApprovalsRows } from '../lib/approvals-center'
+import { useAnswer } from '../lib/use-answer'
 import { DecidedRow } from './DecidedRow'
+import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
 import { Button, buttonVariants } from './ui/button'
 // K3 (fase conversione-chat): la card è LOGICA sopra il guscio (ChatCard) e i pezzi del catalogo
 import { ChatCard, CardBlock } from './ui/chat-card'
@@ -107,7 +109,6 @@ export function ApprovalRequestContent({
   agentName,
   fromSubagent = false,
   readOnly = false,
-  squad = false,
   docked = false,
   testId
 }: {
@@ -116,9 +117,6 @@ export function ApprovalRequestContent({
   agentName: string
   fromSubagent?: boolean
   readOnly?: boolean
-  /** il riquadro lo sa dalla riga del centro (r.squad): vale come meta.squadId
-   *  per le scelte del modello unico (la missione) */
-  squad?: boolean
   docked?: boolean
   /** K3: il testid del guscio (la card dei messaggi: «card-approvazione»; il riquadro: «composer-approval-card») */
   testId?: string
@@ -134,6 +132,7 @@ export function ApprovalRequestContent({
   // rilegge SUBITO (come fa il centro), mai una riga già decisa a schermo
   const refreshSquadData = useStore((s) => s.refreshSquadData)
   const approvalId = entry.meta?.approvalId as string | undefined
+  const botId = useStore((s) => s.approvalsAll.find((r) => r.approvalId === approvalId)?.botId ?? entry.agentId)
   const status = (entry.meta?.status as string | undefined) ?? 'pending'
   const tool = String(entry.meta?.tool)
   const input = entry.meta?.input as Record<string, unknown> | undefined
@@ -209,11 +208,8 @@ export function ApprovalRequestContent({
 
   // A1 (fase approvazioni-chiare): le scelte dal modello UNICO — le stesse
   // del centro «Da approvare» (il difetto del 22/11: «In Da approvare ho
-  // sempre e solo una volta»). La card sa della squadra dal meta del turno;
-  // il riquadro anche dalla riga del centro (prop squad).
-  const choices = approvalChoicesOf(tool, entry.meta, {
-    squad: squad || typeof entry.meta?.squadId === 'number' || typeof entry.meta?.squadId === 'string'
-  })
+  // sempre e solo una volta»).
+  const choices = approvalChoicesOf(tool, entry.meta)
   const choiceLabelOf = (c: ApprovalChoice): string => {
     switch (c.kind) {
       case 'turn': return t`Per questo turno`
@@ -225,6 +221,7 @@ export function ApprovalRequestContent({
         if (c.scope === 'bot-routines') return t`Consenti sempre a ${agentName}, anche nelle routine`
         // U7 (fase prima-release): la concessione vale per il BOT — il nome
         // lo dice (per un aiutante: il bot che l'ha lanciato)
+        if (tool === 'fill_credential') return t`Consenti sempre su questo sito a ${agentName}`
         return useApp?.kind === 'app' && useApp.app && !useAppSend
           ? t`Consenti sempre a ${useApp.app} (per ${agentName})`
           : t`Consenti sempre a ${agentName}`
@@ -251,12 +248,15 @@ export function ApprovalRequestContent({
       case 'mission': return t`Un consenso di 8 ore per tutta la squadra, solo per questo`
     }
   }
+  const { busy, error, answer } = useAnswer()
   const decideChoice = (c: ApprovalChoice): void => {
     if (c.kind === 'server-reads') {
-      void api.grantServerReads(c.slug!).catch(() => undefined)
-      // A2: mode 'server-reads' — la chiamata passa, il registro ricorda il modo
-      resolve(entry.agentId, approvalId!, 'allow', 'server-reads', 'chat')
-      refreshSquadData({ forceBadges: true })
+      // the consent first: the request goes on only when it is really saved
+      void answer(async () => {
+        await api.grantServerReads(c.slug!)
+        resolve(entry.agentId, approvalId!, 'allow', 'server-reads', 'chat')
+        refreshSquadData({ forceBadges: true })
+      })
       return
     }
     // fase comandi-mac (CM-B): con «Consenti sempre» passa l'ambito ('bot' | 'all'), fino al preload
@@ -270,6 +270,22 @@ export function ApprovalRequestContent({
   // fase cartelle-mac (CM4): la card di scrivi_file — percorso, dimensione,
   // prime righe e «file nuovo»/«sostituisce» dal meta; solo Consenti e Rifiuta
   const fileWrite = entry.meta?.fileWrite as { shortPath?: string; size?: number; preview?: string[]; replacing?: boolean } | undefined
+
+  if (isOwnRequest(entry.meta)) return (
+    <ChatCard
+      tone="waiting"
+      className={docked ? 'max-w-full' : undefined}
+      titoloGrande
+      titolo={<OwnRequestTitle meta={entry.meta} bot={agentName} />}
+      testId={testId}
+      azioni={!readOnly && status === 'pending' && approvalId
+        ? <OwnRequestActions meta={entry.meta} agentId={entry.agentId} botId={botId} approvalId={approvalId} via="chat" />
+        : undefined}
+    >
+      {fromSubagent && <Text size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
+      <OwnRequestBody meta={entry.meta} phrase={reasonText} />
+    </ChatCard>
+  )
 
   return (
     <ChatCard
@@ -299,6 +315,7 @@ export function ApprovalRequestContent({
                 <>
                   <Button
                     data-testid="approval-allow"
+                    disabled={busy}
                     onClick={() => { resolve(entry.agentId, approvalId!, 'allow', 'once', 'chat'); refreshSquadData({ forceBadges: true }) }}
                   >
                     {tool === 'screen_read' ? <Trans id="screen.once">Usa per questo incarico</Trans> : tool === 'update_state' && st?.target === 'delivery_zone' ? <Trans id="delivery.change">Cambia fuso</Trans> : tool === 'update_state' && st?.target === 'member_model' ? <Trans id="team.changeModel">Cambia modello</Trans> : isRoutine && st?.action === 'delegate' ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti</Trans>}
@@ -306,6 +323,7 @@ export function ApprovalRequestContent({
                   {/* K3, difetto (e): una regola sola, quella del catalogo — «Rifiuta» è destructive (Button), come nel centro «Da approvare» e nella coda della squadra */}
                   <Button
                     variant="destructive"
+                    disabled={busy}
                     onClick={() => { resolve(entry.agentId, approvalId!, 'deny', 'once', 'chat'); refreshSquadData({ forceBadges: true }) }}
                   >
                     <Trans>Rifiuta</Trans>
@@ -313,7 +331,7 @@ export function ApprovalRequestContent({
                   {/* fase cartelle-mac (CM4): scrivi_file non offre «Altre scelte» (niente turno, sempre né regola); (CM6) nemmeno la card di comando_mac di livello 2 col meta vecchio */}
                   {!fileWrite && entry.meta?.macCommandAlwaysAsk !== true && (choices.length > 0 || approvalRuleOffered(tool, entry.meta)) && (
                   <DropdownMenu>
-                    <DropdownMenuTrigger data-testid="approval-altre-scelte" className={buttonVariants({ variant: 'ghost' })}>
+                    <DropdownMenuTrigger data-testid="approval-altre-scelte" disabled={busy} className={buttonVariants({ variant: 'ghost' })}>
                       <Trans>Altre scelte ▾</Trans>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
@@ -465,6 +483,7 @@ export function ApprovalRequestContent({
       {secretRefs.length > 0 && (
         <Text size="small" tone="muted"><Trans>Credenziali usate: {secretRefs.join(', ')}</Trans></Text>
       )}
+      {error !== null && <Text size="small" tone="destructive" role="alert">{error}</Text>}
     </ChatCard>
   )
 }
@@ -549,7 +568,7 @@ export function ApprovalCard({ entry, readOnly = false, ownerName }: { entry: Tr
   // dal riquadro, un «Consenti» solo
   // The box above the field belongs to the open chat: a card shown beside it stays whole.
   const composerVisible = botId === activeId && visibleApprovalsRows(approvalsAll, approvalsSnoozed, Date.now())
-    .some((r) => r.botId === activeId)
+    .some((r) => r.botId === activeId && !answeredInMessages(r))
   if (status === 'pending' && !readOnly && composerVisible) {
     return <CompactApprovalRow />
   }

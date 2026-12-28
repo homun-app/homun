@@ -27,7 +27,7 @@ try {
   await s.clicRigaBarra(ctx.teamName, { team: true })
   await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Brief A, 10 ore a 40 euro. Solo bozza.')
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.attendiTestid('mission-criteria')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
@@ -164,7 +164,7 @@ try {
   const expected = JSON.parse(read('atteso.json'))['dopo.csv']
   await s.scrivi('form textarea', 'Listino Beta. Classifica ogni SKU per variazione e segnala aumenti sopra il 5%.\nPrima\n' +
     read('prima.csv') + '\nDopo\n' + read('dopo.csv'))
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
   model.script.length = 0
   answer('{"above":["A"],"atLimit":["B"],"unchanged":["C"],"added":["D"],"removed":["E"],"zeroBase":["F"],"ambiguous":[]}')
@@ -194,7 +194,7 @@ try {
   assert.ok(lastResult.calls > 0)
   assert.ok(await s.eval(`return [...document.querySelectorAll('[data-testid="team-mission"]')].every(x => x.scrollWidth <= x.clientWidth+1)`))
   await s.scrivi('form textarea', 'Prepara la sintesi della riunione del team.')
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Elenca le decisioni')
   await shot('request')
   model.requests.length = 0
@@ -242,7 +242,7 @@ try {
   const calculation = missionLatency(text => text.includes('10 ore × 40 € = 400 €') &&
     text.includes('«10 ore a 40 euro» [Brief Alfa]'))
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Solo bozza.')
-  await s.clic('mission-start')
+  await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il compenso')
   await s.scrivi('[data-testid="mission-source"]', 'Brief Alfa')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
@@ -299,7 +299,7 @@ try {
   for (const [i, mode] of ['model', 'failed'].entries()) {
     const criterion = 'Verifica il mese ' + (i + 1)
     await s.scrivi('form textarea', 'Controlla la scadenza prevista per giugno.')
-    await s.clic('mission-start')
+    await s.clic('composer-add'); await s.clic('mission-start')
     await s.scrivi('[data-testid="mission-criteria"]', criterion)
     model.script.length = 0
     answer('Consegna prevista a giugno.')

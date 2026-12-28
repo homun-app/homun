@@ -249,6 +249,8 @@ try {
   // box (col container finto in modalità box il «docker» finto risponderebbe
   // ok senza scrivere nulla)
   await sonda.rpc(`settingsSet(${JSON.stringify('sandbox.mode')}, ${JSON.stringify('host')})`).catch(() => undefined)
+  // always the fake computer: with «auto» the answer depends on Docker and on how fast the fake one replies
+  await sonda.rpc(`settingsSet('sandbox.engine', 'apple-container')`)
   for (let round = 0; round < 5; round++) {
     for (const step of ['welcome', 'model', 'computer', 'approvals']) {
       await sonda.rpc(`onboardingAdvance(${JSON.stringify(step)}, 'skipped')`).catch(() => undefined)

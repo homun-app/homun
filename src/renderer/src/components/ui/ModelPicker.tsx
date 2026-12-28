@@ -9,10 +9,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { ChevronRight } from 'lucide-react'
-import { Slider } from 'radix-ui'
-import { DropdownMenuItem } from './dropdown-menu'
-import type { ModelInfo, ThinkingSetting } from '../../../../shared/types'
+import type { ModelInfo } from '../../../../shared/types'
 import { isLocalModel } from '../../../../main/agent/live-models'
 
 /** Fase 18b (H3): le etichette dei livelli di ragionamento (descriptor Lingui). */
@@ -204,47 +201,4 @@ export function ModelPicker({ models, value, onChange, placeholder, disabled, cl
       )}
     </div>
   )
-}
-
-export function PromptLevels({ value, options, apply, model, selectModel }: {
-  selectModel?: () => void
-  value: ThinkingSetting
-  options: ThinkingSetting[]
-  apply(level: ThinkingSetting): void
-  model?: string
-}) {
-  const { t, i18n } = useLingui()
-  const choices = [...new Set<ThinkingSetting>(['default', ...options])]
-  const [preview, change] = useState<number>()
-  const index = preview ?? choices.indexOf(value)
-  const label = (l: ThinkingSetting) => i18n._(THINKING_LABELS[l])
-  return <div className="w-64 max-w-full p-1">
-    {selectModel ? <DropdownMenuItem className="gap-1 px-2" onSelect={selectModel} aria-label={t`Seleziona modello`}>
-      <span className="min-w-0 truncate">{model}</span>
-      {choices.length > 1 && <span className="shrink-0 text-muted-foreground">{label(choices[index] ?? value)}</span>}
-      <ChevronRight className="ml-auto size-4" />
-    </DropdownMenuItem> : <div className="flex items-center justify-between gap-2 px-2 py-1 text-small">
-      <span className="truncate">{model}</span>
-      <span className="shrink-0 text-muted-foreground">{label(choices[index] ?? value)}</span>
-    </div>}
-    {choices.length > 1 && index >= 0 && <Slider.Root min={0} max={choices.length - 1} step={1} value={[index]}
-      className="relative mx-2 flex h-8 touch-none items-center select-none"
-      onKeyDown={e => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.stopPropagation() }}
-      onValueChange={([n]) => change(n)} onValueCommit={([n]) => { if (choices[n]) apply(choices[n]); change(undefined) }}>
-      <Slider.Track className="relative h-5 grow rounded-full bg-muted">
-        <Slider.Range className="absolute h-full rounded-full bg-primary" />
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-between px-2">
-          {choices.map((choice, n) => <span key={choice} className={n <= index
-            ? 'size-1 rounded-full bg-primary-foreground/70' : 'size-1 rounded-full bg-muted-foreground/60'} />)}
-        </span>
-      </Slider.Track>
-      <Slider.Thumb aria-label={t`Livello di ragionamento`} aria-valuetext={label(choices[index] ?? value)}
-        className="block size-5 rounded-full border border-border bg-primary-foreground shadow-soft focus-visible:ring-2 focus-visible:ring-ring" />
-    </Slider.Root>}
-    {(!selectModel || (choices.length > 1 && index < 0)) && <div className="flex flex-wrap justify-between">
-      {choices.map(l => <DropdownMenuItem key={l} className="px-1 text-caption" onSelect={() => apply(l)}>
-        {label(l)}{value === l && ' ✓'}
-      </DropdownMenuItem>)}
-    </div>}
-  </div>
 }

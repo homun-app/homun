@@ -26,7 +26,7 @@ const shot = async name => {
 }
 const open = async () => {
   await s.clic('sidebar-approvals')
-  await s.clic('approvals-tab-registro')
+  await s.clic('approvals-open-registro')
 }
 try {
   await wait('!!window.sandbot', 'preload')
@@ -40,9 +40,9 @@ try {
       await s.rpc(`onboardingAdvance('${step}', 'skipped')`).catch(() => undefined)
       await s.attendiRete({ quieta: 250, entro: 3000 }).catch(() => undefined)
     }
-    if (await s.eval("return !!document.querySelector('aside')")) break
+    if (await s.eval("return !!document.querySelector('[data-testid=sidebar-approvals]')")) break
   }
-  await wait("!!document.querySelector('aside')", 'sidebar')
+  await wait("!!document.querySelector('[data-testid=sidebar-approvals]')", 'sidebar')
   await s.rpc("grantServerReads('esempio')")
   await open()
   await wait("!!document.querySelector('[data-testid=grant-revoke]')", 'active grant')
@@ -65,7 +65,7 @@ try {
     assert.equal((await s.rpc('grantsList()')).length, 0)
     await s.clic('approvals-tab-richieste')
     db.exec('ALTER TABLE grant_revocations RENAME TO inaccessible')
-    await s.clic('approvals-tab-registro')
+    await s.clic('approvals-open-registro')
     await wait("document.body.innerText.includes('Impossibile caricare il registro')", 'read failure')
     await shot('registro-errore')
     db.exec('ALTER TABLE inaccessible RENAME TO grant_revocations')

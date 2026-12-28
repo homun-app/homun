@@ -379,9 +379,9 @@ try {
     await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'ollafinta', model: 'kimi-finto' })})`)
     await page.send('Page.reload')
     await waitDom(`!!document.querySelector('form textarea')`, 25_000)
-    // il selettore del ragionamento compare (stesso componente degli altri provider)
-    check('S2 il selettore del ragionamento compare nella chat del bot',
-      await waitDom(`[...document.querySelectorAll('button')].some((b) => (b.getAttribute('aria-label') ?? '') === 'Livello di ragionamento' && b.offsetParent !== null)`, 20_000))
+    // il ragionamento sta nel pannello del modello (stesso componente degli altri provider)
+    check('S2 il pulsante del modello compare nella chat del bot',
+      await waitDom(`!!document.querySelector('[data-testid="prompt-model"]')`, 20_000))
     // «Predefinito» (niente scelta): reasoning_effort "medium" sul filo
     pushText('Risposta del modello che ragiona.')
     await uiSend('Come ragioni?')
@@ -390,26 +390,20 @@ try {
     check('S2 «Predefinito» manda reasoning_effort "medium"',
       ollamaRequests.at(-1)?.reasoning_effort === 'medium',
       JSON.stringify({ reasoning_effort: ollamaRequests.at(-1)?.reasoning_effort }))
-    // il menu aperto con i livelli (cattura del selettore)
-    await pageEval(`
-      const b = [...document.querySelectorAll('button')].find((x) => (x.getAttribute('aria-label') ?? '') === 'Livello di ragionamento' && x.offsetParent !== null)
-      if (!b) throw new Error('selettore non trovato')
-      b.scrollIntoView({ block: 'center' })
-      b.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
-      b.click()
-      return 'menu aperto'
-    `)
-    const slider = '[role="slider"][aria-label="Livello di ragionamento"]'
-    const level = () => pageEval(`return document.querySelector('${slider}')?.getAttribute('aria-valuetext')`)
-    const step = async (key, code, expected) => {
-      await pageEval(`document.querySelector('${slider}').focus()`)
-      for (const type of ['keyDown', 'keyUp']) {
-        await page.send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code })
-      }
-      check('S2 livello ' + expected, await waitDom(`document.querySelector('${slider}')?.getAttribute('aria-valuetext') === '${expected}'`, 8000), await level())
+    // il pannello aperto con i livelli (cattura del selettore)
+    await pageEval(`document.querySelector('[data-testid="prompt-model"]').click(); return 'menu aperto'`)
+    const levels = '.composer-panel select[aria-label="Quanto ragiona"]'
+    const level = () => pageEval(`return document.querySelector('${levels}')?.selectedOptions[0]?.textContent`)
+    const choose = async (value, expected) => {
+      await pageEval(`
+        const el = document.querySelector('${levels}')
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, '${value}')
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return 'scelto'`)
+      check('S2 livello ' + expected, await waitDom(`document.querySelector('${levels}')?.selectedOptions[0]?.textContent === '${expected}'`, 8000), await level())
     }
-    check('S2 il cursore parte da Predefinito e offre cinque livelli',
-      await waitDom(`document.querySelector('${slider}')?.getAttribute('aria-valuemax') === '4' && document.querySelector('${slider}').getAttribute('aria-valuetext') === 'Predefinito'`, 8000))
+    check('S2 il pannello parte da Auto e offre cinque livelli',
+      await waitDom(`document.querySelector('${levels}')?.options.length === 5 && document.querySelector('${levels}').selectedOptions[0].textContent === 'Auto'`, 8000))
     await sleep(400)
     await shot('selettore-ragionamento-1440-chiaro.png')
     await setDark(true)
@@ -422,9 +416,7 @@ try {
     await setDark(false)
     await setWindowWidth(1440)
     // si mette «Spento» DAL MENU e la richiesta seguente porta "none"
-    for (const name of ['Spento', 'Basso', 'Medio', 'Alto']) await step('ArrowRight', 39, name)
-    await step('Home', 36, 'Predefinito')
-    await step('ArrowRight', 39, 'Spento')
+    for (const [value, name] of [['off', 'Spento'], ['low', 'Basso'], ['medium', 'Medio'], ['high', 'Alto'], ['default', 'Auto'], ['off', 'Spento']]) await choose(value, name)
     for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
     await sleep(800)
     pushText('Risposta spenta.')

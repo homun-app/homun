@@ -21,15 +21,22 @@ export interface FolderAskApi {
   resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: string, via?: 'chat' | 'center' | 'notification'): Promise<void>
 }
 
+/** The folder a request asks for, whatever tool it came from; null for the others. */
+export function folderAskOf(meta: Record<string, unknown> | null | undefined): FolderAskMessage | null {
+  const message = meta?.message as SendMessagePayload | undefined
+  return message?.type === 'folder-ask' ? message : null
+}
+
 /** L'ordine delle chiamate di UNA scelta. Gli errori dell'RPC arrivano puliti (senza il prefisso di Electron). */
-export async function folderAskDecide(choice: FolderAskChoice, ctx: { agentId: string; approvalId: string; path: string }, api: FolderAskApi): Promise<void> {
+export async function folderAskDecide(choice: FolderAskChoice, ctx: { agentId: string; approvalId: string; path: string; via?: 'chat' | 'center' | 'notification' }, api: FolderAskApi): Promise<void> {
+  const via = ctx.via ?? 'chat'
   try {
     if (choice === 'link') await api.addAgentFolder(ctx.agentId, ctx.path)
     if (choice === 'no') {
-      await api.resolveApproval(ctx.agentId, ctx.approvalId, 'deny', 'once', 'chat')
+      await api.resolveApproval(ctx.agentId, ctx.approvalId, 'deny', 'once', via)
       return
     }
-    await api.resolveApproval(ctx.agentId, ctx.approvalId, 'allow', choice === 'link' ? 'link' : 'turn', 'chat')
+    await api.resolveApproval(ctx.agentId, ctx.approvalId, 'allow', choice === 'link' ? 'link' : 'turn', via)
   } catch (e) {
     throw new Error(ipcErrorMessage(e))
   }
