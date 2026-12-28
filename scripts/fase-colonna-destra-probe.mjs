@@ -244,11 +244,11 @@ try {
     await sleep(300)
     const afterClick = await s.eval(`
       const cp = document.querySelector('[data-testid="computer-panel"]')
-      const activeBtn = cp ? [...cp.querySelectorAll('header button')].find((b) => b.className.includes('secondary') || b.getAttribute('aria-pressed') === 'true' || b.getAttribute('data-active') === 'true') : null
+      const activeBtn = cp ? [...cp.querySelectorAll('header button')].find((b) => b.getAttribute('aria-checked') === 'true') : null
       const comandiBtn = cp ? [...cp.querySelectorAll('header button')].find((b) => (b.textContent ?? '').trim() === 'Comandi') : null
       // torna a Riepilogo
       document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
-      return { hasComputer: !!cp, activeText: (activeBtn?.textContent ?? '').trim(), comandiActive: comandiBtn?.getAttribute('data-active') === 'true' }
+      return { hasComputer: !!cp, activeText: (activeBtn?.textContent ?? '').trim(), comandiActive: comandiBtn?.getAttribute('aria-checked') === 'true' }
     `)
     c4clickOk = afterClick.hasComputer && (afterClick.comandiActive || afterClick.activeText === 'Comandi')
     c4clickDetail = JSON.stringify(afterClick)
@@ -333,7 +333,7 @@ try {
   }
   check('7. clic pillola modello apre selettore; clic sulla mascotte apre Impostazioni del bot', c7Ok, c7Detail)
 
-  // ---- Controllo 8: dentro Computer la scheda comandi si chiama «Comandi» e le righe sono 32 ±2 px (fase aspetto A3.7: prima 28 ±2) ----
+  // ---- Controllo 8: dentro Computer la scheda comandi si chiama «Comandi» e le righe sono 68 px ----
   await s.eval(`
     const tab = document.querySelector('[data-testid="bot-tab-computer"]')?.closest('button')
     if (tab) tab.click()
@@ -354,22 +354,17 @@ try {
   await sleep(300)
   const c8rows = await s.eval(`
     const cp = document.querySelector('[data-testid="computer-panel"]')
-    const rows = [...cp.querySelectorAll('[data-flat-row], .min-h-row, .min-h-row-text')]
-    // fase comandi leggibili (C8): le righe Comandi sono tornate COMPATTE — 36 px (G2, fase
-    // gerarchia-pannello; prima 32). 415ddc49c le misurava a 56 (la misura default di FlatRow,
-    // con l'aria vuota): allentamento annullato. La riga con la seconda riga (il nome di chi ha
-    // fatto il comando) è alta quanto il contenuto (48): si conta a parte
-    const single = rows.filter((r) => (r.querySelector('.min-w-0.flex-1')?.children.length ?? 1) === 1)
-    const twoLine = rows.length - single.length
-    const heights = single.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const out = heights.filter((h) => h < 34 || h > 38)
+    const rows = [...cp.querySelectorAll('[data-testid="activity-row"]')]
+    const twoLine = rows.filter((r) => r.querySelector('.min-w-0.flex-1')?.children.length === 2).length
+    const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
+    const out = heights.filter((h) => Math.abs(h - 68) > 0.5)
     // torna a Riepilogo
     document.querySelector('[data-testid="bot-tab-activity"]')?.closest('button')?.click()
     return { count: heights.length, heights, twoLine, out }
   `)
   await sleep(200)
-  const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.out.length === 0
-  check('8. dentro Computer scheda «Comandi» e righe = 36 ±2 px (G2: prima 32; fase comandi leggibili C8: torna 36, dopo i 56 di C3)', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
+  const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.twoLine === c8rows.count && c8rows.out.length === 0
+  check('8. dentro Computer scheda «Comandi» e righe = 68 px', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
 
   // ---- Controllo 9: il primo gruppo del Riepilogo comincia vicino alla cima del pannello (niente di grosso sopra).
   // fase aspetto A3: il disegno è 52 (testata) + 26 (schede) + 12 + 58 (riquadro di stato: 12 + 18 + 16 + 12) + 20 (spazio sopra il titolo) = 168 — prima il limite era 140 ----

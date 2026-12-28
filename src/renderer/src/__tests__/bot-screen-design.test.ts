@@ -1,147 +1,137 @@
-// Fase design (DS4 — barra di sinistra, BotScreen): LO SCHERMO DEL BOT ai
-// token di DS1. È il pannello che il DS4 della barra porta con sé (sta nella
-// sua lista di file), non un dialogo: qui si cambia soltanto COME SI VEDE —
-// misure, pesi, raggi, icone — con la stessa logica di sempre.
-//   - la testata: «Schermo del bot» è il titolo del blocco, text-body 500
-//     (prima un sopratitolo di 10 px in maiuscoletto: i maiuscoletti non
-//     esistono più, e due righe grigie da 12 px una sopra l'altra non
-//     avrebbero gerarchia); sotto, lo stato è un metadato: text-caption grigio;
-//   - i comandi sono bottoni da 32 (h-control-sm), text-body, con il raggio
-//     comune: «Stacca» e «Prendi il controllo» con Button (secondary), il
-//     «Chiudi» un'icona lucide in un bottone tondo da 32 — prima era il
-//     carattere «✕» al posto di un'icona;
-//   - i campi (la nota per il bot) alti 36, text-body, px-3;
-//   - nessuna misura libera: il posto dello schermo quando è nella finestra a
-//     parte non scende sotto 320 px (min-h-80), prima era scritto tra quadre.
-// Il render statico non apre la connessione (phase resta idle): quel che non
-// si vede si legge nel sorgente, dalle stringhe dell'AST come la guardia.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, dialogPassThroughMock, type HtmlNode } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, type HtmlNode } from './render-helper'
 import { stringsOf } from './design-scan'
 
-vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
-vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
-// il canvas di noVNC non serve: qui si prova COME SI VEDE, non il collegamento
-vi.mock('@novnc/novnc', () => ({ default: class FakeRfb {} }))
+vi.mock('@xterm/xterm', () => ({ Terminal: class {} }))
+vi.mock('@xterm/addon-fit', () => ({ FitAddon: class {} }))
+
+// Server rendering skips the connection effects.
+const scene = vi.hoisted(() => ({ phase: 'idle', still: false }))
+vi.mock('react', async (orig) => {
+  const react = await orig<typeof import('react')>()
+  return { ...react, useState: (initial: unknown) => react.useState(
+    initial === 'idle' ? scene.phase : initial === true ? false :
+      initial === null && scene.still ? 'data:image/png;base64,abc' : initial
+  ) }
+})
 
 const { BotScreen } = await import('../components/BotScreen')
+const { ComputerTerminal } = await import('../components/ComputerTerminal')
 const { useStore } = await import('../store')
+const src = readFileSync(fileURLToPath(new URL('../components/BotScreen.tsx', import.meta.url)), 'utf8')
 
-const SRC = readFileSync(fileURLToPath(new URL('../components/BotScreen.tsx', import.meta.url)), 'utf8')
-const STRINGS = stringsOf(SRC)
-
-const agent = () => ({
-  id: 'bot-1', name: 'Trello', description: '', providerId: null, model: null, status: 'offline', unread: 0, createdAt: 1
-})
-
-function renderScreen(mode: 'view' | 'control', inPanel = true): ReturnType<typeof parseHtml> {
+function screen(phase: string, opts: { busy?: boolean; request?: boolean; control?: boolean; detached?: boolean; outside?: boolean; still?: boolean } = {}) {
+  scene.phase = phase
+  scene.still = !!opts.still
   setStoreStateForRender(useStore, {
-    agents: [agent()],
-    activeId: 'bot-1',
-    computerPanel: { open: false, tab: 'screen', mode },
-    pipAgentId: null
+    agents: [{ id: 'a', name: 'Ricerche', status: opts.busy ? 'running' : 'idle' }],
+    activeId: 'a',
+    computerPanel: { open: true, tab: 'screen', mode: opts.control ? 'control' : 'view' },
+    pipAgentId: opts.detached ? 'a' : null,
+    screenStatus: { a: { browser: 'running', control: false, takeoverPending: opts.request ? { reason: 'login' } : null } }
   })
-  return parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel })))
+  return parseHtml(renderHtml(createElement(BotScreen, { agentId: 'a', inPanel: !opts.outside })))
 }
 
-const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter(Boolean)
-const has = (n: HtmlNode, c: string): boolean => cls(n).includes(c)
-const byId = (tree: ReturnType<typeof parseHtml>, testId: string): HtmlNode => findAll(tree, (n) => n.attrs['data-testid'] === testId)[0]!
-const pWith = (tree: ReturnType<typeof parseHtml>, text: string): HtmlNode => findAll(tree, (n) => n.tag === 'p' && textOf(n).includes(text))[0]!
-const svgIn = (n: HtmlNode): HtmlNode => findAll(n, (s) => s.tag === 'svg')[0]!
+const byId = (root: HtmlNode, id: string) => findAll(root, (n) => n.attrs['data-testid'] === id)[0]!
+const buttons = (root: HtmlNode) => findAll(root, (n) => n.tag === 'button')
+const names = (root: HtmlNode) => buttons(root).map((b) => b.attrs['aria-label'] || textOf(b))
+const hasClass = (root: HtmlNode, cls: string) => findAll(root, (n) => (n.attrs.class ?? '').split(' ').includes(cls))
 
-describe('DS4 barra: la testata dello schermo del bot', () => {
-  it('«Schermo del bot» è il titolo del blocco (text-body 500, niente maiuscoletto); lo stato sotto è un metadato (text-caption grigio)', () => {
-    const tree = renderScreen('view')
-    const title = pWith(tree, 'Schermo del bot')
-    for (const c of ['text-body', 'font-medium']) expect(has(title, c), c).toBe(true)
-    expect(cls(title).filter((c) => /^(uppercase|tracking-)/.test(c)), 'nessun maiuscoletto').toEqual([])
-    const state = pWith(tree, 'Vista dal vivo del computer del bot')
-    for (const c of ['text-caption', 'text-muted-foreground']) expect(has(state, c), c).toBe(true)
-  })
-
-  it('«Stacca»: un bottone da 32, text-body, con il raggio comune e l’icona di 16 — e il testo è sempre quello', () => {
-    const tree = renderScreen('view')
+describe('Schermo nel pannello', () => {
+  it('in diretta mostra prima lo schermo, poi lo stato e le azioni', () => {
+    const tree = screen('connected', { busy: true })
+    expect(textOf(tree)).toBe('In direttaFerma e usa tu')
+    expect(names(tree)).toEqual(['Stacca in una finestra', 'Ferma e usa tu'])
     const detach = byId(tree, 'bot-screen-detach')
-    expect(textOf(detach)).toBe('Stacca')
-    for (const c of ['h-control-sm', 'rounded-button', 'text-body', 'font-normal']) expect(has(detach, c), c).toBe(true)
-    expect(has(svgIn(detach), 'size-4')).toBe(true)
-    expect(detach.attrs['data-slot']).toBe('button')
-  })
-
-  it('in controllo «Ho finito» è un bottone da 32, text-body, con il raggio comune e il colore del bot', () => {
-    const tree = renderScreen('control')
-    const done = byId(tree, 'bot-screen-done')
-    expect(textOf(done)).toBe('Ho finito')
-    for (const c of ['h-control-sm', 'rounded-button', 'text-body', 'font-medium']) expect(has(done, c), c).toBe(true)
-    expect(String(done.attrs.style ?? '')).toContain('var(--bot-')
-  })
-
-  it('fuori dal pannello «Chiudi» è un’ICONA lucide (16) in un bottone tondo da 32, non il carattere «✕»; la scheda ha il raggio delle superfici', () => {
-    const tree = renderScreen('view', false)
-    const close = findAll(tree, (n) => n.tag === 'button' && n.attrs.title === 'Chiudi')[0]!
-    expect(textOf(close)).toBe('')
-    // Button scrive il quadrato dell'icona come altezza e larghezza (h-control-sm w-control-sm)
-    for (const c of ['h-control-sm', 'w-control-sm', 'rounded-control']) expect(has(close, c), c).toBe(true)
-    expect(has(svgIn(close), 'size-4')).toBe(true)
-    const section = findAll(tree, (n) => n.tag === 'section')[0]!
-    expect(has(section, 'rounded-surface')).toBe(true)
-  })
-})
-
-describe('DS4 barra: lo schermo del bot — i campi e le misure, dal sorgente', () => {
-  it('la nota per il bot è un campo da 36, text-body, px-3, col raggio dei controlli', () => {
-    expect(SRC).toContain('className="h-control w-full rounded-control bg-muted px-3 text-body outline-none placeholder:text-muted-foreground"')
-  })
-
-  it('il posto dello schermo (quando è nella finestra a parte) non scende sotto 320 px, senza misure tra quadre', () => {
-    expect(SRC).toContain('min-h-80 flex-1 flex-col items-center justify-center gap-3 bg-black/40')
-    expect(STRINGS.flatMap((s) => /[\w-]+-\[[^\]]*\]/g.exec(s) ?? []), 'nessuna classe con le quadre').toEqual([])
-  })
-
-  it('l’anello del fuoco solo da tastiera: mai la variante focus:', () => {
-    expect(STRINGS.filter((s) => /(^|\s)focus:/.test(s))).toEqual([])
-  })
-
-  it('i comandi che il render statico non mostra («Prendi il controllo», «Apri», «Riprova», «Riporta qui») passano da Button: resta UN solo bottone scritto a mano, «Ho finito», e porta le classi del pezzo', () => {
-    // Button non ha la variante «col colore del bot»: «Ho finito» prende le classi del pezzo (buttonVariants) e il colore in stile in linea
-    expect(SRC.match(/<button\b/g) ?? [], 'un solo <button> a mano: «Ho finito»').toHaveLength(1)
-    expect(SRC).toMatch(/data-testid="bot-screen-done"\s+className=\{buttonVariants\(\{[^}]*\}\)\}/)
-    // Stacca · Ferma e prendi il controllo · Prendi il controllo · Chiudi · Riporta qui · Apri · Riprova
-    expect(SRC.match(/<Button\b/g) ?? [], 'i comandi resi con il pezzo Button').toHaveLength(7)
-  })
-})
-
-describe('G7.2 (fase gerarchia pannello): Schermo e Terminale sulle linee L e R del pannello del bot', () => {
-  it('nel pannello la testata e il posto dell’immagine stanno da L a R (panel-edge, 20 px dal bordo); l’ultimo bottone sporge del suo padding (-mr-3): il suo glifo finisce su R', () => {
-    const tree = renderScreen('view', true)
-    const header = findAll(tree, (n) => n.tag === 'header')[0]!
-    expect(has(header, 'panel-edge')).toBe(true)
-    expect(has(header, 'px-4')).toBe(false)
-    const gruppo = findAll(tree, (n) => n.children.includes(byId(tree, 'bot-screen-detach')))[0]!
-    expect(has(gruppo, '-mr-3')).toBe(true)
-    // l'immagine: il margine sta sul contenitore, il bersaglio di noVNC (bot-screen-view) resta senza padding suo
+    expect(textOf(detach)).toBe('')
+    for (const token of ['h-control-sm', 'w-control-sm', 'rounded-control', 'text-muted-foreground']) expect(detach.attrs.class).toContain(token)
+    expect(hasClass(detach, 'size-4')).toHaveLength(1)
+    expect(buttons(tree)[1]!.attrs.title).toBe('Interrompe il lavoro del bot')
     const view = byId(tree, 'bot-screen-view')
-    expect(has(view, 'panel-edge')).toBe(false)
-    const guscio = findAll(tree, (n) => n.children.includes(view))[0]!
-    expect(has(guscio, 'panel-edge')).toBe(true)
-    expect(has(guscio, 'flex-1')).toBe(true)
-    // fuori dal pannello resta il respiro di sempre
-    expect(has(findAll(renderScreen('view', false), (n) => n.tag === 'header')[0]!, 'px-4')).toBe(true)
-    expect(STRINGS.some((x) => x.includes('px-4 py-2'))).toBe(false)
+    expect(view.parent!.attrs.class).toBe('aspect-48/29')
+    expect(view.parent!.parent!.children[0]).toBe(view.parent)
+    expect(view.attrs.style).toContain('pointer-events:none')
+    expect(hasClass(tree, 'panel-edge')).toHaveLength(1)
+    expect(hasClass(tree, 'rounded-menu')).toHaveLength(1)
+    expect(hasClass(tree, 'size-btn-gap')).toHaveLength(1)
+    expect(hasClass(tree, 'text-muted-foreground').some((n) => textOf(n) === 'In diretta')).toBe(true)
   })
 
-  it('Terminale: la riga di stato (inset panel) e il posto di xterm (panel-edge) da L a R — niente margine di pagina (px-1.5, px-page-margin); «Riapri» finisce su R (-mr-3)', () => {
-    const src = readFileSync(fileURLToPath(new URL('../components/ComputerTerminal.tsx', import.meta.url)), 'utf8')
-    expect(src).not.toMatch(/\bpx-1\.5\b/)
-    expect(src).not.toContain('px-page-margin')
-    expect(src).toContain('<PageColumn inset="panel"')
-    expect(src).toContain('overflow-hidden panel-edge py-1')
-    expect(src).toContain('className="-mr-3"')
+  it('la richiesta del bot sostituisce la diretta e mette in evidenza la presa di controllo', () => {
+    const tree = screen('connected', { request: true })
+    expect(textOf(tree)).toBe('Ricerche ti chiede di intervenirePrendi il controllo')
+    expect(names(tree)).toEqual(['Stacca in una finestra', 'Prendi il controllo'])
+    expect(buttons(tree)[1]!.attrs.class).toContain('bg-primary')
+    expect(hasClass(tree, 'size-btn-gap')).toHaveLength(0)
+  })
+
+  it('in controllo cambiano bordo, stato e pulsante. La nota segue la barra', () => {
+    const tree = screen('connected', { control: true })
+    expect(textOf(tree)).toBe('Lo stai usando tuHo finito')
+    expect(names(tree)).toEqual(['Ingrandisci', 'Stacca in una finestra: il controllo torna al bot', 'Ho finito'])
+    expect(hasClass(tree, 'ring-primary')).toHaveLength(1)
+    const done = byId(tree, 'bot-screen-done')
+    for (const token of ['h-control-sm', 'rounded-button', 'text-body', 'font-medium', 'bg-primary']) expect(done.attrs.class).toContain(token)
+    const note = findAll(tree, (n) => n.tag === 'input')[0]!
+    expect(note.attrs['aria-label']).toBe('Nota per il bot')
+    expect(note.attrs.placeholder).toBe('Nota per il bot, facoltativa: che cosa hai fatto')
+    for (const token of ['h-field', 'rounded-field', 'text-body', 'px-3']) expect(note.attrs.class).toContain(token)
+    expect(note.parent!.tag).toBe('footer')
+    expect(note.parent!.parent!.children.at(-1)).toBe(note.parent)
+  })
+
+  it('staccato lascia solo il riquadro di ritorno', () => {
+    const tree = screen('idle', { detached: true })
+    expect(textOf(tree)).toBe('Lo schermo è in una finestra a parteResta sopra le altre app.Riporta qui')
+    expect(names(tree)).toEqual(['Riporta qui'])
+    expect(hasClass(tree, 'border-dashed')[0]!.attrs.class).toContain('min-h-50')
+    expect(byId(tree, 'bot-screen-view')).toBeUndefined()
+  })
+
+  it('la foto è velata, etichettata e non consente il controllo', () => {
+    const tree = screen('idle', { still: true })
+    expect(textOf(tree)).toBe('Ultima immagineNon è più in direttaApri')
+    expect(hasClass(tree, 'grayscale')[0]!.attrs.class).toContain('opacity-35')
+    expect(names(tree)).toEqual(['Stacca in una finestra', 'Apri'])
+  })
+
+  it('spento, in collegamento o in errore offre solo i comandi applicabili', () => {
+    expect(names(screen('idle'))).toEqual(['Apri', 'Stacca in una finestra'])
+    for (const phase of ['opening', 'connecting']) {
+      const tree = screen(phase)
+      expect(textOf(tree)).toBe('Mi collego allo schermo')
+      expect(hasClass(tree, 'motion-safe:animate-spin')).toHaveLength(1)
+      expect(names(tree)).toEqual(['Stacca in una finestra'])
+    }
+    const error = screen('error')
+    expect(names(error)).toEqual(['Riprova', 'Stacca in una finestra'])
+    expect(textOf(error)).toContain('Il lavoro del bot può essere ancora in corso.')
+  })
+
+  it('fuori dal pannello mantiene Chiudi a icona. Ogni azione usa Button', () => {
+    const tree = screen('connected', { outside: true })
+    const close = buttons(tree).at(-1)!
+    expect(close.attrs['aria-label']).toBe('Chiudi')
+    expect(textOf(close)).toBe('')
+    for (const token of ['h-control-sm', 'w-control-sm', 'rounded-control']) expect(close.attrs.class).toContain(token)
+    expect(hasClass(close, 'size-4')).toHaveLength(1)
+    expect(src).not.toMatch(/<button\b|<input\b/)
+    expect(stringsOf(src).filter((s) => /(^|\s)focus:|[\w-]+-\[[^\]]*\]/.test(s))).toEqual([])
+    for (const btn of buttons(tree)) expect(btn.attrs['data-slot']).toBe('button')
+  })
+
+  it('il terminale resta scuro e la nota sui permessi lo segue', () => {
+    scene.phase = 'closed'
+    const tree = parseHtml(renderHtml(createElement(ComputerTerminal, { agentId: 'a' })))
+    const terminal = byId(tree, 'computer-terminal')
+    expect(terminal.parent!.children[0]).toBe(terminal)
+    expect(terminal.parent!.attrs.class).toContain('panel-edge')
+    for (const token of ['dark', 'rounded-menu', 'min-h-65', 'py-btn-inset', 'px-4']) expect(terminal.attrs.class).toContain(token)
+    expect(textOf(tree)).toBe('Sessione chiusa.RiapriPer chi sa usarlo. Hai gli stessi permessi del bot.')
   })
 })
-

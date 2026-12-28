@@ -17,6 +17,11 @@ msgstr ""
 msgid " — rispondi dalla vista del task (Apri)"
 msgstr " — rispondi dalla vista del task (Apri)"
 
+#. placeholder {0}: row.by
+#: src/renderer/src/components/ComputerActivity.tsx
+msgid " · {0}"
+msgstr " · {0}"
+
 #. placeholder {0}: c.unknown
 #: src/renderer/src/components/TeamMission.tsx
 msgid " · Senza prezzo: {0}"
@@ -57,6 +62,10 @@ msgstr " e più volte"
 msgid "— modello —"
 msgstr "— modello —"
 
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid ", {label}"
+msgstr ", {label}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid ", controllo"
 msgstr ", controllo"
@@ -69,6 +78,10 @@ msgstr ", da {elapsed}"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid ", fuso {0}"
 msgstr ", fuso {0}"
+
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid "…"
+msgstr "…"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "…e una voce senza nome: chiede sempre l'approvazione"
@@ -303,6 +316,11 @@ msgstr "{0} e {1} per milione"
 msgid "{0} g"
 msgstr "{0} g"
 
+#. placeholder {0}: amount(1024 ** 3)
+#: src/renderer/src/lib/use-computer-size.ts
+msgid "{0} GB"
+msgstr "{0} GB"
+
 #. placeholder {0}: Math.floor(ms / ORA)
 #. placeholder {0}: Math.round(s / 3600)
 #: src/renderer/src/components/SubagentCard.tsx
@@ -319,6 +337,16 @@ msgstr "{0} h fa"
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "{0} ha bisogno di te sullo schermo"
 msgstr "{0} ha bisogno di te sullo schermo"
+
+#. placeholder {0}: amount(1024)
+#: src/renderer/src/lib/use-computer-size.ts
+msgid "{0} KB"
+msgstr "{0} KB"
+
+#. placeholder {0}: amount(1024 ** 2)
+#: src/renderer/src/lib/use-computer-size.ts
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #. placeholder {0}: Math.round(n / 1000)
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -734,6 +762,10 @@ msgstr "{name} ora coordina la squadra"
 #: src/shared/ui-messages.ts
 msgid "composio.disconnected"
 msgstr "{name} scollegata."
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "{name} ti chiede di intervenire"
+msgstr "{name} ti chiede di intervenire"
 
 #: src/renderer/src/lib/approval-app.ts
 msgid "{name} vuole {action}"
@@ -1630,10 +1662,12 @@ msgstr "apri"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/RightPanel.tsx
+#: src/renderer/src/components/ScreenThumb.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 #: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TaskCard.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Apri"
 msgstr "Apri"
 
@@ -1753,6 +1787,7 @@ msgstr "Apri la squadra {0}"
 msgid "Apri le skill di {name}"
 msgstr "Apri le skill di {name}"
 
+#: src/renderer/src/components/ScreenThumb.tsx
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Apri lo schermo"
 msgstr "Apri lo schermo"
@@ -2151,11 +2186,14 @@ msgid "bot"
 msgstr "bot"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/PluginPanel.tsx
+#: src/renderer/src/components/ScreenThumb.tsx
 #: src/renderer/src/components/SearchDialog.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
@@ -2768,6 +2806,10 @@ msgstr "Chiudi la barra (⌘\\)"
 msgid "Chiudi la colonna"
 msgstr "Chiudi la colonna"
 
+#: src/renderer/src/components/PipView.tsx
+msgid "Chiudi la finestra"
+msgstr "Chiudi la finestra"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
 msgid "Chiusa"
@@ -3113,6 +3155,7 @@ msgstr "Composio non raggiungibile: controlla la connessione e riprova."
 msgid "Composio non raggiungibile: controlla la connessione e riprova."
 msgstr "Composio non raggiungibile: controlla la connessione e riprova."
 
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Computer"
@@ -3127,9 +3170,15 @@ msgstr "computer + revisore"
 msgid "Computer dei bot"
 msgstr "Computer dei bot"
 
+#: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Computer del bot"
 msgstr "Computer del bot"
+
+#: src/renderer/src/components/ComputerFiles.tsx
+#: src/renderer/src/components/ComputerPanel.tsx
+msgid "Computer di {name}"
+msgstr "Computer di {name}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Con il modello"
@@ -3274,10 +3323,6 @@ msgstr "connector_poll: tool mancante"
 #: src/renderer/src/components/ComputerTerminal.tsx
 msgid "Connessione al terminale…"
 msgstr "Connessione al terminale…"
-
-#: src/renderer/src/components/BotScreen.tsx
-msgid "Connessione allo schermo…"
-msgstr "Connessione allo schermo…"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
@@ -4327,11 +4372,6 @@ msgstr "E-mail, messaggi e post verso fuori"
 msgid "Eccomi! Andiamo?"
 msgstr "Eccomi! Andiamo?"
 
-#. placeholder {0}: entries.length
-#: src/renderer/src/components/ComputerFiles.tsx
-msgid "Elencazione troncata a {0} voci."
-msgstr "Elencazione troncata a {0} voci."
-
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/ui/team-look.tsx
@@ -4617,11 +4657,6 @@ msgstr "Etichetta (es. Portale ASPI)"
 msgid "Evento"
 msgstr "Evento"
 
-#. placeholder {0}: item.exitCode
-#: src/renderer/src/components/ComputerActivity.tsx
-msgid "exit {0}"
-msgstr "exit {0}"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "card.exportLibrary"
@@ -4678,11 +4713,6 @@ msgstr "Fatto da soli, senza chiederti"
 #: src/renderer/src/components/ui/composer.tsx
 msgid "Ferma"
 msgstr "Ferma"
-
-#: src/renderer/src/components/BotScreen.tsx
-#: src/renderer/src/components/PipView.tsx
-msgid "Ferma e prendi il controllo"
-msgstr "Ferma e prendi il controllo"
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Ferma il computer dei bot ed elimina la sua immagine ({size}). L'immagine si ricostruisce quando serve."
@@ -5331,6 +5361,7 @@ msgstr "Ho controllato le differenze"
 
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/PipView.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Ho finito"
 msgstr "Ho finito"
 
@@ -5571,13 +5602,14 @@ msgstr "Il bot non ha ancora usato il suo computer."
 msgid "Il bot non ha il browser aperto"
 msgstr "Il bot non ha il browser aperto"
 
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/ScreenThumb.tsx
+msgid "Il bot non ha uno schermo aperto"
+msgstr "Il bot non ha uno schermo aperto"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.screenNotOpen"
-msgstr "Il bot non ha uno schermo aperto."
-
-#: src/renderer/src/components/BotScreen.tsx
-msgid "Il bot non ha uno schermo aperto."
 msgstr "Il bot non ha uno schermo aperto."
 
 #. js-lingui-explicit-id
@@ -5603,10 +5635,6 @@ msgstr "Il bot si è bloccato ripetendo la stessa azione: scrivi «continua» o 
 #: src/shared/ui-messages.ts
 msgid "rpc.screenBotBusy"
 msgstr "Il bot sta lavorando: fermalo prima di prendere il controllo."
-
-#: src/renderer/src/components/BotScreen.tsx
-msgid "Il bot ti sta chiedendo di intervenire sul suo schermo."
-msgstr "Il bot ti sta chiedendo di intervenire sul suo schermo."
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "Il bottone apre la pagina di login dell'app nel browser: finisci lì, poi la card si aggiorna da sola."
@@ -5640,6 +5668,12 @@ msgstr "La rete dei bot è caduta e non sono riuscito a ripristinarla. Puoi ripr
 #: src/renderer/src/components/BoxNetworkNotice.tsx
 msgid "Ferma e ripristina"
 msgstr "Ferma e ripristina"
+
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Ferma e usa tu"
+msgstr "Ferma e usa tu"
 
 #: src/renderer/src/components/BoxNetworkNotice.tsx
 msgid "La rete dei bot è caduta. Per ripristinarla devo fermare anche: {names}."
@@ -5695,6 +5729,10 @@ msgstr "Il computer dei bot si sta costruendo: riprova quando ha finito"
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Il computer del bot"
 msgstr "Il computer del bot"
+
+#: src/renderer/src/components/ComputerPanel.tsx
+msgid "Il computer di {name} è uno solo: qui vedi anche file e comandi delle altre sue chat."
+msgstr "Il computer di {name} è uno solo: qui vedi anche file e comandi delle altre sue chat."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Il contenuto qui sotto entrerà nella chat. Il modello può usare strumenti secondo i permessi del bot. Verifica dati e istruzioni prima di inviare."
@@ -5794,6 +5832,10 @@ msgstr "il giorno {days} del mese ({dows})"
 #: src/shared/ui-messages.ts
 msgid "group.chainClosed"
 msgstr "Il giro si è chiuso: il coordinatore riferisce all’utente."
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Il lavoro del bot può essere ancora in corso."
+msgstr "Il lavoro del bot può essere ancora in corso."
 
 #: src/renderer/src/lib/app-connect-flow.ts
 msgid "Il login nel browser non è stato completato: riprova e completalo entro 5 minuti."
@@ -6237,12 +6279,18 @@ msgstr "In coda per {name} · parte alle {0}"
 msgid "in corso"
 msgstr "in corso"
 
+#: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "In corso"
 msgstr "In corso"
+
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "In diretta"
+msgstr "In diretta"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "In esecuzione"
@@ -6369,6 +6417,7 @@ msgstr "indirizzo con una variabile non risolta"
 msgid "Indirizzo del server {0}"
 msgstr "Indirizzo del server {0}"
 
+#: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/ui/preview-tools.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Ingrandisci"
@@ -6435,9 +6484,8 @@ msgid "localModel.providerName"
 msgstr "Integrato (sul tuo Mac)"
 
 #: src/renderer/src/components/BotScreen.tsx
-#: src/renderer/src/components/PipView.tsx
-msgid "Interrompe il turno del bot e apre il controllo"
-msgstr "Interrompe il turno del bot e apre il controllo"
+msgid "Interrompe il lavoro del bot"
+msgstr "Interrompe il lavoro del bot"
 
 #: src/renderer/src/components/TaskCard.tsx
 msgid "Interrompi"
@@ -6879,6 +6927,7 @@ msgstr "Lavori"
 msgid "Lavori di oggi"
 msgstr "Lavori di oggi"
 
+#: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Lavoro"
 msgstr "Lavoro"
@@ -7096,12 +7145,14 @@ msgid "rpc.screenNotReady"
 msgstr "Lo schermo del bot non è pronto (il socket non risponde): riprova tra poco."
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Lo schermo è in una finestra a parte"
 msgstr "Lo schermo è in una finestra a parte"
 
 #: src/renderer/src/components/BotScreen.tsx
-msgid "Lo schermo non risponde."
-msgstr "Lo schermo non risponde."
+#: src/renderer/src/components/PipView.tsx
+msgid "Lo schermo non risponde"
+msgstr "Lo schermo non risponde"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7112,6 +7163,11 @@ msgstr "Lo schermo richiede la modalità docker (Impostazioni → Sandbox): non 
 #: src/shared/ui-messages.ts
 msgid "boxUninstall.unsafe"
 msgstr "Lo script di disinstallazione di Apple non è come me lo aspetto: per sicurezza non rimuovo nulla. Disinstalla a mano dal Terminale: {command}"
+
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Lo stai usando tu"
+msgstr "Lo stai usando tu"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -7335,6 +7391,13 @@ msgstr "metti in pausa"
 msgid "Metti in pausa dopo 5 chiamate consecutive fallite"
 msgstr "Metti in pausa dopo 5 chiamate consecutive fallite"
 
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/PipView.tsx
+#: src/renderer/src/components/ScreenThumb.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Mi collego allo schermo"
+msgstr "Mi collego allo schermo"
+
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Mi preparo un computer tutto mio?"
 msgstr "Mi preparo un computer tutto mio?"
@@ -7544,6 +7607,10 @@ msgstr "Mostra altre"
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Mostra altro"
 msgstr "Mostra altro"
+
+#: src/renderer/src/components/ComputerActivity.tsx
+msgid "Mostra i comandi esatti"
+msgstr "Mostra i comandi esatti"
 
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Mostra i file nascosti"
@@ -8305,6 +8372,7 @@ msgstr "Non riusciti"
 msgid "non riuscito"
 msgstr "non riuscito"
 
+#: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/ui/step-row.tsx
@@ -8424,10 +8492,6 @@ msgstr "Non valido"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "non verificato"
 msgstr "non verificato"
-
-#: src/renderer/src/components/BotScreen.tsx
-msgid "Nota per il bot (facoltativa): cosa hai fatto…"
-msgstr "Nota per il bot (facoltativa): cosa hai fatto…"
 
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Note"
@@ -8640,6 +8704,7 @@ msgstr "Online{count}"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryEngineNotice.tsx
 msgid "Operazione non riuscita."
@@ -8723,6 +8788,12 @@ msgstr "Pagina"
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Non è completa. Manca: {0}"
 msgstr "Non è completa. Manca: {0}"
+
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/components/ScreenThumb.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Non è più in diretta"
+msgstr "Non è più in diretta"
 
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Salvata, ma non è stato possibile rileggerla."
@@ -8877,6 +8948,10 @@ msgstr "Per attivarlo, macOS chiede il tuo via"
 msgid "Per bot"
 msgstr "Per bot"
 
+#: src/renderer/src/components/ComputerTerminal.tsx
+msgid "Per chi sa usarlo. Hai gli stessi permessi del bot."
+msgstr "Per chi sa usarlo. Hai gli stessi permessi del bot."
+
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Per compiti speciali"
 msgstr "Per compiti speciali"
@@ -8944,6 +9019,10 @@ msgstr "Per una correzione generale, scrivi cosa cambiare."
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Perché lo so?"
 msgstr "Perché lo so?"
+
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid "Percorso"
+msgstr "Percorso"
 
 #: src/renderer/src/components/DocumentMarkdown.tsx
 msgid "percorso del computer dei bot — clic per copiare"
@@ -9094,6 +9173,7 @@ msgstr "prende nota…"
 
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/PipView.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Prendi il controllo"
 msgstr "Prendi il controllo"
 
@@ -9860,6 +9940,10 @@ msgstr "Ricerca web"
 msgid "Ricerca, filtri e ordine si applicano al blocco visibile."
 msgstr "Ricerca, filtri e ordine si applicano al blocco visibile."
 
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Ricerche ti chiede di intervenire"
+msgstr "Ricerche ti chiede di intervenire"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Ricevi le versioni di prova"
 msgstr "Ricevi le versioni di prova"
@@ -9922,6 +10006,10 @@ msgstr "ricorda…"
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Riduci"
 msgstr "Riduci"
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Riduci nel pannello"
+msgstr "Riduci nel pannello"
 
 #: src/renderer/src/components/ui/preview-tools.tsx
 msgid "Riduci zoom"
@@ -10045,6 +10133,7 @@ msgid "Riporta in Homun"
 msgstr "Riporta in Homun"
 
 #: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Riporta qui"
 msgstr "Riporta qui"
 
@@ -10186,6 +10275,7 @@ msgstr "Impossibile verificare le cartelle collegate."
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PageReader.tsx
+#: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -10257,6 +10347,10 @@ msgstr "Riusa la password salvata per questa iscrizione"
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Riusa nella chat"
 msgstr "Riusa nella chat"
+
+#: src/renderer/src/components/ComputerActivity.tsx
+msgid "Riuscito"
+msgstr "Riuscito"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rivedi tutte"
@@ -10635,12 +10729,17 @@ msgstr "schedule: mode non valido (\"{value}\")"
 
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/ui/team-look.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Schermo"
 msgstr "Schermo"
 
 #: src/renderer/src/components/BotScreen.tsx
 msgid "Schermo del bot"
 msgstr "Schermo del bot"
+
+#: src/renderer/src/components/PipView.tsx
+msgid "Schermo di {name}, finestra staccata"
+msgstr "Schermo di {name}, finestra staccata"
 
 #: src/renderer/src/components/ui/data-table.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
@@ -10846,10 +10945,6 @@ msgstr "Seleziona di nuovo il file per confermare la versione prima di accettare
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna."
 msgstr "Seleziona solo i criteri da correggere. Poi verifica di nuovo tutta la consegna."
-
-#: src/renderer/src/components/ComputerFiles.tsx
-msgid "Seleziona un file per vederne il contenuto."
-msgstr "Seleziona un file per vederne il contenuto."
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Selezione non aggiunta. Controlla {fileName}. Servono testo leggibile, un solo foglio e massimo 24.000 caratteri in totale."
@@ -11074,10 +11169,6 @@ msgstr "Sezioni"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Sfoglia"
 msgstr "Sfoglia"
-
-#: src/renderer/src/components/ComputerTerminal.tsx
-msgid "Shell del bot — stessa identità dei suoi comandi."
-msgstr "Shell del bot — stessa identità dei suoi comandi."
 
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "Si apre il browser per accedere: è la via più semplice."
@@ -11410,7 +11501,6 @@ msgid "Sta scrivendo…"
 msgstr "Sta scrivendo…"
 
 #: src/renderer/src/components/BotScreen.tsx
-#: src/renderer/src/components/ScreenThumb.tsx
 msgid "Stacca"
 msgstr "Stacca"
 
@@ -11419,10 +11509,13 @@ msgstr "Stacca"
 msgid "Stacca in una finestra"
 msgstr "Stacca in una finestra"
 
-#. placeholder {0}: agent?.name ?? ''
 #: src/renderer/src/components/BotScreen.tsx
-msgid "Stai controllando lo schermo di {0}"
-msgstr "Stai controllando lo schermo di {0}"
+msgid "Stacca in una finestra: il controllo torna al bot"
+msgstr "Stacca in una finestra: il controllo torna al bot"
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Stai usando tu il computer di {name}"
+msgstr "Stai usando tu il computer di {name}"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -11776,6 +11869,10 @@ msgstr "Torna alle fonti"
 msgid "Torna disponibile un articolo"
 msgstr "Torna disponibile un articolo"
 
+#: src/renderer/src/components/ComputerPanel.tsx
+msgid "Torna indietro"
+msgstr "Torna indietro"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "totp.unsupported"
@@ -12015,7 +12112,7 @@ msgstr "Uguale a"
 msgid "ultima attività {0}{1}"
 msgstr "ultima attività {0}{1}"
 
-#: src/renderer/src/components/ScreenThumb.tsx
+#: src/renderer/src/components/ui/screen.tsx
 msgid "Ultima immagine"
 msgstr "Ultima immagine"
 
@@ -12256,6 +12353,10 @@ msgstr "Vai al messaggio"
 msgid "Vai al prossimo criterio"
 msgstr "Vai al prossimo criterio"
 
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid "Vai alla cartella home"
+msgstr "Vai alla cartella home"
+
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Vale per lo stesso tool fino alla fine di questo turno"
@@ -12451,10 +12552,6 @@ msgstr "visione"
 msgid "Vista"
 msgstr "Vista"
 
-#: src/renderer/src/components/BotScreen.tsx
-msgid "Vista dal vivo del computer del bot"
-msgstr "Vista dal vivo del computer del bot"
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Visualizza"
 msgstr "Visualizza"
@@ -12570,6 +12667,14 @@ msgstr "Aggiungi prezzo"
 #: src/renderer/src/components/PageReader.tsx
 msgid "Nota e spunte restano su questo dispositivo, solo per questa versione. Sono escluse dall’esportazione."
 msgstr "Nota e spunte restano su questo dispositivo, solo per questa versione. Sono escluse dall’esportazione."
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Nota per il bot"
+msgstr "Nota per il bot"
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Nota per il bot, facoltativa: che cosa hai fatto"
+msgstr "Nota per il bot, facoltativa: che cosa hai fatto"
 
 #: src/renderer/src/components/PageReader.tsx
 msgid "Non riesco a leggere le annotazioni."
@@ -13178,6 +13283,10 @@ msgstr "Controlla il formato personale Homun 1, i testi, eventuali segreti e la 
 msgid "personal.changed"
 msgstr "Il bot è cambiato. Rivedi le selezioni."
 
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Il bot è fermo. Ciò che scrivi sullo schermo non passa da lui."
+msgstr "Il bot è fermo. Ciò che scrivi sullo schermo non passa da lui."
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
 msgid "personal.saved"
@@ -13307,6 +13416,11 @@ msgstr "Sono escluse routine non compatibili o note duplicate, con limiti di val
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Sono i «Consenti sempre» che hai dato nelle richieste."
 msgstr "Sono i «Consenti sempre» che hai dato nelle richieste."
+
+#. placeholder {0}: entries.length
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid "Sono mostrate solo le prime {0} voci."
+msgstr "Sono mostrate solo le prime {0} voci."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -13858,6 +13972,11 @@ msgstr "Campo disponibilità"
 msgid "Codice articolo esatto"
 msgstr "Codice articolo esatto"
 
+#. placeholder {0}: item.exitCode
+#: src/renderer/src/components/ComputerActivity.tsx
+msgid "Codice di uscita {0}"
+msgstr "Codice di uscita {0}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "trigger.restock"
@@ -13983,6 +14102,8 @@ msgstr "Aggiungi al bot"
 msgid "API di lettura"
 msgstr "API di lettura"
 
+#: src/renderer/src/components/ComputerActivity.tsx
+#: src/renderer/src/components/ComputerFiles.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -14268,6 +14389,11 @@ msgstr "Una singola revisione con stato approved o changes_requested. Firma obbl
 msgid "Repository, numero della PR e stato in minuscolo"
 msgstr "Repository, numero della PR e stato in minuscolo"
 
+#: src/renderer/src/components/BotScreen.tsx
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Resta sopra le altre app."
+msgstr "Resta sopra le altre app."
+
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Resta sul Mac"
 msgstr "Resta sul Mac"
@@ -14279,6 +14405,10 @@ msgstr "Resta sulla tua rete"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{bots, plural, one {# assistente} other {# assistenti}}"
 msgstr "{bots, plural, one {# assistente} other {# assistenti}}"
+
+#: src/renderer/src/lib/use-computer-size.ts
+msgid "{bytes} B"
+msgstr "{bytes} B"
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{notes, plural, one {# ricordo} other {# ricordi}}"
@@ -14519,6 +14649,10 @@ msgstr "Assistenza"
 #: src/shared/ui-messages.ts
 msgid "copyFile.common"
 msgstr "cartella comune"
+
+#: src/renderer/src/components/ComputerFiles.tsx
+msgid "Cartella principale"
+msgstr "Cartella principale"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

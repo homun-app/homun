@@ -131,7 +131,7 @@ try {
       b?.click()
       return !!b
     `)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row="compact"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
     await sleep(300)
     await scatto('computer-schede', tema)
 

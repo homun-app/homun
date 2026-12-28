@@ -1,49 +1,28 @@
-// Fase 19b (T3.3): la scheda FILE del pannello «Computer» — la vista
-// dell'utente sul box (o sulla cartella di lavoro in host). Percorso a
-// briciole, elenco con icona/nome/dimensione/data, anteprima di testi e
-// immagini, «Scarica» e «Carica qui» (le finestre del Mac le apre il main),
-// trascinamento dal Finder, aggiornamento ogni 5 s e a ogni evento
-// computer-activity di quel bot — senza perdere la selezione. Errori chiari,
-// mai uno stack.
-//
-// Fase design (DS4) + fase gerarchia-pannello (G1): la barra (percorso + azioni)
-// e le righe di messaggio stanno FERME sulle linee L e R (PageColumn inset="panel");
-// l'ELENCO che scorre è largo quanto il pannello col margine dentro
-// (PageColumn inset="panel-scroll"), come il corpo del pannello. Le righe sono
-// FlatRow dentro un <button> (il clic, la tastiera e lo stato «scelto» sono
-// del bottone). L'anteprima, quando sta sotto l'elenco, prende i due quinti
-// dell'altezza e non più 224 px fissi: la scheda non ha più l'altezza minima
-// di 420 px (vedi ComputerPanel) e in una finestra bassa 224 px fissi non
-// lascerebbero all'elenco nemmeno una riga.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { Download, RefreshCw, Upload, Eye, EyeOff, Folder, FileText, Link2, AlertCircle } from 'lucide-react'
-import { api } from '../store'
+import { Download, RefreshCw, ArrowUp, Eye, EyeOff, Folder, FileText, Link2, AlertCircle } from 'lucide-react'
+import { api, useStore } from '../store'
+import { useComputerSize } from '../lib/use-computer-size'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import { cn } from '../lib/utils'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
-import { FlatList, FlatRow } from './ui/flat-list'
+import { ListGroup } from './ui/list-group'
+import { ListRow } from './ui/list-row'
+import { Code } from './ui/code'
+import { Icon } from './ui/icon'
 import type { FileEntry, FilesListResult, FilesReadResult } from '../../../shared/types'
 import { Text } from './ui/text'
 
-/** L'aggiornamento automatico della cartella aperta (come Rakazo). */
 const AUTO_REFRESH_MS = 5_000
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
-}
-
-
-/** Il tetto di righe dell'anteprima testo (il DOM non regge 2 MB di <pre>). */
 const PREVIEW_MAX_LINES = 5_000
 
-export function ComputerFiles({ agentId, active }: { agentId: string; active: boolean }) {
-  const { t, i18n } = useLingui()
+export function ComputerFiles({ agentId, active, footer }: { agentId: string; active: boolean; footer?: React.ReactNode }) {
+  const { t } = useLingui()
+  const formatSize = useComputerSize()
+  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name)
   const [path, setPath] = useState('')
   const [home, setHome] = useState<string | null>(null)
   const [entries, setEntries] = useState<FileEntry[]>([])
@@ -57,7 +36,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
   const [toast, setToast] = useState('')
   const [narrow, setNarrow] = useState(false)
   const holder = useRef<HTMLDivElement | null>(null)
-  // l'owner del bot del pannello (per gli eventi computer-activity)
   const owner = useRef<string | null>(null)
   const pathRef = useRef(path)
   pathRef.current = path
@@ -75,7 +53,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
           setHome(r.home)
           owner.current = r.home.startsWith('home/') ? r.home.slice(5) : null
         }
-        // la selezione sopravvive all'aggiornamento (se il file c'è ancora)
         const keep = selectedRef.current
         if (keep && !r.entries.some((e) => e.name === keep)) {
           setSelected(null)
@@ -90,7 +67,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
     [agentId, home]
   )
 
-  // alla prima apertura: la radice, che risponde anche la HOME del bot
   useEffect(() => {
     void (async () => {
       const root = await load('')
@@ -99,11 +75,8 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
         await load(root.home)
       }
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId])
 
-  // aggiornamento automatico: ogni 5 s e a ogni evento del bot, SOLO mentre
-  // la scheda è visibile; la selezione non si perde (come Rakazo)
   useEffect(() => {
     if (!active) return
     const timer = setInterval(() => void load(pathRef.current), AUTO_REFRESH_MS)
@@ -118,7 +91,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
     }
   }, [active, load])
 
-  // pannello stretto: l'anteprima va SOTTO l'elenco
   useEffect(() => {
     const el = holder.current
     if (!el) return
@@ -129,8 +101,9 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
   const crumbs = useMemo(() => (path === '' ? [] : path.split('/')), [path])
 
-  const openDir = (dir: string) => {
-    const next = path === '' ? dir : `${path}/${dir}`
+  const inHome = home && (path === home || path.startsWith(`${home}/`))
+  const openDir = (next: string) => {
+    setPreviewError('')
     setPath(next)
     setSelected(null)
     setPreview(null)
@@ -182,10 +155,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
     }
   }
 
-  // il trascinamento dal Finder (correzioni U1): si passano al preload i
-  // File dell'evento drop — è IL PRELOAD a ricavarne il path col webUtils,
-  // la UI non lo vede né lo conosce mai (per i messaggi usa file.name); il
-  // «Sostituire?» si chiede qui, con la seconda chiamata overwrite
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     const dropped = Array.from(e.dataTransfer?.files ?? [])
@@ -194,8 +163,6 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
     setToast('')
     try {
       for (const file of dropped) {
-        // per i messaggi si usa il NOME, mai il path del Mac (che la UI non
-        // conosce); la variabile locale tiene il placeholder {name} stabile
         const name = file.name
         let r = await api.filesImportDropped(agentId, path, file)
         if (!r.ok && r.reason === 'exists') {
@@ -217,14 +184,14 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
   const visible = entries.filter((e) => showHidden || !e.name.startsWith('.'))
 
-  const entryIcon = (kind: FileEntry['kind']) =>
-    kind === 'dir' ? <Folder className="size-4 shrink-0 text-muted-foreground" /> : kind === 'link' ? <Link2 className="size-4 shrink-0 text-muted-foreground" /> : <FileText className="size-4 shrink-0 text-muted-foreground" />
-
   const previewPane = (
-    <div className={cn('flex min-h-0 flex-col', narrow ? 'h-2/5 border-t border-border/50' : 'w-1/2 border-l border-border/50')}>
-      <div className="shrink-0 border-b border-border/50">
-        <PageColumn inset="panel" className="flex min-h-10 items-center truncate text-body font-medium">
-          {preview?.name ?? selected ?? <Trans>Anteprima</Trans>}
+    <div className={cn('flex min-h-0 flex-col', narrow ? 'h-2/5 border-t' : 'w-1/2 border-l')}>
+      <div className="shrink-0 border-b">
+        <PageColumn inset="panel" className="flex min-h-10 items-center gap-1">
+          <Text weight="medium" truncate className="flex-1">{preview?.name ?? selected ?? <Trans>Anteprima</Trans>}</Text>
+          <Button variant="ghost" size="sm" icon aria-label={t`Scarica sul Mac`} title={t`Scarica sul Mac`} disabled={!selected || busy} onClick={() => void download()}>
+            <Download className="size-4" />
+          </Button>
         </PageColumn>
       </div>
       <div className="min-h-0 flex-1 overflow-auto scroll-thin [scrollbar-gutter:stable]">
@@ -232,24 +199,24 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
           {previewError && <Notice tone="destructive">{previewError}</Notice>}
           {!previewError && preview === null && (
             <Notice>
-              <Trans>Seleziona un file per vederne il contenuto.</Trans>
+              <Trans>Caricamento…</Trans>
             </Notice>
           )}
           {preview?.result.kind === 'text' && (
-            <pre className="py-1 font-mono text-caption">
+            <Code aCapo>
               {preview.result.content
                 .split('\n')
                 .slice(0, PREVIEW_MAX_LINES)
                 .map((line, i) => (
                   <div key={i} className="whitespace-pre-wrap">
-                    <span className="mr-2 inline-block w-8 select-none text-right text-muted-foreground/60">{i + 1}</span>
+                    <Text as="span" size="inherit" tone="muted" className="mr-2 inline-block w-8 select-none text-right">{i + 1}</Text>
                     {line || ' '}
                   </div>
                 ))}
               {preview.result.content.split('\n').length > PREVIEW_MAX_LINES && (
-                <Text as="div" size="inherit" tone="muted" shrink={false}>…</Text>
+                <Text as="div" size="inherit" tone="muted" shrink={false}><Trans>…</Trans></Text>
               )}
-            </pre>
+            </Code>
           )}
           {preview?.result.kind === 'image' && (
             <div className="flex items-center justify-center p-3">
@@ -273,38 +240,34 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
 
   return (
     <div
-      className="flex h-full flex-col"
+      className="flex h-full flex-col gap-3"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => void onDrop(e)}
     >
-      {/* la barra (percorso + azioni): ferma, alta 40, sulle linee L e R del pannello */}
-      <div className="shrink-0 border-b border-border/50">
-        <PageColumn inset="panel" className="flex items-center gap-2 py-1">
-          {/* percorso a briciole */}
-          <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-body">
-            <button className="text-muted-foreground transition hover:text-foreground" onClick={() => { setPath(''); setSelected(null); setPreview(null); void load('') }}>
-              /
-            </button>
-            {crumbs.map((c, i) => (
-              <span key={i} className="flex items-center gap-1">
-                <span className="text-muted-foreground/60">›</span>
-                <button
-                  className="max-w-40 truncate text-muted-foreground transition hover:text-foreground"
-                  onClick={() => {
-                    const next = crumbs.slice(0, i + 1).join('/')
-                    setPath(next)
-                    setSelected(null)
-                    setPreview(null)
-                    void load(next)
-                  }}
-                >
-                  {c}
-                </button>
-              </span>
-            ))}
+      <div className="shrink-0">
+        <PageColumn inset="panel" className="flex items-center gap-1">
+          <nav aria-label={t`Percorso`} className="flex min-w-0 flex-1 items-center overflow-x-auto scroll-thin">
+            <Button variant="ghost" className="border-0 px-0 text-muted-foreground" title={t`Cartella principale`} onClick={() => openDir('')}>
+              {name ? t`Computer di ${name}` : t`Computer del bot`}
+            </Button>
+            {crumbs.map((crumb, i) => {
+              if (inHome && i === 0) return null
+              const next = crumbs.slice(0, i + 1).join('/')
+              const label = next === home ? t`Lavoro` : crumb
+              return (
+                <Button key={next} variant="ghost" className="border-0 px-0 text-muted-foreground"
+                  title={next} onClick={() => openDir(next)}>
+                  <Text as="span" truncate className="max-w-40">{t`, ${label}`}</Text>
+                </Button>
+              )
+            })}
           </nav>
           <div className="flex shrink-0 items-center gap-1">
-            {/* l'interruttore dei nascosti: «premuto» = secondary, come le voci scelte */}
+            {inHome && (
+              <Button variant="ghost" size="sm" icon aria-label={t`Vai alla cartella home`} title={t`Vai alla cartella home`} onClick={() => openDir('home')}>
+                <ArrowUp className="size-4" />
+              </Button>
+            )}
             <Button
               variant={showHidden ? 'secondary' : 'ghost'}
               size="sm"
@@ -317,20 +280,15 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
             <Button variant="ghost" size="sm" icon aria-label={t`Aggiorna`} title={t`Aggiorna`} onClick={() => void load(path)}>
               <RefreshCw className="size-4" />
             </Button>
-            <Button variant="ghost" size="sm" icon aria-label={t`Scarica sul Mac`} title={t`Scarica sul Mac`} disabled={!selected || busy} onClick={() => void download()}>
-              <Download className="size-4" />
-            </Button>
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => void upload()}>
-              <Upload className="size-4" />
               <Trans>Carica qui</Trans>
             </Button>
           </div>
         </PageColumn>
       </div>
 
-      {/* le righe di messaggio: ferme, sotto la barra */}
       {error && (
-        <div className="shrink-0 border-b border-border/50">
+        <div className="shrink-0 border-b">
           <PageColumn inset="panel">
             <Notice
               tone="destructive"
@@ -343,60 +301,57 @@ export function ComputerFiles({ agentId, active }: { agentId: string; active: bo
         </div>
       )}
       {toast && (
-        <div className="shrink-0 border-b border-border/50 py-1">
+        <div className="shrink-0 border-b py-1">
           <PageColumn inset="panel">
             <Notice>{toast}</Notice>
           </PageColumn>
         </div>
       )}
       {truncated && (
-        <div className="shrink-0 border-b border-border/50 py-1">
+        <div className="shrink-0 border-b py-1">
           <PageColumn inset="panel">
             <Notice>
-              <Trans>Elencazione troncata a {entries.length} voci.</Trans>
+              <Trans>Sono mostrate solo le prime {entries.length} voci.</Trans>
             </Notice>
           </PageColumn>
         </div>
       )}
 
       <div ref={holder} className={cn('flex min-h-0 flex-1', narrow ? 'flex-col' : 'flex-row')}>
-        {/* l'elenco che scorre: largo quanto il pannello, la barra sul bordo,
-            il margine DENTRO sulle linee L e R (PageColumn inset="panel-scroll") */}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
-          <PageColumn inset="panel-scroll">
+          <PageColumn inset="panel-scroll" className="flex flex-col gap-3 pb-5">
             {visible.length === 0 && !error && (
-              <p className="py-6 text-center text-small text-muted-foreground">
-                <Trans>Cartella vuota.</Trans>
-              </p>
+              <Text size="small" tone="muted" className="py-6 text-center"><Trans>Cartella vuota.</Trans></Text>
             )}
-            <FlatList bleed>
+            <ListGroup>
               {visible.map((e) => (
-                // il file scelto ha il fondo pieno (non quello del passaggio)
-                <div key={e.name}>
-                  <FlatRow
-                    size="compact"
-                    inset
-                    clickable
-                    className={cn(selected === e.name && 'bg-muted')}
-                    onClick={() => (e.kind === 'dir' ? openDir(e.name) : void openFile(e))}
-                    leading={entryIcon(e.kind)}
-                    title={<span className="font-mono">{e.name}</span>}
-                    trailing={(
-                      <>
-                        <Text as="span" size="caption" tone="muted" shrink={false} className="shrink-0">{e.kind === 'dir' ? '—' : formatSize(e.size)}</Text>
-                        <Text as="span" size="caption" tone="muted" truncate shrink={false} className="w-32 shrink-0 text-right">
-                          {e.mtime ? new Date(e.mtime).toLocaleString(i18n.locale) : ''}
-                        </Text>
-                      </>
-                    )}
-                  />
-                </div>
+                <ComputerFileRow key={e.name} entry={e} selected={selected === e.name}
+                  onClick={() => e.kind === 'dir' ? openDir(path ? `${path}/${e.name}` : e.name) : void openFile(e)} />
               ))}
-            </FlatList>
+            </ListGroup>
+            {footer}
           </PageColumn>
         </div>
         {(selected !== null || preview !== null || previewError !== '') && previewPane}
       </div>
     </div>
+  )
+}
+
+export function ComputerFileRow({ entry, selected, onClick }: { entry: FileEntry; selected: boolean; onClick(): void }) {
+  const { i18n } = useLingui()
+  const formatSize = useComputerSize()
+  const icon = entry.kind === 'dir' ? Folder : entry.kind === 'link' ? Link2 : FileText
+  return (
+    <ListRow
+      className={selected ? 'bg-muted' : undefined}
+      onClick={onClick}
+      segno={<Icon icon={icon} className="text-muted-foreground" />}
+      titolo={(
+        <Text as="span" size="chat" className="block truncate font-normal"
+          title={entry.mtime ? new Date(entry.mtime).toLocaleString(i18n.locale) : undefined}>{entry.name}</Text>
+      )}
+      metadato={entry.kind === 'dir' ? undefined : <Text as="span" size="small" className="tabular-nums">{formatSize(entry.size)}</Text>}
+    />
   )
 }

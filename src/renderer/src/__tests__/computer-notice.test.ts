@@ -4,7 +4,10 @@
 // il DIFETTO del 10/12: Apple pronto e Docker spento NON è un problema — il
 // pannello diceva «Per il computer dei bot serve Docker Desktop» con il box
 // che girava col motore di Apple.
-import { describe, expect, it, beforeAll } from 'vitest'
+import './render-helper-install'
+import { createElement } from 'react'
+import { findAll, parseHtml, renderHtml, setStoreStateForRender, textOf } from './render-helper'
+import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { i18n } from '@lingui/core'
@@ -12,6 +15,10 @@ import { itCatalogEntries } from './po-helper'
 import { computerNotice, DOCKER_DESKTOP_URL } from '../lib/computer-notice'
 import { engineStatusText, type EngineRowAction } from '../lib/engine-status'
 import type { BoxSetupPhase, EngineStatusInfo } from '../../../shared/types'
+
+vi.mock('../components/ComputerTerminal', () => ({ ComputerTerminal: () => null }))
+const { ComputerPanel } = await import('../components/ComputerPanel')
+const { useStore } = await import('../store')
 
 /** Il motore Apple in uso (scelto dall'auto, o esplicito), pronto. */
 const apple = (patch: Partial<EngineStatusInfo> = {}): EngineStatusInfo => ({
@@ -149,14 +156,24 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
     expect(SRC.match(/setBusy\(false\)\s+readEngineStatus\(\)/g)?.length).toBe(2)
   })
 
-  it('L2/G1/G3: le sotto-schede del Computer usano FilterChipsRow bleed + FilterChipsScelta quiet come la Libreria, su panel-edge pt-3 pb-4, e da non incorporato restano titolo e ✕', () => {
-    // C8.3 (fase comandi leggibili): insieme alle due pillole c'è anche l'interruttore «Errori · N»,
-    // che sta nella stessa riga (header), a destra su R
-    expect(SRC).toContain("import { FilterChipsRow, FilterChipsScelta, FilterChipsInterruttore } from './ui/filter-chips'")
-    expect(SRC).toContain('<FilterChipsRow bleed={embedded}>')
-    expect(SRC).toContain('variant="quiet"')
-    expect(SRC).toContain('panel-edge pt-3 pb-4')
-    expect(SRC).toContain('<Trans>Computer del bot</Trans>')
-    expect(SRC).toContain('aria-label={t`Chiudi`}')
+  it('le schede disponibili seguono l’ordine del computer, con titolo e chiusura fuori dal pannello', () => {
+    setStoreStateForRender(useStore, {
+      agents: [{ id: 'a', name: 'Ricerche' }], computerPanel: { open: true, tab: 'activity', mode: 'view' }
+    })
+    const tree = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', onClose: () => undefined })))
+    const header = findAll(tree, (n) => n.tag === 'header')[0]!
+    expect(header.attrs.class).toContain('panel-edge')
+    expect(header.attrs.class).toContain('py-3')
+    expect(textOf(header)).toContain('Computer del bot')
+    const group = findAll(header, (n) => n.attrs.role === 'radiogroup')[0]!
+    expect(group.attrs.class).toContain('rounded-segment')
+    const buttons = findAll(group, (n) => n.attrs.role === 'radio')
+    expect(buttons.map(textOf)).toEqual(['File', 'Comandi'])
+    expect(buttons.map((b) => b.attrs['aria-checked'])).toEqual(['false', 'true'])
+    expect(findAll(header, (n) => n.attrs['aria-label'] === 'Chiudi')).toHaveLength(1)
+    const panel = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined })))
+    expect(findAll(panel, (n) => n.attrs['aria-label'] === 'Torna indietro')).toHaveLength(1)
+    expect(textOf(panel)).toMatch(/^Computer di RicercheFileComandi/)
+    expect(textOf(panel)).toContain('Il computer di Ricerche è uno solo: qui vedi anche file e comandi delle altre sue chat.')
   })
 })

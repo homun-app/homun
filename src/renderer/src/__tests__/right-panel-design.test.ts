@@ -50,7 +50,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { RightPanel } = await import('../components/RightPanel')
 const { ComputerPrepRow } = await import('../components/ComputerPrepRow')
 const { ComputerActivity } = await import('../components/ComputerActivity')
-const { ComputerFiles } = await import('../components/ComputerFiles')
+const { ComputerFiles, ComputerFileRow } = await import('../components/ComputerFiles')
 const { useStore } = await import('../store')
 
 const classes = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter(Boolean)
@@ -443,7 +443,7 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(hasAncestor(filters, (n) => n.attrs['data-testid'] === 'bot-library')).toBe(true)
   })
 
-  it('L3: le righe cliccabili del pannello (RowButton in Membri/Libreria, Comandi e File) hanno hover rientrato di 8 px (px-row-inset) e angoli rounded-control', () => {
+  it('L3: le righe cliccabili del pannello (RowButton in Membri/Libreria e Comandi) hanno hover rientrato di 8 px (px-row-inset) e angoli rounded-control', () => {
     const membersRoot = panel({
       ...WITH_GROUP,
       groupOverview: {
@@ -460,13 +460,20 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     // FlatRow dentro RowButton non raddoppia px-row-inset
     expect(has(prodBtn.children[0]!, 'px-row-inset')).toBe(false)
 
-    // ComputerActivity e ComputerFiles: FlatList bleed (-mx-row-inset) e FlatRow inset (rounded-control px-row-inset)
     const activitySrc = readFileSync(join(SRC, 'components/ComputerActivity.tsx'), 'utf8')
-    const filesSrc = readFileSync(join(SRC, 'components/ComputerFiles.tsx'), 'utf8')
-    for (const [name, src] of [['ComputerActivity', activitySrc], ['ComputerFiles', filesSrc]] as const) {
-      expect(src, name).toContain('<FlatList bleed>')
-      expect(src, name).toContain('inset')
-    }
+    expect(activitySrc).toContain('<FlatList bleed>')
+    expect(activitySrc).toMatch(/<FlatRow\s+testId="activity-row"\s+inset/)
+  })
+
+  it('File mostra icona, nome e dimensione con il rientro e il raggio delle righe di elenco', () => {
+    const row = render(createElement(ComputerFileRow, {
+      entry: { name: 'prezzi.csv', kind: 'file', mtime: 1, size: 4096 }, selected: true, onClick: () => undefined
+    })).children[0]!
+    expect(row.attrs.role).toBe('button')
+    for (const token of ['rounded-field', 'py-item-pad', 'px-3', 'hover:bg-accent', 'bg-muted']) expect(has(row, token)).toBe(true)
+    expect(textOf(row)).toBe('prezzi.csv4 KB')
+    expect(first(row, (n) => n.tag === 'svg').attrs.class).toContain('lucide-file-text')
+    expect(first(row, (n) => Boolean(n.attrs.title)).attrs.title).toBe(new Date(1).toLocaleString('it'))
   })
 
   it('Membri: le righe sono FlatRow, «Togli» è un <button> col solo testo, e i testid che la sonda di fase squadra clicca restano sui bottoni', () => {
@@ -562,6 +569,7 @@ describe('DS4 · le classi dei file del pannello, nel CSS vero compilato da Tail
   const FILES = [
     'components/RightPanel.tsx', 'components/MemoryPanel.tsx', 'components/ComputerPanel.tsx', 'components/ComputerActivity.tsx',
     'components/ComputerFiles.tsx', 'components/ComputerTerminal.tsx', 'components/ComputerPrepRow.tsx', 'components/ScreenThumb.tsx',
+    'components/BotScreen.tsx', 'components/PipView.tsx', 'components/ui/screen.tsx',
     'lib/computer-card.ts'
   ]
 

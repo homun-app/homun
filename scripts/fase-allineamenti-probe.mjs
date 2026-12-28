@@ -95,7 +95,9 @@ const misuraRigaPillole = async (selettoreBottoni, idxAttiva, idxInattiva) => {
     const rInact = inact.getBoundingClientRect()
     return {
       labels: btns.map((b) => (b.textContent ?? '').trim()),
-      firstLeftRel: r0.left - pr.left,
+      firstLeftRel: r0.left - pr.left - parseFloat(getComputedStyle(panel).borderLeftWidth),
+      frameHeight: b0.closest('[role="radiogroup"]')?.getBoundingClientRect().height,
+      checked: act.getAttribute('aria-checked'),
       gapFromTabs: r0.top - tr.bottom,
       height: r0.height,
       radius: parseFloat(cs0.borderTopLeftRadius),
@@ -133,7 +135,7 @@ try {
   porta = (await s.avvia()).porta
   await s.viewport(1440, 900)
   const { ctx } = await preparaDeterministica(s, { providerPort })
-  // Modalità box + bridge con CLI finta ready: così Computer mostra Schermo · Terminale · File · Comandi
+  // Modalità box + bridge con CLI finta ready: così Computer mostra Schermo · File · Comandi · Terminale
   await s.rpc(`settingsSet('sandbox.mode', 'box')`)
   await s.rpc(`settingsSet('sandbox.network', 'bridge')`)
   seminaComandi(ctx)
@@ -219,25 +221,21 @@ try {
     if (libPills.motivo || compPills.motivo) {
       l2Diffs.push(`mancanti: lib=${libPills.motivo ?? 'ok'} comp=${compPills.motivo ?? 'ok'}`)
     } else {
-      for (const [k, label] of [
-        ['firstLeftRel', 'x'], ['gapFromTabs', 'distTabs'], ['height', 'h'], ['radius', 'r'],
-        ['fontSize', 'fs'], ['fontWeight', 'fw'], ['padLeft', 'pl'], ['padRight', 'pr'], ['gapBetween', 'gap']
-      ]) {
-        const a = libPills[k], b = compPills[k]
-        const eq = k === 'radius' ? (a >= 999 && b >= 999) || vicino(a, b, 0.5) : vicino(a, b, 0.5)
-        if (!eq) l2Diffs.push(`${label}:${f1(a)}≠${f1(b)}`)
+      const expected = { firstLeftRel: 24, gapFromTabs: 58, height: 26, frameHeight: 34, radius: 8,
+        fontSize: 14, fontWeight: 400, padLeft: 12, padRight: 12, gapBetween: 4 }
+      for (const [key, value] of Object.entries(expected)) {
+        if (!vicino(compPills[key], value, 0.5)) l2Diffs.push(`${key}: ${compPills[key]} ≠ ${value}`)
       }
-      if (libPills.activeBg !== compPills.activeBg) l2Diffs.push(`activeBg:${libPills.activeBg}≠${compPills.activeBg}`)
-      if (libPills.inactiveHoverBg !== compPills.inactiveHoverBg) l2Diffs.push(`hoverInact:${libPills.inactiveHoverBg}≠${compPills.inactiveHoverBg}`)
-      if (libPills.activeHoverBg !== compPills.activeHoverBg) l2Diffs.push(`hoverAct:${libPills.activeHoverBg}≠${compPills.activeHoverBg}`)
+      const library = { firstLeftRel: 12, gapFromTabs: 12, height: 32, radius: 9, fontSize: 14, fontWeight: 400, padLeft: 10, padRight: 10, gapBetween: 4 }
+      for (const [key, value] of Object.entries(library)) {
+        if (!vicino(libPills[key], value, 0.5)) l2Diffs.push(`Libreria ${key}: ${libPills[key]} ≠ ${value}`)
+      }
+      if (libPills.activeBg !== libPills.activeHoverBg || libPills.activeBg !== libPills.inactiveBg) l2Diffs.push('Libreria hover')
+      if (compPills.labels.join('|') !== 'Schermo|File|Comandi|Terminale') l2Diffs.push(compPills.labels.join('|'))
+      if (compPills.checked !== 'true' || compPills.activeBg === compPills.inactiveBg || compPills.activeBg !== compPills.activeHoverBg) l2Diffs.push('selezione')
+      if (libPills.inactiveHoverBg !== compPills.inactiveHoverBg || compPills.inactiveHoverBg === compPills.inactiveBg) l2Diffs.push('hover')
     }
-    check(
-      `2. L2 pillole Libreria ↔ Computer (${tema})`,
-      l2Diffs.length === 0,
-      l2Diffs.length === 0
-        ? `x=${f1(libPills.firstLeftRel)}/${f1(compPills.firstLeftRel)} distTabs=${f1(libPills.gapFromTabs)}/${f1(compPills.gapFromTabs)} h=${f1(libPills.height)}/${f1(compPills.height)} r=${libPills.radius >= 999 ? 'full' : f1(libPills.radius)}/${compPills.radius >= 999 ? 'full' : f1(compPills.radius)} fs=${libPills.fontSize}/${compPills.fontSize} fw=${libPills.fontWeight}/${compPills.fontWeight} px=${libPills.padLeft}/${compPills.padLeft} gap=${f1(libPills.gapBetween)}/${f1(compPills.gapBetween)} bg=uguali`
-        : `diff=[${l2Diffs.join(' · ')}]`
-    )
+    check(`2. L2 segmenti Computer e hover condiviso con Libreria (${tema})`, l2Diffs.length === 0, JSON.stringify({ compPills, l2Diffs }))
 
     // ---- Controllo 3 (L3): hover delle righe con inset 8/8, raggio rounded-control, x testo = x titolo ----
     // 3a. Libreria
@@ -305,8 +303,6 @@ try {
     }
 
     // 3b. Computer › Comandi
-    // (le righe Comandi sono compatte, FlatRow compact: si prendono con data-flat-row="compact" —
-    // fase comandi leggibili C8: erano passate al data-testid quando stavano nella misura default)
     await s.clic('bot-tab-computer')
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'Computer aperto' })
     await s.eval(`
@@ -314,10 +310,10 @@ try {
       b?.click()
       return !!b
     `)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row="compact"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi caricate' })
     await sleep(250)
     const cmdTarget = await s.eval(`
-      const row = document.querySelector('[data-testid="computer-panel"] [data-flat-row="compact"]')
+      const row = document.querySelector('[data-testid="computer-panel"] [data-testid="activity-row"]')
       if (!row) return null
       const r = row.getBoundingClientRect()
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -327,7 +323,7 @@ try {
       await muoviMouse(cmdTarget.x, cmdTarget.y)
       l3Cmd = await s.eval(`
         const panel = document.querySelector('[data-testid="bot-panel"]')
-        const flat = document.querySelector('[data-testid="computer-panel"] [data-flat-row="compact"]')
+        const flat = document.querySelector('[data-testid="computer-panel"] [data-testid="activity-row"]')
         if (!panel || !flat) return { motivo: 'riga Comandi mancante' }
         const btn = flat.closest('button')
         const csFlat = getComputedStyle(flat)

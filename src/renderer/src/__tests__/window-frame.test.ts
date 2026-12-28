@@ -105,8 +105,9 @@ describe('DS3: ogni fascia di trascinamento è una testata (e ogni testata è un
   }
   const has = (cls: string | null, token: string): boolean => (cls ?? '').split(/\s+/).includes(token)
 
+  // the bot's computer in your hands covers the whole window: two lines, 56 px (mockups of 27 December 2026)
   // fase gerarchia-pannello (G2/G3): il pannello destro ha la riga del bot alta 48 px (h-12); tutte le altre colonne restano a 52 (h-col-head)
-  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : 'h-col-head')
+  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : e.head === 'controllo' ? 'h-14' : 'h-col-head')
 
   it('nessuna fascia alta a mano: 52 px (h-col-head) su ogni colonna, 48 px (h-12) solo sulla riga del bot del pannello destro (G2/G3)', () => {
     const bands = elements().filter((e) => has(e.cls, 'drag-region'))

@@ -1,20 +1,53 @@
-// Fase comandi leggibili (C3–C7): le decisioni dell'interfaccia che non
-// devono tornare indietro — lette dal sorgente e dall'albero renderizzato
-// statico (ambiente node: niente effect, così le righe si provano sulla
-// funzione pura in lib/__tests__/activity-row.test.ts).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import './render-helper-install'
+import { createElement } from 'react'
+import { parseHtml, renderHtml, findAll, textOf } from './render-helper'
+import type { ActivityItem } from '../../../shared/types'
+import { describe, expect, it, vi } from 'vitest'
 import { SRC } from './design-scan'
 const leggi = (rel: string): string => readFileSync(join(SRC, rel), 'utf8')
 
-describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
-  const src = leggi('components/ComputerActivity.tsx')
+const data = vi.hoisted(() => ({ items: [] as ActivityItem[], expanded: null as string | null }))
+vi.mock('react', async (orig) => {
+  const react = await orig<typeof import('react')>()
+  return { ...react, useState: (v: unknown) => react.useState(Array.isArray(v) ? data.items : v === null ? data.expanded : v) }
+})
 
-  it('il titolo non è mai in monospazio: font-mono sta solo sui <pre> del dettaglio (comando intero, percorso, coda)', () => {
-    const righeMono = src.split('\n').filter((l) => l.includes('font-mono'))
-    expect(righeMono.length).toBeGreaterThan(0)
-    for (const l of righeMono) expect(l, l).toMatch(/<pre className="[^"]*font-mono/)
+const { ComputerActivity } = await import('../components/ComputerActivity')
+function activity(expanded: string | null = null, filter: 'all' | 'errors' = 'all') {
+  const command: ActivityItem = {
+    id: 'a', source: 'shell', agentId: 'bot', agentName: 'Ricerca', actor: 'bot', kind: 'shell',
+    text: 'ls -la', description: 'Ha letto la cartella', status: 'done', exitCode: 0,
+    startedAt: Date.now(), finishedAt: Date.now(), bytes: null
+  }
+  data.items = [
+    command,
+    { ...command, id: 'b', agentId: 'other', agentName: 'Anna', description: 'Ha unito i listini', text: 'cat x y', exitCode: 1 },
+    { ...command, id: 'c', source: 'action', kind: 'write_file', text: 'Lavoro/listini.csv', status: 'ok', bytes: 42 }
+  ]
+  data.expanded = expanded
+  return parseHtml(renderHtml(createElement(ComputerActivity, { agentId: 'bot', active: true, filter, onErrorCountChange: () => undefined })))
+}
+
+describe('Comandi', () => {
+  const src = leggi('components/ComputerActivity.tsx')
+  it('il comando esatto resta in monospazio nei dettagli, separato dal titolo leggibile', () => {
+    const tree = activity()
+    const rows = findAll(tree, (n) => n.attrs['data-testid'] === 'activity-row')
+    expect(rows).toHaveLength(3)
+    expect(textOf(rows[0]!)).toContain('Ha letto la cartellaRiuscito')
+    for (const row of rows) {
+      expect(row.attrs.role).toBe('button')
+      expect(row.attrs.class).toContain('py-row-pad')
+      expect(findAll(row, (n) => n.attrs.class?.includes('font-mono') ?? false)).toHaveLength(0)
+      expect(findAll(row, (n) => n.attrs.class?.includes('tabular-nums') ?? false)).toHaveLength(1)
+    }
+    const details = findAll(tree, (n) => n.tag === 'details')[0]!
+    expect(details.attrs.open).toBeUndefined()
+    expect(textOf(details.children[0]!)).toBe('Mostra i comandi esatti')
+    expect(details.children[1]!.text).toBe('ls -la\ncat x y')
+    expect(details.children[1]!.attrs.class).toContain('font-mono')
   })
 
   it('niente spunta verde sulle righe riuscite (né l\'icona Check, né il verde dello stato)', () => {
@@ -23,23 +56,24 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
     expect(src).not.toMatch(/tone="ok"/)
   })
 
-  it('la riga legge il modello condiviso ed è COMPATTA come tutte le righe del pannello (C8: 36, icona su L, titolo a 400 — prima la misura default, che faceva le righe a 56 col titolo a 500)', () => {
-    expect(src).toContain("from '../lib/activity-row'")
+  it('usa i titoli condivisi e mostra l’autore sulla seconda riga', () => {
     expect(src).toContain('activityRowModel(item, agentId)')
-    expect(src).toContain('title={activityTitleText(row.title, (m) => i18n.t(m))}')
-    expect(src).toContain('subtitle={row.by ?? undefined}')
-    expect(src).toContain('<FlatRow\n                            size="compact"')
-    expect(src).not.toContain('size="default"')
-    // la vecchia pillola grigia del nome non c'è più
-    expect(src).not.toMatch(/rounded-control bg-muted/)
+    const tree = activity()
+    const rows = findAll(tree, (n) => n.attrs['data-testid'] === 'activity-row')
+    expect(textOf(rows[2]!)).toContain('Ha scritto listini.csv')
+    const col = rows[1]!.children[0]!
+    expect(textOf(col.children[0]!)).toBe('Ha unito i listini')
+    expect(textOf(col.children[1]!)).toBe('Non riuscito · Anna')
+    expect(col.children[1]!.attrs.class).toContain('text-muted-foreground')
+    expect(col.children[1]!.attrs.class).not.toContain('bg-')
   })
 
-  it('lo stato: «errore» con il tono destructive, le altre parole in grigio, niente per le riuscite', () => {
-    expect(src).toContain("import { activityDayGroups, activityRowModel, activityStateWord, activityTitleText, isActivityError, type ActivityRowState } from '../lib/activity-row'")
-    expect(src).toContain('const statusBadge = (state: ActivityRowState) => {')
-    expect(src).toContain('const word = activityStateWord(state)')
-    expect(src).toContain('if (!word) return null')
-    expect(src).toContain('<Text as="span" size="caption" tone={word.tone} shrink={false}>{i18n.t(word.label)}</Text>')
+  it('Errori conserva solo il comando non riuscito anche nei dettagli', () => {
+    const tree = activity(null, 'errors')
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'activity-row')).toHaveLength(1)
+    expect(textOf(tree)).not.toContain('ls -la')
+    expect(textOf(tree)).toContain('cat x y')
+    expect(findAll(tree, (n) => n.attrs.class?.includes('text-destructive') ?? false).map(textOf)).toEqual(['Non riuscito'])
   })
 
   it('C4: i giorni con lo STESSO pezzo della Libreria del pannello (stesse classi, stesso spazio)', () => {
@@ -65,19 +99,20 @@ describe('fase comandi leggibili: la scheda Comandi (C3–C6)', () => {
     expect(src).toContain('onErrorCountChange(r.items.filter(isActivityError).length)')
     // nel pannello: l'interruttore quiet sta nell\'header — solo nella scheda Comandi e solo con almeno un errore
     const pannello = leggi('components/ComputerPanel.tsx')
-    expect(pannello).toContain("import { FilterChipsRow, FilterChipsScelta, FilterChipsInterruttore } from './ui/filter-chips'")
+    expect(pannello).toContain("import { FilterChipsInterruttore } from './ui/filter-chips'")
     expect(pannello).toContain("{tab === 'activity' && activityErrors > 0 && (")
-    expect(pannello).toContain('<FilterChipsInterruttore\n            variant="quiet"\n            className="ml-auto"\n            active={activityFilter === \'errors\'}\n            count={activityErrors}')
+    expect(pannello).toContain('<FilterChipsInterruttore\n            variant="quiet"\n            className="ml-auto h-row-side"\n            active={activityFilter === \'errors\'}\n            count={activityErrors}')
     expect(pannello).toContain('<Trans>Errori</Trans>')
     const header = pannello.slice(pannello.indexOf('<header'), pannello.indexOf('</header>'))
     expect(header).toContain('<FilterChipsInterruttore')
     expect(header).not.toContain('<Trans>Tutto</Trans>')
   })
 
-  it('C5: il dettaglio porta il comando intero, il percorso con la dimensione e il codice di uscita', () => {
-    expect(src).toContain('<pre className="whitespace-pre-wrap break-all font-mono text-small">{item.text}</pre>')
-    expect(src).toContain('{item.bytes !== null && item.bytes > 0 && <Text size="caption" tone="muted" shrink={false}>{formatSize(item.bytes)}</Text>}')
-    expect(src).toContain('{item.exitCode !== null && item.exitCode !== 0 && (')
+  it('il dettaglio conserva comando, percorso, dimensione e codice di uscita', () => {
+    const detail = (id: string) => findAll(activity(id), (n) => n.attrs['data-flat-row-detail'] !== undefined)[0]!
+    expect(textOf(detail('b'))).toContain('cat x yCodice di uscita 1')
+    expect(textOf(detail('c'))).toContain('Lavoro/listini.csv42 B')
+    expect(detail('b').children[0]!.children[0]!.attrs.class).toContain('font-mono')
   })
 })
 

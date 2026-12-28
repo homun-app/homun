@@ -1,23 +1,6 @@
-// SV4 (fase schermo-vivo) — LA FINESTRA PiP: la vista dal vivo dello schermo
-// del bot in una finestra del Mac che resta sopra le altre app. È un gesto
-// ESPLICITO dell'utente: la sua connessione è una vista NORMALE che tiene
-// vivo il browser come la scheda Computer (stesso tetto di 30 minuti), MAI
-// un'avvio: con il browser spento mostra «Il bot non ha il browser aperto» e
-// si collega da sola quando si accende (evento `screen`), aprendo la vista
-// con { noLaunch: true }.
-//
-// U3 (fase prima-release) + R10 (fase ritocchi-beta31): la barra in alto è
-// SEMPRE visibile (stile mini-player) con mascotte+nome a sinistra e il
-// controllo («Prendi il controllo» / «Ferma e prendi il controllo» / «Ho
-// finito» col colore del bot — stessa logica di BotScreen), «Riporta in Homun»
-// e «Chiudi» a destra. Solo la barra trascina la finestra; i bottoni e lo
-// schermo sotto sono no-drag (ordine di documento FC1). In sola lettura lo
-// schermo è viewOnly e senza input; in controllo viewOnly = false, riceve
-// mouse e tastiera col fuoco sullo schermo e il cursore normale. Chiudere o
-// riportare in Homun durante il controllo rilascia prima il controllo.
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { X, CornerUpLeft } from 'lucide-react'
+import { X, CornerUpLeft, Hand } from 'lucide-react'
 import type RFB from '@novnc/novnc'
 import { followTheme, type UiTheme } from '../theme'
 import { api, useStore } from '../store'
@@ -26,33 +9,26 @@ import { Bot } from '../bot/Bot'
 import { isAgentBusyForControl, screenControlOffer, startScreenControl } from './BotScreen'
 import type { ScreenStatus } from '../../../shared/types'
 import { Button } from './ui/button'
+import { ScreenFrame, ScreenSpinner } from './ui/screen'
+import { Stack } from './ui/stack'
+import { Row } from './ui/row'
 import { Text } from './ui/text'
 
-/** La qualità della vista PiP: bilanciata (la finestra arriva a 960 px). */
 export const PIP_QUALITY_LEVEL = 6
 
-/** La compressione della vista PiP: bilanciata (default noVNC). */
 export const PIP_COMPRESSION_LEVEL = 2
 
-/** Stato iniziale per i test di render statico (il prodotto non lo passa mai). */
 export interface PipViewInitial {
   browserRunning?: boolean
   connected?: boolean
   mode?: 'view' | 'control'
 }
 
-/**
- * La vista della finestra PiP (rotta #/pip/<agentId>, si rende SOLO lei).
- * La finestra si trascina dalla BARRA in alto (unica area drag); «Riporta in
- * Homun» è un gesto solo: se in controllo lo rilascia, poi chiude la PiP,
- * porta la finestra principale in primo piano e apre la scheda Computer del bot.
- */
 export function PipView({ agentId, initial }: { agentId: string; initial?: PipViewInitial }) {
   const { t } = useLingui()
   const agent = useStore((s) => s.agents.find((a) => a.id === agentId))
   useEffect(() => followTheme(() => api.settingsGet<UiTheme>('ui.theme', 'system')), [])
   const info = useBotInfo(agentId)
-  const color = info ? `var(--bot-${info.avatar.color})` : 'var(--foreground)'
   const busy = isAgentBusyForControl(agent?.status)
   const [status, setStatus] = useState<ScreenStatus | null>(
     initial?.browserRunning ? { browser: 'running', control: initial.mode === 'control', takeoverPending: null } : null
@@ -64,8 +40,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
   const holder = useRef<HTMLDivElement | null>(null)
   const rfb = useRef<RFB | null>(null)
 
-  // i bot dello store (la finestra PiP ha il suo: qui si caricano per nome,
-  // stato occupato e mascotte)
   useEffect(() => {
     if (useStore.getState().agents.length === 0) {
       void Promise.all([
@@ -76,8 +50,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     void api.screenStatus(agentId).then(setStatus).catch(() => undefined)
   }, [agentId])
 
-  // lo stato del browser e del bot cambia (eventi `screen` e `status`):
-  // la PiP si collega da sola quando il browser si accende e aggiorna `busy`
   useEffect(() => {
     const off = api.onEvent((e) => {
       if (e.type === 'screen' && e.agentId === agentId) setStatus(e.status)
@@ -90,9 +62,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     return off
   }, [agentId])
 
-  // R10: se la finestra staccata viene chiusa dall'esterno (Esc, chiusura OS,
-  // «Riporta qui» dalla scheda Computer) mentre è in controllo, il controllo
-  // si rilascia subito
   useEffect(() => {
     const onBeforeUnload = (): void => {
       if (modeRef.current === 'control') {
@@ -105,39 +74,39 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [agentId])
 
-  // la connessione: SOLO se il browser è GIÀ acceso (noLaunch — la PiP non lo
-  // avvia mai). In vista è sola lettura (viewOnly = true); in controllo è
-  // interattiva (viewOnly = false, fuoco sullo schermo, cursore normale)
   const browserRunning = status?.browser === 'running'
-  // un contatore di ricollegamento: lo fa salire la caduta della connessione
-  // con il browser ancora acceso (il caso raro: socket caduto, non spento)
+  const [timedOut, setTimedOut] = useState(false)
   const [reconnect, setReconnect] = useState(0)
   useEffect(() => {
+    setTimedOut(false)
     if (!browserRunning) {
       setConnected(false)
       if (modeRef.current === 'control') setMode('view')
       return
     }
     let dead = false
+    const timer = setTimeout(() => setTimedOut(true), 15_000)
     setConnected(false)
     ;(async () => {
       const opened = await api.screenOpen(agentId, mode, { noLaunch: true })
       if (dead || !opened) {
         if (!dead && mode === 'control') setMode('view')
-        return // spento nel frattempo: aspetta l'evento
+        return
       }
       const { default: RFBCls } = await import('@novnc/novnc')
       const el = holder.current
       if (dead || !el) return
       const client = new RFBCls(el, opened.url, { wsProtocols: ['binary'] })
       client.viewOnly = mode === 'view'
-      client.scaleViewport = true // tutta la finestra
+      client.scaleViewport = true
       client.clipViewport = false
       client.focusOnClick = mode === 'control'
       client.qualityLevel = PIP_QUALITY_LEVEL
       client.compressionLevel = PIP_COMPRESSION_LEVEL
       client.addEventListener('connect', () => {
         if (dead) return
+        clearTimeout(timer)
+        setTimedOut(false)
         setConnected(true)
         if (mode === 'control') client.focus()
       })
@@ -149,7 +118,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
           setMode('view')
           return
         }
-        // caduta in vista con il browser ancora acceso: UN ritento tra un secondo
         setTimeout(() => { if (!dead) setReconnect((n) => n + 1) }, 1_000)
       })
       rfb.current = client
@@ -157,6 +125,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
       if (!dead && mode === 'control') setMode('view')
     })
     return () => {
+      clearTimeout(timer)
       dead = true
       rfb.current?.disconnect()
       rfb.current = null
@@ -175,7 +144,6 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     try {
       await api.screenRelease(agentId)
     } catch {
-      // anche se la risposta non arriva, il daemon chiude il controllo
     }
     setMode('view')
   }
@@ -214,108 +182,64 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     busy
   })
   const inControl = mode === 'control'
+  const takeLabel = controlOffer === 'stop-and-take' ? t`Ferma e usa tu` : t`Prendi il controllo`
+  const name = info?.agent.name ?? t`Bot`
+  const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
 
   return (
-    <div
-      data-testid="pip-view"
-      data-view-only={inControl ? 'false' : 'true'}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-black"
-    >
-      {/* la barra SEMPRE visibile (stile mini-player): l'UNICA area di
-          trascinamento — i bottoni sono no-drag, lo schermo sotto è no-drag
-          (ordine di documento FC1) */}
-      <div
-        data-testid="pip-bar"
-        className="flex h-control shrink-0 select-none items-center justify-between gap-2 bg-black/60 px-2 text-white/90"
-        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {info ? <Bot {...info.avatar} state={info.state} size={16} label={undefined} /> : null}
-          <Text as="span" size="caption" weight="medium" truncate shrink={false}>{info?.agent.name ?? ''}</Text>
-        </div>
-        <div className="flex shrink-0 items-center gap-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-          {controlOffer === 'done' && (
-            <Button
-              variant="primary"
-              size="sm"
-              data-testid="pip-done"
-              style={{ background: color, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              title={t`Chiude il controllo e torna alla vista`}
-              onClick={() => { void releaseControl() }}
-            >
-              <Trans>Ho finito</Trans>
-            </Button>
-          )}
-          {controlOffer === 'stop-and-take' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid="pip-take-control"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              title={t`Interrompe il turno del bot e apre il controllo`}
-              onClick={takeControl}
-            >
-              <Trans>Ferma e prendi il controllo</Trans>
-            </Button>
-          )}
-          {controlOffer === 'take' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid="pip-take-control"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-              onClick={takeControl}
-            >
-              <Trans>Prendi il controllo</Trans>
-            </Button>
-          )}
-          <button
-            type="button"
-            data-testid="pip-bring-back"
-            className="flex items-center gap-1 rounded-control px-2 py-1 text-caption font-medium text-white/90 transition hover:bg-white/20"
-            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-            title={t`Riporta in Homun`}
-            onClick={bringBack}
-          >
-            <CornerUpLeft className="size-4" aria-hidden="true" />
-            <Trans>Riporta in Homun</Trans>
-          </button>
-          <button
-            type="button"
-            data-testid="pip-close"
-            aria-label={t`Chiudi`}
-            className="grid size-6 place-items-center rounded-control text-white/90 transition hover:bg-white/20"
-            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-            title={t`Chiudi`}
-            onClick={closePip}
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      {/* lo schermo: no-drag (viene dopo la barra nel documento); in sola
-          lettura nessun input (pointer-events none, il bot non vede il cursore);
-          in controllo mouse e tastiera attivi con cursore normale */}
-      <div className="relative min-h-0 flex-1" style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}>
-        <div
-          ref={holder}
-          aria-hidden={inControl ? undefined : true}
-          className="absolute inset-0"
-          style={{ pointerEvents: inControl ? 'auto' : 'none', cursor: inControl ? 'auto' : undefined }}
-        />
-        {!browserRunning && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-            {info ? (
-              <Bot {...info.avatar} state={info.state} size={64} label={info.agent.name} />
+    <ScreenFrame testId="pip-view" role="region" aria-label={t`Schermo di ${name}, finestra staccata`}
+      data-view-only={!inControl} control={inControl}
+      className="@container flex h-screen w-screen flex-col bg-popover ring-inset">
+      <Row gap="none" testId="pip-bar" className="h-11 shrink-0 gap-1 border-b pl-3 pr-label-gap select-none"
+        style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}>
+        {info && <Bot {...info.avatar} state={info.state} size={18} />}
+        <Text as="span" weight="medium" truncate className="flex-1 pl-1">{name}</Text>
+        {controlOffer === 'done' && (
+          <Button size="sm" data-testid="pip-done" style={noDrag} title={t`Chiude il controllo e torna alla vista`}
+            onClick={() => void releaseControl()}>
+            <Trans>Ho finito</Trans>
+          </Button>
+        )}
+        {(controlOffer === 'stop-and-take' || controlOffer === 'take') && (
+          <Button variant="secondary" size="sm" data-testid="pip-take-control" style={noDrag}
+            className="@max-[380px]:w-control @max-[380px]:px-0" title={takeLabel} aria-label={takeLabel} onClick={takeControl}>
+            <span className="@max-[380px]:hidden">{takeLabel}</span>
+            <span className="hidden @max-[380px]:block"><Hand className="size-4" aria-hidden="true" /></span>
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" icon data-testid="pip-bring-back" style={noDrag}
+          title={t`Riporta in Homun`} aria-label={t`Riporta in Homun`} onClick={bringBack}>
+          <CornerUpLeft className="size-4" aria-hidden="true" />
+        </Button>
+        <Button variant="ghost" size="sm" icon data-testid="pip-close" style={noDrag}
+          aria-label={t`Chiudi la finestra`} title={t`Chiudi`} onClick={closePip}>
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+      </Row>
+      <div className="relative min-h-0 flex-1" style={noDrag}>
+        <div ref={holder} aria-hidden={!inControl} className={connected ? 'absolute inset-0' : 'invisible absolute inset-0'}
+          style={{ pointerEvents: inControl ? 'auto' : 'none', cursor: inControl ? 'auto' : undefined }} />
+        {(!browserRunning || !connected) && (
+          <Stack gap="none" align="center" role="status" className="absolute inset-0 justify-center gap-nav-inset px-3 text-center">
+            {!browserRunning ? (
+              <>
+                {info && <Bot {...info.avatar} state={info.state} size={48} />}
+                <Text tone="muted"><Trans>Il bot non ha il browser aperto</Trans></Text>
+              </>
+            ) : timedOut ? (
+              <>
+                <Text weight="medium"><Trans>Lo schermo non risponde</Trans></Text>
+                <Button variant="secondary" onClick={() => setReconnect((n) => n + 1)}><Trans>Riprova</Trans></Button>
+              </>
             ) : (
-              <div className="h-16 w-16" aria-hidden="true" />
+              <>
+                <Text weight="medium"><Trans>Mi collego allo schermo</Trans></Text>
+                <ScreenSpinner />
+              </>
             )}
-            <Text tone="muted" shrink={false}>
-              <Trans>Il bot non ha il browser aperto</Trans>
-            </Text>
-          </div>
+          </Stack>
         )}
       </div>
-    </div>
+    </ScreenFrame>
   )
 }

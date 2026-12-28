@@ -54,6 +54,8 @@ import { Avatar } from '../components/ui/avatar'
 import { ListRow } from '../components/ui/list-row'
 import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
 import { ListGroup } from '../components/ui/list-group'
+import { Trans } from '@lingui/react/macro'
+import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
 import { EmptyState } from '../components/ui/empty-state'
 import { Field } from '../components/ui/field'
@@ -203,6 +205,7 @@ export const SEZIONI = [
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
   { id: 'passi', titolo: 'step-row', componenti: ['step-row'] },
   { id: 'testate', titolo: 'section, page-header, column-head', componenti: ['section', 'page-header', 'column-head'] },
+  { id: 'schermo', titolo: <Trans>Schermo</Trans>, componenti: ['screen'] },
   { id: 'team-board', titolo: 'Mappa del team', componenti: ['team-board'] },
   { id: 'ricerca', titolo: 'search-field, filter-chips e page-toolbar', componenti: ['search-field', 'filter-chips', 'page-toolbar'] },
   { id: 'proposta', titolo: 'proposal-card — il bot propone, tu clicchi', componenti: ['proposal-card'] },
@@ -562,6 +565,23 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'schermo' && <div className="grid grid-cols-2 items-start gap-4">
+        <Stack>
+          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e usa tu</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame control><ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame><ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame className="max-w-80">
+            <ScreenStill src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 29'%3E%3Cpath fill='currentColor' d='M0 0h48v4H0zM3 8h30v2H3zM3 13h38v1H3z'/%3E%3C/svg%3E" />
+            <ScreenBar state="last" label={<Trans>Non è più in diretta</Trans>}><Button variant="secondary"><Trans>Apri</Trans></Button></ScreenBar>
+          </ScreenFrame>
+        </Stack>
+        <Stack>
+          <ScreenPlace title={<Trans>Mi collego allo schermo</Trans>} loading />
+          <ScreenPlace title={<Trans>Lo schermo è in una finestra a parte</Trans>} description={<Trans>Resta sopra le altre app.</Trans>}>
+            <Button variant="secondary"><Trans>Riporta qui</Trans></Button>
+          </ScreenPlace>
+        </Stack>
+      </div>}
       {id === 'team-board' && <Section title="Team" testId="galleria-team-board">
         <Riga label="Chat e mappa">
           <ul className="flex flex-wrap gap-3">

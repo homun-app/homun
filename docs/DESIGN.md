@@ -380,6 +380,10 @@ Gallery: dialogo-nuovo, impostazioni-generali.
 The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px high in `text-body` with radius 8, 10 px at the sides, 18 px icons and 4 px between one item and the next, so two hovers never touch. Destructive variant (the red word), checkbox and radio with a drawn mark, `text-small` grey group labels, shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it for always-visible actions (button) or for tabs (UnderlineTabs).
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
+### screen
+`ScreenFrame` holds the remote desktop in a 12 px frame. The primary border and ring indicate control. `ScreenBar` puts the live indicator, takeover request, control status or last frame label before the actions. `ScreenStill` marks a disconnected view in greyscale. `ScreenPlace` reserves at least 200 px for a message, optional explanation, a 13 px `ScreenSpinner` and actions while the desktop is unavailable. The detached window uses the same spinner in its smaller viewport.
+Gallery: schermo.
+
 ### card
 The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). `soft` is a grey ground without a border, for what explains a choice (what a team does alone). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
 Gallery: superfici.
@@ -617,7 +621,7 @@ The spacing scale is strict 4 px multiples (`0 1 2 3 4 5 6 8 10 12 16`) plus the
 Scrollbars are 6 px wide in the whole app, drawn by the global `::-webkit-scrollbar` rule of styles.css — a 2 px line at most 40 px long, barely visible, 3 px and darker only with the pointer on it. Never write `scrollbar-width` or `scrollbar-color`: in Chromium they switch the `::-webkit-scrollbar` rules off, and the standard `thin` reserves 11 px instead of the 6 that the fixed columns (`px-1.5`) share with the scrolling body.
 No hand-written small caps or letter spacing (`uppercase`, `tracking-` forbidden) — group and section titles use the single `text-label` token.
 Dialog titles use DialogTitle as is: text-title, interface font; never text-page or font-display.
-Panel sub-tabs and filters are the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing and hover.
+Computer uses `Segmented` for Screen, Files, Commands and Terminal. Other panel sub-tabs and filters use the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing and hover.
 Panel row hover is inset 8 px (`--spacing-row-inset`) with rounded corners (`rounded-control`), never edge to edge, and stays clear of adjacent row hairlines.
 Panel content has one left line and one right line: glyphs sit on them, backgrounds hang outside.
 Accent (`--primary`) places: primary buttons, focus (`--ring`: the outline, and the border of the field you are writing in), the switch when on, the marks of a finished step. Never a selected row, a tab or a hover: those are grey.

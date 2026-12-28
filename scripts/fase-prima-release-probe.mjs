@@ -964,9 +964,10 @@ try {
     await closeDialog()
     await clickText('Mostra il pannello del bot')
     await sleep(500)
-    await clickText('Stacca', { exact: true })
+    await clickTestid('bot-tab-computer')
+    await clickText('Schermo', { exact: true })
+    const detachOk = await clickText('Stacca in una finestra', { exact: true })
     await sleep(800)
-    const detachOk = true // «Stacca» della card Computer: pipOpen già chiamato
     check('U3: «Stacca» apre la PiP', detachOk)
     const pipPage = await waitForPage('#/pip/')
     const pipState1 = await rpc('pipState()')
@@ -979,7 +980,7 @@ try {
       }), 15_000, 'pip bar')
       return r?.result?.value
     })()
-    check('U3: la barra della PiP è SEMPRE visibile (senza hover)', barVisible && barVisible.h >= 20 && Number(barVisible.opacity) === 1, JSON.stringify(barVisible))
+    check('U3: la barra della PiP è SEMPRE visibile (senza hover)', barVisible && barVisible.h === 44 && Number(barVisible.opacity) === 1, JSON.stringify(barVisible))
     await sleep(3000)
     const pipConnect = await (async () => {
       const r = await withTimeout(pipPage.cdp.send('Runtime.evaluate', {
@@ -1020,7 +1021,7 @@ try {
     await sleep(500)
     await clickText('Schermo', { exact: true }).catch(() => undefined)
     await sleep(600)
-    check('U3: la scheda Computer mostra DI NUOVO la sezione Schermo (niente posto-PiP)', await waitDom(`!document.body.textContent.includes('finestra a parte') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Stacca')`, 10_000))
+    check('U3: la scheda Computer mostra DI NUOVO la sezione Schermo (niente posto-PiP)', await waitDom(`!document.body.textContent.includes('finestra a parte') && [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Stacca in una finestra')`, 10_000))
     await shot('computer-riportata.png')
   } catch (e3) {
     check('U3: il blocco della PiP gira senza eccezioni', false, String(e3?.message ?? e3).slice(0, 200))
@@ -1035,19 +1036,19 @@ try {
     // la scheda Schermo interna, poi «Apri» se lo schermo non è partito
     await clickText('Schermo', { exact: true }).catch(() => undefined)
     for (let i = 0; i < (process.env.SANDBOT_PROBE_FAST === '1' ? 3 : 25); i++) {
-      if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e prendi il controllo')`).catch(() => false)) break
+      if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e usa tu')`).catch(() => false)) break
       await clickText('Apri', { exact: true }).catch(() => undefined)
       await clickText('Riprova', { exact: true }).catch(() => undefined)
       await sleep(1200)
     }
-    const prendiOk = await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e prendi il controllo')`, 15_000)
+    const prendiOk = await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e usa tu')`, 15_000)
     await setViewport(1280, 600)
     check("U9: «Prendi il controllo» c'è dopo il ritorno dalla PiP", prendiOk)
-    if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ferma e prendi il controllo')`).catch(() => false)) {
-      await clickText('Ferma e prendi il controllo', { exact: true })
-      await sleep(1500)
+    if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ferma e usa tu')`).catch(() => false)) {
+      await clickText('Ferma e usa tu', { exact: true })
+    } else {
+      await clickText('Prendi il controllo', { exact: true })
     }
-    await clickText('Prendi il controllo', { exact: true })
     const inView = await waitDom(`(() => { const b = document.querySelector('[data-testid="bot-screen-done"]'); if (!b) return false; const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight })()`, 20_000, 500)
     const rect = await pageEval(`return (() => { const b = document.querySelector('[data-testid="bot-screen-done"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: window.innerHeight } })()`)
     check('U9: a 600 px «Ho finito» è DENTRO la vista (getBoundingClientRect)', inView, JSON.stringify(rect))
@@ -1117,7 +1118,7 @@ try {
       log('--- ultime 60 righe del log app/daemon alla caduta: ---')
       for (const line of appLog.split('\n').slice(-60)) log('app:', line.slice(0, 220))
     }
-    const prendiVisible = () => pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e prendi il controllo')`).catch(() => false)
+    const prendiVisible = () => pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e usa tu')`).catch(() => false)
     /** la finestra PiP di QUESTO giro: il target #/pip/ del BOT corrente (una
      *  finestra in chiusura può restare in lista un attimo e rubare il posto:
      *  ci si vincola all'id del bot e si RITROVA a ogni tentativo del clic). */
@@ -1155,7 +1156,7 @@ try {
       await clickText('Apri', { exact: true, timeoutMs: 1200 }).catch(() => undefined)
       // se la scheda Computer non c'è (pannello chiuso o altra vista), si
       // rimonta DETERMINISTICAMENTE: pannello → card Computer → scheda Schermo
-      if (!(await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Stacca')`).catch(() => false))) {
+      if (!(await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Stacca in una finestra')`).catch(() => false))) {
         await pressEscape().catch(() => undefined)
         await closeDialog().catch(() => undefined)
         await clickText('Mostra il pannello del bot', { timeoutMs: 3000 }).catch(() => undefined)
@@ -1167,7 +1168,7 @@ try {
       }
       let ok = true
       // — Stacca: la PiP si apre, la vista grande si scollega —
-      const detached = await clickText('Stacca', { exact: true, timeoutMs: 8000 })
+      const detached = await clickText('Stacca in una finestra', { exact: true, timeoutMs: 8000 })
       let pipPage = null
       if (detached) pipPage = await waitForPip()
       if (!detached || !pipPage) {
@@ -1207,14 +1208,14 @@ try {
         }
       }
       // — Prendi il controllo: DEVE comparire nella finestra principale —
-      if (ok && !(await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e prendi il controllo')`, 20_000, 400))) {
+      if (ok && !(await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e usa tu')`, 20_000, 400))) {
         ok = false
         why = '«Prendi il controllo» non è comparso dopo il ritorno dalla PiP'
       }
       // — controllo preso, poi «Ho finito» per tornare in vista —
       if (ok) {
-        if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ferma e prendi il controllo')`).catch(() => false)) {
-          await clickText('Ferma e prendi il controllo', { exact: true })
+        if (await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Ferma e usa tu')`).catch(() => false)) {
+          await clickText('Ferma e usa tu', { exact: true })
         } else {
           await clickText('Prendi il controllo', { exact: true })
         }
@@ -1223,7 +1224,7 @@ try {
           why = 'il controllo non è arrivato («Ho finito» non c\'è)'
         } else {
           await clickText('Ho finito', { exact: true })
-          if (!(await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e prendi il controllo')`, 20_000, 400))) {
+          if (!(await waitDom(`[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Prendi il controllo' || b.textContent.trim() === 'Ferma e usa tu')`, 20_000, 400))) {
             ok = false
             why = 'non è tornato in vista dopo «Ho finito»'
           }
