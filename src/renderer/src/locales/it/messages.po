@@ -1502,6 +1502,7 @@ msgstr "Altri {rest}. Cerca per nome."
 msgid "Altri modelli…"
 msgstr "Altri modelli…"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/DraftCard.tsx
 msgid "Altri parametri (verranno inviati così):"
 msgstr "Altri parametri (verranno inviati così):"
