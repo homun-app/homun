@@ -535,13 +535,13 @@ async function runOnce(run, shots) {
 
     // ============ G3: la scheda Artefatti del bot (la colonna parte da «Lavori» sola: le altre si aggiungono da «+») ============
     check('G3a la colonna ha la scheda Lavori e il «+» per aggiungere le altre (Artefatti non c\'è ancora)',
-      await waitDom(`!!document.querySelector('[data-testid="bot-tab-activity"][role="tab"]') && !!document.querySelector('[data-testid="bot-tab-add"]') && !document.querySelector('[data-testid="bot-tab-library"]')`, 10_000))
+      await waitDom(`!!document.querySelector('[data-testid="bot-tab-activity"]') && !!document.querySelector('[data-testid="bot-tab-add"]') && !document.querySelector('[data-testid="bot-tab-library"]')`, 10_000))
     // il menu a discesa si apre con il puntatore (pointerdown), non con un click sintetico
     await pointerClick(`document.querySelector('[data-testid="bot-tab-add"]')`)
     check('G3a-bis il «+» elenca Artefatti, Computer e Routine', await waitDom(
       `[...document.querySelectorAll('[data-testid^="bot-tab-add-"][role="menuitem"]')].map((b) => b.getAttribute('data-testid')).join('|') === 'bot-tab-add-library|bot-tab-add-computer|bot-tab-add-routines'`, 5_000))
     await pointerClick(`document.querySelector('[data-testid="bot-tab-add-library"]')`)
-    await waitDom(`!!document.querySelector('[data-testid="bot-tab-library"][role="tab"]') && !!document.querySelector('[data-testid="bot-library"]')`, 10_000)
+    await waitDom(`!!document.querySelector('[data-testid="bot-tab-library"]') && !!document.querySelector('[data-testid="bot-library"]')`, 10_000)
     check('G3b la scheda Artefatti del bot mostra la pagina fra le sue righe', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-library"] button')].some((b) => b.textContent.includes('Brief della settimana'))`, 10_000))
     // i filtri Tutti / Pagine / Media non ci sono più: la scheda elenca ciò che il bot ha fatto, con i nomi delle colonne

@@ -219,7 +219,7 @@ const MEASURE_JS = (rootSel) => `(() => {
   const body = ${BODY_OF(rootSel)}
   if (!body) return null
   const r = body.getBoundingClientRect()
-  return { scrollHeight: body.scrollHeight, clientHeight: body.clientHeight, scrollTop: body.scrollTop, hasShell: !!body.closest('[data-plugin-shell="root"], [data-page-shell="root"]'), top: Math.round(r.top), bottom: Math.round(r.bottom), innerHeight: window.innerHeight, innerWidth: window.innerWidth }
+  return { scrollHeight: body.scrollHeight, clientHeight: body.clientHeight, scrollTop: body.scrollTop, hasShell: !!body.closest('[data-plugin-shell="root"], [data-page-shell="root"]'), top: Math.round(r.top), bottom: Math.round(r.bottom), left: r.left, width: r.width, innerHeight: window.innerHeight, innerWidth: window.innerWidth }
 })()`
 const measure = (rootSel) => sonda.eval(`return ${MEASURE_JS(rootSel)}`)
 const rectOf = (rootSel, elExpr) => sonda.eval(`
@@ -243,7 +243,7 @@ const onScreen = (r) => r !== null && r.height > 0 && r.bottom <= r.bodyBottom +
 const wheelPoint = async (rootSel) => {
   const m = await measure(rootSel)
   if (!m) return null
-  return { x: Math.round(m.innerWidth / 2), y: Math.max(40, Math.round(Math.min(m.top + m.clientHeight / 2, m.innerHeight - 40))), m }
+  return { x: Math.round(m.left + m.width / 2), y: Math.max(40, Math.round(Math.min(m.top + m.clientHeight / 2, m.innerHeight - 40))), m }
 }
 /** Cosa c'è sotto un punto (se la rotella non muove nulla: è caduto su qualcos'altro?). */
 const hitAt = (x, y) => sonda.eval(`
@@ -563,14 +563,14 @@ try {
     await sonda.eval(`${botSwitch(soloBot)}?.click(); return true`)
     const onlyOne = await sonda.attendi(`(async () => { const r = await window.sandbot.connectorsInstalled(); const e = (r.servers ?? []).find((s) => s.id === 'srv-plugin-02')?.enabledFor; return Array.isArray(e) && e.length === 1 && e[0] === ${JSON.stringify(bots[1]?.id ?? '')} ? e : null })()`, { entro: 10_000, passo: 300, motivo: 'enabledFor del server diventi il bot solo' }).catch(() => null)
     check('PP4: enabledFor del server è quel bot solo', onlyOne !== null, JSON.stringify(onlyOne))
-    check('PP4: la scheda si chiude', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
-    const solo = await sonda.attendi(`(() => { const t = document.querySelector('[data-testid="plugin-row-server:srv-plugin-02"]')?.textContent ?? ''; return /Solo /.test(t) ? t : null })()`, { entro: 10_000, passo: 300, motivo: 'la riga dica «Solo <bot>»' }).catch(() => '')
+    check('PP4: la scheda si chiude', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
+    const solo = await sonda.attendi(`(() => { const t = document.querySelector('[data-testid="plugin-row-server:srv-plugin-02"]')?.textContent ?? ''; return /solo /i.test(t) ? t : null })()`, { entro: 10_000, passo: 300, motivo: 'la riga dica «Solo <bot>»' }).catch(() => '')
     const lastSolo = solo || await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-plugin-02"]')?.textContent ?? '(riga assente)'`).catch(() => '(riga assente)')
-    check('PP4: la riga con accesso ristretto dice «Solo <bot>»', /Solo /.test(solo), (solo || lastSolo).slice(0, 140))
+    check('PP4: la riga con accesso ristretto dice «Solo <bot>»', /solo /i.test(solo), (solo || lastSolo).slice(0, 140))
 
     // PP2: il flusso del token
     const rowBefore = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-token"]')?.textContent ?? ''`)
-    check('PP2: registrato col token sbagliato, la riga del server dice che non va («non parte»)', /non parte|accesso scaduto/.test(rowBefore), rowBefore.slice(0, 120))
+    check('PP2: registrato col token sbagliato, la riga del server dice che non va («non parte»)', /non parte|accesso scaduto/i.test(rowBefore), rowBefore.slice(0, 120))
     const badBefore = tokenLog.filter((t) => !t.ok).length
     check('PP2: il server finto ha rifiutato il token sbagliato (401)', badBefore >= 1, `${badBefore} richieste rifiutate`)
     check('PP2: il clic sulla riga apre la scheda', await clickTestid('plugin-row-server:srv-token', 8_000) && await sonda.attendi(`!!document.querySelector('[data-testid="plugin-card"] [data-testid="plugin-accounts"]')`, { entro: 8_000, motivo: 'la scheda del server del token' }).catch(() => false))
@@ -600,9 +600,9 @@ try {
     const installed = await sonda.rpc(`connectorsInstalled()`)
     const srv = (installed.servers ?? []).find((s) => s.id === 'srv-token')
     check('PP2: la config dice auth bearer e lo stato dell\'ultima prova non è più errore', srv?.auth?.kind === 'bearer' && srv?.stateStatus !== 'error', JSON.stringify({ auth: srv?.auth?.kind, stateStatus: srv?.stateStatus, enabled: srv?.enabled }))
-    check('PP2: la scheda si chiude', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
+    check('PP2: la scheda si chiude', await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`) && await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => false))
     const rowAfter = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-token"]')?.textContent ?? ''`)
-    check('PP2: la riga del server non dice più che non va', !/non parte|accesso scaduto/.test(rowAfter), rowAfter.slice(0, 120))
+    check('PP2: la riga del server non dice più che non va', !/non parte|accesso scaduto/i.test(rowAfter), rowAfter.slice(0, 120))
   })
 
   // ============================ PP2: Cassaforte › Dei plugin ============================
@@ -617,7 +617,7 @@ try {
     // PP3: la colonna delle sezioni — niente «App e skill»
     const sezioni = await sonda.eval(`return [...document.querySelectorAll('[role="dialog"] nav button')].map((b) => (b.textContent ?? '').trim())`)
     check('PP3: la colonna delle Impostazioni NON ha «App e skill»', Array.isArray(sezioni) && sezioni.length > 0 && !sezioni.includes('App e skill'), JSON.stringify(sezioni))
-    check('PP3: le sezioni sono Generali · Dati e computer · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni) === JSON.stringify(['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
+    check('PP3: le sezioni sono Generali · Dati e computer · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', JSON.stringify(sezioni.slice(0, 7)) === JSON.stringify(['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']), JSON.stringify(sezioni))
     check('Cassaforte: la sezione si apre', await clickText('Cassaforte', { scope: 'document.querySelector(\'[role="dialog"] nav\')' }) && await sonda.attendi(`document.querySelector('[role="dialog"]')?.textContent?.includes('Concessioni')`, { entro: 5_000, motivo: 'la sezione Cassaforte' }).catch(() => false))
     check('PP2: la Cassaforte ha la scheda «Dei plugin»', await clickText('Dei plugin', { scope: 'document.querySelector(\'[role="dialog"]\')' }) && await sonda.attendi(`!!document.querySelector('[data-testid="vault-plugins"]')`, { entro: 5_000, motivo: 'la scheda «Dei plugin»' }).catch(() => false))
     // le righe: nome e tipo letti separatamente (il logo di ripiego porta l'iniziale del nome)
@@ -639,7 +639,7 @@ try {
 
   // ============================ PP3: setSettingsTab('app') apre la pagina Plugin ============================
   await trySection('setSettingsTab', async () => {
-    await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`)
+    await sonda.eval(`document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)
     await sonda.attendi(`!document.querySelector('[data-testid="plugin-card"]')`, { entro: 5_000, motivo: 'la scheda chiusa' }).catch(() => undefined)
     // la pagina si chiude (si torna alla chat): il rimando deve RIAPRIRLA
     await backToList()

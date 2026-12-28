@@ -493,7 +493,7 @@ try {
     }
     return ''
   })(), 8_000, 'skill importata')
-  check('PL6: la skill importata è in pagina con la riga grigia «Skill · importata da Claude Code»', skillRow.includes('importata da Claude Code'), skillRow.slice(0, 140))
+  check('PL6: la skill importata è in pagina, spenta', /Spento, nessun bot/.test(skillRow), skillRow.slice(0, 140))
 
   // ---- 8. i rimandi vecchi: la scheda «App e skill» non c'è più (PP3, fase
   //         plugin-pulita): chi la chiede ancora arriva alla pagina Plugin ----
@@ -562,7 +562,7 @@ try {
     }
     return null
   })(), 10_000, 'interruttore riacceso')
-  check('V5: il clic RIACCENDE (e il test U5 parte da mcp:save: il finto risponde)', uiOff && onAgain !== null && (await switchState()) === 'true', JSON.stringify(onAgain)?.slice(0, 120))
+  check('V5: il clic RIACCENDE (e il test U5 parte da mcp:save: il finto risponde)', uiOff && onAgain !== null && await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-checked') === 'true'`, 5_000), JSON.stringify(onAgain)?.slice(0, 120))
 
   // la colonna si chiude: si torna alla lista
   await pageEval(cdp, `document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)

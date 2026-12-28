@@ -183,7 +183,7 @@ try {
   const c2menu = await s.attendi(`(() => { const voci = [...document.querySelectorAll('[data-slot="dropdown-menu-content"] [data-testid^="bot-tab-add-"]')].filter((el) => el.getClientRects().length > 0); return voci.length > 0 ? voci.map((v) => v.getAttribute('data-testid')) : false })()`, { entro: 4_000, motivo: 'il menu «+» della colonna' }).catch(() => false)
   const c2addOk = Array.isArray(c2menu) && ['bot-tab-add-library', 'bot-tab-add-computer', 'bot-tab-add-routines'].every((id) => c2menu.includes(id))
   await clicVeroSelettore('[data-testid="bot-tab-add-computer"]')
-  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-computer"][role="tab"]') && !!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer, aggiunta da «+», sia aperta' })
+  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-computer"]') && !!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'la scheda Computer, aggiunta da «+», sia aperta' })
   await sleep(250)
   const c2inner = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')

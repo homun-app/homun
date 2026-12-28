@@ -67,7 +67,7 @@ try {
   await s.rpc(`settingsSet('sandbox.engine', 'apple-container')`)
   await s.viewport(1440, 900)
   await s.attendi(`!!document.querySelector(${JSON.stringify(FIELD)})`)
-  await s.scrivi(FIELD, 'prenota-tavolo: prenota per due')
+  await s.scrivi(FIELD, 'prenota-tavolo: prenota per due su https://spa.example/prenota')
   await s.eval(`document.querySelector(${JSON.stringify(FIELD)}).focus(); return true`)
   await press('Enter', 'Enter', 13)
   await s.attendi(`document.querySelector(${JSON.stringify(FIELD)}).value === ''`, { entro: 8_000, motivo: 'sent' })

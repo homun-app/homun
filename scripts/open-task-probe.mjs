@@ -45,7 +45,7 @@ try {
   if(!await s.eval('return !!document.querySelector(\'[data-testid="bot-panel"]\')')){
     await s.eval(`const b=[...document.querySelectorAll('button')].find(x=>/pannello del bot/i.test(x.title+' '+x.ariaLabel));b?.click();return !!b`)
   }
-  // the two tasks that wait are jobs of the bot under «Aspetta te» (newest first); a row says the title, not the id
+  // the two tasks that wait are jobs of the bot under «Aspetta te» (newest first); with the same title, a row says its number too
   const rows='[data-testid="bot-group-waiting"] [data-testid="bot-job"] > button'
   await shot('panel')
   console.log(await s.eval(`return [document.querySelector('[data-testid="bot-panel"]')?.innerText,[...document.querySelectorAll('[data-testid="row-name"]')].map(e=>e.innerText)]`))
@@ -55,7 +55,7 @@ try {
   const labels=await s.eval(`return [...document.querySelectorAll('${rows}')].map(b=>b.innerText)`)
   console.log(labels,ids)
   assert.equal(labels.length,2)
-  assert.deepEqual(labels.map(t=>t.split('\n')[0]),['Confronto listini','Confronto listini'])
+  assert.deepEqual(labels.map(t=>t.split('\n')[0]),ids.toReversed().map(t=>`#${t.id} · Confronto listini`))
   const keyboard = async index => {
     assert.ok(await s.eval(`const r=document.querySelectorAll('${rows}')[${index}];r.focus();return document.activeElement===r`))
     for (const type of ['keyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})

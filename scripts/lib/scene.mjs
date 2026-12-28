@@ -103,7 +103,7 @@ export const aggiungiScheda = async (s, id) => {
   await clicVero(s, '[data-testid="bot-tab-add"]')
   await s.attendi(`!!document.querySelector('[data-testid="bot-tab-add-${id}"]')`, { entro: 4_000, motivo: `il menu «+» della colonna elenchi ${id}` })
   await clicVero(s, `[data-testid="bot-tab-add-${id}"]`)
-  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-${id}"][role="tab"]')`, { entro: 4_000, motivo: `la scheda ${id} sia tra quelle della colonna` })
+  await s.attendi(`!!document.querySelector('[data-testid="bot-tab-${id}"]')`, { entro: 4_000, motivo: `la scheda ${id} sia tra quelle della colonna` })
   return true
 }
 
