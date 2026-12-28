@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"5c64cde82","data":"2026-12-28T19:17:38.723Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"74a677779","data":"2026-12-28T19:21:24.422Z"},
   "totale": 908,
   "cifre": {"classiVisive":847,"classiStatiche":691,"classiDinamiche":156,"tagAMano":61,"inCommento":0,"file":114,"elementi":422,"combinazioni":222,"copertura":{"10":102,"20":156,"40":306},"nonContate":0,"nonViste":107},
   "aree": [
@@ -827,7 +827,7 @@
     {"nome":"PanelRow","file":"side-panel.tsx","stato":"non letto","motivo":"«menu» non ha un valore leggibile","tag":"div","prodotti":[]},
     {"nome":"PanelScreen","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["absolute","invisible","w-37"],"etichetta":"","props":{},"tag":"div","tags":["div"]},{"classi":["group","mb-2","ml-12","mt-1","panel-branch","relative","w-37"],"etichetta":"live","props":{"live":true},"tag":"div","tags":["div"]}]},
     {"nome":"PanelBack","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["border-b","border-border","flex","gap-row-inset","h-10.5","items-center","px-row-inset","shrink-0"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
-    {"nome":"PanelTimes","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"ul","prodotti":[{"classi":["flex","flex-col","gap-1.5","panel-edge","pb-5"],"etichetta":"","props":{},"tag":"ul","tags":["ul"]}]},
+    {"nome":"PanelTimes","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"ul","prodotti":[{"classi":["flex","flex-col","gap-2","panel-edge","pb-5"],"etichetta":"","props":{},"tag":"ul","tags":["ul"]}]},
     {"nome":"PanelDot","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"span","prodotti":[{"classi":["grid","mr-label-gap","place-items-center","shrink-0","size-5"],"etichetta":"","props":{},"tag":"span","tags":["span"]}]},
     {"nome":"PanelAsk","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","flex-col","gap-1","items-end","max-w-[88%]","self-end"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
     {"nome":"PanelFoot","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","flex-col","gap-label-gap","pb-4","pt-1","px-4","shrink-0"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
