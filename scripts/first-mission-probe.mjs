@@ -83,6 +83,8 @@ try {
   await s.scrivi('form textarea', 'Bozza Alfa, 10 ore a 40 euro. Nessun invio.')
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro')
+  // the sources sit behind «Altre scelte»; the switches and «Accetta consegna» behind «Verifica tu»; the ledger behind «Dettagli»
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
   assert.ok(prompts.some(p => p.includes('private-chat-314')))
@@ -91,7 +93,9 @@ try {
   model.script.push(call('post_to_group', { text: 'FINAL: Totale 400 €. «10 ore a 40 euro» [Brief A].' }), call('pass', {}))
   await s.clicTesto('Avvia missione')
   await s.attendiTesto('Da verificare')
+  await s.clicTesto('Verifica tu')
   assert.ok(await s.eval(`return [...document.querySelectorAll('button')].find(x => x.innerText === 'Accetta consegna').disabled`))
+  await s.clic('mission-details')
   await s.attendiTesto('Costo non disponibile')
   await s.clicTesto('Consuntivo')
   await s.attendiTesto('Chiamate senza prezzo: 2')

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 const CSS = fileURLToPath(new URL('../styles.css', import.meta.url))
 const CHAT = fileURLToPath(new URL('../components/Chat.tsx', import.meta.url))
 const TEAM = fileURLToPath(new URL('../components/TeamChat.tsx', import.meta.url))
+const BUBBLE = fileURLToPath(new URL('../components/ui/user-bubble.tsx', import.meta.url))
 
 /** Estrae un blocco `selettore { … }` da styles.css (il primo che matcha). */
 function cssBlock(selector: string): string {
@@ -95,8 +96,10 @@ describe('G1: i componenti usano i token, non il colore del bot', () => {
     expect(m![1]).toContain('text-[var(--bubble-user-foreground)]')
   })
 
-  it('la bolla utente di TeamChat.tsx usa gli stessi token', () => {
-    const src = readFileSync(TEAM, 'utf8')
+  it('la bolla utente di TeamChat.tsx è il pezzo comune UserBubble, con gli stessi token e mai il colore del bot', () => {
+    expect(readFileSync(TEAM, 'utf8')).toMatch(/m\.authorKind === 'user' \? \([\s\S]{0,120}?<UserBubble /)
+    const src = readFileSync(BUBBLE, 'utf8')
+    expect(src).not.toContain('var(--bot-')
     const m = /className="([^"]*bg-\[var\(--bubble-user\)\][^"]*)"/.exec(src)
     expect(m).not.toBeNull()
     expect(m![1]).toContain('text-[var(--bubble-user-foreground)]')

@@ -27,13 +27,11 @@ export function MissionComparison({ info, confirmed, confirm }: {
   if (!result) return null
   const labels = comparison ? criterionLabels(info.criteria) : []
   return <div className="flex flex-col gap-2">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <Text size="caption" tone="muted"><Trans>Consegna del coordinatore</Trans></Text>
-      {comparison && !comparison.unchanged && <Button size="sm" variant="secondary" aria-expanded={open}
-        onClick={() => setOpen(v => !v)}>
+    {comparison && !comparison.unchanged && <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button size="sm" variant="secondary" aria-expanded={open} onClick={() => setOpen(v => !v)}>
         {open ? t`Chiudi confronto` : t`Confronta versioni`}
-      </Button>}
-    </div>
+      </Button>
+    </div>}
     {comparison?.unchanged && <Text size="small" tone="muted"><Trans>Testo invariato rispetto alla bozza precedente.</Trans></Text>}
     {info.previous && !comparison && <Text size="small" tone="muted"><Trans>Bozza precedente non disponibile per il confronto.</Trans></Text>}
     {comparison?.needsReview && reviewing && <div role="status" className="flex flex-col gap-1">

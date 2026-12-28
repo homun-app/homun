@@ -41,7 +41,7 @@ import { i18n, activateUiLanguage } from '../lib/i18n'
 // inietta a runtime (è un sovrainsieme identico del foglio dell'app: i token
 // e le utility, già deduplicati per nome)
 import '../styles.css'
-import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench, Ellipsis } from 'lucide-react'
+import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench, Ellipsis, Info } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Stack } from '../components/ui/stack'
 import { Row } from '../components/ui/row'
@@ -53,6 +53,8 @@ import { BotDot } from '../components/ui/bot-dot'
 import { Avatar } from '../components/ui/avatar'
 import { ListRow } from '../components/ui/list-row'
 import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
+import { StepLine } from '../components/ui/step-line'
+import { UserBubble } from '../components/ui/user-bubble'
 import { ListGroup } from '../components/ui/list-group'
 import { Trans } from '@lingui/react/macro'
 import { ChatHead } from '../components/ui/chat-head'
@@ -84,7 +86,7 @@ import { ChatCard, CardBlock, ReplySurface } from '../components/ui/chat-card'
 import { Tag } from '../components/ui/tag'
 // K4a (fase conversione-chat): la riga-scelta di una domanda in chat
 import { ChoiceRow } from '../components/ui/choice-row'
-import { Disclosure, DisclosureSummary } from '../components/ui/disclosure'
+import { Disclosure, DisclosureSummary, DisclosurePlain } from '../components/ui/disclosure'
 import { Code } from '../components/ui/code'
 import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
@@ -108,6 +110,7 @@ import { ModelSelect } from '../components/ui/ModelSelect'
 import { PageShell, PageColumn, type PageWidth } from '../components/ui/page-shell'
 import { DocumentBody } from '../components/DocumentMarkdown'
 import { CardInChat, isSezioneCard, seminaCard } from './card-in-chat'
+import { StartMission } from '../components/TeamMission'
 import { BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
 
 /** Le stesse tinte dei puntini di stato dei bot (Sidebar, ColorDot): 8 px, contrasto ≥ 3:1 in entrambi i temi. */
@@ -249,7 +252,10 @@ export const SEZIONI = [
   { id: 'card-compito', titolo: 'Card in chat — BriefCard: il compito affidato', componenti: [] },
   { id: 'card-attivita', titolo: 'Card in chat — TaskCard: il task', componenti: [] },
   { id: 'card-presa', titolo: 'Card in chat — ImageGalleryCard e TakeoverCard', componenti: [] },
-  { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] }
+  { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] },
+  { id: 'card-missione', titolo: 'Card in chat — MissionCard: la missione di una squadra', componenti: ['step-line', 'chat-card', 'user-bubble'] },
+  { id: 'missione', titolo: 'step-line e disclosure — la riga di un piano o di una consegna, la riga che apre', componenti: ['step-line', 'disclosure'] },
+  { id: 'missione-modulo', titolo: 'Affida una missione — la scheda in fondo alla chat', componenti: ['chat-card', 'field', 'disclosure'] }
 ] as const
 
 function ControlliLocali() {
@@ -512,6 +518,47 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <StepRow testId="galleria-step-missing" stato="missing" titolo="Manca">Da scegliere</StepRow>
             </div>
           </GuideStep>
+        </Section>
+      )}
+
+      {id === 'missione' && (
+        <Section title="step-line: la riga di un piano o di una consegna — disclosure: la riga piana che apre" testId="galleria-section-missione">
+          <div className="flex flex-col gap-6">
+            <Riga label="step-line · il passo numerato di un piano (il numero grigio nella casa da 20) — la voce verificata (spunta verde) — quella da guardare (ambra) — quella che nessuno ha guardato (senza segno)">
+              <div className="w-96">
+                <StepLine segno={1}>Confrontare i tre listini</StepLine>
+                <StepLine segno={2}>Controllare i prezzi sui siti</StepLine>
+                <StepLine segno={3}>Preparare i due ordini</StepLine>
+              </div>
+              <div className="w-96">
+                <StepLine segno={<Text as="span" tone="primary" shrink={false}><Icon icon={Check} /></Text>} nota="Verificato">Ogni prezzo ha la sua fonte</StepLine>
+                <StepLine segno={<Text as="span" tone="waiting" shrink={false}><Icon icon={Info} /></Text>} nota="Da guardare">Consegna entro il 7 gennaio</StepLine>
+                <StepLine segno={null} nota="Da verificare">I due ordini sono pronti</StepLine>
+              </div>
+            </Riga>
+            <Riga label="disclosure · la riga piana che apre: chiusa («Altre scelte») · aperta («Prove»)">
+              <div className="w-96">
+                <details>
+                  <DisclosurePlain>Altre scelte</DisclosurePlain>
+                  <div className="mt-2 text-small text-muted-foreground">Il piano di lavoro, le fonti da citare, i turni degli altri membri.</div>
+                </details>
+              </div>
+              <div className="w-96">
+                <details open>
+                  <DisclosurePlain>Prove</DisclosurePlain>
+                  <div className="mt-2 text-small">«Farina 00, sacco 25 kg: 18,40 €» [Listino Rossi, dicembre]</div>
+                </details>
+              </div>
+            </Riga>
+          </div>
+        </Section>
+      )}
+
+      {id === 'missione-modulo' && (
+        <Section title="Affida una missione alla squadra — la scheda in fondo alla chat" testId="galleria-section-missione-modulo">
+          <div>
+            <StartMission group={1} hasSpecialists open setOpen={() => undefined} objective="Scegli i fornitori di gennaio e prepara gli ordini." done={() => undefined} />
+          </div>
         </Section>
       )}
 

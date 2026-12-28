@@ -1,5 +1,5 @@
 {
-  "__totale": 967,
+  "__totale": 960,
   "src/renderer/src/App.tsx": 29,
   "src/renderer/src/components/ActivityPanel.tsx": 0,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
@@ -44,7 +44,7 @@
   "src/renderer/src/components/SubagentCard.tsx": 0,
   "src/renderer/src/components/TakeoverCard.tsx": 0,
   "src/renderer/src/components/TaskCard.tsx": 0,
-  "src/renderer/src/components/TeamChat.tsx": 31,
+  "src/renderer/src/components/TeamChat.tsx": 24,
   "src/renderer/src/components/VaultSettings.tsx": 2,
   "src/renderer/src/components/WidgetCard.tsx": 0,
   "src/renderer/src/components/plugin/ServerSecretRows.tsx": 0,

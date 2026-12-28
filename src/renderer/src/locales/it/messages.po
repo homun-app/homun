@@ -1160,10 +1160,6 @@ msgstr "Affida una missione"
 msgid "Affida una missione alla squadra"
 msgstr "Affida una missione alla squadra"
 
-#: src/renderer/src/components/TeamChat.tsx
-msgid "Affida una missione: prima scrivi"
-msgstr "Affida una missione: prima scrivi"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.agentNotFound"
@@ -1374,6 +1370,15 @@ msgstr "Alcuni valori non vanno bene: correggili e riprova."
 msgid "All’avvio"
 msgstr "All’avvio"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Alla fine controllo:"
+msgstr "Alla fine controllo:"
+
+#. placeholder {0}: lines[0]
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Alla fine controllo: {0}"
+msgstr "Alla fine controllo: {0}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Dopo il salvataggio puoi copiare URL e token. Con il filtro attivo, solo i POST con un campo JSON corrispondente avviano la routine."
 msgstr "Dopo il salvataggio puoi copiare URL e token. Con il filtro attivo, solo i POST con un campo JSON corrispondente avviano la routine."
@@ -1451,6 +1456,10 @@ msgstr "Altre azioni su {0}"
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Altre azioni su {name}"
 msgstr "Altre azioni su {name}"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Altre scelte"
+msgstr "Altre scelte"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -1567,6 +1576,7 @@ msgstr "ancora nessun passo"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Annulla"
@@ -2099,6 +2109,10 @@ msgstr "icona o colore della squadra non validi"
 #: src/shared/ui-messages.ts
 msgid "rpc.avatarInvalid"
 msgstr "avatar non valido: famiglia \"{family}\" (le 5 possibili: {families})"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Avvia"
+msgstr "Avvia"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Avvia all’accesso"
@@ -2680,10 +2694,6 @@ msgstr "chiede un'altra azione"
 msgid "notify.approvalBodyTeam"
 msgstr "chiede un'azione della squadra"
 
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
-msgstr "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
-
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Chiedi"
 msgstr "Chiedi"
@@ -3248,10 +3258,6 @@ msgid "Conferma annullamento"
 msgstr "Conferma annullamento"
 
 #: src/renderer/src/components/TeamMission.tsx
-msgid "Conferma e avvia"
-msgstr "Conferma e avvia"
-
-#: src/renderer/src/components/TeamMission.tsx
 msgid "Conferma i criteri che hai verificato"
 msgstr "Conferma i criteri che hai verificato"
 
@@ -3360,10 +3366,6 @@ msgstr "Consegna"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Consegna accettata"
 msgstr "Consegna accettata"
-
-#: src/renderer/src/components/MissionComparison.tsx
-msgid "Consegna del coordinatore"
-msgstr "Consegna del coordinatore"
 
 #: src/renderer/src/components/AgentSendRow.tsx
 #: src/renderer/src/components/Chat.tsx
@@ -3534,6 +3536,10 @@ msgstr "Contatto da salvare nel vault"
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "contenuti non fidati nel turno"
 msgstr "contenuti non fidati nel turno"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Contesta"
+msgstr "Contesta"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Contesta il giudizio"
@@ -3731,13 +3737,17 @@ msgstr "Cosa"
 msgid "Cosa deve correggere la squadra?"
 msgstr "Cosa deve correggere la squadra?"
 
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Cosa deve essere verificato?"
-msgstr "Cosa deve essere verificato?"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Cosa deve fare ogni volta"
 msgstr "Cosa deve fare ogni volta"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Cosa deve ottenere"
+msgstr "Cosa deve ottenere"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Cosa è stato verificato"
+msgstr "Cosa è stato verificato"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Cosa fa e quando usarla"
@@ -3756,6 +3766,10 @@ msgstr "Cosa sta facendo {0}"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Cosa succede"
 msgstr "Cosa succede"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Cosa va verificato alla fine"
+msgstr "Cosa va verificato alla fine"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Costa al massimo {max}."
@@ -3871,10 +3885,6 @@ msgstr "Criteri confermati {confirmed}/{total}"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Criteri da correggere {selected}/{total}. Le prove mancanti sono sempre incluse."
 msgstr "Criteri da correggere {selected}/{total}. Le prove mancanti sono sempre incluse."
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Criteri di verifica"
-msgstr "Criteri di verifica"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Criterio modificato. Scegli di nuovo."
@@ -4169,6 +4179,7 @@ msgstr "Destinatario · {name}. Gli allegati restano in memoria fino all’invio
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Dettagli"
 msgstr "Dettagli"
 
@@ -4301,6 +4312,10 @@ msgstr "Esito della risposta da verificare."
 msgid "Verifica risposta"
 msgstr "Verifica risposta"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Verifica tu"
+msgstr "Verifica tu"
+
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "domanda scavalcata, hai proseguito senza rispondere"
 msgstr "domanda scavalcata, hai proseguito senza rispondere"
@@ -4385,6 +4400,10 @@ msgstr "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "E-mail, messaggi e post verso fuori"
 msgstr "E-mail, messaggi e post verso fuori"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Ecco il piano"
+msgstr "Ecco il piano"
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Eccomi! Andiamo?"
@@ -4585,6 +4604,10 @@ msgstr "Es. Riepilogo della posta del mattino"
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "Es. Rispondi in italiano, breve. Nei preventivi usa sempre i prezzi senza IVA."
 msgstr "Es. Rispondi in italiano, breve. Nei preventivi usa sempre i prezzi senza IVA."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Es. Scegliere i fornitori di gennaio e preparare gli ordini."
+msgstr "Es. Scegliere i fornitori di gennaio e preparare gli ordini."
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Es. scrive a un cliente"
@@ -6003,6 +6026,10 @@ msgid "Il permesso su {name}"
 msgstr "Il permesso su {name}"
 
 #: src/renderer/src/components/TeamMission.tsx
+msgid "Il piano lo scrive il coordinatore con il suo modello e può avere un costo. La squadra aspetta la tua conferma."
+msgstr "Il piano lo scrive il coordinatore con il suo modello e può avere un costo. La squadra aspetta la tua conferma."
+
+#: src/renderer/src/components/TeamMission.tsx
 msgid "Il prezzo non è noto."
 msgstr "Il prezzo non è noto."
 
@@ -6916,6 +6943,10 @@ msgstr "La skill nel repository non è valida: correggila prima di aggiornare."
 #: src/shared/ui-messages.ts
 msgid "skill.err.catalogInvalidSkill"
 msgstr "La skill nel repository non è valida: non si può aggiungere."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "La squadra parte subito con questo piano e può avere un costo."
+msgstr "La squadra parte subito con questo piano e può avere un costo."
 
 #: src/renderer/src/components/BoxNetworkNotice.tsx
 msgid "La sto ripristinando."
@@ -9416,6 +9447,10 @@ msgstr "Prova la chiave"
 msgid "Prova la connessione"
 msgstr "Prova la connessione"
 
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Prove"
+msgstr "Prove"
+
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Proveniente da dati esterni"
@@ -9501,10 +9536,6 @@ msgstr "Puoi coinvolgere fino a cinque altri bot per messaggio."
 #: src/renderer/src/components/GuideView.tsx
 msgid "Puoi già iniziare"
 msgstr "Puoi già iniziare"
-
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
-msgstr "Puoi modificare la proposta del coordinatore prima di avviare il lavoro."
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Qualcosa non è andato, te lo dico qui."
@@ -12184,10 +12215,6 @@ msgstr "Un connettore ha novità"
 msgid "Un consenso di 8 ore per tutta la squadra, solo per questo"
 msgstr "Un consenso di 8 ore per tutta la squadra, solo per questo"
 
-#: src/renderer/src/components/TeamMission.tsx
-msgid "Un criterio per riga, ad esempio “Indica le fonti per ogni prezzo”"
-msgstr "Un criterio per riga, ad esempio “Indica le fonti per ogni prezzo”"
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Un gateway custodisce l'accesso a tutte le app che colleghi lì: è un servizio di terzi"
 msgstr "Un gateway custodisce l'accesso a tutte le app che colleghi lì: è un servizio di terzi"
@@ -12232,6 +12259,10 @@ msgstr "Uno sguardo al rientro"
 #: src/shared/ui-messages.ts
 msgid "notice.memoryQuarantined"
 msgstr "Una cosa da ricordare aspetta la tua conferma."
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Una cosa per riga. Es. Indica la fonte di ogni prezzo"
+msgstr "Una cosa per riga. Es. Indica la fonte di ogni prezzo"
 
 #: src/renderer/src/components/Chat.tsx
 msgid "urgente"
@@ -13174,6 +13205,10 @@ msgstr "Importa ruolo da file"
 #: src/renderer/src/components/RoleTransfer.tsx
 msgid "role.origin"
 msgstr "Da file Homun 1 · Autore non verificato"
+
+#: src/renderer/src/components/TeamMission.tsx
+msgid "Da guardare"
+msgstr "Da guardare"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/RoleTransfer.tsx
