@@ -1,6 +1,6 @@
 // C1 (fase linguaggio): il rendering di ListRow — la riga di elenco unica.
 import './render-helper-install'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, parseHtml, findAll, textOf, type HtmlNode } from './render-helper'
 import { ListRow } from '../components/ui/list-row'
@@ -9,6 +9,14 @@ import { Button } from '../components/ui/button'
 const rootOf = (props: Record<string, unknown>): HtmlNode => {
   const tree = parseHtml(renderHtml(createElement(ListRow, { testId: 'riga-prova', ...props } as never)))
   return findAll(tree, (n) => n.attrs['data-testid'] === 'riga-prova')[0]!
+}
+/** The row's own element, with its handlers: the component has no hooks, so it is read without a page. */
+const pressable = (node: unknown): { onKeyDown(e: object): void } | null => {
+  const props = (node as { props?: { role?: string; children?: unknown } } | null)?.props
+  if (!props) return null
+  if (props.role === 'button') return props as never
+  for (const child of [props.children].flat()) { const found = pressable(child); if (found) return found }
+  return null
 }
 const cls = (props: Record<string, unknown>) => (rootOf(props).attrs.class ?? '').split(/\s+/)
 
@@ -53,6 +61,17 @@ describe('C1: ListRow — segno · titolo · sottotitolo · metadato · azione',
     expect(root.attrs.role).toBe('button')
     expect(root.attrs.tabindex).toBe('0')
     expect(cls({ titolo: 'x' }).filter((k) => k.startsWith('hover:'))).toEqual([])
+  })
+
+  it('un tasto premuto su un pulsante dentro la riga è di quel pulsante: la riga si apre solo dal suo', () => {
+    const open = vi.fn()
+    const row = pressable(ListRow({ titolo: 'x', clickable: true, onClick: open, azione: 'Connetti' }))!
+    const press = (inside: boolean): void => {
+      const own = {}
+      row.onKeyDown({ key: 'Enter', currentTarget: own, target: inside ? {} : own, preventDefault: () => undefined })
+    }
+    press(true); expect(open).not.toHaveBeenCalled()
+    press(false); expect(open).toHaveBeenCalledTimes(1)
   })
 
   it('below sta SOTTO la riga, all\'ascissa del titolo (la casa vuota del segno, come la riga)', () => {

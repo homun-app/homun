@@ -1083,6 +1083,14 @@ function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
     setDrafts(({ [agentId]: _gone, ...rest }) => rest)
   }
   const open = (next: RoutineForm): void => { setSuggesting(false); setForm(next) }
+  // «Modifica» on a card in chat asks for one routine: its form opens as soon as the list is read
+  const asked = useStore(s => s.routineToEdit)
+  useEffect(() => {
+    if (asked === null || rows === null) return
+    const routine = rows.find(r => r.id === asked)
+    if (routine) open({ routine })
+    useStore.setState({ routineToEdit: null })
+  }, [asked, rows])
   const show = (id: number): void => { setView('list'); setDetails(id) }
 
   return (

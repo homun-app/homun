@@ -93,7 +93,7 @@ describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
     expect(texts).toContain('create_draft')
   })
 
-  it('l\'insieme fisso (invii) mostra il lucchetto e NON offre «Consenti sempre»', () => {
+  it('l\'insieme fisso (invii) mostra il lucchetto e NON offre «Sempre»', () => {
     const root = parseHtml(render())
     const send = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-tool-send_email')[0]
     expect(send).toBeTruthy()
@@ -101,23 +101,20 @@ describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
     // il lucchetto (icona lucide Lock) accanto allo strumento fisso
     const lock = findAll(send!, (n) => n.attrs['aria-label'] === 'azione dell\'insieme fisso: chiede sempre')[0]
     expect(lock).toBeTruthy()
-    // il selettore dello strumento fisso: Chiedi e Blocca, MAI Consenti sempre
+    // il selettore dello strumento fisso: Chiedi e Blocca, MAI Sempre
     const sel = findAll(send!, (n) => n.tag === 'select')[0]
     const options = sel ? sel.children.map((c) => textOf(c)) : []
-    expect(options).toContain('Chiedi')
-    expect(options).toContain('Blocca')
-    expect(options).not.toContain('Consenti sempre')
-    // uno strumento normale ha le tre scelte
+    expect(options).toEqual(['Chiedi', 'Blocca'])
+    // uno strumento normale ha le tre scelte del mockup, in quest'ordine
     const normal = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-tool-search_emails')[0]
     const selNormal = normal ? findAll(normal, (n) => n.tag === 'select')[0] : null
-    const optionsNormal = selNormal ? selNormal.children.map((c) => textOf(c)) : []
-    expect(optionsNormal).toContain('Consenti sempre')
+    expect(selNormal ? selNormal.children.map((c) => textOf(c)) : []).toEqual(['Sempre', 'Chiedi', 'Blocca'])
   })
 
   it('la frase F8 sta sotto i selettori (contenuti non fidati → le scritture tornano a chiedere)', () => {
     const root = parseHtml(render())
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toMatch(/Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere/)
+    expect(texts).toMatch(/Le scelte: Sempre · Chiedi · Blocca\. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere/)
   })
 
   it('cambiare un selettore SCRIVE la regola per strumento (solo quella, permissions:change)', async () => {
@@ -220,12 +217,12 @@ describe('V4: server spento non dall\'utente — stato onesto e bottone Riaccend
 // ---- V5 (fase stato-vivo): l'interruttore Attivo in cima alla scheda ----
 
 describe('V5: l\'interruttore Attivo del server in cima alla scheda', () => {
-  it('c\'è, con l\'etichetta Attivo, e riflette lo stato del server', () => {
+  it('c\'è, con l\'etichetta Acceso, e riflette lo stato del server', () => {
     render()
     const sw = capture.els.find((e) => e.props['data-testid'] === 'plugin-card-active')
     expect(sw).toBeTruthy()
     expect(sw!.props['aria-checked']).toBe(true)
-    expect(sw!.props['aria-label']).toBe('Attivo')
+    expect(sw!.props['aria-label']).toBe('Acceso')
     const html = render({ server: { ...SERVER, enabled: false, disabledReason: 'user' } as never })
     void html
     const sw2 = capture.els.filter((e) => e.props['data-testid'] === 'plugin-card-active')

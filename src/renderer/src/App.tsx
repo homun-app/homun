@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { usePageOpen } from './lib/page-open'
 import { useStore } from './store'
 import { Sidebar, SidebarToggleButton, SidebarAttentionGroup, openSidebarFor } from './components/Sidebar'
 import { Chat } from './components/Chat'
@@ -38,6 +39,7 @@ import { flyStashedMascotTo } from './lib/guide-arrival'
 // W2 (fase avvio-finestra): il modello puro del caricamento (riga + «Riprova» a 20 s)
 import { bootSplashView, type BootStatusInfo } from './lib/boot-splash-model'
 import { Text } from './components/ui/text'
+import { WorkingDots } from './components/ui/side-panel'
 
 /** Minimo intervallo tra due segnali 'active' (il daemon ne scarta uno ogni 30 s). */
 const ACTIVE_EVERY_MS = 30_000
@@ -260,6 +262,7 @@ export function App() {
   const approvalsOpen = useStore((s) => s.approvalsOpen)
   // PL1 (fase plugin): la pagina Plugin copre l'area centrale quando è aperta
   const pluginOpen = useStore((s) => s.pluginOpen)
+  const pageOpen = usePageOpen()
   const layout = layoutFor({ windowWidth, sidebarCollapsedByUser: sidebarCollapsed, sidebarWidthPref: sidebarWidth, panelOpen: rightPanel, panelWide })
   // R8 (fase ritocchi-beta31): quando la fila sospesa è visibile (barra chiusa
   // e cassetto chiuso), ne misuriamo la larghezza reale con ResizeObserver (la
@@ -297,7 +300,10 @@ export function App() {
       <Sidebar layout={layout} />
       {/* under a column that takes its place the chat stays mounted, with what you are writing */}
       <div className={cn('relative min-w-0 flex-1', panelWide && layout.panel === 'docked' ? 'hidden' : 'flex')}>
-        {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
+        {/* under a page that covers it the chat stays mounted, but nobody can reach it: not with the keyboard, not with a screen reader */}
+        <div className="contents" data-testid="chat-area" inert={pageOpen || (openGroupId !== null && approvalsQueueOpen)}>
+          {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
+        </div>
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
         {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO
@@ -364,7 +370,7 @@ export function App() {
  * G8-1a controlla il marcatore invece di inseguire lo splash, che dura
  * pochissimo: era una gara di tempi della sonda, non un difetto del prodotto.
  * W2 (fase avvio-finestra): il caricamento DICE cosa sta succedendo — la riga
- * «Sto avviando il motore di Homun…», «Aggiorno il motore alla versione
+ * «Homun si sta aprendo», «Aggiorno il motore alla versione
  * nuova…» quando il main sa del riavvio per aggiornamento (boot:status), e
  * dopo 20 s senza connessione «Ci sta mettendo più del solito» col bottone
  * «Riprova» (boot:retry) che rifà la connessione riavviando il daemon se non
@@ -404,34 +410,29 @@ function BootSplash() {
     void api.bootRetry().catch(() => undefined)
   }
   return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center gap-5 bg-muted/40 text-foreground" data-testid="boot-splash">
-      {/* l'icona di Homun (build/icon.svg, variante B): gli occhi sbattono
-          piano con il keyframe della mascotte (bot-blink) mentre carica */}
-      <svg className="h-16 w-16" viewBox="100 100 824 824" aria-hidden="true" data-testid="boot-splash-mark">
-        <rect x="100" y="100" width="824" height="824" rx="185" fill="#157A6E" />
-        <g className="bot-blink" style={{ transformOrigin: '512px 510px' }}>
-          <rect x="358" y="408" width="92" height="205" rx="46" fill="#F4F1EE" />
-          <rect x="574" y="408" width="92" height="205" rx="46" fill="#F4F1EE" />
+    <div className="flex h-screen w-screen flex-col items-center justify-center gap-6 bg-background text-foreground" data-testid="boot-splash">
+      {/* the face of the main bot, in Homun's green: it blinks slowly while the app opens */}
+      <svg className="mb-1" width="120" height="120" viewBox="0 0 20 20" aria-hidden="true" data-testid="boot-splash-mark">
+        <path d="M1 10Q1 1 10 1Q19 1 19 10V15Q19 18 16 18H4Q1 18 1 15Z" fill="#157A6E" />
+        <g className="bot-blink" fill="#FFFDFC" style={{ transformOrigin: '10px 9.7px' }}>
+          <rect x="5.825" y="6.85" width="2.45" height="5.7" rx="1.225" />
+          <rect x="11.725" y="6.85" width="2.45" height="5.7" rx="1.225" />
         </g>
       </svg>
-      <div className="flex flex-col items-center gap-2">
-        <p className="font-display text-title">Homun</p>
-        <Text size="caption" tone="muted" shrink={false} data-testid="boot-splash-line">
-          {view.line === 'updating'
-            ? <Trans>Aggiorno il motore alla versione nuova…</Trans>
-            : <Trans>Sto avviando il motore di Homun…</Trans>}
-        </Text>
+      <div className="flex flex-col items-center gap-3">
+        <span className="flex items-center gap-3">
+          <WorkingDots />
+          <Text size="chat" tone="muted" shrink={false} data-testid="boot-splash-line">
+            {view.line === 'updating'
+              ? <Trans>Aggiorno il motore alla versione nuova…</Trans>
+              : <Trans>Homun si sta aprendo</Trans>}
+          </Text>
+        </span>
         {view.slow && (
-          <div className="flex flex-col items-center gap-2 pt-1">
+          <>
             <Text size="caption" tone="muted" shrink={false}><Trans>Ci sta mettendo più del solito</Trans></Text>
-            <button
-              className="rounded-full bg-foreground px-3 py-1 text-caption text-background"
-              data-testid="boot-splash-retry"
-              onClick={onRetry}
-            >
-              <Trans>Riprova</Trans>
-            </button>
-          </div>
+            <Button variant="secondary" size="sm" data-testid="boot-splash-retry" onClick={onRetry}><Trans>Riprova</Trans></Button>
+          </>
         )}
       </div>
     </div>

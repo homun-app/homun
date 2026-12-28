@@ -48,15 +48,18 @@ describe('PL7: la finestra «Server MCP» non c\'è più', () => {
 describe('PL7: ManualServers — i pezzi di oggi, spostati non riscritti', () => {
   const src = readFileSync(MCPW, 'utf8')
 
-  it('il form di oggi resta com\'era: stdio e http, bearer cifrato, «+ Aggiungi server MCP»', () => {
+  it('the form keeps what it did (command local or address, the key saved encrypted) in the card of the mockup, always visible: no «+ Aggiungi server MCP» to open it', () => {
     const start = src.indexOf('function ManualServers(')
     const block = src.slice(start, src.indexOf('\nfunction ', start + 10) > 0 ? src.indexOf('\nfunction ', start + 10) : undefined)
-    expect(block).toContain('t`stdio (comando locale)`')
-    expect(block).toContain('t`http (URL)`')
+    expect(block).toContain('label: t`Comando locale`')
+    expect(block).toContain('label: t`Indirizzo`')
     expect(block).toContain('type="password"')
-    expect(block).toContain('Bearer token (opzionale — salvato cifrato)')
-    expect(block).toContain('+ Aggiungi server MCP')
+    expect(block).toContain('aiuto={t`Salvata cifrata`}')
+    expect(block).toContain('<Trans>Aggiungi un server</Trans>')
+    expect(block).not.toContain('+ Aggiungi server MCP')
     expect(block).toContain('data-testid="mcp-import-button"')
+    // the key field is never filled with a saved value: «Modifica» starts from an empty key
+    expect(block).toContain("onClick={() => { setEdit(s); setEditBearer(''); setEnvRows(envRowsFromServer(s)); setConfirmDelete(null) }}")
   })
 
   it('l\'elenco dice da quali bot è usato un server, quando il dato esiste già (enabledFor)', () => {
@@ -81,7 +84,7 @@ describe('PL7: la pagina Plugin apre ManualServers nel punto MCP', () => {
 })
 
 describe('PL7: il render di ManualServers (componente vero, api finta)', () => {
-  it('l\'intestazione dell\'elenco e il form di aggiunta', async () => {
+  it('the page of the mockup: the sentence for who knows what an MCP server is, the list «I tuoi server» with the import, and the card that adds one', async () => {
     const { ManualServers } = await import('../components/plugin/manual-servers')
     const { useStore } = await import('../store')
     setStoreStateForRender(useStore, {
@@ -92,8 +95,11 @@ describe('PL7: il render di ManualServers (componente vero, api finta)', () => {
     const html = renderHtml(createElement(ManualServers, {}))
     const root = parseHtml(html)
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('Server MCP personalizzato')
-    expect(texts).toContain('+ Aggiungi server MCP')
+    expect(texts).toContain('Per chi sa cos’è un server MCP. Le chiavi si salvano cifrate.')
+    expect(texts).toContain('I tuoi server')
+    expect(texts).toContain('Aggiungi un server')
     expect(texts).toContain('Importa da altre app')
+    // the row says what a server is and who uses it: «Comando locale, usato da tutti i bot»
+    expect(texts).toContain('Nessun server. Aggiungine uno qui sotto, o importalo dalle altre app.')
   })
 })

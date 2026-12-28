@@ -29,6 +29,7 @@ import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowRight } from 'lucide-react'
+import { phraseInWords } from '../lib/ui-text'
 import { api } from '../store'
 import { useStore } from '../store'
 import { avatarOf } from '../../../shared/avatar'
@@ -67,6 +68,7 @@ import { PromptContext, useDraftSheets } from './ui/draft-sheets'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
+import { UserBubble } from './ui/user-bubble'
 import { Text } from './ui/text'
 
 // le due funzioni pure delle menzioni (lib/mentions.ts): da qui le importano i test
@@ -167,7 +169,8 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
 }
 
 /** A request born in a turn of the team, where it was born. `beside` the map there is no writing field: it is decided here. */
-function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
+function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: string; agentName: string; approvalId: string; tool: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
+  const { i18n } = useLingui()
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
   const docked = useDocked(c.approvalId)
   return (
@@ -182,7 +185,7 @@ function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: s
           </> : undefined}
         >
           {c.fixed && <Text size="small" tone="waiting"><Trans>sempre a te</Trans></Text>}
-          <Text>{markHiddenCharacters(c.phrase)}</Text>
+          <Text>{markHiddenCharacters(phraseInWords(c.phrase, { lang: i18n.locale === 'en' ? 'en' : 'it' }, c.tool))}</Text>
           {c.command !== undefined && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(c.command)}</Code>}
         </ChatCard>
       )}
@@ -244,6 +247,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const mapOpen = useStore((s) => s.teamMap)
   const showMap = (teamMap: boolean): void => useStore.setState({ teamMap })
   const [mission, setMission] = useState(false)
+  // a mission that started leaves an empty form: its plan and sources never enter the next one
+  const [started, setStarted] = useState(0)
   // while you search the chat, or come to one of its messages, every word is there
   const [finding, setFinding] = useState(false)
   const mapDraft = useComposer(root, s => s.mapText)
@@ -482,7 +487,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
       <ApprovalsBannerElsewhere />
       {jump && (jump.state === 'missing' || jump.state === 'failed') && (
         <div role="alert" data-testid="message-jump-error" className="mx-4 mt-16">
-          <Notice fill action={<Button size="sm" variant="ghost" onClick={() => useStore.setState({ messageJump: undefined })}><Trans>Chiudi</Trans></Button>}>
+          <Notice fill action={<Button variant="secondary" onClick={() => useStore.setState({ messageJump: undefined })}><Trans>Chiudi</Trans></Button>}>
             {jump.state === 'missing' ? <Trans>Messaggio non più disponibile in questa chat.</Trans> : <Trans>Non riesco a caricare il messaggio.</Trans>}
           </Notice>
         </div>
@@ -515,7 +520,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               gap-6 (CC3, fase chat-carattere): 24 px fra le righe, come la chat uno-a-uno
               (RC2 di chat-leggera; prima 12 qui come lì) — la stessa colonna di lettura, lo stesso ritmo */}
           <PageColumn inset="chat" className="flex flex-col gap-chat-gap pb-chat-gap pt-chat-top">
-            {groupMessages.length === 0 && (
+            {groupMessages.length === 0 && !mission && (
               <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nella squadra.</Trans></Text>
             )}
             {/* Q4 (fase squadra): la timeline fonde i messaggi e le card di
@@ -544,13 +549,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                     <MissionCard memberName={id => memberAgent(id)?.name} key={`${m.id}-${m.mission.version}-${m.mission.quality?.mode}`} group={group.id} objective={m.text} info={m.mission} owner={memberAgent(m.mission.coordinator)?.name} />
                   ) : m.authorKind === 'user' ? (
                     <div className="flex flex-col items-end gap-1">
-                      {/* G1 (fase 0.3.1001 grafica): bolla utente NEUTRA, gli stessi
-                          token --bubble-user della chat uno-a-uno. Fase design
-                          (DS4): la taglia della chat (text-chat, come i messaggi del bot), al massimo l'85% della colonna,
-                          il raggio delle superfici (prima 75% e l'angolo stretto) */}
-                      <div data-chat-text="" dir={readingDirection(m.text)} className="min-w-0 max-w-[84%] rounded-menu wrap-anywhere bg-[var(--bubble-user)] px-bubble-inset py-nav-inset text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
-                        {m.text}
-                      </div>
+                      <UserBubble dir={readingDirection(m.text)}>{m.text}</UserBubble>
                       {m.packet && sheets.sent(m.id, m.packet)}
                     </div>
                   ) : m.authorKind === 'relay' ? (
@@ -586,6 +585,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                 ))}
               </div>
             )}
+            {coordinator && <StartMission key={`${group.id}-${started}`} open={mission} setOpen={setMission} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => { setText(''); setStarted((n) => n + 1) }} />}
           </PageColumn>
         </div>
       </div>
@@ -649,8 +649,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   <ComposerSend aria-label={sheets.sendLabel} title={sheets.sendLabel} disabled={!text.trim() || !!conflict || sheets.disabled} />
                 </>}>
                   {!target && sheets.picker(coordinator && !sheets.count && (
-                    <DropdownMenuItem data-testid="mission-start" disabled={!text.trim()} onSelect={() => setMission(true)}>
-                      <Icon icon={ShieldCheck} />{text.trim() ? <Trans>Affida una missione</Trans> : <Trans>Affida una missione: prima scrivi</Trans>}
+                    <DropdownMenuItem data-testid="mission-start" onSelect={() => setMission(true)}>
+                      <Icon icon={ShieldCheck} /><Trans>Affida una missione</Trans>
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenu>
@@ -671,7 +671,6 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   <TeamAccess group={group} />
                 </ComposerBar>
               </ComposerFrame>
-              {coordinator && <StartMission key={group.id} open={mission} setOpen={setMission} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
             </div>
           </PageColumn>
         </div>

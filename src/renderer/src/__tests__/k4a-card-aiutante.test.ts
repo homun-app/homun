@@ -1,12 +1,3 @@
-// K4a (fase conversione-chat): SubagentCard (l'aiutante al lavoro) sopra
-// ChatCard, il guscio di ogni card in chat. Il comportamento NON cambia:
-// stessi dati, testi, azioni e testid (le prove di aiutanti-card-viva e
-// aiutante-aspetta-te restano com'erano) — qui si tengono ferme le stesse cose
-// e si guarda il GUSCIO: il titolo è il compito, la riga grigia sotto dice
-// «Aiutante», lo stato col suo segno sta contro il bordo destro, «Apri» e
-// «Ferma» stanno nella riga delle azioni in fondo. Rosse sulla card scritta a
-// mano, verdi sulla convertita.
-// Render statico del componente VERO col store, come aiutanti-card-viva.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
@@ -98,8 +89,14 @@ describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
     for (const [over, parola, colore] of casi) {
       const stato = statoDi(over)
       expect(textOf(stato), JSON.stringify(over)).toBe(parola)
-      for (const k of [colore, 'text-caption', 'font-medium']) expect(cls(stato), `${parola}: ${k}`).toContain(k)
+      for (const k of [colore, 'text-small', 'font-medium']) expect(cls(stato), `${parola}: ${k}`).toContain(k)
     }
+    const failed = conId(render({ status: 'failed', agentStatus: 'idle' }), 'card-aiutante')!
+    expect(failed.attrs.role).toBe('alert')
+    expect(cls(failed)).toContain('bg-muted')
+    expect(nomiBottoni(failed)).toEqual(['Apri'])
+    expect(textOf(failed.children[0]!)).toContain('3 passi')
+    expect(textOf(failed.children[1]!)).toBe('Apri')
     const finito = conId(render({ status: 'done', summary: 'Preparati 12 preventivi.', agentStatus: 'idle' }), 'card-aiutante')!
     expect(nomiBottoni(finito)).toEqual(['Apri'])
     expect(textOf(conId(finito, 'aiutante-tempo')!)).toContain('— Preparati 12 preventivi.')
@@ -109,7 +106,8 @@ describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
     const t = render({ agentStatus: 'paused-for-approval', pendingApprovals: [childApproval] })
     const riquadro = conId(t, 'card-aiutante-aspetta-te')!
     expect(riquadro).toBeTruthy()
-    for (const k of ['rounded-menu', 'bg-muted', 'text-waiting', 'px-4', 'py-btn-inset']) expect(cls(riquadro), k).toContain(k)
+    for (const k of ['rounded-menu', 'bg-muted', 'text-chat', 'px-4', 'py-btn-inset']) expect(cls(riquadro), k).toContain(k)
+    expect(findAll(riquadro, n => n.tag === 'svg')[0]!.parent!.attrs.class).toContain('text-waiting')
     expect(textOf(riquadro)).toContain('aspetta te')
     expect(textOf(riquadro)).toContain('Devo elencare i file della cartella Preventivi')
     expect(textOf(conId(riquadro, 'aiutante-decidi')!)).toBe('Decidi')
@@ -133,7 +131,8 @@ describe('K4a: SubagentCard è il GUSCIO di ChatCard', () => {
     // il titolo si CLICCA (apre il pannello del figlio)
     expect(cls(titolo.children[0]!)).toContain('cursor-pointer')
     const grigia = findAll(testa, (n) => n.tag === 'p' && n.text === 'Aiutante')[0]!
-    for (const k of ['text-small', 'text-muted-foreground', 'truncate']) expect(cls(grigia), k).toContain(k)
+    for (const k of ['text-small', 'text-muted-foreground']) expect(cls(grigia), k).toContain(k)
+    expect(cls(grigia)).not.toContain('truncate')
     const stato = conId(testa, 'card-aiutante-stato')!
     expect(stato).toBeTruthy()
     expect(cls(stato.parent!.parent!)[0]).toBe('shrink-0')

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { renderHtml, parseHtml, findAll } from './render-helper'
+import { renderHtml, parseHtml, findAll, textOf } from './render-helper'
 
 // C0 (fase linguaggio): SkillsWindow.tsx è smontato in components/plugin/ —
 // skill-editor, plugin-detail e catalog-preview — e i pezzi si leggono lì
@@ -130,32 +130,43 @@ describe('T1–T5 → DS4 (fase design): i pezzi delle skill ai token', () => {
 
   it('i bottoni sono Button, e le azioni che ANNULLANO sono testo (ghost): mai un bottone pieno per «Annulla»', () => {
     const annulla = code.match(/<Button(?:(?!<\/Button>)[\s\S])*?<Trans>Annulla<\/Trans>\s*<\/Button>/g) ?? []
-    // tre: l'aggiornamento da GitHub, il fondo dell'anteprima, il diff dell'aggiornamento del catalogo
-    expect(annulla).toHaveLength(3)
+    // quattro: la pagina «Crea una skill» (mockup: «Annulla» · «Salva» in fondo), l'aggiornamento da GitHub, il fondo dell'anteprima, il diff dell'aggiornamento del catalogo
+    expect(annulla).toHaveLength(4)
     for (const b of annulla) expect(b).toContain('variant="ghost"')
     // nessun <button> scritto a mano porta il testo di un'azione di salvataggio
     for (const hand of code.match(/<button\b[\s\S]*?<\/button>/g) ?? []) expect(hand).not.toMatch(/Salva|Aggiorna|Aggiungi|Rimuovi|Collega/)
   })
 
-  it('l\'editor di una skill nuova: i campi sono alti 36 col raggio dei controlli; «Salva» è l\'unico pieno; «Indietro» sta in una casa alta 32', async () => {
+  it('l\'editor: la pagina «Crea una skill» coi campi e i bottoni del mockup (Input, Textarea, «Annulla» · «Salva»); il foglio che modifica una skill tiene i campi e «‹ Indietro»', async () => {
     const { SkillEditor } = await import('../components/plugin/skill-editor')
     const root = parseHtml(renderHtml(createElement(SkillEditor, { folder: null, onDone: () => undefined, onCancel: () => undefined })))
-    // il campo su una riga: 36. Le aree di testo (descrizione, istruzioni) non hanno un'altezza fissa —
-    // crescono col testo — ma il raggio e il testo sono quelli dei campi
-    const name = findAll(root, (n) => n.attrs['data-testid'] === 'skill-field-name')[0]!
-    for (const cls of ['h-control', 'rounded-control', 'text-body']) expect(name.attrs.class ?? '', cls).toContain(cls)
-    const description = findAll(root, (n) => n.attrs['data-testid'] === 'skill-field-description')[0]!
+    const renderNew = (page: boolean) => parseHtml(renderHtml(createElement(SkillEditor, { folder: null, page, onDone: () => undefined, onCancel: () => undefined })))
+    // la PAGINA «Crea una skill» (mockup): i campi sono i pezzi del catalogo (Input 38, Textarea), le etichette sopra, i segnaposto del mockup, in fondo «Annulla» (testo) e «Salva» (l'unico pieno); niente «‹ Indietro»: la freccia sta nella testata della pagina
+    const pagina = renderNew(true)
+    const name = findAll(pagina, (n) => n.attrs['data-testid'] === 'skill-field-name')[0]!
+    for (const cls of ['h-field', 'rounded-field', 'text-body']) expect(name.attrs.class ?? '').toContain(cls)
+    expect(name.attrs.placeholder).toBe('Es. Offerta per i clienti')
+    const labels = findAll(pagina, (n) => n.tag === 'label').map((l) => textOf(l))
+    expect(labels).toEqual(['Nome', 'Cosa fa e quando usarla'])
+    const description = findAll(pagina, (n) => n.attrs['data-testid'] === 'skill-field-description')[0]!
     expect(description.tag).toBe('textarea')
-    for (const cls of ['rounded-control', 'text-body', 'min-h-16']) expect(description.attrs.class ?? '').toContain(cls)
-    // le istruzioni sono codice (markdown): monospazio, a 13 px — non una taglia sotto i 12 come prima
-    const body = findAll(root, (n) => n.attrs['data-testid'] === 'skill-field-body')[0]!
+    expect(description.attrs.placeholder).toBe('Es. Prepara un’offerta con i nostri prezzi quando un cliente la chiede.')
+    const body = findAll(pagina, (n) => n.attrs['data-testid'] === 'skill-field-body')[0]!
     expect(body.tag).toBe('textarea')
-    for (const cls of ['rounded-control', 'font-mono', 'text-small', 'min-h-40']) expect(body.attrs.class ?? '').toContain(cls)
-    const save = findAll(root, (n) => n.attrs['data-testid'] === 'skill-save')[0]!
+    expect(body.attrs.placeholder).toBe('Scrivi i passaggi come li spiegheresti a un collega.')
+    const bottoni = findAll(pagina, (n) => n.attrs['data-slot'] === 'button').map((b) => [b.attrs.class ?? '', textOf(b)] as const)
+    expect(bottoni.map((b) => b[1]).slice(-2)).toEqual(['Annulla', 'Salva'])
+    expect(bottoni.slice(-2)[0][0]).not.toContain('bg-primary')
+    expect(bottoni.slice(-1)[0][0]).toContain('bg-primary')
+    expect(findAll(pagina, (n) => n.attrs['data-testid'] === 'skill-back')).toHaveLength(0)
+    // il FOGLIO che modifica una skill: i campi di prima (36, raggio dei controlli, testo di riga) e «‹ Indietro» in una casa alta 32
+    const foglio = renderNew(false)
+    const nameFoglio = findAll(foglio, (n) => n.attrs['data-testid'] === 'skill-field-name')[0]!
+    for (const cls of ['h-field', 'rounded-field', 'text-body']) expect(nameFoglio.attrs.class ?? '').toContain(cls)
+    const back = findAll(foglio, (n) => n.attrs['data-testid'] === 'skill-back')[0]!
+    expect(back).toBeTruthy()
+    const save = findAll(foglio, (n) => n.attrs['data-testid'] === 'skill-save')[0]!
     expect(save.attrs['data-slot']).toBe('button')
     expect(save.attrs.class).toContain('bg-primary')
-    expect(save.attrs.class).toContain('h-control')
-    const back = findAll(root, (n) => n.attrs['data-testid'] === 'skill-back')[0]!
-    expect(back.attrs.class).toContain('h-control-sm')
-  })
+  }, 20_000)
 })

@@ -337,14 +337,42 @@ const shot = async (name) => {
   writeFileSync(join(SHOTS, name), Buffer.from(r.data, 'base64'))
   log('cattura', name)
 }
-/** Il testo della card «Computer»: stato, riga sotto, tutto il testo. */
-const cardFacts = () => pageEval(`return (() => {
-  const card = document.querySelector('[data-testid="bot-computer-card"]')
-  if (!card) return null
-  const status = card.querySelector('[data-testid="bot-computer-status"]')
-  const line = card.querySelector('[data-testid="bot-computer-line"]')
-  return { all: card.textContent.trim(), status: status ? status.textContent.trim() : '', line: line ? line.textContent.trim() : '' }
-})()`)
+/** Il clic del PUNTATORE su un elemento: i menu a discesa si aprono con pointerdown, non con un click sintetico. */
+const pointerClick = (selector) => pageEval(`
+  const el = document.querySelector(${JSON.stringify(selector)})
+  if (!el) return false
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.click()
+  return true
+`)
+/**
+ * Lo stato del computer del bot sta nella scheda Computer della colonna (la card «Computer» nel riepilogo non c'è più).
+ * La scheda si aggiunge da «+» e sparisce al ricaricamento dell'app: la si apre a ogni lettura.
+ */
+const apriComputer = async () => {
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="bot-panel"]')`))) {
+    await pageEval(`const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Mostra il pannello del bot'); b?.click(); return !!b`)
+    if (!(await waitDom(`!!document.querySelector('[data-testid="bot-panel"]')`, 8_000))) return false
+  }
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="bot-tab-computer"]')`))) {
+    if (!(await pointerClick('[data-testid="bot-tab-add"]'))) return false
+    if (!(await waitDom(`!!document.querySelector('[data-testid="bot-tab-add-computer"]')`, 5_000))) return false
+    if (!(await pointerClick('[data-testid="bot-tab-add-computer"]'))) return false
+  }
+  await pageEval(`document.querySelector('[data-testid="bot-tab-computer"]')?.click(); return true`)
+  return waitDom(`!!document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')`, 10_000)
+}
+/** Lo stato del computer del bot, dalla scheda Computer: una riga sola (la riga sotto della card non c'è più). */
+const cardFacts = async () => {
+  if (!(await apriComputer())) return null
+  return pageEval(`return (() => {
+    const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
+    if (!status) return null
+    const testo = status.textContent.trim()
+    return { all: testo, status: testo, line: '' }
+  })()`)
+}
 const waitCard = async (pred, timeoutMs = 25_000) => {
   const deadline = Date.now() + timeoutMs
   for (;;) {

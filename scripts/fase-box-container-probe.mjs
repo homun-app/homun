@@ -221,6 +221,33 @@ const waitDom = async (page, exprTrue, timeoutMs = 30_000, step = 300) => {
     await sleep(step)
   }
 }
+/** Il clic del PUNTATORE su un elemento di una pagina: i menu a discesa si aprono con pointerdown, non con un click sintetico. */
+const pointerClick = (page, selector) => pageEval(page, `
+  const el = document.querySelector(${JSON.stringify(selector)})
+  if (!el) return false
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0 }))
+  el.click()
+  return true
+`)
+/**
+ * Lo stato del computer del bot sta nella scheda Computer della colonna (la card «Computer» nel riepilogo del
+ * pannello non c'è più). La scheda si aggiunge da «+» e sparisce al ricaricamento dell'app: la si apre a ogni
+ * lettura. Apre il pannello se serve; true quando il computer del bot è in vista.
+ */
+const apriComputer = async (page) => {
+  if (!(await pageEval(page, `return !!document.querySelector('[data-testid="bot-panel"]')`).catch(() => false))) {
+    await pageEval(page, `const b = [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Mostra il pannello del bot'); b?.click(); return !!b`)
+    if (!(await waitDom(page, `!!document.querySelector('[data-testid="bot-panel"]')`, 8_000))) return false
+  }
+  if (!(await pageEval(page, `return !!document.querySelector('[data-testid="bot-tab-computer"]')`).catch(() => false))) {
+    if (!(await pointerClick(page, '[data-testid="bot-tab-add"]'))) return false
+    if (!(await waitDom(page, `!!document.querySelector('[data-testid="bot-tab-add-computer"]')`, 5_000))) return false
+    if (!(await pointerClick(page, '[data-testid="bot-tab-add-computer"]'))) return false
+  }
+  await pageEval(page, `document.querySelector('[data-testid="bot-tab-computer"]')?.click(); return true`)
+  return waitDom(page, `!!document.querySelector('[data-testid="bot-panel"] [data-testid="computer-panel"]')`, 10_000)
+}
 /** fase onboarding-a: al primo avvio c'è la GUIDA a tutta finestra — la si
  *  attraversa (benvenuto → modello saltato → autorizzazioni «Chiedi prima»)
  *  per avere la shell vera con le Impostazioni; se la guida non c'è, no-op. */
@@ -400,10 +427,11 @@ const avvisoDelPannello = async (page, app, mode) => {
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
     check(`${tag}: le Impostazioni si chiudono`, await waitDom(page, `!document.querySelector('[role="dialog"] nav')`, 8_000))
     await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, mobile: false, deviceScaleFactor: 2 })
-    check(`${tag}: la card «Computer» è nel pannello del bot`, await waitDom(page, `!!document.querySelector('[data-testid="bot-computer-card"]')`, 15_000))
-    // 3. il clic sulla card apre il pannello del computer del bot: la scheda Attività
+    // 2b. lo stato del computer del bot sta nella scheda Computer della colonna (si aggiunge da «+»): la si apre qui
+    check(`${tag}: la scheda Computer del bot si apre dalla colonna`, await apriComputer(page))
+    // 3. il computer del bot è aperto: la sotto-scheda Comandi
     const prima = letture()
-    await pageEval(page, `document.querySelector('[data-testid="bot-computer-card"]').click(); return true`)
+    // (la scheda è già aperta: prima la apriva questo clic sulla card)
     check(`${tag}: il pannello del computer del bot si apre`, await waitDom(page, `!!document.querySelector('[data-testid="computer-panel"]')`, 15_000))
     await pageEval(page, `
       const attivita = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((b) => b.textContent.trim() === 'Comandi')
@@ -1034,7 +1062,8 @@ try {
   // computer del bot. Due lanci: (1) la PREPARAZIONE in corsa (box.setup
   // seminato ad awaiting-installer: riparte al boot e resta FERMA ad aspettare
   // l'utente) → «In preparazione»; (2) il box acceso col provider finto che
-  // TIENE APERTO il turno qualche secondo (delayMs): durante un run-command
+  // TIENE APERTO il turno qualche secondo (delayMs). Lo stato si legge dalla scheda Computer della colonna (fase
+  // colonna 28: la card e la sua riga sotto non ci sono più, resta lo stato): durante un run-command
   // la card dice «Acceso / esegue un comando…» SENZA il testo del comando,
   // durante browser_open «Acceso» con la frase del browser; dopo il turno
   // «In attesa» e «Browser aperto» (l'evento screen dell'APERTURA, CC1); e
@@ -1051,14 +1080,16 @@ try {
       log('cattura', name)
     })
     const dark = (page, on) => pageEval(page, `document.documentElement.classList.${on ? 'add' : 'remove'}('dark'); return true`)
-    /** Il testo della card «Computer»: stato, riga sotto, tutto il testo. */
-    const cardFacts = (page) => pageEval(page, `return (() => {
-      const card = document.querySelector('[data-testid="bot-computer-card"]')
-      if (!card) return null
-      const status = card.querySelector('[data-testid="bot-computer-status"]')
-      const line = card.querySelector('[data-testid="bot-computer-line"]')
-      return { all: card.textContent.trim(), status: status ? status.textContent.trim() : '', line: line ? line.textContent.trim() : '' }
-    })()`)
+    /** Lo stato del computer del bot, dalla scheda Computer della colonna: una riga sola (la riga sotto della card non c'è più). */
+    const cardFacts = async (page) => {
+      if (!(await apriComputer(page))) return null
+      return pageEval(page, `return (() => {
+        const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
+        if (!status) return null
+        const testo = status.textContent.trim()
+        return { all: testo, status: testo, line: '' }
+      })()`)
+    }
     const waitCard = async (page, pred, timeoutMs = 25_000) => {
       const deadline = Date.now() + timeoutMs
       for (;;) {
@@ -1115,8 +1146,8 @@ try {
       await sendChat(page, 'Esegui echo cc-komando-segreto-8721')
       {
         const f = await waitCard(page, (x) => x.status.includes('Acceso'))
-        check('CC durante un run-command la card dice «Acceso» con la riga «esegue un comando…»',
-          !!f && f.line === 'esegue un comando…', JSON.stringify(f))
+        check('CC durante un run-command la scheda Computer dice «Acceso» (la riga sotto, «esegue un comando…», non c\'è più)',
+          !!f && f.status.includes('Acceso'), JSON.stringify(f))
         check('CC il TESTO del comando NON compare MAI nella card (la chat lo mostra abbreviato, la card no)',
           !!f && !f.all.includes('cc-komando-segreto-8721'), JSON.stringify(f))
       }
@@ -1141,8 +1172,8 @@ try {
       // bot, §6.2) e si RIAPRE sugli stessi dati — come l'app dal Dock
       {
         await page.send('Page.reload')
-        if (!(await waitDom(page, `!!document.querySelector('[data-testid="bot-computer-card"]')`, 25_000))) {
-          throw new Error('la card «Computer» non torna dopo il Page.reload (CCK2)')
+        if (!(await apriComputer(page))) {
+          throw new Error('la scheda Computer della colonna non torna dopo il Page.reload (CCK2)')
         }
         const f = await waitCard(page, (x) => x.status.includes('In attesa') && x.line === '', 8_000)
         check('CCK2 Page.reload col box GIÀ acceso: la card torna a «In attesa» DA SOLA, senza eventi né comandi', !!f,
@@ -1200,8 +1231,8 @@ try {
         {
           let last = null
           const f = await waitCard(page, (x) => { last = x; return x.status.includes('Acceso') }, 30_000)
-          check('CC durante browser_open la card dice «Acceso» con la frase del browser',
-            !!f && f.line === 'apre it.wikipedia.org…', 'ultima card vista: ' + JSON.stringify(last))
+          check('CC durante browser_open la scheda Computer dice «Acceso» (la riga con la frase del browser non c\'è più)',
+            !!f && f.status.includes('Acceso'), 'ultima vista: ' + JSON.stringify(last))
           await shotCc(page, 'cc-acceso-browser-1440-chiaro.png')
           await dark(page, true)
           await shotCc(page, 'cc-acceso-browser-1440-scuro.png')
@@ -1212,8 +1243,9 @@ try {
         scriptReply = null
       }
       {
-        const f = await waitCard(page, (x) => x.status.includes('In attesa') && x.line.includes('Browser aperto'))
-        check('CC dopo il browser: «In attesa» con la riga «Browser aperto» (l\'evento screen dell\'APERTURA, CC1)', !!f, JSON.stringify(f))
+        // la riga «Browser aperto» non c'è più: lo schermo dal vivo sta sotto il lavoro in corso (LiveScreen), non a riposo
+        const f = await waitCard(page, (x) => x.status.includes('In attesa'))
+        check('CC dopo il browser: «In attesa» (l\'evento screen dell\'APERTURA, CC1; la riga «Browser aperto» non c\'è più)', !!f, JSON.stringify(f))
       }
 
       // c) «Rimuovi immagine» dalle Impostazioni: stop + delete dell'immagine

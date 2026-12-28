@@ -138,12 +138,12 @@ const BOLLA_BOT_LARGA = 'max-w-[85%]'
 
 /**
  * G7.3 (fase gerarchia pannello): le righe di sistema e gli avvisi che stanno
- * sotto una risposta del bot vivono nella colonna della risposta — come il
- * gruppo degli avvii automatici (G6): stessa x del testo del bot, bordo destro
- * entro BOLLA_BOT_LARGA. Sono le righe che isSystemChatRow riconosce (avvisi,
- * aperture automatiche «Routine …», eventi senza azione) e quelle di dettaglio
- * che si aprono su una SystemRow (ragionamento, riepilogo dei turni; le righe
- * degli strumenti solo con il debug).
+ * sotto una risposta del bot, larghi quanto le schede: così i loro rimedi si
+ * allineano a destra con quelli delle schede. Sono le righe che
+ * isSystemChatRow riconosce (avvisi, aperture automatiche «Routine …», eventi
+ * senza azione) e quelle di dettaglio che si aprono su una SystemRow
+ * (ragionamento, riepilogo dei turni; le righe degli strumenti solo con il
+ * debug).
  */
 const RIGHE_DI_DETTAGLIO: ReadonlySet<TranscriptEntry['kind']> = new Set(['thinking', 'summary', 'tool-call', 'tool-result'])
 const rigaDiSistema = (entry: TranscriptEntry): boolean => isSystemChatRow(entry) || RIGHE_DI_DETTAGLIO.has(entry.kind)
@@ -419,8 +419,8 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
             <ChatSurface tone="match"><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} /></ChatSurface>
           </div>
         ) : rigaDiSistema(item.entry) ? (
-          // G7.3: nella colonna della risposta del bot (stessa x, bordo destro entro l'85%)
-          <div key={item.entry.id} className={cn('min-w-0', BOLLA_BOT_LARGA)}>
+          // the notices are as wide as the cards, so their actions line up on the right
+          <div key={item.entry.id} className="min-w-0">
             <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
           </div>
         ) : (
@@ -724,7 +724,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
         <ApprovalsBannerElsewhere excludeBotId={agent.id} />
         {jump && (jump.state === 'missing' || jump.state === 'failed') && (
           <div role="alert" data-testid="entry-jump-error" className="mx-4 mt-16">
-            <Notice fill action={<Button size="sm" variant="ghost" onClick={() => useStore.setState({ entryJump: undefined })}><Trans>Chiudi</Trans></Button>}>
+            <Notice fill action={<Button variant="secondary" onClick={() => useStore.setState({ entryJump: undefined })}><Trans>Chiudi</Trans></Button>}>
               {jump.state === 'missing' ? <Trans>Messaggio non più disponibile in questa chat.</Trans> : <Trans>Non riesco a caricare il messaggio.</Trans>}
             </Notice>
           </div>
@@ -767,9 +767,9 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
                 BotMarkdown (16 px) */}
             <PageColumn inset="chat" className="flex flex-col gap-chat-gap pb-chat-gap pt-chat-top">
               {entries.length === 0 && (
-                <p className="mt-16 text-center text-small text-muted-foreground">
-                  <Trans>Manda un messaggio a {agent.name} per iniziare.</Trans>
-                </p>
+                <Text size="chat">
+                  <Trans>Ciao! Sono {agent.name}. Dimmi da dove partiamo.</Trans>
+                </Text>
               )}
               {/*
                 fase 8/10: solo le entry senza meta.taskId e senza meta.groupId.
@@ -890,7 +890,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
               />
               <ComposerBar end={<>
                 <PromptContext agentId={agent.id} />
-                <PromptModel key={agent.id} agent={agent} foot={
+                <PromptModel key={agent.id} asked agent={agent} foot={
                   <Button variant="link" className="text-muted-foreground" aria-pressed={showReasoning} onClick={() => setShowReasoning(!showReasoning)}>
                     {showReasoning ? <Trans>Nascondi il ragionamento in chat</Trans> : <Trans>Mostra il ragionamento in chat</Trans>}
                   </Button>} />
@@ -1408,7 +1408,7 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
         icon={<Brain className="size-4" />}
         repeat={volte}
         action={inGroup ? undefined : (
-          <Button variant="ghost" size="sm" data-testid="memory-quarantined-open" onClick={() => openMemoryNote(memoryId)}>
+          <Button variant="secondary" data-testid="memory-quarantined-open" onClick={() => openMemoryNote(memoryId)}>
             <Trans>Apri Memoria</Trans>
           </Button>
         )}
@@ -1420,12 +1420,11 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
   if (needModel) {
     return (
       <Notice
+        fill
         icon={<Cpu className="size-4" />}
         repeat={volte}
         action={inGroup ? undefined : (
           <Button
-            variant="ghost"
-            size="sm"
             data-testid="need-model-choose"
             onClick={() => {
               // riapre la guida al passo model (se era saltato); se non si può
@@ -1463,8 +1462,7 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
         <>
           {canRetry && !inGroup && (
             <Button
-              variant="ghost"
-              size="sm"
+              variant="secondary"
               data-testid="notice-retry"
               disabled={retrying === 'sending'}
               onClick={() => {
@@ -1477,13 +1475,12 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
             </Button>
           )}
           {withAction && !inGroup && (accessibility ? (
-            <Button variant="ghost" size="sm" onClick={() => { void api.openAccessibilitySettings().catch(() => undefined) }}>
+            <Button variant="secondary" onClick={() => { void api.openAccessibilitySettings().catch(() => undefined) }}>
               <Trans>Apri Accessibilità</Trans>
             </Button>
           ) : emptyReply ? null : (
             <Button
-              variant="ghost"
-              size="sm"
+              variant="secondary"
               data-testid="notice-choose-model"
               onClick={() => {
                 // RV4: col provider che c'è, si sceglie il modello del BOT qui in

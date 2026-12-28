@@ -47,7 +47,7 @@ describe('mission delivery tables', () => {
   it.each(['Plain | text', '```\n' + prices + '\n```', prices + '\n| X | Y | EXTRA |'])('leaves non-tables and ambiguous rows intact %#', text => {
     const view = render(text)
     expect(findAll(view, n => n.tag === 'table')).toHaveLength(0)
-    expect(findAll(view, n => n.attrs.tabindex === '0').map(n => n.text)).toEqual([text])
+    expect(findAll(view, n => (n.attrs.class ?? '').includes('whitespace-pre-wrap')).map(n => n.text)).toEqual([text])
   })
 })
 

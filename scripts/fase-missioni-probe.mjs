@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { missionLatency } from './lib/mission-latency.mjs'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda } from './lib/sonda.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -11,6 +11,7 @@ const s = await avviaSonda({ prefix: 'sandbot-missioni', foglioGalleria: true })
 const model = modelloFinto()
 const shot = async name => {
   if (!process.env.P1_SHOTS) return
+  mkdirSync(process.env.P1_SHOTS, { recursive: true })
   await s.assesta()
   await s.cattura(join(process.env.P1_SHOTS, name + '.png'))
   assert.equal(s.hover().ultima.esito, 'ok', s.hover().ultima.motivo ?? name)
@@ -29,6 +30,8 @@ try {
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Brief A, 10 ore a 40 euro. Solo bozza.')
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.attendiTestid('mission-criteria')
+  // the sources, the plan and «Avvia missione» sit behind «Altre scelte»
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro\nCita il brief di partenza')
   await s.scrivi('[data-testid="mission-source"]', 'Brief A')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
@@ -85,6 +88,8 @@ try {
   assert.equal(incomplete.state, 'incomplete')
   assert.equal(incomplete.validMs, null)
   assert.ok(await s.eval(`return !${last}.innerText.includes('Accetta consegna')`))
+  // «Verifica tu» opens the switches and the proofs of every row
+  await s.clicTesto('Verifica tu')
   await s.clicTesto('Vai al prossimo criterio')
   assert.equal(await s.eval("return document.activeElement.getAttribute('aria-label')"), 'Indica il totale in euro')
   await s.clicAria('Indica il totale in euro')
@@ -112,6 +117,7 @@ try {
   await review()
   assert.ok((await observe(proposal)).validMs > incomplete.firstResponseMs)
   assert.ok(model.requests.some(r => r.lastUser.includes('Aggiungi il riferimento')))
+  await s.clicTesto('Verifica tu', last)
   await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
   assert.ok(await s.eval(`return [...${last}.querySelectorAll('[role="switch"]')].length === 3 && [...${last}.querySelectorAll('[role="switch"]')].every(x => x.getAttribute('aria-checked') === 'false')`))
   await s.clicAria('Indica il totale in euro')
@@ -165,6 +171,7 @@ try {
   await s.scrivi('form textarea', 'Listino Beta. Classifica ogni SKU per variazione e segnala aumenti sopra il 5%.\nPrima\n' +
     read('prima.csv') + '\nDopo\n' + read('dopo.csv'))
   await s.clic('composer-add'); await s.clic('mission-start')
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
   model.script.length = 0
   answer('{"above":["A"],"atLimit":["B"],"unchanged":["C"],"added":["D"],"removed":["E"],"zeroBase":["F"],"ambiguous":[]}')
@@ -177,14 +184,15 @@ try {
   await review()
   const open = await observe(price)
   assert.ok(open.validMs !== null && open.closedMs === null)
-  assert.ok(await s.eval(`return ${last}.innerText.includes("Verifica manuale")`))
-  await s.clicTesto('Chiedi correzione')
+  await s.clicTesto('Contesta')
   await s.attendiTesto('Criteri da correggere 2/2')
   await s.clicAria('Correggi il criterio Segnala le basi a zero')
   await s.attendiTesto('Criteri da correggere 1/2')
   await shot('selective')
   await s.clicTesto('Indietro')
+  await s.clicTesto('Verifica tu', last)
   await s.attendiTesto('Accetta consegna')
+  assert.ok(await s.eval(`return ${last}.innerText.includes("Verifica manuale")`))
   const data = await s.rpc(`groupMessages(${ctx.group.id})`)
   const lastResult = data.filter(m => m.mission).at(-1).mission
   assert.deepEqual(JSON.parse(lastResult.result), expected)
@@ -195,6 +203,7 @@ try {
   assert.ok(await s.eval(`return [...document.querySelectorAll('[data-testid="team-mission"]')].every(x => x.scrollWidth <= x.clientWidth+1)`))
   await s.scrivi('form textarea', 'Prepara la sintesi della riunione del team.')
   await s.clic('composer-add'); await s.clic('mission-start')
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-criteria"]', 'Elenca le decisioni')
   await shot('request')
   model.requests.length = 0
@@ -204,6 +213,8 @@ try {
   await s.attendi(`${last}?.innerText.includes('Piano da confermare')`, { entro: 20000 })
   assert.equal(model.requests.length, 1)
   assert.deepEqual(model.requests[0].tools, [])
+  // the plan is read as steps; «Modifica» opens the field
+  await s.clicTesto('Modifica')
   assert.equal(await s.eval(`return document.querySelector('${plan}').value`), '1. Leggi il verbale. 2. Elenca le decisioni.')
   await s.eval(`${last}.scrollIntoView({block:'center'}); return true`)
   await shot('proposal')
@@ -223,7 +234,7 @@ try {
   const coordinator = (await s.rpc('listAgents()')).find(a => a.id === ctx.mainBot.id)
   const changeModel = patch => s.rpc(`updateAgent(${JSON.stringify(coordinator.id)}, ${JSON.stringify(patch)})`)
   await changeModel({ providerId: 'offline-unavailable', model: 'changed' })
-  await s.clicTesto('Conferma e avvia')
+  await s.clicTesto('Avvia')
   await s.attendi(`${last}?.innerText.includes('Ripristina il modello originale')`)
   assert.equal(model.requests.length, 1)
   assert.equal(await s.eval(`return document.querySelector('${plan}').value`), 'Leggi il verbale e separa le decisioni dalle proposte.')
@@ -231,7 +242,7 @@ try {
   await shot('changed-model')
   await changeModel({ providerId: coordinator.providerId ?? null, model: coordinator.model ?? null })
   answer('Decisione confermata. Proposta ancora aperta.')
-  await s.clicTesto('Conferma e avvia')
+  await s.clicTesto('Avvia')
   await review()
   assert.ok(model.requests.slice(1).some(r => r.lastUser.includes('separa le decisioni')))
   const planned = (await s.rpc(`groupMessages(${ctx.group.id})`)).filter(m => m.mission).at(-1).mission
@@ -244,6 +255,7 @@ try {
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Solo bozza.')
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il compenso')
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-source"]', 'Brief Alfa')
   await s.scrivi('[data-testid="mission-excerpt"]', '10 ore a 40 euro')
   await target(0, 0)
@@ -258,6 +270,7 @@ try {
     if (!b || b.disabled) throw Error('Action unavailable')
     b.click(); return true`)
   const calls = model.requests.length
+  await clickLast('Verifica tu')
   await clickLast('Verifica bozza in locale')
   await s.attendi(`${last}.innerText.includes('Conclusione da correggere')`, { entro: 20000 })
   assert.equal(model.requests.length, calls)
@@ -268,7 +281,7 @@ try {
   await shot('quality-dark')
   await s.tema('chiaro')
   await shot('quality')
-  await clickLast('Chiedi correzione')
+  await clickLast('Contesta')
   model.script.length = 0
   answer('10 ore × 40 € = 400 €. «10 ore a 40 euro» [Brief Alfa].')
   await clickLast('Invia correzione')
@@ -276,6 +289,7 @@ try {
   await review()
   assert.ok((await observe(calculation)).validMs > wrong.reviewMs)
   assert.ok(model.requests.some(r => r.lastUser.includes('flaggedCriteria')))
+  await clickLast('Verifica tu')
   await clickLast('Verifica bozza in locale')
   await s.attendi(`${last}.innerText.includes('Controllo limitato')`, { entro: 20000 })
   assert.ok(await blocked())
@@ -285,10 +299,12 @@ try {
   await s.attendi(`${last}.innerText.includes('Consegna accettata')`)
   const corrected = await observe(calculation)
   assert.ok(corrected.closedMs !== null && corrected.closedMs >= corrected.validMs)
+  // cost, delegations and the ledger sit behind «Dettagli»
+  await s.eval(`${last}.querySelector('[data-testid="mission-details"]').click(); return true`)
   const ledger = `${last}.querySelector('[data-testid="mission-ledger"]')`
   await s.eval(`${ledger}.click();return true`)
   await s.attendi(`${ledger}.getAttribute('aria-expanded') === 'true'`)
-  assert.equal(await s.eval(`return new Set([...${last}.querySelectorAll('[data-attempt]')].map(e => e.dataset.attempt)).size`), 2)
+  assert.equal(await s.eval(`return new Set([...${last}.querySelector('[data-testid="mission-costs"]').innerText.matchAll(/^#(\\d+) ·/gm)].map(m => m[1])).size`), 2)
   await s.eval(`${ledger}.scrollIntoView({block:'center'});return true`)
   assert.ok(await s.eval(`return ${last}.innerText.includes('Chiamate senza prezzo: 4')`))
   await shot('ledger')
@@ -300,6 +316,7 @@ try {
     const criterion = 'Verifica il mese ' + (i + 1)
     await s.scrivi('form textarea', 'Controlla la scadenza prevista per giugno.')
     await s.clic('composer-add'); await s.clic('mission-start')
+    await s.clic('mission-more')
     await s.scrivi('[data-testid="mission-criteria"]', criterion)
     model.script.length = 0
     answer('Consegna prevista a giugno.')
@@ -322,12 +339,16 @@ try {
     await clickLast(label)
     await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'luglio')
     await s.attendiTesto('Passaggio assente in questa versione.')
-    assert.ok(await blocked())
+    // «Accetta consegna» is not there before «Verifica tu»: it must never be there and enabled
+    assert.notEqual(await blocked(), false)
     await s.scrivi('textarea[aria-label="Passaggio della bozza"]', 'giugno')
     await s.scrivi('textarea[aria-label="Motivo della decisione"]', 'Il brief indica giugno.')
     await s.eval(`${last}.querySelector('textarea').scrollIntoView({block:'center'});return true`)
     await shot('decision-' + mode)
     await clickLast('Registra decisione')
+    // the decision is kept with the proofs, which «Verifica tu» opens
+    await s.attendi(`!${last}.querySelector('textarea')`)
+    await clickLast('Verifica tu')
     await s.attendiTesto(i ? 'Verifica manuale registrata' : 'Giudizio contestato')
     assert.ok(await blocked())
     await s.clicAria(criterion)

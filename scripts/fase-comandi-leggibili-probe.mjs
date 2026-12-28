@@ -9,7 +9,7 @@ import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
 import {
-  preparaDeterministica, closeOverlays, OVERLAYS, ISTANTE_FERMO,
+  preparaDeterministica, closeOverlays, OVERLAYS, ISTANTE_FERMO, aggiungiScheda,
   COMANDI_LEGGIBILI_DATI, seminaComandiLeggibili
 } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -57,6 +57,8 @@ const apriSchedaPannello = async (tabId) => {
     await s.clicAria('Mostra il pannello del bot')
     await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' })
   }
+  // le schede oltre «Lavori» si aggiungono da «+» (e restano finché l'app non si ricarica)
+  await aggiungiScheda(s, tabId.replace(/^bot-tab-/, ''))
   await s.clic(tabId)
   await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined)
 }
@@ -96,23 +98,7 @@ try {
     await s.clicRigaBarra(ctx.mainName)
     await sleep(250)
 
-    // Misura di riferimento dalla Libreria del pannello (titolo di data «Oggi») per il controllo 4
-    await apriSchedaPannello('bot-tab-library')
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'righe Libreria' })
-    await sleep(200)
-    const libDayStyle = await s.eval(`
-      const root = document.querySelector('[data-testid="bot-library"]')
-      const p = [...(root?.querySelectorAll('p, h2, h3, span') ?? [])]
-        .find((el) => !el.closest('button') && (el.textContent ?? '').trim() === 'Oggi')
-      if (!p) return null
-      const cs = getComputedStyle(p)
-      return {
-        tag: p.tagName,
-        fontSize: parseFloat(cs.fontSize),
-        fontWeight: cs.fontWeight,
-        color: cs.color
-      }
-    `)
+    // (la misura di riferimento della Libreria — il titolo di giorno «Oggi» — non c'è più: la scheda Artefatti non raggruppa per giorno)
 
     // Apri Computer → Comandi sul bot principale
     await apriComandi()
@@ -305,17 +291,14 @@ try {
       const data = measure(dataEl)
       return { expectedDate, oggi, ieri, data }
     `)
-    const sameAsLib = (h) => Boolean(
-      h && libDayStyle &&
-      vicino(h.fontSize, libDayStyle.fontSize, 0.5) &&
-      h.fontWeight === libDayStyle.fontWeight &&
-      h.color === libDayStyle.color
-    )
-    const c4Ok = Boolean(sameAsLib(c4.oggi) && sameAsLib(c4.ieri) && sameAsLib(c4.data))
+    // la scheda Artefatti della colonna non raggruppa più per giorno: resta una lista sola coi titoli di giorno, e i suoi tre titoli
+    // (Oggi · Ieri · la data) devono avere UNO stile, come prima avevano quello della Libreria
+    const stesso = (h) => Boolean(c4.oggi && h && vicino(h.fontSize, c4.oggi.fontSize, 0.5) && h.fontWeight === c4.oggi.fontWeight && h.color === c4.oggi.color)
+    const c4Ok = Boolean(c4.oggi && stesso(c4.oggi) && stesso(c4.ieri) && stesso(c4.data))
     check(
-      `4. titoli giorno Oggi/Ieri/data = Libreria (${tema})`,
+      `4. titoli giorno Oggi/Ieri/data: uno stile solo (${tema})`,
       c4Ok,
-      `libreria=${libDayStyle ? `${f1(libDayStyle.fontSize)}px/${libDayStyle.fontWeight}/${libDayStyle.color}` : 'null'} · ` +
+      `Oggi=${c4.oggi ? `${f1(c4.oggi.fontSize)}px/${c4.oggi.fontWeight}/${c4.oggi.color}` : 'assente'} · ` +
       `Oggi=${c4.oggi ? `${f1(c4.oggi.fontSize)}px/${c4.oggi.fontWeight}/${c4.oggi.color}` : 'assente'} · ` +
       `Ieri=${c4.ieri ? `${f1(c4.ieri.fontSize)}px/${c4.ieri.fontWeight}/${c4.ieri.color}` : 'assente'} · ` +
       `data(${c4.expectedDate})=${c4.data ? `«${c4.data.text}» ${f1(c4.data.fontSize)}px/${c4.data.fontWeight}/${c4.data.color}` : 'assente'}`
@@ -565,40 +548,8 @@ try {
       ` · 0 errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )
 
-    // ---- Controllo 7: Riepilogo — titoli comandi non monospazio e niente spunta ----
-    await apriSchedaPannello('bot-tab-activity')
-    await s.attendi(`document.querySelectorAll('section[data-testid="cd-group"][data-group="commands"] [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi nel Riepilogo' })
-    await sleep(250)
-    const c7 = await s.eval(`
-      const isMono = (ff) => /mono|menlo|monaco|consolas|courier|sfmono|jetbrains|fira code/i.test(ff || '')
-      const sec = document.querySelector('section[data-testid="cd-group"][data-group="commands"]')
-      const rows = [...(sec?.querySelectorAll('[data-flat-row]') ?? [])]
-      const titles = []
-      let monoCount = 0
-      let checkCount = 0
-      for (const row of rows) {
-        const textCol = row.querySelector('.min-w-0.flex-1')
-        const titleEl = textCol?.firstElementChild ?? row
-        titles.push((titleEl?.textContent ?? '').trim())
-        const w = document.createTreeWalker(titleEl, NodeFilter.SHOW_TEXT)
-        let n
-        while ((n = w.nextNode())) {
-          if (!(n.textContent ?? '').trim()) continue
-          if (isMono(getComputedStyle(n.parentElement).fontFamily)) { monoCount++; break }
-        }
-        const trailing = row.lastElementChild
-        if (trailing?.querySelector('svg.lucide-check')) checkCount++
-      }
-      const hasDesc = titles.includes(${JSON.stringify(D.runningDescription)}) && titles.includes(${JSON.stringify(D.longDescription)})
-      const hasC2 = titles.includes('ls · subagents')
-      return { rowCount: rows.length, monoCount, checkCount, hasDesc, hasC2, sample: titles[0]?.slice(0, 45) ?? null }
-    `)
-    const c7Ok = Boolean(c7.rowCount >= 5 && c7.monoCount === 0 && c7.checkCount === 0 && c7.hasDesc && c7.hasC2)
-    check(
-      `7. Riepilogo Comandi non mono e senza spunta (${tema})`,
-      c7Ok,
-      `righe=${c7.rowCount} · mono=${c7.monoCount} · spunte=${c7.checkCount} · desc=${c7.hasDesc} · c2=${c7.hasC2} · es=«${c7.sample}»`
-    )
+    // (controllo 7, «Riepilogo — titoli comandi non mono e senza spunta»: la colonna non elenca più i comandi; le stesse righe
+    //  sono misurate dai controlli 1, 2 e 9 in Computer › Comandi)
 
     // ---- Controllo 8: zone di trascinamento ----
     const zone = await zoneDiTrascinamento(s)

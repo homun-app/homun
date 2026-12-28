@@ -54,8 +54,6 @@ const api = (window as unknown as { sandbot: import('../../shared/types').Sandbo
  */
 const SIDEBAR_WIDTH_KEY = 'sandbot:sidebar.width'
 const SIDEBAR_COLLAPSED_KEY = 'sandbot:sidebar.collapsed'
-const SUMMARY_GROUPS_KEY = 'sandbot:summary.groups.collapsed'
-export type SummaryGroupId = 'subagents' | 'commands' | 'computer' | 'routines' | 'tasks'
 const readLS = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
@@ -68,16 +66,6 @@ const writeLS = (key: string, value: string): void => {
     localStorage.setItem(key, value)
   } catch {
     // localStorage non disponibile: la scelta dura finché la finestra vive
-  }
-}
-const readSummaryGroups = (): Partial<Record<SummaryGroupId, boolean>> => {
-  const raw = readLS(SUMMARY_GROUPS_KEY)
-  if (!raw) return {}
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Partial<Record<SummaryGroupId, boolean>>) : {}
-  } catch {
-    return {}
   }
 }
 const removeLS = (key: string): void => {
@@ -521,27 +509,16 @@ interface Store {
   debugSteps: boolean
   setDebugSteps(v: boolean): void
   /** fase 16b (S4): il pannello del bot si apre (o cambia) su una scheda data */
-  botPanelTabRequest: 'computer' | 'routines' | null
   openBotTab(tab: 'computer' | 'routines'): void
-  clearBotPanelTabRequest(): void
-  /**
-   * Fase pagine (G3): il foglio «Impostazioni del bot» (Profilo · Routine ·
-   * Avanzate) che si apre cliccando il nome o la mascotte; focus = sezione o
-   * campo da mettere a fuoco (description = le Istruzioni di Avanzate, G4).
-   */
-  botSheetOpen: boolean
-  botSheetFocus: 'routines' | 'folders' | 'description' | null
-  openBotSheet(focus?: 'routines' | 'folders' | 'description'): void
-  closeBotSheet(): void
-  /**
-   * RV4 (fase beta.2): il foglio piccolo del modello del bot (lo STESSO
-   * ModelSelect del foglio «Impostazioni del bot»), aperto dalla riga del
-   * modello nel pannello destro e dal bottone «Scegli un modello» delle
-   * notice in chat. rightPanel si accende: la riga vive lì.
-   */
+  /** the page of the open bot in Settings, on the part that is asked for */
+  botSettingsFocus: 'folders' | 'description' | null
+  openBotSettings(focus?: 'folders' | 'description'): void
+  /** The routine whose form Settings › Routine opens, asked by its card in chat. */
+  routineToEdit: number | null
+  editRoutine(id: number): void
+  /** the model of the open bot, in the row under the text: «Scegli un modello» in a notice opens it too */
   botModelOpen: boolean
   openBotModel(): void
-  closeBotModel(): void
   /**
    * Fase pagine (G2): la pagina della libreria aperta al posto della chat —
    * from dice dove torna la ✕ (alla chat o alla lista della Libreria);
@@ -796,10 +773,10 @@ interface Store {
    */
   removedUndo: { kind: 'bot' | 'team'; id: string; name: string; expiresAt: number } | null
   sidebarWidth: number
-  /** la scheda aperta nel pannello del bot (decide la larghezza wide di Computer) */
+  /** what the right column of the open bot shows, the tabs added beside «Lavori», and the job entered */
   panelTab: PanelTabId
-  /** CD3 (fase colonna-destra): stato aperto/chiuso dei gruppi del Riepilogo (per gruppo, non per bot) */
-  summaryGroupsCollapsed: Partial<Record<SummaryGroupId, boolean>>
+  panelTabs: PanelTabId[]
+  panelJob: string | null
   setWindowWidth(w: number): void
   setSidebarWidth(w: number): void
   setSidebarCollapsed(v: boolean): void
@@ -808,7 +785,6 @@ interface Store {
   setNewBotDialogOpen(v: boolean): void
   requestSidebarFocusRestore(): void
   setPanelTab(t: PanelTabId): void
-  setSummaryGroupCollapsed(group: SummaryGroupId, collapsed: boolean): void
 }
 
 let messageRead = 0
@@ -817,7 +793,7 @@ let messageShown = 0
 
 /** The memory of a bot in Settings, over whatever was open. */
 const memoryPage = (agentId: string | null): Partial<Store> =>
-  agentId ? { settingsOpen: true, settingsTab: 'memoria:' + agentId, botSheetOpen: false, botSheetFocus: null, sidebarDrawerOpen: false } : {}
+  agentId ? { settingsOpen: true, settingsTab: 'memoria:' + agentId, sidebarDrawerOpen: false } : {}
 
 export const useStore = create<Store>((set, get) => ({
   agents: [],
@@ -914,10 +890,9 @@ export const useStore = create<Store>((set, get) => ({
   memoryFocusId: null,
   memoryProgress: null,
   skillsFilterAgent: null,
-  botPanelTabRequest: null,
   // fase pagine (G3): il foglio Impostazioni del bot (chiuso, nessun focus)
-  botSheetOpen: false,
-  botSheetFocus: null,
+  botSettingsFocus: null,
+  routineToEdit: null,
   // RV4 (fase beta.2): il foglio del modello del bot
   botModelOpen: false,
   // fase pagine (G2/G4): pagina aperta, precompilazione del compositore,
@@ -942,7 +917,8 @@ export const useStore = create<Store>((set, get) => ({
     return Number.isFinite(v) && v >= SIDEBAR_MIN && v <= SIDEBAR_MAX ? v : 240
   })(),
   panelTab: 'activity',
-  summaryGroupsCollapsed: readSummaryGroups(),
+  panelTabs: [],
+  panelJob: null,
 
   // ---- fase 16b correzioni 2 (Q1) + fase barra-ordine (BC1/BC2/BC4) ----
   setWindowWidth: (w) => {
@@ -989,11 +965,6 @@ export const useStore = create<Store>((set, get) => ({
   setNewBotDialogOpen: (v) => set(v ? { newBotDialogOpen: true, sidebarDrawerOpen: false } : { newBotDialogOpen: false }),
   requestSidebarFocusRestore: () => set({ sidebarFocusRestore: get().sidebarFocusRestore + 1 }),
   setPanelTab: (t) => set({ panelTab: t }),
-  setSummaryGroupCollapsed: (group, collapsed) => {
-    const next = { ...get().summaryGroupsCollapsed, [group]: collapsed }
-    writeLS(SUMMARY_GROUPS_KEY, JSON.stringify(next))
-    set({ summaryGroupsCollapsed: next })
-  },
 
   async init() {
     // OA1 (fase onboarding-a): lo stato del primo avvio PRIMA di tutto — finché
@@ -1313,7 +1284,7 @@ export const useStore = create<Store>((set, get) => ({
     // fase 16b (S5): la squadra aperta lascia il posto alla chat del bot
     // verifica impostazioni (navigazione): scegliere un bot riporta alla sua
     // chat — Attività e Libreria si chiudono (prima restavano sopra la chat)
-    set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
+    set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, panelJob: null, botModelOpen: false, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
     try {
       await loadEntries(set, agentId)
     } catch (error) {
@@ -1620,7 +1591,6 @@ export const useStore = create<Store>((set, get) => ({
   openTask(id) {
     const s = get()
     if (id !== null) {
-      if (s.botSheetOpen) s.closeBotSheet()
       if (s.rightPanel && layoutFor({
         windowWidth: s.windowWidth,
         sidebarCollapsedByUser: s.sidebarCollapsed,
@@ -1734,13 +1704,8 @@ export const useStore = create<Store>((set, get) => ({
     await api.settingsSet('models.main', m).catch(() => undefined)
   },
 
-  // fase 16c: il pannello del bot su una scheda data (dalle Impostazioni › Routine)
-  // fase pagine (G3): computer → la scheda di oggi (560 px); routines → il
-  // foglio Impostazioni del bot sulla sezione Routine (dalle Impostazioni)
   openBotTab(tab) {
-    set(tab === 'computer'
-      ? { botPanelTabRequest: 'computer', rightPanel: true }
-      : { botSheetOpen: true, botSheetFocus: 'routines', rightPanel: true })
+    set({ panelTab: tab, rightPanel: true })
   },
 
   // fase 12: il bottone Ferma della card (RPC subagents:stop)
@@ -1876,6 +1841,8 @@ export const useStore = create<Store>((set, get) => ({
         mode: mode ?? s.computerPanel.mode,
         controlFor: mode === undefined ? s.computerPanel.controlFor : mode === 'control' ? agentId : undefined
       },
+      // the computer of the open bot is in its column; in a team it is inside the agent
+      ...(open && s.openGroupId === null ? { panelTab: 'computer' as const, rightPanel: true } : {}),
       ...(open && next && agentId ? { computerTabByAgent: { ...s.computerTabByAgent, [agentId]: next } } : {})
     })
   },
@@ -1885,27 +1852,16 @@ export const useStore = create<Store>((set, get) => ({
     if (get().typingAgentId !== agentId) set({ typingAgentId: agentId })
   },
 
-  clearBotPanelTabRequest() {
-    set({ botPanelTabRequest: null })
+  editRoutine(id) {
+    set({ settingsOpen: true, settingsTab: 'routine', routineToEdit: id, sidebarDrawerOpen: false })
+  },
+  openBotSettings(focus) {
+    const id = get().activeId
+    if (id) set({ settingsOpen: true, settingsTab: 'bot:' + id, botSettingsFocus: focus ?? null, sidebarDrawerOpen: false })
   },
 
-  // fase pagine (G3): il foglio «Impostazioni del bot»
-  openBotSheet(focus) {
-    set({ botSheetOpen: true, botSheetFocus: focus ?? null, rightPanel: true })
-  },
-
-  closeBotSheet() {
-    set({ botSheetOpen: false, botSheetFocus: null })
-  },
-
-  // RV4 (fase beta.2): il foglio del modello del bot (il pannello serve: la
-  // riga del modello vive lì, e chi arriva dalla notice la trova aperta)
   openBotModel() {
-    set({ botModelOpen: true, rightPanel: true })
-  },
-
-  closeBotModel() {
-    set({ botModelOpen: false })
+    set({ botModelOpen: true })
   },
 
   // fase pagine (G2): la pagina aperta al posto della chat; title/version li

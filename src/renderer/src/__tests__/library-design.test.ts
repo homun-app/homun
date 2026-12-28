@@ -424,7 +424,11 @@ describe('Libreria, colonna del documento', () => {
     expect(textOf(byId(scroll, 'page-version')[0]!)).toMatch(/^Versione 1, aggiornata il \d+ \w+ da Competitoor$/)
     expect(textOf(scroll)).toContain('Grano, ricotta, cidro.')
     expect(byId(scroll, 'library-request')[0]!.attrs.placeholder).toBe('Chiedi a Competitoor di cambiarlo')
-    expect(byId(scroll, 'library-send')[0]!.attrs['aria-label']).toBe('Invia')
+    const send = byId(scroll, 'library-send')[0]!
+    expect(send.attrs['aria-label']).toBe('Invia')
+    // the one of the chat: round, and grey until something is written
+    expect(send.attrs.disabled).toBeDefined()
+    hasAll(send, ['rounded-full', 'disabled:bg-border'])
   })
 })
 

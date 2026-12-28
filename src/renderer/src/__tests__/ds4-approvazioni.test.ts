@@ -278,8 +278,10 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
     const card = cards.find((c) => textOf(c).includes('Museo Egizio'))!
     const conScelte = cards.find((c) => withTestid(c, 'approval-altre-scelte').length > 0)!
     const bozza = cards.find((c) => withTestid(c, 'approval-draft-send').length > 0)!
-    expectHasAll(ofText(card, 'i tuoi dati'), ['text-small'])
-    expectHasAll(ofText(card, 'sempre a te'), ['text-small', 'text-waiting'])
+    // perché arriva a te: una riga sola, in ambra solo quando c'è da stare attenti
+    expect(textOf(byTestid(card, 'approval-why'))).toBe('I tuoi dati · sempre a te')
+    expectHasAll(byTestid(card, 'approval-why'), ['text-small', 'text-muted-foreground'])
+    expectHasAll(cards.map((c) => withTestid(c, 'approval-why')[0]).find((n) => n && textOf(n).includes('Il revisore non è sicuro'))!, ['text-small', 'text-waiting'])
     const title = first(card, (n) => n.tag === 'h2')
     expect(textOf(title)).toContain('Turismo')
     expectHasAll(title, ['font-semibold', 'text-chat'])
@@ -333,7 +335,7 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
       for (const id of ['approval-deny', 'approval-snooze']) expect(withTestid(card, id).length, `${id} nella card`).toBeGreaterThan(0)
     }
     const text = textOf(root)
-    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'sempre a te', 'il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
+    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'I tuoi dati · sempre a te', 'Il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
       expect(text, t).toContain(t)
     }
     for (const b of all(root, (n) => n.tag === 'button')) expect(textOf(b).toLowerCase()).not.toContain('approva tutto')
@@ -341,7 +343,9 @@ describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema'
 })
 
 describe('DS4: il Registro — la tabella unica', () => {
-  const celle = (r: HtmlNode): string[] => r.children.filter((c) => c.tag === 'td').map((c) => textOf(c))
+  // under the main cell, only in a narrow place: what the folded columns say
+  const folded = (c: HtmlNode): HtmlNode | undefined => all(c, (n) => has(n, '@min-[640px]/table:hidden'))[0]
+  const celle = (r: HtmlNode): string[] => r.children.filter((c) => c.tag === 'td').map((c) => { const f = folded(c); return f ? textOf(c).slice(0, -textOf(f).length) : textOf(c) })
 
   it('una sola DataTable anche su più date, con cinque colonne e testo a capo', () => {
     const root = renderRegistro()
@@ -373,7 +377,8 @@ describe('DS4: il Registro — la tabella unica', () => {
 
   it('ogni riga dice quando e da dove, chi, cosa e con quale esito — dal più recente; le righe vecchie lo dicono', () => {
     const righe = withTestid(byTestid(renderRegistro(), 'approvals-registro'), 'approvals-registro-row')
-    expect(celle(righe[0]!)).toEqual(['12:00', 'Ricerche', 'write-file', 'Consenso', 'Consentito'])
+    expect(textOf(folded(righe[0]!.children[2]!)!)).toBe('Ricerche · Consenso')
+    expect(celle(righe[0]!)).toEqual(['12:00', 'Ricerche', 'Scrittura di file', 'Consenso', 'Consentito'])
     expect(celle(righe[1]!)).toEqual(['11:00', 'Turismo', 'Compilare il modulo.', 'Nessuno', 'Scaduta, non eseguita'])
     expect(celle(righe[2]!)).toEqual(['10:00', 'Archivio', 'Cliccare «Verifica».', 'Tu', 'Rifiutato'])
     expect(celle(righe[3]!)).toEqual(['9:00', 'Solleciti', 'Mandare il sollecito a Rossi Srl.', 'Tu', 'Consentito sempre'])
@@ -455,60 +460,50 @@ function renderCoda(pending: Array<Record<string, unknown>>): HtmlNode {
 }
 
 describe('DS4: la coda «Da approvare» della squadra', () => {
-  it('è il guscio di DS2 (approvals-queue, larghezza unica wide) con la testata: indietro «Torna alla squadra» (approvals-back), l\'icona, il titolo e sotto la descrizione', () => {
+  it('è il guscio di DS2 (approvals-queue) largo come il centro, con la testata: indietro «Torna alla squadra» (approvals-back) e il titolo col nome della squadra', () => {
     const root = renderCoda([])
-    expectGuscio(root, 'approvals-queue', 'wide')
+    expectGuscio(root, 'approvals-queue', 'page')
     const regione = byTestid(root, 'approvals-queue').parent!
     expect(regione.tag).toBe('section')
     expect(regione.attrs['aria-label']).toBe('Da approvare')
     const { head } = expectTestata(root, { testid: 'approvals-back', label: 'Torna alla squadra' })
-    expect(textOf(first(head, (n) => n.tag === 'h1'))).toBe('Da approvare')
-    expect(has(first(head, (n) => (n.attrs.class ?? '').includes('lucide-shield-check')), 'size-5')).toBe(true)
-    expectHasAll(ofText(slot(root, 'header'), 'Weekend Torino · tutte le richieste della squadra, in un posto'), ['text-small', 'text-muted-foreground'])
+    expect(textOf(first(head, (n) => n.tag === 'h1'))).toBe('Da approvare, Weekend Torino')
     // indietro chiude la coda
     ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-back').onClick as () => void)()
     expect(useStore.getState().setApprovalsQueueOpen).toHaveBeenCalledWith(false)
   })
 
-  it('K3 (fase conversione-chat): le tre sezioni del disegno sono ListGroup (il titolo di sezione del catalogo); le richieste sono ProposalCard (approval-row: il guscio delle card in chat, tone attesa) coi bottoni del sistema; «Consenti per questa missione» solo dove Q2 la permette', () => {
-    const root = renderCoda([pendente(), pendente({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: 'revisore', fromSubagent: true })])
-    const titoli = all(root, (n) => n.tag === 'h3')
-    expect(titoli.map((h) => textOf(h))).toEqual(['Solo tu puoi decidere', 'Fatto da soli, senza chiederti', 'Lasciato passare dal revisore'])
-    for (const h of titoli) expectHasAll(h, ['text-label', 'text-muted-foreground'])
-    const cards = withTestid(root, 'approval-row')
-    expect(cards.map((c) => c.tag)).toEqual(['div', 'div'])
-    // la superficie è quella di ChatCard: raggio di superficie, respiro 16, il fondo dell'attesa, nessun bordo (non è la Card con bordo delle pagine)
-    for (const c of cards) {
-      expectHasAll(c, ['rounded-surface', 'px-card-inset', 'py-4', 'border-input', 'flex-col', 'gap-nav-inset'])
-      expect(has(c, 'border')).toBe(true)
-      expect(has(c, 'bg-card')).toBe(true)
+  it('le richieste sono le card del centro (approval-row), senza «Rimanda»; prima dei dettagli una scelta duratura non si offre; sotto, le due sezioni di quello che la squadra ha fatto', () => {
+    const pending = [pendente(), pendente({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: 'revisore', fromSubagent: true })]
+    setStoreStateForRender(useStore, { approvalsAll: [] })
+    const root = renderCoda(pending)
+    expect(all(root, (n) => n.tag === 'h3').map((h) => textOf(h))).toEqual(['Fatto da soli, senza chiederti', 'Lasciato passare dal revisore'])
+    const rows = withTestid(root, 'approval-row')
+    expect(rows).toHaveLength(2)
+    for (const r of rows) {
+      const card = byTestid(r, 'approvals-center-card')
+      expectHasAll(byTestid(card, 'approval-allow-once'), ['h-control', 'rounded-button', 'bg-primary'])
+      expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
+      expect(withTestid(card, 'approval-snooze')).toHaveLength(0)
+      expect(withTestid(card, 'approval-altre-scelte')).toHaveLength(0)
     }
-    const card = cards[0]!
-    expectHasAll(ofText(card, 'Turismo'), ['font-semibold'])
-    // l'etichetta di categoria è Tag (il raggio dei controlli, testo grigio), contro il bordo destro del titolo
-    expectHasAll(ofText(card, 'i tuoi dati'), ['text-body', 'text-muted-foreground'])
-    expect(ofText(card, 'i tuoi dati').attrs['data-slot']).toBe('tag')
-    // la riga grigia sotto il nome: il quando, poi via via chi chiede e perché arriva a te (prima: un pezzo per parola)
-    expect(textOf(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')))).toBe('2 min · sempre a te')
-    expectHasAll(first(card, (n) => has(n, 'text-small') && textOf(n).startsWith('2 min')), ['text-small', 'text-muted-foreground'])
-    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Consenti una volta'), ['h-control', 'rounded-button', 'bg-primary'])
-    expectHasAll(first(card, (n) => n.tag === 'button' && textOf(n) === 'Rifiuta'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
-    expect(withTestid(card, 'approval-mission')).toHaveLength(0)
-    // la seconda: sito interattivo → la missione c'è, secondaria, col suo titolo
-    const missione = withTestid(cards[1]!, 'approval-mission')
-    expect(missione).toHaveLength(1)
-    expectHasAll(missione[0]!, ['h-control', 'rounded-button', 'border-input'])
-    expect(missione[0]!.attrs.title).toBe('Un consenso di 8 ore per tutta la squadra, solo per questo')
-    // il clic decide con la resolveGroupApproval di oggi
+    expect(textOf(byTestid(rows[0]!, 'approval-why'))).toBe('I tuoi dati · sempre a te')
+    expect(textOf(byTestid(rows[1]!, 'approval-why'))).toBe('Il revisore non è sicuro · tramite un sottoagente')
+    // coi dettagli, per un sito e nel turno della squadra, la missione è tra le altre scelte
+    setStoreStateForRender(useStore, { approvalsAll: [row({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: null, meta: { squadId: 1 } })] })
+    expect(withTestid(renderCoda([pending[1]!]), 'approval-choice-mission')).toHaveLength(1)
+    // il clic decide per quel bot, una volta, e la riga esce subito
+    setStoreStateForRender(useStore, { approvalsAll: [], resolveApproval: vi.fn() })
     const sola = renderCoda([pendente()])
-    ;(nativeOf(sola, (n) => n.tag === 'button' && textOf(n) === 'Consenti una volta').onClick as () => void)()
-    expect(useStore.getState().resolveGroupApproval).toHaveBeenCalledWith('a2', 'ap-1', 'allow', 'once')
+    ;(nativeOf(sola, (n) => n.attrs['data-testid'] === 'approval-allow-once').onClick as () => void)()
+    expect(useStore.getState().resolveApproval).toHaveBeenCalledWith('a2', 'ap-1', 'allow', 'once', 'center', undefined)
+    expect(useStore.getState().groupPending).toEqual([])
   })
 
   it('K3: «Fatto da soli» e «Lasciato passare dal revisore» sono ListGroup con righe ListRow (il filetto del gruppo, il respiro e le misure della riga di elenco); l\'annullamento è il bottone della riga (secondary sm), come dice la regola del catalogo', async () => {
     const root = renderCoda([])
-    // un gruppo per sezione: tre gruppi, tre contenitori col filetto
-    expect(all(root, (n) => has(n, '[&>:not([role=button]):not(:last-child)]:border-b'))).toHaveLength(3)
+    // un gruppo per sezione: due gruppi, due contenitori col filetto
+    expect(all(root, (n) => has(n, '[&>:not([role=button]):not(:last-child)]:border-b'))).toHaveLength(2)
     const righe = all(root, (n) => has(n, 'py-row-pad'))
     expect(righe).toHaveLength(3)
     for (const r of righe) expectHasAll(r, ['flex', 'w-full', 'items-center', 'gap-row-gap', 'py-row-pad'])
@@ -561,7 +556,7 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     return nativi[i]!.props
   }
 
-  it('chiusa non c\'è; aperta è la pagina di elenco (ListPage: activity-panel, largo page: 804) con la testata: l\'indietro discreto «Torna alla chat», l\'icona Activity di 20, il titolo «Attività»', () => {
+  it('chiusa non c\'è; aperta è la pagina di elenco (ListPage: activity-panel, largo page: 804) con la testata: l\'indietro discreto «Torna alla chat» e il titolo «Attività», senza icona', () => {
     setStoreStateForRender(useStore, { activityOpen: false })
     expect(renderHtml(createElement(ActivityPanel))).toBe('')
     const root = renderAttività()
@@ -571,8 +566,7 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     const h1 = first(head, (n) => n.tag === 'h1')
     expect(textOf(h1)).toBe('Attività')
     expectHasAll(h1, ['text-chat', 'font-medium'])
-    const icona = first(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-activity'))
-    expect(has(icona, 'size-5')).toBe(true)
+    expect(all(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-activity'))).toHaveLength(0)
     // indietro torna alla chat
     ;(nativeOf(root, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Torna alla chat').onClick as () => void)()
     expect(useStore.getState().activityOpen).toBe(false)
@@ -704,10 +698,10 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     expect(radice.children[1]!.attrs['data-testid']).toBe('galleria-colonna')
   })
 
-  it('senza lavori lo dice coi mockup (EmptyState: «Ancora nessun lavoro» e la sua frase; nel corpo nessuna riga, i bottoni restano quelli del toolbar); finché carica lo dice', () => {
+  it('senza lavori lo dice coi mockup (EmptyState: «Ancora nessun lavoro» e la sua frase; nel corpo nessuna riga, e niente da cercare o filtrare: il toolbar non c\'è); finché carica lo dice', () => {
     const vuota = renderAttività({ tasks: [], runs: [], waiting: [] })
     expect(all(slot(vuota, 'scroll'), (n) => n.tag === 'div' && n.attrs.role === 'button')).toHaveLength(0)
-    expect(all(slot(vuota, 'toolbar'), (n) => n.tag === 'button')).toHaveLength(4)
+    expect(all(vuota, (n) => n.attrs['data-page-shell'] === 'toolbar')).toHaveLength(0)
     const vuoto = byTestid(vuota, 'activity-empty')
     expect(vuoto).toBeDefined()
     expectHasAll(vuoto, ['flex-col', 'items-center', 'py-empty', 'text-center'])

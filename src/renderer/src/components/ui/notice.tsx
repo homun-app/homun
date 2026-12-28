@@ -1,17 +1,9 @@
-// Fase design (DS2): Notice — la riga di sistema COMPATTA della chat: icona ·
-// testo grigio text-small · «· N volte» · azione. È il pezzo con cui la chat
-// (DS4) smette di scrivere a mano una riga per ogni avviso, ognuna con le sue
-// misure; finché non lo adotta, nessuno lo importa.
-// È solo la VISTA. Decidere quali avvisi sono LO STESSO e contarli sta in
-// lib/notice-rows.ts (groupRepeatedNotices, provata): qui arriva un `repeat`
-// e si mostra. Se un avviso successo una volta sola non deve portare il
-// conteggio, lo decide chi chiama — non passa repeat (oggi Chat: repeat > 1).
-// Il «· N volte» è il messaggio che Chat ha già nei cataloghi, col medesimo
-// msgid (variabile compresa: per questo la prop si chiama `repeat`): in
-// inglese dice «· N times» senza che i cataloghi cambino.
-import type { ReactNode } from 'react'
+import { isValidElement, type ReactNode } from 'react'
 import { Plural } from '@lingui/react/macro'
+import { CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { Icon } from './icon'
+import { Text } from './text'
 
 export type NoticeSize = 'small' | 'body'
 export type NoticeWeight = 'normal' | 'medium' | 'semibold'
@@ -22,29 +14,17 @@ const TONE = {
   warning: 'text-waiting',
   destructive: 'text-destructive'
 } as const
-
-/** K2 (fase conversione-chat): la riga RIEMPITA del suo tono — la fascia in cima a una card. */
-const FILL = {
-  neutral: 'bg-muted',
-  warning: 'bg-muted',
-  destructive: 'bg-destructive-soft'
-} as const
-
-/** K3 (fase conversione-chat): la taglia della riga e il peso del testo — piccola (il default: le righe di sistema) · corpo (il riquadro in cima alle chat: un invito a decidere, che si deve vedere). */
-const SIZE: Record<NoticeSize, string> = { small: '', body: 'text-body' }
 const WEIGHT: Record<NoticeWeight, string> = { normal: '', medium: 'font-medium', semibold: 'font-semibold' }
 
-export function Notice({ icon, children, repeat, action, tone = 'neutral', fill = false, size = 'small', weight = 'normal', testId, className }: {
-  /** l'icona lucide davanti al testo: la taglia la decide lo slot (16 px), non lei */
+export function Notice({ icon, children, description, repeat, action, tone = 'neutral', fill, size = 'small', weight = 'normal', testId, className }: {
   icon?: ReactNode
   /** il testo dell'avviso: va a capo, non tronca */
   children: ReactNode
-  /** quante volte si è ripetuto l'avviso: dopo il testo, «· 4 volte» */
+  description?: ReactNode
   repeat?: number
   /** l'azione a destra (per esempio il bottone «Riprova») */
   action?: ReactNode
-  tone?: 'neutral' | 'warning' | 'destructive'
-  /** riempita del suo tono (la fascia d'avviso in cima a una card: «proposta fatta dopo letture esterne») */
+  tone?: keyof typeof TONE
   fill?: boolean
   /** la taglia del testo: small (il default) · body */
   size?: NoticeSize
@@ -53,35 +33,56 @@ export function Notice({ icon, children, repeat, action, tone = 'neutral', fill 
   testId?: string
   className?: string
 }): ReactNode {
+  // Chat conveys severity through the icon while keeping the message neutral.
+  const sign = tone === 'neutral' && isValidElement(icon)
+    ? icon.type === CircleAlert ? 'destructive' : icon.type === TriangleAlert ? 'warning' : 'neutral'
+    : tone
+  const soft = fill ?? (sign !== tone || description !== undefined)
+  const alert = soft && sign !== 'neutral'
+  const mark = icon ?? (alert ? <Icon icon={sign === 'warning' ? TriangleAlert : Info} /> : null)
+  const count = repeat !== undefined && (
+    <span className="shrink-0 whitespace-nowrap">
+      {' '}<Plural value={repeat} one="· 1 volta" other="· # volte" />
+    </span>
+  )
+  const symbol = mark && (
+    <span className={cn('grid size-icon shrink-0 place-items-center [&>svg]:size-icon', soft && TONE[sign])}>
+      {mark}
+    </span>
+  )
   return (
     <div
       data-notice
       data-testid={testId}
+      role={alert ? 'alert' : undefined}
       className={cn(
-        // min-h-6: una riga di solo testo non è più sottile di 24 px (la sua interlinea è 18)
-        'flex min-h-6 w-full items-center gap-row-gap text-small text-muted-foreground',
-        SIZE[size],
+        'flex w-full min-w-0 items-center wrap-anywhere',
+        soft
+          ? 'flex-wrap gap-btn-inset rounded-menu bg-muted px-4 py-btn-inset text-chat text-foreground'
+          : ['min-h-control gap-nav-inset', size === 'body' ? 'text-body' : 'text-small', TONE[tone]],
         WEIGHT[weight],
-        TONE[tone],
-        fill && cn('rounded-menu px-4 py-btn-inset', FILL[tone]),
         className
       )}
     >
-      {icon !== undefined && (
-        // lo slot è largo 16 e l'svg dentro è 16: un'icona più grande non sposta la riga
-        <span className="grid size-4 shrink-0 place-items-center [&>svg]:size-4">{icon}</span>
+      {soft ? (
+        <div className="flex min-w-0 grow basis-44 items-center gap-btn-inset">
+          {symbol}
+          <div className="min-w-0 flex-1">
+            {children}{count}
+            {description && <Text as="div" size="small" tone="muted">{' '}{description}</Text>}
+          </div>
+        </div>
+      ) : (
+        <>
+          {symbol}
+          <span className="min-w-0 flex-1">{children}{count}</span>
+        </>
       )}
-      {/* min-w-0: in un flex il testo può restringersi (e andare a capo) invece di allargare la riga */}
-      <span className="min-w-0 flex-1">{children}</span>
-      {repeat !== undefined && (
-        // fermo e su una riga sola: il conteggio non si spezza e non si restringe, cede il testo.
-        // Lo spazio davanti sta nel TESTO, come in Chat oggi: separa le due parole anche dove
-        // il gap non c'è (il nome accessibile, il testo copiato)
-        <span className="shrink-0 whitespace-nowrap">
-          {' '}<Plural value={repeat} one="· 1 volta" other="· # volte" />
+      {action && (
+        <span className="ml-auto flex max-w-full flex-wrap items-center gap-btn-inset">
+          {action}
         </span>
       )}
-      {action !== undefined && <span className="flex shrink-0 items-center">{action}</span>}
     </div>
   )
 }

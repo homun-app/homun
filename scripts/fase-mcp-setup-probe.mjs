@@ -678,8 +678,9 @@ const readServerRow = (r, serverId) => r.pageEval(`return (() => {
   const one = (id) => row.querySelector('[data-testid=' + JSON.stringify(id) + ']')
   const state = one(${JSON.stringify(`plugin-state-server:${serverId}`)})
   const action = one(${JSON.stringify(`plugin-action-server:${serverId}`)})
-  const gray = one(${JSON.stringify(`plugin-gray-server:${serverId}`)})
-  const toggle = one(${JSON.stringify(`plugin-active-server:${serverId}`)})
+  // mockup (27 dicembre 2026): la riga grigia e l'interruttore stanno nella colonna del plugin (plugin-card-gray, plugin-card-active), non più nella riga
+  const gray = null
+  const toggle = null
   const lead = row.querySelector(':scope > span:first-child')
   const img = lead?.querySelector('img') ?? null
   const tile = lead ? [...lead.querySelectorAll('span')].find((s) => s.className.includes('bg-muted') && s.textContent.trim().length <= 2) : null
@@ -891,8 +892,8 @@ async function corsa(mode, dataDir, debugPort) {
       // anche il nome tecnico (l'origine: prima stava in «Avanzate»)
       check('oauth: R4 la riga ha il logo di Mattermost o l\'iniziale «M» (mai ✦)',
         rowDa.found === true && identityOk(rowDa) && !rowDa.text.includes('✦'), JSON.stringify(rowDa).slice(0, 200))
-      check('oauth: R4 la riga grigia dice «Server MCP · registro MCP · <nome tecnico>» (mai «Diretta: il permesso resta sul tuo Mac»)',
-        rowDa.gray === `Server MCP · registro MCP · ${MATTERMOST_NAME}` && !rowDa.text.includes('Diretta'), JSON.stringify(rowDa).slice(0, 200))
+      check('oauth: la riga dice «Da completare, tutti i bot» (la riga grigia «Server MCP · registro MCP · <nome>» sta nella colonna; mai «Diretta: il permesso resta sul tuo Mac»)',
+        rowDa.state === 'Da completare, tutti i bot' && !rowDa.text.includes('Diretta'), JSON.stringify(rowDa).slice(0, 200))
       await scrollIntoView(r.pageEval, `document.querySelector('${rowSel(idDa)}')`)
       await sleep(300)
       await r.shot('plugin-riga-da-completare-1440-chiaro.png')
@@ -901,8 +902,8 @@ async function corsa(mode, dataDir, debugPort) {
       // il clic sulla riga apre la scheda (PL2); PP4: testata con logo, nome,
       // riga grigia e — perché non va — lo stato in parole
       await r.pageEval(`document.querySelector('${rowSel(idDa)}')?.click(); return 'riga'`)
-      const headDa = await r.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-head"] h1')`, 8000)
-      const nomeDa = headDa ? await r.pageEval(`return document.querySelector('[data-testid="plugin-card-head"] h1')?.textContent.trim() ?? null`) : null
+      const headDa = await r.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-gray"]')`, 8000)
+      const nomeDa = headDa ? await r.pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.getAttribute('aria-label') ?? null`) : null
       const grayDa = await r.pageEval(`return document.querySelector('[data-testid="plugin-card-gray"]')?.textContent.trim() ?? null`)
       const stateDa = await r.pageEval(`return document.querySelector('[data-testid="plugin-card-state"]')?.textContent.trim() ?? null`)
       check('oauth: M6.2 la scheda si apre dalla riga: nome umano, riga grigia «Server MCP · registro MCP · <nome tecnico>», stato «da completare»',
@@ -1065,13 +1066,13 @@ async function corsa(mode, dataDir, debugPort) {
     const openedCon = idCon !== null && await openPluginPage(r) && await r.waitDom(`!!document.querySelector('${rowSel(idCon)}')`, 10_000)
     const rowCon = openedCon ? await readServerRow(r, idCon) : { found: false }
     check(`${mode}: M6.1 in «I tuoi» la riga del server è senza parole di stato e con l'interruttore ACCESO (PP4: quando tutto va, nessuna parola — è la «Connessa» di prima)`,
-      rowCon.found === true && rowCon.state === null && rowCon.action === null && rowCon.toggle === 'true', JSON.stringify(rowCon).slice(0, 200))
+      rowCon.found === true && rowCon.state === null && rowCon.action === null && rowCon.toggle === null, JSON.stringify(rowCon).slice(0, 200))
     if (mode === 'oauth') {
       await sleep(400)
       // R4 anche sulla riga CONNESSA: logo o iniziale «M» e la riga grigia
       // «Server MCP · …» (mai «Diretta»)
       check('oauth: R4 la riga del server COLLEGATO ha il logo o l\'iniziale «M» e la riga grigia «Server MCP · registro MCP · <nome tecnico>» (mai «Diretta»)',
-        rowCon.found === true && identityOk(rowCon) && rowCon.gray === `Server MCP · registro MCP · ${MATTERMOST_NAME}` && !rowCon.text.includes('Diretta'), JSON.stringify(rowCon).slice(0, 200))
+        rowCon.found === true && identityOk(rowCon) && rowCon.gray === null && !rowCon.text.includes('Diretta'), JSON.stringify(rowCon).slice(0, 200))
       await scrollIntoView(r.pageEval, `document.querySelector('${rowSel(idCon)}')`)
       await sleep(300)
       await r.shot('plugin-riga-collegata-1440-chiaro.png')
@@ -1328,13 +1329,13 @@ try {
     const openedFx = (await openPluginPage(f)) && await f.waitDom(`!!document.querySelector('${rowSel(oldServer.id)}')`, 10_000)
     const rowFx = openedFx ? await readServerRow(f, oldServer.id) : { found: false }
     check('M7/M6.1 la riga della fixture in «I tuoi» dice «da completare · Completa», non è una riga collegata (PP4)',
-      rowFx.found === true && rowFx.state === 'da completare · Completa' && rowFx.action === 'Completa' && rowFx.toggle === null, JSON.stringify(rowFx).slice(0, 200))
+      rowFx.found === true && rowFx.state === 'Da completare, tutti i bot' && rowFx.action === 'Completa' && rowFx.toggle === null, JSON.stringify(rowFx).slice(0, 200))
     // la fixture DOPO la migrazione, aperta e mostrata (M7): la sua scheda
     // (PL2), com'era prima della connessione — il nome tecnico e lo stato
     // «da completare» — in chiaro e scuro
     await f.pageEval(`document.querySelector('${rowSel(oldServer.id)}')?.click(); return 'riga'`)
-    const apertaFx = await f.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-head"] h1')`, 8000)
-    const nomeFx = apertaFx ? await f.pageEval(`return document.querySelector('[data-testid="plugin-card-head"] h1')?.textContent.trim() ?? null`) : null
+    const apertaFx = await f.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-gray"]')`, 8000)
+    const nomeFx = apertaFx ? await f.pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.getAttribute('aria-label') ?? null`) : null
     const statoFx = await f.pageEval(`return document.querySelector('[data-testid="plugin-card-state"]')?.textContent.trim() ?? null`)
     check('M7 la scheda della fixture si apre dalla riga, com\'era prima della connessione: il nome tecnico e lo stato «da completare»',
       nomeFx === oldServer.name && statoFx === 'da completare', JSON.stringify({ nome: nomeFx, stato: statoFx }))

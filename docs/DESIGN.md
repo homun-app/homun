@@ -111,7 +111,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
 | `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
-| `--panel-width` | clamp(380px, 36cqw, 640px) | the right column of a page (DetailColumn): 36% of the area, from 380 to 640 — not a content width |
+| `--panel-width` | clamp(380px, 36vw, 640px) | the right column of a page (DetailColumn): 36% of the window, from 380 to 640 — not a content width |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
 | `--container-chat` | var(--w-chat) | the same measure as a container (max-w-chat) |
 | `--container-composer` | var(--w-composer) | the same measure as a container (max-w-composer) |
@@ -210,6 +210,13 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--destructive-foreground` | oklch(1 0 0) | the text on destructive actions |
 | `--destructive-soft` | oklch(0.955 0.016 22) | the background of an error block |
 | `--input` | oklch(0.88 0.007 185) | the border of fields |
+| `--sheet-desk` | oklch(0.962 0.007 185) | the light desk under a small sheet; like all the `--sheet-*`, the same in the dark theme: a sheet is paper |
+| `--sheet` | oklch(1 0 0) | the paper of a small sheet |
+| `--sheet-line` | oklch(0.896 0.006 183) | the edge and the lines of a small sheet |
+| `--sheet-title` | oklch(0.494 0.009 197) | the title of a small sheet |
+| `--sheet-cell` | oklch(0.806 0.01 181) | the cells of a small table |
+| `--sheet-text` | oklch(0.845 0.009 180) | the lines of text of a small sheet |
+| `--sheet-mark` | oklch(0.523 0.088 183) | the marked cell of a small table |
 | `--ring` | oklch(0.523 0.088 183) | the focus ring |
 | `--chart-1` | oklch(0.646 0.222 41.116) | charts and status dots |
 | `--chart-2` | oklch(0.4602 0.0778 183) | charts |
@@ -330,8 +337,12 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 ## Components
 
 ### stack
-The layout column: children one under the other at the distance of a closed variant of the tokens — `gap` tight 8 · block 16 (default, between blocks) · section 32 · none. This is the piece that removes layout `className`s from pages: outside `components/ui/` the distance between blocks is no longer decided. Do not use it for rows (that is Row) or to contain what must scroll (the page shell decides that).
+The layout column: children one under the other at the distance of a closed variant of the tokens — `gap` tight 8 · block 16 (default, between blocks) · chat (`gap-chat-gap`, as between two messages) · section 32 · none. This is the piece that removes layout `className`s from pages: outside `components/ui/` the distance between blocks is no longer decided. Do not use it for rows (that is Row) or to contain what must scroll (the page shell decides that).
 Gallery: impaginazione.
+
+### user-bubble
+What the person wrote, on the right of a chat: the soft green bubble (`--bubble-user`), `text-chat`, `rounded-menu`, as wide as its words up to 84% of the column. `dir` follows the first letters. The objective of a mission is one of these: the person asked for it.
+Gallery: card-missione.
 
 ### row
 The layout row (NOT the list row: that is ListRow): children side by side, aligned once for all (`align` start · center · baseline · stretch) and at the distance of a closed variant — `gap` tight 8 · item 12 (default) · block 16 · section 32 · none; `wrap` to wrap. Whoever writes “flex items-center gap-3” outside ui/ is rewriting this piece.
@@ -410,13 +421,15 @@ The filters of the toolbar, in THREE closed variants that look like the tabs: `S
 Gallery: ricerca.
 
 ### chat-card
-The request of the open chat is attached to the writing field (composer, `request`), and in the messages only one line points to it. Transcript cards are as wide as the column.
+ChatCard fills the chat column. The default and waiting surfaces use a thin border, a 14 px radius and 16 px vertical and 18 px horizontal padding. Blocks sit 10 px apart. An optional warning precedes the header. The header accepts a logo, an initial or an icon, a 15 px semibold title, a wrapping grey subtitle and an optional note on the right. Actions wrap in a row with an 8 px gap. Use `inLinea` for a short proposal with a single decision. It uses an 18 px icon, a medium title, a 13 px second line and right-aligned actions with 14 px gaps. The actions move below the title when the column narrows.
 
-THE SHELL OF EVERY CHAT CARD: as wide as the message column, `rounded-surface`, a thin border on the page background, 16 px above and below and 18 at the sides, long text wraps INSIDE. `tone`: muted (default) and waiting have the same surface, what is waiting says so in words · error has the soft red background and no border · match is the soft background of a search hit. Inside, the rhythm is closed, 10 px between blocks: notice on top · header (the mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in `text-chat` 600 · grey `sottotitolo` that truncates · `nota` against the right edge) · the body · `azioni` at the bottom, 8 px apart. Whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). `titoloGrande` makes the title the SENTENCE you read before deciding, and it wraps; `CardBlock` is the soft block inside the card (soft background, radius 12, 14 above and below, 16 at the sides: the arguments of an action, the text of a draft), and `tone="waiting"` gives its words the waiting color; `ChatSurface` is the surface alone. Do not use it for the surfaces of pages (that is card).
-Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
+ChatSurface provides the background alone. The error tone uses the same soft surface as Notice. The match tone highlights a search result. CardBlock groups details such as draft text and command arguments on a soft surface with a 12 px radius and 14 px vertical and 16 px horizontal padding. Its waiting tone uses amber text.
+
+The active approval request stays attached to the composer. Its transcript entry points to it.
+Gallery: card-in-chat, card-corpo, card-routine, card-regola, scelta.
 
 ### proposal-card
-THE proposal card in chat — a single object for “the bot proposes, you click”, in the variants Composio app · MCP server · plugin to enable · plugin to install. It sits on top of ChatCard (the shell: surface, header with `logo`/`nome`/`icona`, `titolo`, `sottotitolo`, `nota`, `avviso`, `azioni`) and takes its `tone`. The proposal slots are bounded: `righe` (the THING: trust, where it runs, access — small grey text, 4 px apart) · `perché` (the bot's sentence, in body) · `configurazione` (the form when something is missing, at 12) · `stato` (the final outcomes: Connected, Failed — at 12). Rows are written with Text; outcomes with the `ok`, `waiting` and `destructive` tones of Text; actions inside a sentence with the `link` button. ConnectorCard.tsx and ConnectorCards13.tsx stay LOGIC — data and clicks — on top of this card.
+ProposalCard uses ChatCard for app connections, MCP servers and plugins. Keep the warning, heading, permission details, reason, setup form, outcome and actions in that order. Use 4 px gaps between the small grey permission lines and the standard 10 px between blocks. Keep commands, destinations and access details readable before consent. Use a filled Notice for failures and TechDetails for the original diagnostic.
 Gallery: proposta.
 
 ### tag
@@ -424,8 +437,8 @@ The small status words next to a title (“token expired”, “waiting for conf
 Gallery: tag.
 
 ### disclosure
-THE SYSTEM ROW THAT OPENS in chat: compact (`text-small`, normal weight, grey), as wide as its column, left-aligned, 32 px high with radius 8 and the hover of every row; the mark · the text that truncates · the small grey metadata (the time) at the far right · the arrow when there is something to open. `Disclosure` is the button of whoever manages the state: `aperto` goes into aria-expanded, `apribile` shows the arrow, `tone` colors the mark; without metadata or arrow it is the row that moves focus elsewhere. `DisclosureSummary` is the `<summary>` row of a native `<details>`: inside Notice, without the browser triangle, with the same hover. Do not use it for messages (that is the rendered text) or for list rows (ListRow).
-Gallery: card-corpo.
+THE SYSTEM ROW THAT OPENS in chat: compact (`text-small`, normal weight, grey), as wide as its column, left-aligned, 32 px high with radius 8 and the hover of every row; the mark · the text that truncates · the small grey metadata (the time) at the far right · the arrow when there is something to open. `Disclosure` is the button of whoever manages the state: `aperto` goes into aria-expanded, `apribile` shows the arrow, `tone` colors the mark; without metadata or arrow it is the row that moves focus elsewhere. `DisclosureSummary` is the `<summary>` row of a native `<details>`: inside Notice, without the browser triangle, with the same hover. `DisclosurePlain` is the plain `<summary>` of what is optional («Altre scelte», «Prove», «Dettagli»): grey `text-chat` words, no icon, a 22 px line that hangs 8 px outside the text on each side, the hover of every row and the focus ring; the browser triangle is hidden. Do not use it for messages (that is the rendered text) or for list rows (ListRow).
+Gallery: card-corpo, missione.
 
 ### code
 THE CODE of chat, in monospace at the second-line size: the line that does not wrap and scrolls horizontally (a block `<code>`: the command to approve, the file to write), the block that wraps and scrolls inside itself (`aCapo`, a `<pre>`: the text for the model, the technical details), the piece inside a sentence (`inline`: the schedule in parentheses). It has the look of a field: thin border, radius 10, 12 px at the sides; `tone` changes only the inline piece (grey with `muted`). Margins and maximum height are decided by whoever places it (ChatCard, Stack, `className`). Do not use it for table cells (DataTable) or for monospace fields (Input).
@@ -437,6 +450,8 @@ Gallery: card-corpo.
 
 ### choice-row
 THE CHOICE ROW of a question in chat (the question card): one possible answer, at least 32 high (`min-h-control`; 38 with one line of text), with the border and radius of a button, the LETTER (or the mark) in the 20 square in front. Three closed states: normal (the hover of every row) · `scelta` (multiple-answer questions: the background of a selected row, and `aria-pressed` says so to the keyboard) · `primaria` (the answer the bot recommends: solid green — only in single-answer questions). It is a `<button>`: the focus ring only from the keyboard, the system one. It is not ListRow (the row that opens), Segmented (the choice in a pill) or Button (an action). The FREE answer below the choices is Input `dashed` with a Button secondary `surface="card"` next to it, and the rows sit in the ChatCard column 8 px apart.
+
+In the first chat, `example` puts a muted example below the topic and a chevron on the right. The row uses 12 px of vertical padding, 16 px on each side and the field radius. The gallery shows it in `prima-chat`.
 Gallery: scelta.
 
 ### page-toolbar
@@ -468,7 +483,7 @@ The Search window: 600 wide, the field as its header (`SearchField bare` and the
 Gallery: finestra-ricerca.
 
 ### segmented
-The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”), NOT a filter (those are FilterChips). Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
+The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”). As a filter it is used only where the approved mockups draw it so — the categories of the connectors and of the skills in Plugins; the other filters are FilterChips. Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
 Gallery: campi.
 
 ### identity
@@ -477,6 +492,8 @@ Gallery: modulo.
 
 ### choice-cards
 One choice among a few that need a sentence each: how much the bots do alone, the autonomy of a team. Cards 8 px apart, radius `rounded-choice`, 16 px at the sides and 11 above and below, the name in `text-chat` 500 and its sentence in `text-small` grey. The chosen one has the green border, 2 px drawn inside, so nothing moves. A radiogroup with a name. Without a sentence it is a Segmented.
+
+In the new bot dialog, `radioName` groups native radio inputs so Tab enters the group once and the arrow keys change the choice. Each label has 10 px of vertical padding and 14 px on each side.
 Gallery: modulo.
 
 ### switch
@@ -495,12 +512,18 @@ Gallery: campi.
 The empty state: the title, the SENTENCE that says what to do (the description that no longer sits under the page title goes here, or in the field help) and the optional action that solves it. No icon. Centered, 96 px of air above and below, the sentence at most 46 characters wide.
 Gallery: superfici.
 
+### step-line
+A line of a list that is read, not opened: the numbered step of a plan or the row of a checked delivery (approved mockups of 27 December 2026). A 20 px house holds the number or the sign (the green check in `primary`, the amber `Info` of `waiting`), the text is `text-chat`, 12 px between house, text and note, 8 px above and below (a 38 px line); `nota` is the grey `text-body` note on the right that never shrinks: what the code knows of a check («Verificato» only when the person confirmed it, here or before a correction), a Switch, a command. StepRow is the line whose mark says a state; ListRow is the row that opens. `StepLineMore` holds what goes under a line, flush with its text: a finding, the proofs, a decision to take.
+Gallery: missione, card-missione.
+
 ### list-group
 The group of flush rows: the group title (`text-label` grey) with the action on the right and, 4 px below, the rows. Still rows are divided by a hairline, clickable rows by 4 px so their hovers never touch — NO grey box around the rows, neither in pages nor in Settings. `inset` starts the title on the text of the rows (12 px in): for clickable rows, as in Activity. The distance between one group and the next is decided by whoever lists them (Stack gap-section).
 Gallery: elenchi.
 
 ### list-row
 THE list row of the app, one object for every list: `segno` (icon, logo, dot or mascot, in a house at least 24 wide) · `titolo` (`text-chat`, truncates) · `sottotitolo` (the grey line) · `metadato` (the grey datum in `text-small`, on the right) · `azione` (Button secondary, or Switch only for on/off) · `below` (what sits below, at the title's abscissa). `clickable` makes the row a button: radius 10, 12 px at the sides, 9 above and below, title 500, hover on the whole row. A still row is a settings row: title 400, 13 px above and below, 20 px before what sits on the right, no hover.
+
+Search uses `naturalSign` to leave a 12 px gap after the actual mark, 18 px wide for a team and 22 px for a bot.
 Gallery: elenchi.
 
 ### step-row
@@ -516,8 +539,10 @@ The text field of the interface: 38 px (`h-field`), radius 10, thin border, body
 Gallery: impostazioni-approvazioni, impostazioni-modelli (connection sheet), scelta (the free answer).
 
 ### notice
-The compact system row of chat: icon · grey `text-small` text (wraps, does not truncate) · “· N times” · action on the right; tone neutral, warning or destructive; `fill` is the same row on a soft background, radius 12 (red only for errors: a warning says it in its words); K3: `size` small (the default) · body and `weight` 400 · 500 · 600 — the box at the top of chats is in body and weight 600, because it is an invitation to decide. It is only the view: grouping and counting notices lives in lib/notice-rows.ts. Do not use it for bot messages or bubbles (that is the rendered text), nor for blocks: it is a row.
-Gallery: chat-avvisi, card-in-chat (fill).
+Notice displays a system event in a row at least 32 px high. The icon is 18 px and the gap is 10 px. The default text is small and muted. Use `size="body"` for a 14 px event line. The optional repeat count follows the message. Grouping and counting live in lib/notice-rows.ts.
+
+Use `fill` with `tone="warning"` or `tone="destructive"` for an alert. The soft box has a 12 px radius, 14 px vertical and 16 px horizontal padding, and 14 px gaps. Only the sign carries the amber or red tone. The main message uses 15 px text. Use `description` for a verified consequence or next step in muted 13 px text and `action` for remedies on the right. Actions wrap below the message when necessary. Chat also identifies warnings and errors with TriangleAlert and CircleAlert on neutral rows.
+Gallery: avvisi, chat-avvisi, card-in-chat.
 
 ### page-header
 The header of a full-area page: back · icon (18, grey) or logo (24) · title in `text-chat` 500 · actions on the right, from edge to edge on the 46 px row with a hairline below; the description sits below, on its own line. The header decides the measures, not whoever uses it. Do not use it for the column headers of chat, sidebar and panels (ColumnHead without PageHeader there); controls in the actions carry `no-drag`.
@@ -528,7 +553,7 @@ The TEMPLATE of the Library document: shell at `reading` width (744 — the docu
 Gallery: gusci.
 
 ### detail-column
-The RIGHT COLUMN of a page (the panel of the approved mockups of 27 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”) and below the body that scrolls on the panel lines (`inset="panel-scroll"`: 20 on the left, the hairline on the right), 16 above, 24 below, its blocks 16 apart. Wide `--panel-width` (36% of the area, 380–640); under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`.
+The RIGHT COLUMN of a page (the panel of the approved mockups of 27 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”) and below the body that scrolls on the panel lines (`inset="panel-scroll"`: 20 on the left, the hairline on the right), 16 above, 24 below, its blocks 16 apart. Wide `--panel-width` (36% of the window, 380–640); under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`. The plugin's column (PluginCard) pins on top of the scroll, in one block with its own ground (`sticky top-0`), what must not scroll away: the mark at 32, the grey line, the «Acceso» switch and the tabs; the tab under it scrolls.
 Gallery: gusci.
 
 ### detail-page
@@ -548,7 +573,7 @@ The section: title · action on the right · blocks at 16 px (`gap-block`); from
 Gallery: plugin-scheda, da-approvare.
 
 ### select
-The common native `<select>`, with the colors of Input and the height and radius of a button (32, 9), so it lines up with the actions of a row. Do not use it to pick a model (ModelSelect), where search or rich rows are needed, and do not write locally styled selects.
+The common native `<select>`, with the colors of Input and the height and radius of a button (32, 9), its own arrow 8 px from the edge (one grey for both themes), so it lines up with the actions of a row. Do not use it to pick a model (ModelSelect), where search or rich rows are needed, and do not write locally styled selects.
 Gallery: impostazioni-approvazioni, impostazioni-generali.
 
 ### underline-tabs
@@ -595,6 +620,8 @@ Respect the width of the document. Use a white background for diagrams and prese
 
 Use a labelled dialog for transfer previews. Keep the heading focusable, show source and destination together and allow keyboard access to each file. Display file contents as plain text.
 
+In the bot summary, `lines="dialog"` uses 15 px text and 9 px of vertical padding. Each label occupies 112 px. When the user supplies a description, the task row lets them edit the instructions that will be saved.
+
 ### settings-block
 
 Group related fields with the same horizontal spacing as a settings row. Give each control its own accessible label and let long content wrap.
@@ -613,13 +640,16 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action; `indietro` is the discreet ‹ of the page opened over the chat, which the sidebar closes too) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`; `panel` is the right column (DetailColumn) of the chosen row — Activity: a click on a row opens it, and its «Apri la chat» opens the bot's chat on the job. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
-**DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
+**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action; `indietro` is the discreet ‹ of the page opened over the chat, which the sidebar closes too) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`; `panel` is the right column (DetailColumn) of the chosen row — Activity: a click on a row opens it, and its «Apri la chat» opens the bot's chat on the job; Plugins (approved mockups of 27 December 2026): the tabs «Tutto · Connettori · Skill · Collegati, N» and the search in ONE bar, the rows of «I tuoi» say the state and the bots («Attivo, tutti i bot», red when it does not work) with the action the state proposes («Riaccendi» in the green word), the categories of the catalog are a `Segmented`, and a click on a row opens the plugin in the column. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. A page with nothing to look for passes no search, tabs or filters, and then has no toolbar. The title of a page of the sidebar carries no icon. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
+**DetailPage** (the detail page of a thing): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20). The detail of a plugin is no longer a page: since the approved mockups of 27 December 2026 it is the column on the right (DetailColumn), and only the gallery shows this template.
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
 **Settings** (approved mockups of 27 December 2026): the whole window (`DialogContent full`), still a dialog: Esc closes and the keyboard stays inside. On the left 240 px in the colour of the sidebar: “Back to Homun”, the search, the sections as 34 px rows, then the bots. On the right the 46 px head with the name of the section and the ✕, and below it the only part that scrolls, at `settings` width. Under 1000 px the left column hides behind a button in the head. A page is `SettingsPage` (30 px between groups) with `SettingsGroup` and `SettingsRow`: name, one sentence in `text-small` grey, the control on the right, a hairline between rows, no grey boxes. Buttons in rows are `secondary`; one that deletes is `destructive`, a red word. A choice among a few is a `Segmented`, among many a `Select`, and `ChoiceCards` when each needs a sentence. A connected source has its logo on a 32 px tile (`SettingsRow leading`), its state in words and “Open”; adding one is a card at the top of the page, with a `Segmented wide`.
 **Sidebar** (approved mockups of 27 December 2026): one row for everything, 34 px (`h-row-side`), `px-nav-inset` and `gap-nav-inset` 10, portrait 18 or `TeamMark`, name in `text-body` 400, 4 px between rows. New, Search, To approve, Library, Plugins and Activity stay put; only the chats below scroll. The open row has `--sidebar-accent` and nothing else, the row under the pointer `--sidebar-hover`. To the right of a name only a sign, never a time or a count: a green 7 px dot when it waits for you, a still grey 8 px ring while it works, and a semibold name with no sign when it has finished and you have not looked. Nothing moves in the sidebar. On hover and from the keyboard the ⋯ takes the place of the sign, and on a team the arrow that opens its members takes the place of its icon; the row never shifts. Section titles are grey `text-small` rows that close and reopen, 14 px (`pt-side-group`) below what comes before; closed, they say how many wait for you. Past five rows the rest sits behind one grey “N more” row. At the bottom, under a hairline, your name and Settings.
 
 **ChatColumn** and the chat cards: today's measures — left sidebar (see above) · `reading` 744 centered reading column (`text-chat` messages, 15/22 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — mint with the normal text color, cards as wide as the column), rows 24 px apart (`gap-6`, one-to-one and team) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 46 (the right panel is still at 48), fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.
+
+A mission of a team (approved mockups of 27 December 2026) is one ChatCard: the `ShieldCheck` mark, «Missione #N», the coordinator as the grey line, the state as a Tag. The body starts with the words of the person (the card stands for their message), then follows the state: «Ecco il piano» with its steps as StepLines (the plan is free text: the steps are its «1. … 2. …», and nobody is named on the right because the engine does not say who does what), what is checked at the end in grey, and «Avvia», «Modifica», «Annulla»; or «Cosa è stato verificato» with one StepLine per check — the green check and «Verificato» only when the code knows it, the amber `Info` and «Da guardare» when something asks for attention, nothing and «Da verificare» otherwise — the proofs of a row (sources, «Confronta originale», the local revision) behind «Prove», and «Verifica tu» (the switches, «Verifica bozza in locale», then «Accetta consegna») with «Contesta». Cost, delegations and the ledger sit behind «Dettagli»; what waits for the person (an escalation, a reassignment) stays in view. The form that starts a mission is a ChatCard at the end of the chat with two fields («Cosa deve ottenere», «Cosa va verificato alla fine»), everything else behind «Altre scelte», the sentence about the cost in the small description, «Annulla» and «Chiedi un piano».
+Gallery: card-missione, missione, missione-modulo.
 
 `PageShell` accepts only `width="reading" | "settings" | "page" | "wide"`.
 

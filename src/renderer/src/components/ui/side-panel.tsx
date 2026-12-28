@@ -119,7 +119,7 @@ export function PanelSheet({ preview, name, when, fresh, onClick }: { preview: R
 export function PanelRow({ mark, name, detail, waiting, when, hint, onClick, menu, below, testId, state }: {
   mark: ReactNode
   name: string
-  detail: ReactNode
+  detail?: ReactNode
   waiting?: boolean
   when?: string
   hint?: string
@@ -137,7 +137,7 @@ export function PanelRow({ mark, name, detail, waiting, when, hint, onClick, men
         <span className="flex shrink-0">{mark}</span>
         <span className="min-w-0 flex-1">
           <Text as="span" weight="medium" truncate shrink={false} className="block">{name}</Text>
-          <Text as="span" tone={waiting ? 'waiting' : 'muted'} truncate shrink={false} className="block">{detail}</Text>
+          {detail && <Text as="span" tone={waiting ? 'waiting' : 'muted'} truncate shrink={false} className="block">{detail}</Text>}
         </span>
         {when && <Text as="span" size="small" tone="muted" shrink={false} className={cn(menu && 'self-center group-hover:mr-10 group-focus-within:mr-10 [@media(hover:none)]:mr-10')}>{when}</Text>}
       </button>

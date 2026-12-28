@@ -1,7 +1,3 @@
-// C1 (fase linguaggio): il rendering di ProposalCard — l'oggetto unico delle
-// proposte in chat. K2 (fase conversione-chat): sta sopra ChatCard, il guscio
-// di ogni card in chat — la forma e la testata sono del guscio, qui gli slot
-// della proposta e il suo ritmo.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement, type ReactNode } from 'react'
@@ -23,11 +19,11 @@ const rootOf = (props: Record<string, unknown>) => {
 const cls = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter(Boolean)
 
 describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
-  it('la forma è della card in chat, e la dà ChatCard: rounded-surface, fondo tenue, respiro 16, l’85% della colonna, il lungo va a capo DENTRO', () => {
+  it('la forma è della card in chat, e la dà ChatCard: rounded-surface, fondo tenue, respiro 16, tutta la colonna, il lungo va a capo DENTRO', () => {
     const c = cls(rootOf({ titolo: 'x' }))
     for (const k of ['rounded-surface', 'border-input', 'bg-card', 'px-card-inset', 'py-4', 'wrap-anywhere', 'min-w-0', 'w-full']) expect(c).toContain(k)
     // il tono passa a ChatCard: l'errore si vede; l'attesa ha la forma di ogni card, come nei mockup
-    expect(cls(rootOf({ titolo: 'x', tone: 'error' }))).toContain('bg-destructive-soft')
+    expect(cls(rootOf({ titolo: 'x', tone: 'error' }))).toEqual(expect.arrayContaining(['bg-muted', 'rounded-menu', 'py-btn-inset', 'px-4']))
     expect(cls(rootOf({ titolo: 'x', tone: 'waiting' }))).toEqual(c)
   })
 
@@ -50,7 +46,7 @@ describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
     expect(ordine).toEqual(['avviso', 'testata', 'righe', 'perché', 'configurazione', 'stato', 'azioni'])
   })
 
-  it('il ritmo è chiuso: le righe della COSA a 4 px l’una dall’altra; lo stato e il modulo a 12 da ciò che precede; le azioni in fondo, a 16, in fila', () => {
+  it('il ritmo è chiuso: le righe della COSA a 4 px l’una dall’altra; il modulo, lo stato e le azioni a 10 px', () => {
     const root = rootOf({
       titolo: 'x',
       righe: ce('p', { 'data-mark': 'righe' }),
@@ -60,8 +56,11 @@ describe('C1: ProposalCard — il bot propone, tu clicchi', () => {
     })
     const mark = (m: string): HtmlNode => findAll(root, (n) => n.attrs['data-mark'] === m)[0]!
     for (const k of ['flex', 'flex-col', 'gap-1']) expect(cls(mark('righe').parent!), k).toContain(k)
-    for (const m of ['configurazione', 'stato']) expect(cls(mark(m).parent!), m).toContain('mt-1')
-    for (const k of ['flex', 'flex-col', 'gap-2']) expect(cls(mark('configurazione').parent!), k).toContain(k)
+    expect(cls(root)).toContain('gap-nav-inset')
+    expect(mark('stato').parent).toBe(root)
+    expect(mark('configurazione').parent!.parent).toBe(root)
+    for (const n of root.children) expect(cls(n).some(c => c.startsWith('mt-'))).toBe(false)
+    for (const k of ['flex', 'flex-col', 'gap-nav-inset']) expect(cls(mark('configurazione').parent!), k).toContain(k)
     const bottone = findAll(root, (n) => (n.attrs['data-slot'] ?? '') === 'button')[0]!
     for (const k of ['flex', 'flex-wrap', 'items-center', 'gap-2']) expect(cls(bottone.parent!), k).toContain(k)
   })

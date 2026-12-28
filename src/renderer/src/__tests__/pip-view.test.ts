@@ -88,14 +88,14 @@ describe('U3: la barra della PiP è SEMPRE visibile, solo lei trascina', () => {
 })
 
 describe('R10: prendere il controllo nello schermo staccato (PipView)', () => {
-  it('con browser collegato offre «Prendi il controllo» (o «Ferma e usa tu» se occupato), entrambi no-drag', () => {
+  it('con browser collegato offre «Prendi il controllo» (o «Ferma e prendi il controllo» se occupato), entrambi no-drag', () => {
     capture.els.length = 0
     setStoreStateForRender(useStore, { agents: [{ ...agent, status: 'idle' }], activeId: 'bot-7' })
     const htmlIdle = renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'view' } }))
     expect(htmlIdle).toContain('aria-label="Prendi il controllo"')
     expect(htmlIdle).toContain('@max-[380px]:hidden')
     expect(htmlIdle).toContain('@max-[380px]:block')
-    expect(htmlIdle).toContain('lucide-hand')
+    expect(htmlIdle).toContain('lucide-mouse-pointer-2')
     expect(htmlIdle).toContain('data-view-only="true"')
     const takeBtn = buttonBy((e) => e.props['data-testid'] === 'pip-take-control')
     expect((takeBtn.props.style as Record<string, unknown>)?.WebkitAppRegion).toBe('no-drag')
@@ -103,7 +103,7 @@ describe('R10: prendere il controllo nello schermo staccato (PipView)', () => {
     capture.els.length = 0
     setStoreStateForRender(useStore, { agents: [{ ...agent, status: 'running' }], activeId: 'bot-7' })
     const htmlBusy = renderHtml(createElement(PipView, { agentId: 'bot-7', initial: { browserRunning: true, connected: true, mode: 'view' } }))
-    expect(htmlBusy).toContain('Ferma e usa tu')
+    expect(htmlBusy).toContain('Ferma e prendi il controllo')
   })
 
   it('in controllo mostra «Ho finito» con bordo e pulsante primari, viewOnly=false e schermo interattivo; «Chiudi» e «Riporta in Homun» rilasciano prima il controllo', async () => {

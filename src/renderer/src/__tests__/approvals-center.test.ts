@@ -114,7 +114,7 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(text).toContain('tramite un sottoagente')
     // il perché della card di oggi
     expect(text).toContain('sempre a te')
-    expect(text).toContain('il revisore non è sicuro')
+    expect(text).toContain('Il revisore non è sicuro')
     // l'anteprima già nella card: destinatario e oggetto della bozza
     expect(text).toContain('A amministrazione@rossi.example')
     expect(text).toContain('Oggetto Fattura 214')
@@ -153,7 +153,7 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
       preview: { to: message.to, subject: message.subject }, meta: { message, readExternal: true }
     })])
     const card = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-card')[0]!
-    expect(textOf(card)).toMatch(/Turismo vuole inviare un’e-mail.*A ordini@example.orgOggetto FarinaDodici sacchiPrima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi\.InviaModificaRifiutaRimanda/)
+    expect(textOf(card)).toMatch(/Turismo vuole inviare un’e-mail.*A ordini@example.orgOggetto FarinaDodici sacchiSempre a tePrima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi\.InviaModificaRifiutaRimanda/)
     const body = findAll(card, (n) => n.text === message.body)[0]!
     expect(body.parent!.attrs.class).toContain('rounded-menu')
     expect(body.parent!.attrs.class).toContain('bg-muted')

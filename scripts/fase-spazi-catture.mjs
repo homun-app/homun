@@ -14,7 +14,7 @@ import { createServer } from 'node:http'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, ISTANTE_FERMO, apriPaginaBot } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
@@ -137,18 +137,15 @@ try {
     await closeOverlays(s)
     await s.tema(tema)
 
-    // il menu «⋯» del pannello del bot
-    await OVERLAYS['pannello'](s)
-    await clicVero('[data-testid="bot-panel-menu"]')
-    await s.attendi(`!!document.querySelector('[data-slot="dropdown-menu-content"]')`, { entro: 5_000, motivo: 'il menu «⋯» del pannello si apra' })
+    // il menu «+» della colonna del bot (le schede che si possono aggiungere)
+    await OVERLAYS['pannello-menu-altro'](s)
     await sleep(500)
     await scatto('menu', tema)
 
-    // il selettore del modello nel foglio «Modello del bot» (si apre da solo: defaultOpen)
+    // il selettore del modello, dalla pillola sotto il campo di scrittura
     await closeOverlays(s)
-    await OVERLAYS['pannello'](s)
-    await s.clic('bot-model-pill')
-    await s.attendi(`(() => { const b = document.querySelector('[data-testid="bot-model-sheet"] [role="listbox"]'); return !!b && b.querySelectorAll('[role="group"]').length >= 2 && b.querySelectorAll('[role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il foglio «Modello del bot» con il selettore aperto e due gruppi caricati' })
+    await OVERLAYS['pannello-menu-modello'](s)
+    await s.attendi(`(() => { const b = document.querySelector('[data-slot="model-select-popover"] [role="listbox"]'); return !!b && b.querySelectorAll('[role="group"]').length >= 2 && b.querySelectorAll('[role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il selettore del modello aperto con due gruppi caricati' })
     await sleep(500)
     await scatto('modello', tema)
 
@@ -158,11 +155,10 @@ try {
     await sleep(500)
     await scatto('dialogo', tema)
 
-    // il foglio «Impostazioni del bot» (le sezioni di tono caption)
+    // la pagina del bot in Impostazioni (i suoi gruppi vengono da SettingsGroup; il nome del file resta quello delle catture di docs)
     await closeOverlays(s)
-    await OVERLAYS['pannello'](s)
-    await s.clic('bot-settings-trigger')
-    await s.attendi(`!!document.querySelector('[data-testid="bot-sheet"] section > div > h2')`, { entro: 8_000, motivo: 'il foglio «Impostazioni del bot» con le sue sezioni' })
+    await apriPaginaBot(s)
+    await s.attendi(`document.getElementById('sandbot-settings-title')?.textContent?.trim().length > 0 && document.querySelectorAll('[role="dialog"] h3').length >= 4`, { entro: 8_000, motivo: 'la pagina del bot con i suoi gruppi' })
     await sleep(500)
     await scatto('impostazioni', tema)
     await closeOverlays(s)

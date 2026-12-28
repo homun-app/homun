@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Sonda della fase gerarchia-pannello (G1–G7 + zoneDiTrascinamento):
 // gli 11 controlli automatici della spec (9–11: le correzioni G7 della tappa 2),
-// in chiaro e in scuro, a 1280×800 e 1440×900.
+// in chiaro e in scuro, a 1280×800 e 1440×900. Sulla colonna di un bot del 27 dicembre 2026:
+// Lavori · Artefatti (dalla scheda che si aggiunge da «+») · Computer, il modello dalla pillola
+// sotto il campo di scrittura; le misure della colonna si leggono dai token (DESIGN.md, side-panel).
 // Dati temporanei, modello finto su 127.0.0.1, CLI container finta con file finti,
 // nessuna rete fuori da 127.0.0.1.
 //
@@ -13,6 +15,7 @@ import {
   preparaDeterministica,
   closeOverlays,
   OVERLAYS,
+  aggiungiScheda,
   ISTANTE_FERMO,
   GERARCHIA_FAKE_FILES,
   GERARCHIA_FAKE_LOG,
@@ -204,82 +207,161 @@ try {
     await sleep(250)
 
     // =========================================================================
-    // CONTROLLI 1, 2, 3, 4: RIEPILOGO · COMPUTER (4 sotto-schede) · LIBRERIA
+    // CONTROLLO 5 (G4): the menu «+» of the column (the tabs one can add) and the menu of the model.
+    // They come first: the «+» lists three tabs only while none was added
+    // =========================================================================
+    await closeOverlays(s)
+    await OVERLAYS['pannello-menu-altro'](s)
+    await sleep(250)
+    const g4Altro = await s.eval(`
+      ${DOM_HELPERS}
+      const btn = document.querySelector('[data-testid="bot-tab-add"]')
+      const menu = [...document.querySelectorAll('[data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
+      if (!btn || !menu) return { motivo: 'menu «+» non aperto', hasBtn: !!btn, hasMenu: !!menu }
+      const br = btn.getBoundingClientRect()
+      const mr = menu.getBoundingClientRect()
+      const cs = getComputedStyle(menu)
+      const items = [...menu.querySelectorAll('[data-slot="dropdown-menu-item"]')]
+      return {
+        // the menu opens from the left edge of its button (align="start")
+        dLeft: r1(Math.abs(mr.left - br.left)),
+        dy: r1(mr.top - br.bottom),
+        padL: r1(parseFloat(cs.paddingLeft)),
+        padR: r1(parseFloat(cs.paddingRight)),
+        voci: items.map((i) => (i.textContent ?? '').trim()),
+        itemHs: items.map((i) => r1(i.getBoundingClientRect().height))
+      }
+    `)
+    await closeOverlays(s)
+
+    await OVERLAYS['pannello-menu-modello'](s)
+    await sleep(350)
+    // G7.1: the menu of the model is the popover of the SAME ModelSelect (its data-slot), anchored to the pill under the text;
+    // from there it opens upwards: the gap is read between the pill and the menu, whichever way it opens
+    const g4Modello = await s.eval(`
+      ${DOM_HELPERS}
+      const pill = document.querySelector('[data-testid="prompt-model"]')
+      if (!pill) return { motivo: 'pillola del modello mancante' }
+      const menu = document.querySelector('[data-slot="model-select-popover"]')
+      if (!menu) return { motivo: 'menu del modello non aperto' }
+      const pr = pill.getBoundingClientRect()
+      const mr = menu.getBoundingClientRect()
+      const cs = getComputedStyle(menu)
+      const items = [...menu.querySelectorAll('[role="option"]')]
+      const labels = [...menu.querySelectorAll('[role="group"] > p')]
+      const labelOk = labels.length >= 1 && labels.every((l) => {
+        const lcs = getComputedStyle(l)
+        return Math.abs(parseFloat(lcs.fontSize) - 13) <= 0.5 && lcs.textTransform === 'none'
+      })
+      return {
+        isPopover: true,
+        dLeft: r1(Math.abs(mr.left - pr.left)),
+        dySotto: r1(mr.top - pr.bottom),
+        dySopra: r1(pr.top - mr.bottom),
+        padL: r1(parseFloat(cs.paddingLeft)),
+        padR: r1(parseFloat(cs.paddingRight)),
+        itemHs: items.map((i) => r1(i.getBoundingClientRect().height)),
+        labelCount: labels.length,
+        labelOk
+      }
+    `)
+    await closeOverlays(s)
+
+    const g4AltroOk = Boolean(
+      !g4Altro.motivo &&
+      g4Altro.dLeft <= 1 &&
+      vicino(g4Altro.dy, 4, 1) &&
+      vicino(g4Altro.padL, 8, 1) && vicino(g4Altro.padR, 8, 1) &&
+      g4Altro.voci.join('|') === 'Artefatti|Computer|Routine' &&
+      g4Altro.itemHs.length === 3 && g4Altro.itemHs.every((v) => vicino(v, 32, 1))
+    )
+    const g4ModelloOk = Boolean(
+      !g4Modello.motivo &&
+      g4Modello.isPopover &&
+      g4Modello.dLeft <= 1 &&
+      (vicino(g4Modello.dySotto, 4, 1) || vicino(g4Modello.dySopra, 4, 1)) &&
+      vicino(g4Modello.padL, 8, 1) && vicino(g4Modello.padR, 8, 1) &&
+      g4Modello.itemHs.length >= 2 && g4Modello.itemHs.every((v) => vicino(v, 36, 1)) &&
+      g4Modello.labelOk
+    )
+    check(
+      `5. G4 menu «+» della colonna e menu modello (${tag})`,
+      g4AltroOk && g4ModelloOk,
+      `piu=${JSON.stringify(g4Altro)} · modello=${JSON.stringify(g4Modello)}`
+    )
+
+    // =========================================================================
+    // CONTROLLI 1, 2, 3, 4: LAVORI · ARTEFATTI · COMPUTER (4 sotto-schede)
+    // The lists of the column stand on 12 px of the body + 12 px of the row (24: DESIGN.md, side-panel);
+    // Computer keeps its 20 (panel-edge); the text of the tabs stands on the line of the heads (10 + 10)
     // =========================================================================
 
-    // --- A. Riepilogo ---
+    // --- A. Lavori (the jobs of the bot) ---
     await OVERLAYS['pannello-attivita'](s)
-    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'Riepilogo visibile' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"] [data-testid="bot-job"]')`, { entro: 6_000, motivo: 'i lavori del bot' })
     await sleep(250)
     const riep = await s.eval(`
       ${DOM_HELPERS}
       const b = panelBounds()
       if (!b) return { motivo: 'pannello mancante' }
-      const { p, innerLeft, innerRight, L, R } = b
+      const { p, innerLeft, innerRight } = b
+      const L = innerLeft + 24
+      const R = innerRight - 24
+      const LTestata = innerLeft + 20
+      const root = getComputedStyle(document.documentElement)
+      const px = (name) => Number.parseFloat(root.getPropertyValue(name)) || 0
       const head = p.querySelector('[data-col-head="pannello"]')
-      const mascotSvg = head?.querySelector('[data-testid="bot-settings-trigger"] svg')
-      const closeSvg = head?.querySelector('[data-testid="bot-panel-close"] svg')
-      const pillBtn = head?.querySelector('[data-testid="bot-model-pill"]')
       const tablist = p.querySelector('[role="tablist"]')
       const tabs = [...(tablist?.querySelectorAll('[role="tab"]') ?? [])]
       const firstTab = tabs[0]
       const activeTab = tabs.find((t) => t.getAttribute('aria-selected') === 'true')
       const inactiveTab = tabs.find((t) => t.getAttribute('aria-selected') !== 'true')
-      const statusBox = p.querySelector('[data-testid="bot-status-box"]')
-      const statusText = statusBox?.querySelector('[data-testid="bot-status-text"]')
-      const groups = [...p.querySelectorAll('[data-testid="cd-group"]')]
+      const body = p.querySelector('[data-testid="bot-jobs"]')
+      const blocks = [...(body?.children ?? [])]
+      const groups = blocks.filter((el) => el.matches('[data-testid^="bot-group-"]'))
+      const firstGroup = groups[0] ?? null
 
       const leftItems = []
       const rightItems = []
-      const pushL = (label, val) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - L) }) }
+      const pushL = (label, val, line = L) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - line) }) }
       const pushR = (label, val) => { if (val !== null) rightItems.push({ label, x: r1(val), fromRight: r1(innerRight - val), dR: r1(val - R) }) }
 
-      if (mascotSvg) pushL('riepilogo:mascotte', mascotSvg.getBoundingClientRect().left)
-      if (firstTab) pushL('riepilogo:scheda-1', firstCharRect(firstTab)?.left ?? null)
-      if (statusText) pushL('riepilogo:stato', firstCharRect(statusText)?.left ?? null)
-      if (closeSvg) pushR('riepilogo:chiudi-x', closeSvg.getBoundingClientRect().right)
-
+      if (firstTab) pushL('lavori:scheda-1', firstCharRect(firstTab)?.left ?? null, LTestata)
       for (const g of groups) {
-        const gid = g.getAttribute('data-group')
-        const titleEl = g.querySelector('[data-testid="section-title-text"], [data-testid^="cd-group-title-"]')
-        pushL('riepilogo:titolo-' + gid, firstCharRect(titleEl)?.left ?? null)
-        const emptyEl = g.querySelector('[data-testid^="cd-group-empty-"]')
-        if (emptyEl) pushR('riepilogo:vuoto-' + gid, lastCharRect(emptyEl)?.right ?? null)
-        const rows = [...g.querySelectorAll('[data-testid="cd-group-row"]')]
+        const gid = g.getAttribute('data-testid')
+        const titleEl = g.querySelector('button[aria-expanded]')
+        pushL('lavori:titolo-' + gid, firstCharRect(titleEl)?.left ?? null)
+        const rows = [...g.querySelectorAll('[data-testid="bot-job"]')]
         if (rows[0]) {
-          const leadSvg = rows[0].querySelector(':scope > span:first-child svg')
-          if (leadSvg) pushL('riepilogo:riga-' + gid, leadSvg.getBoundingClientRect().left)
-          else pushL('riepilogo:riga-' + gid, firstCharRect(rows[0])?.left ?? null)
-          const trail = rows[0].querySelector(':scope > span:last-child')
+          const leadSvg = rows[0].querySelector(':scope > button > span:first-child svg')
+          if (leadSvg) pushL('lavori:riga-' + gid, leadSvg.getBoundingClientRect().left)
+          else pushL('lavori:riga-' + gid, firstCharRect(rows[0])?.left ?? null)
+          const trail = rows[0].querySelector(':scope > button > span:last-child')
           const trailR = lastCharRect(trail)?.right ?? null
-          if (trailR !== null) pushR('riepilogo:valore-' + gid, trailR)
+          if (trailR !== null) pushR('lavori:valore-' + gid, trailR)
         }
       }
 
-      // G2 misure su Riepilogo
-      const primary = resolveTokenRgba('--primary')
+      // G2 misure su Lavori: the tokens of the column (DESIGN.md, side-panel) — the head 46, the tabs 32 in the body
+      // size, the rows two lines of the body with item-pad above and below, the portrait 24
       const fg = resolveTokenRgba('--foreground')
       const muted = resolveTokenRgba('--muted-foreground')
-      const pillTextEl = pillBtn?.querySelector('span')
-      const pillCs = pillTextEl ? getComputedStyle(pillTextEl) : null
       const activeTabCs = activeTab ? getComputedStyle(activeTab) : null
       const inactiveTabCs = inactiveTab ? getComputedStyle(inactiveTab) : null
-      const firstRow = p.querySelector('[data-testid="cd-group-row"]')
-      const firstRowTitle = firstRow?.querySelector(':scope > span.flex-1 > span:first-child') ?? firstRow
-      const firstRowTrail = firstRow?.querySelector(':scope > span:last-child span') ?? firstRow?.querySelector(':scope > span:last-child')
-      const firstRowIcon = firstRow?.querySelector(':scope > span:first-child svg')
+      const firstTitle = firstGroup?.querySelector('button[aria-expanded]') ?? null
+      const firstRow = p.querySelector('[data-testid="bot-job"] > button')
+      const firstRowTitle = firstRow?.querySelector(':scope > span:nth-child(2) > span:first-child') ?? null
+      const firstRowTrail = firstRow?.querySelector(':scope > span:last-child') ?? null
+      const firstRowMark = firstRow?.querySelector(':scope > span:first-child svg') ?? null
+      const titleCs = firstTitle ? getComputedStyle(firstTitle) : null
 
-      // G3 misure verticali su Riepilogo
+      // G3 misure verticali su Lavori: the tabs are IN the head; the blocks of the body stand one under the other at the body's gap
       const headRect = head?.getBoundingClientRect()
       const tabsWrapRect = tablist?.getBoundingClientRect()
-      const statusRect = statusBox?.getBoundingClientRect()
-      const firstOpenGroup = groups.find((g) => g.getAttribute('data-side-block') === 'open')
+      const bodyRect = body?.getBoundingClientRect()
       const groupGaps = []
-      const sideBlocks = [...p.querySelectorAll('[data-testid="riepilogo-root"] > [data-side-block]')]
-      for (let i = 0; i < sideBlocks.length - 1; i++) {
-        if (sideBlocks[i].getAttribute('data-side-block') === 'open') {
-          groupGaps.push(r1(sideBlocks[i + 1].getBoundingClientRect().top - sideBlocks[i].getBoundingClientRect().bottom))
-        }
+      for (let i = 0; i < blocks.length - 1; i++) {
+        groupGaps.push(r1(blocks[i + 1].getBoundingClientRect().top - blocks[i].getBoundingClientRect().bottom))
       }
 
       return {
@@ -287,121 +369,99 @@ try {
         leftItems, rightItems,
         g2: {
           headH: r1(headRect?.height),
-          mascotW: r1(mascotSvg?.getBoundingClientRect().width),
-          mascotH: r1(mascotSvg?.getBoundingClientRect().height),
-          pillFs: pillCs ? r1(parseFloat(pillCs.fontSize)) : null,
-          pillFw: pillCs ? parseFloat(pillCs.fontWeight) : null,
           tabsH: r1(tabsWrapRect?.height),
           tabActiveFs: activeTabCs ? r1(parseFloat(activeTabCs.fontSize)) : null,
           tabActiveFw: activeTabCs ? parseFloat(activeTabCs.fontWeight) : null,
-          tabActivePrimary: activeTabCs ? sameRgba(toRgba(activeTabCs.color), primary.rgba) : false,
+          tabActiveForeground: activeTabCs ? sameRgba(toRgba(activeTabCs.color), fg.rgba) : false,
           tabInactiveFs: inactiveTabCs ? r1(parseFloat(inactiveTabCs.fontSize)) : null,
           tabInactiveFw: inactiveTabCs ? parseFloat(inactiveTabCs.fontWeight) : null,
           tabInactiveMuted: inactiveTabCs ? sameRgba(toRgba(inactiveTabCs.color), muted.rgba) : false,
+          titleFs: titleCs ? r1(parseFloat(titleCs.fontSize)) : null,
+          titleFw: titleCs ? parseFloat(titleCs.fontWeight) : null,
+          titleMuted: titleCs ? sameRgba(toRgba(titleCs.color), muted.rgba) : false,
+          titleH: r1(firstTitle?.getBoundingClientRect().height),
           rowH: r1(firstRow?.getBoundingClientRect().height),
+          rowHAtteso: r1(2 * px('--spacing-item-pad') + 2 * px('--text-body--line-height')),
           rowTitleFs: firstRowTitle ? r1(parseFloat(getComputedStyle(firstRowTitle).fontSize)) : null,
           rowTitleFw: firstRowTitle ? parseFloat(getComputedStyle(firstRowTitle).fontWeight) : null,
           rowTitleFg: firstRowTitle ? sameRgba(toRgba(getComputedStyle(firstRowTitle).color), fg.rgba) : false,
           rowMetaFs: firstRowTrail ? r1(parseFloat(getComputedStyle(firstRowTrail).fontSize)) : null,
           rowMetaMuted: firstRowTrail ? sameRgba(toRgba(getComputedStyle(firstRowTrail).color), muted.rgba) : false,
-          rowMetaTabular: firstRowTrail ? getComputedStyle(firstRowTrail).fontVariantNumeric.includes('tabular-nums') : false,
-          rowIconW: r1(firstRowIcon?.getBoundingClientRect().width),
-          rowIconH: r1(firstRowIcon?.getBoundingClientRect().height),
-          rowIconMuted: firstRowIcon ? sameRgba(toRgba(getComputedStyle(firstRowIcon).color), muted.rgba) : false
+          markW: r1(firstRowMark?.getBoundingClientRect().width),
+          markH: r1(firstRowMark?.getBoundingClientRect().height)
         },
         g3: {
           headH: r1(headRect?.height),
-          gapHeadTabs: headRect && tabsWrapRect ? r1(tabsWrapRect.top - headRect.bottom) : null,
-          tabsH: r1(tabsWrapRect?.height),
-          gapTabsStatus: tabsWrapRect && statusRect ? r1(statusRect.top - tabsWrapRect.bottom) : null,
-          groupGaps,
-          hasFirstOpen: !!firstOpenGroup
+          tabsInsideHead: !!(headRect && tabsWrapRect && tabsWrapRect.top >= headRect.top - 0.5 && tabsWrapRect.bottom <= headRect.bottom + 0.5),
+          gapHeadBody: headRect && bodyRect ? r1(bodyRect.top - headRect.bottom) : null,
+          bodyPadTop: body ? r1(Number.parseFloat(getComputedStyle(body).paddingTop)) : null,
+          groupGaps
         }
       }
     `)
 
-    // --- B. Libreria ---
-    await s.clic('bot-tab-library')
-    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'Libreria caricata' })
+    // --- B. Artefatti (what the bot made) ---
+    await OVERLAYS['pannello-libreria'](s)
+    await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 4`, { entro: 6_000, motivo: 'Artefatti caricati' })
     await sleep(250)
     const lib = await s.eval(`
       ${DOM_HELPERS}
       const b = panelBounds()
       if (!b) return { motivo: 'pannello mancante' }
-      const { p, innerLeft, innerRight, L, R } = b
+      const { p, innerLeft, innerRight } = b
+      const L = innerLeft + 24
+      const R = innerRight - 24
+      const LTestata = innerLeft + 20
       const head = p.querySelector('[data-col-head="pannello"]')
-      const mascotSvg = head?.querySelector('[data-testid="bot-settings-trigger"] svg')
-      const closeSvg = head?.querySelector('[data-testid="bot-panel-close"] svg')
       const tablist = p.querySelector('[role="tablist"]')
       const firstTab = tablist?.querySelector('[role="tab"]')
-      const pills = [...p.querySelectorAll('[data-testid="bot-library-filters"] button')]
-      const p0 = pills[0], p1 = pills[1]
       const libRoot = p.querySelector('[data-testid="bot-library"]')
-      const dayGroups = [...(libRoot?.querySelectorAll(':scope > div:last-child > div') ?? [])]
-      const dayTitles = dayGroups.map((g) => g.querySelector('p')).filter(Boolean)
-      const rowBtns = [...(libRoot?.querySelectorAll('button') ?? [])].filter((btn) => !btn.closest('[data-testid="bot-library-filters"]'))
-      const row0 = rowBtns[0]
-      const row0Flat = row0?.querySelector('[data-flat-row]') ?? row0?.firstElementChild ?? row0
+      // the names of the columns («Nome» · «Ultima modifica»), then the rows: a sheet, its name, who made it, when
+      const intest = libRoot?.querySelector('p > span') ?? null
+      const row0 = libRoot?.querySelector('button') ?? null
+      const thumb = row0?.querySelector(':scope > span:first-child span') ?? null
 
       const leftItems = []
       const rightItems = []
-      const pushL = (label, val) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - L) }) }
+      const pushL = (label, val, line = L) => { if (val !== null) leftItems.push({ label, x: r1(val), fromEdge: r1(val - innerLeft), dL: r1(val - line) }) }
       const pushR = (label, val) => { if (val !== null) rightItems.push({ label, x: r1(val), fromRight: r1(innerRight - val), dR: r1(val - R) }) }
 
-      if (mascotSvg) pushL('libreria:mascotte', mascotSvg.getBoundingClientRect().left)
-      if (firstTab) pushL('libreria:scheda-1', firstCharRect(firstTab)?.left ?? null)
-      if (p0) pushL('libreria:pillola-1', firstCharRect(p0)?.left ?? null)
-      if (dayTitles[0]) pushL('libreria:giorno-1', firstCharRect(dayTitles[0])?.left ?? null)
-      if (row0Flat) pushL('libreria:riga-1', firstCharRect(row0Flat)?.left ?? null)
-      if (closeSvg) pushR('libreria:chiudi-x', closeSvg.getBoundingClientRect().right)
-      if (row0Flat) {
-        const trail = row0Flat.querySelector(':scope > span:last-child')
-        pushR('libreria:pagina', lastCharRect(trail)?.right ?? null)
+      if (firstTab) pushL('libreria:scheda-1', firstCharRect(firstTab)?.left ?? null, LTestata)
+      if (intest) pushL('libreria:nomi-colonne', firstCharRect(intest)?.left ?? null)
+      if (thumb) pushL('libreria:riga-1', thumb.getBoundingClientRect().left)
+      if (row0) {
+        const trail = row0.querySelector(':scope > span:last-child')
+        pushR('libreria:quando', lastCharRect(trail)?.right ?? null)
       }
 
       const muted = resolveTokenRgba('--muted-foreground')
       const fg = resolveTokenRgba('--foreground')
-      const p0Cs = p0 ? getComputedStyle(p0) : null
-      const p1Cs = p1 ? getComputedStyle(p1) : null
-      const p0Bg = p0Cs ? toRgba(p0Cs.backgroundColor) : null
-      const p1Bg = p1Cs ? toRgba(p1Cs.backgroundColor) : null
-      const row0Title = row0Flat?.querySelector(':scope > span.flex-1 > span:first-child') ?? row0Flat
-      const row0Trail = row0Flat?.querySelector(':scope > span:last-child span') ?? row0Flat?.querySelector(':scope > span:last-child')
-
-      const tabsRect = tablist?.getBoundingClientRect()
-      const p0Rect = p0?.getBoundingClientRect()
-      const t0Rect = dayTitles[0]?.getBoundingClientRect()
-      const dayGaps = []
-      for (let i = 0; i < dayGroups.length - 1; i++) {
-        dayGaps.push(r1(dayGroups[i + 1].getBoundingClientRect().top - dayGroups[i].getBoundingClientRect().bottom))
-      }
+      const row0Title = row0?.querySelector(':scope > span:nth-child(2) > span:first-child') ?? null
+      const row0Trail = row0?.querySelector(':scope > span:last-child') ?? null
+      const headRect = head?.getBoundingClientRect()
+      const bodyRect = libRoot?.getBoundingClientRect() ?? null
+      const firstRect = (row0 ?? intest)?.getBoundingClientRect() ?? null
 
       return {
         leftItems, rightItems,
         g2: {
-          pillH: r1(p0Rect?.height),
-          pillFs: p0Cs ? r1(parseFloat(p0Cs.fontSize)) : null,
-          pillFw: p0Cs ? parseFloat(p0Cs.fontWeight) : null,
-          pillActiveHasBg: Array.isArray(p0Bg) && p0Bg[3] > 0,
-          pillInactiveTransparent: Array.isArray(p1Bg) && p1Bg[3] === 0,
-          pillInactiveMuted: p1Cs ? sameRgba(toRgba(p1Cs.color), muted.rgba) : false,
-          rowH: r1(row0Flat?.getBoundingClientRect().height),
           rowTitleFs: row0Title ? r1(parseFloat(getComputedStyle(row0Title).fontSize)) : null,
           rowTitleFw: row0Title ? parseFloat(getComputedStyle(row0Title).fontWeight) : null,
-          rowTitleFg: row0Title ? sameRgba(toRgba(getComputedStyle(row0Title).color), fg.rgba) : false,
+          rowTitleFg: row0Title ? sameRgba(toRgba(getComputedStyle(row0Title).color), fg.rgba) : null,
           rowMetaFs: row0Trail ? r1(parseFloat(getComputedStyle(row0Trail).fontSize)) : null,
-          rowMetaTabular: row0Trail ? getComputedStyle(row0Trail).fontVariantNumeric.includes('tabular-nums') : false
+          rowMetaMuted: row0Trail ? sameRgba(toRgba(getComputedStyle(row0Trail).color), muted.rgba) : null
         },
         g3: {
-          gapTabsPills: tabsRect && p0Rect ? r1(p0Rect.top - tabsRect.bottom) : null,
-          pillsH: r1(p0Rect?.height),
-          gapPillsFirstGroup: p0Rect && t0Rect ? r1(t0Rect.top - p0Rect.bottom) : null,
-          dayGaps
+          headH: r1(headRect?.height),
+          gapHeadBody: headRect && bodyRect ? r1(bodyRect.top - headRect.bottom) : null,
+          bodyPadTop: libRoot ? r1(Number.parseFloat(getComputedStyle(libRoot).paddingTop)) : null,
+          gapHeadFirst: headRect && firstRect ? r1(firstRect.top - headRect.bottom) : null
         }
       }
     `)
 
-    // --- C. Computer (tutte e 4 le sotto-schede: Schermo, Terminale, File, Comandi) ---
+    // --- C. Computer (tutte e 4 le sotto-schede: Schermo, Terminale, File, Comandi); la scheda si aggiunge da «+» ---
+    await aggiungiScheda(s, 'computer')
     await s.clic('bot-tab-computer')
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] header button').length >= 4`, { entro: 6_000, motivo: 'Computer con 4 sotto-schede' })
     await sleep(250)
@@ -426,8 +486,6 @@ try {
         if (!b) return { motivo: 'pannello mancante' }
         const { p, innerLeft, innerRight, L, R } = b
         const head = p.querySelector('[data-col-head="pannello"]')
-        const mascotSvg = head?.querySelector('[data-testid="bot-settings-trigger"] svg')
-        const closeSvg = head?.querySelector('[data-testid="bot-panel-close"] svg')
         const tablist = p.querySelector('[role="tablist"]')
         const firstTab = tablist?.querySelector('[role="tab"]')
         const pills = [...p.querySelectorAll('[data-testid="computer-panel"] header button')]
@@ -469,10 +527,8 @@ try {
         const sub = ${JSON.stringify(subLabel.toLowerCase())}
         let errsInfo = { present: false, text: null }
 
-        if (mascotSvg) pushL('computer-' + sub + ':mascotte', mascotSvg.getBoundingClientRect().left)
         if (firstTab) pushL('computer-' + sub + ':scheda-1', firstCharRect(firstTab)?.left ?? null)
         if (p0) pushL('computer-' + sub + ':segmenti', p0.getBoundingClientRect().left)
-        if (closeSvg) pushR('computer-' + sub + ':chiudi-x', closeSvg.getBoundingClientRect().right)
 
         if (sub === 'file' || sub === 'comandi') {
           if (r0) {
@@ -571,10 +627,10 @@ try {
       ...(lib.rightItems ?? []),
       ...Object.values(compSubData).flatMap((d) => d.rightItems ?? [])
     ]
-    // Raggruppa per vista per spread max - min (perché Computer ha larghezza diversa da Riepilogo/Libreria!)
+    // Raggruppa per vista per spread max - min (la linea cambia da vista a vista: 24 per gli elenchi, 20 per Computer)
     const views = [
-      { name: 'Riepilogo', L: riep.leftItems ?? [], R: riep.rightItems ?? [] },
-      { name: 'Libreria', L: lib.leftItems ?? [], R: lib.rightItems ?? [] },
+      { name: 'Lavori', L: riep.leftItems ?? [], R: riep.rightItems ?? [] },
+      { name: 'Artefatti', L: lib.leftItems ?? [], R: lib.rightItems ?? [] },
       ...Object.entries(compSubData).map(([k, v]) => ({ name: `Computer/${k}`, L: v.leftItems ?? [], R: v.rightItems ?? [] }))
     ]
     const spreadOf = (arr, field) => {
@@ -584,7 +640,7 @@ try {
     }
     const g1LeftBad = []
     for (const v of views) {
-      const sp = spreadOf(v.L, 'fromEdge')
+      const sp = spreadOf(v.L.filter((i) => !i.label.endsWith(':scheda-1')), 'fromEdge')
       const outL = v.L.filter((i) => Math.abs(i.dL) > 0.5)
       if (sp === null || sp > 1 || outL.length > 0) {
         g1LeftBad.push(`${v.name}(spread=${sp} out=[${outL.map((i) => `${i.label}:${i.fromEdge}px(Δ${i.dL})`).join(',')}])`)
@@ -600,7 +656,7 @@ try {
       `1. G1 linea sinistra L (${tag})`,
       g1LeftBad.length === 0,
       g1LeftBad.length === 0
-        ? `tutte le 6 viste su L=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.L, 'fromEdge') ?? 0))}px)`
+        ? `tutte le viste sulla loro linea ±0.5 (elenchi 24, Computer 20, testo delle schede 20; max spread=${Math.max(...views.map((v) => spreadOf(v.L.filter((i) => !i.label.endsWith(':scheda-1')), 'fromEdge') ?? 0))}px)`
         : g1LeftBad.join(' · ')
     )
 
@@ -619,7 +675,7 @@ try {
       `2. G1 linea destra R (${tag})`,
       g1RightBad.length === 0,
       g1RightBad.length === 0
-        ? `tutte le 6 viste su R=20±0.5 (max spread=${Math.max(...views.map((v) => spreadOf(v.R, 'fromRight') ?? 0))}px)`
+        ? `tutte le viste sulla loro linea ±0.5 (elenchi 24, Computer 20; max spread=${Math.max(...views.map((v) => spreadOf(v.R, 'fromRight') ?? 0))}px)`
         : g1RightBad.join(' · ')
     )
 
@@ -629,21 +685,21 @@ try {
     const lg2 = lib.g2 ?? {}
     const cg2Cmd = compSubData.Comandi?.g2 ?? {}
     const cg2File = compSubData.File?.g2 ?? {}
-    if (!vicino(rg2.headH, 48, 0.5)) g2Bad.push(`botRowH=${rg2.headH}(48)`)
-    if (!vicino(rg2.mascotW, 20, 0.5) || !vicino(rg2.mascotH, 20, 0.5)) g2Bad.push(`mascot=${rg2.mascotW}x${rg2.mascotH}(20)`)
-    if (!vicino(rg2.pillFs, 13, 0.5) || rg2.pillFw !== 500) g2Bad.push(`modelPill=${rg2.pillFs}/${rg2.pillFw}(13/500)`)
-    if (!vicino(rg2.tabsH, 36, 0.5)) g2Bad.push(`tabsH=${rg2.tabsH}(36)`)
-    if (!vicino(rg2.tabActiveFs, 14, 0.5) || rg2.tabActiveFw !== 500 || !rg2.tabActivePrimary) g2Bad.push(`tabAct=${rg2.tabActiveFs}/${rg2.tabActiveFw}/pri=${rg2.tabActivePrimary}`)
-    if (!vicino(rg2.tabInactiveFs, 14, 0.5) || rg2.tabInactiveFw !== 500 || !rg2.tabInactiveMuted) g2Bad.push(`tabInact=${rg2.tabInactiveFs}/${rg2.tabInactiveFw}/mut=${rg2.tabInactiveMuted}`)
+    if (!vicino(rg2.headH, 46, 0.5)) g2Bad.push(`headH=${rg2.headH}(46)`)
+    if (!vicino(rg2.tabsH, 32, 0.5)) g2Bad.push(`tabsH=${rg2.tabsH}(32)`)
+    if (!vicino(rg2.tabActiveFs, 14, 0.5) || rg2.tabActiveFw !== 400 || !rg2.tabActiveForeground) g2Bad.push(`tabAct=${rg2.tabActiveFs}/${rg2.tabActiveFw}/fg=${rg2.tabActiveForeground}`)
+    if (!vicino(rg2.tabInactiveFs, 14, 0.5) || rg2.tabInactiveFw !== 400 || !rg2.tabInactiveMuted) g2Bad.push(`tabInact=${rg2.tabInactiveFs}/${rg2.tabInactiveFw}/mut=${rg2.tabInactiveMuted}`)
+    if (!vicino(rg2.titleFs, 14, 0.5) || rg2.titleFw !== 400 || !rg2.titleMuted || !vicino(rg2.titleH, 30, 0.5)) {
+      g2Bad.push(`titoloGruppo=${rg2.titleFs}/${rg2.titleFw}/mut=${rg2.titleMuted}/h=${rg2.titleH}(14/400/muted/30)`)
+    }
+    if (!vicino(rg2.rowH, rg2.rowHAtteso, 0.5) || !vicino(rg2.rowTitleFs, 14, 0.5) || rg2.rowTitleFw !== 500 || !rg2.rowTitleFg) {
+      g2Bad.push(`lavoriRiga=${rg2.rowH}(${rg2.rowHAtteso}) titolo=${rg2.rowTitleFs}/${rg2.rowTitleFw}/fg=${rg2.rowTitleFg}`)
+    }
+    if (!vicino(rg2.rowMetaFs, 13, 0.5) || !rg2.rowMetaMuted) g2Bad.push(`lavoriRigaMeta=${rg2.rowMetaFs}/mut=${rg2.rowMetaMuted}`)
+    if (!vicino(rg2.markW, 24, 0.5) || !vicino(rg2.markH, 24, 0.5)) g2Bad.push(`ritratto=${rg2.markW}x${rg2.markH}(24)`)
     if (!vicino(cg2Cmd.pillH, 34, 0.5) || !vicino(cg2Cmd.pillFs, 14, 0.5) || cg2Cmd.pillFw !== 400 ||
         !cg2Cmd.pillActiveHasBg || !cg2Cmd.pillInactiveTransparent || !cg2Cmd.pillInactiveForeground) {
       g2Bad.push('segmenti Computer ' + JSON.stringify(cg2Cmd))
-    }
-    for (const [lbl, pg] of [['lib', lg2]]) {
-      if (!vicino(pg.pillH, 28, 0.5)) g2Bad.push(`${lbl}PillH=${pg.pillH}(28)`)
-      if (!vicino(pg.pillFs, 13, 0.5) || pg.pillFw !== 500) g2Bad.push(`${lbl}Pill=${pg.pillFs}/${pg.pillFw}(13/500)`)
-      if (!(pg.pillFs < rg2.tabActiveFs)) g2Bad.push(`${lbl}PillFs(${pg.pillFs})!<tabFs(${rg2.tabActiveFs})`)
-      if (!pg.pillActiveHasBg || !pg.pillInactiveTransparent || !pg.pillInactiveMuted) g2Bad.push(`${lbl}PillStyle(actBg=${pg.pillActiveHasBg},inactTr=${pg.pillInactiveTransparent},mut=${pg.pillInactiveMuted})`)
     }
     for (const [lbl, rg, height] of [['cmd', cg2Cmd, 68], ['file', cg2File, 40]]) {
       if (!vicino(rg.rowH, height, 0.5)) g2Bad.push(lbl + ' altezza ' + rg.rowH)
@@ -651,14 +707,8 @@ try {
       if (!vicino(rg.rowMetaFs, 13, 0.5) || !rg.rowMetaTabular) g2Bad.push(lbl + ' ora o dimensione')
     }
     if (!vicino(cg2File.rowIconW, 18, 0.5) || !vicino(cg2File.rowIconH, 18, 0.5) || !cg2File.rowIconMuted || cg2Cmd.rowIconW) g2Bad.push('icone File e Comandi')
-    for (const [lbl, rg] of [['riep', rg2], ['lib', lg2]]) {
-      if (!vicino(rg.rowH, 36, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(36)`)
-      if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== 400 || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
-      if (!vicino(rg.rowMetaFs, 12, 0.5) || !rg.rowMetaTabular) g2Bad.push(`${lbl}RowMeta=${rg.rowMetaFs}/tab=${rg.rowMetaTabular}`)
-      if (lbl !== 'lib' && (!vicino(rg.rowIconW, 16, 0.5) || !vicino(rg.rowIconH, 16, 0.5) || !rg.rowIconMuted)) {
-        g2Bad.push(`${lbl}Icon=${rg.rowIconW}x${rg.rowIconH}/mut=${rg.rowIconMuted}`)
-      }
-    }
+    if (!vicino(lg2.rowTitleFs, 14, 0.5) || lg2.rowTitleFw !== 500 || !lg2.rowTitleFg) g2Bad.push(`artefattiRigaTitolo=${lg2.rowTitleFs}/${lg2.rowTitleFw}/fg=${lg2.rowTitleFg}`)
+    if (!vicino(lg2.rowMetaFs, 13, 0.5) || !lg2.rowMetaMuted) g2Bad.push(`artefattiRigaMeta=${lg2.rowMetaFs}/mut=${lg2.rowMetaMuted}`)
     // fase comandi leggibili (C8 — l'unica aggiunta): la riga a DUE linee (chi ha fatto il comando) è
     // alta quanto il contenuto, con lo stesso padding sopra e sotto (±0,5) e il titolo a 400
     const tl = compSubData.Comandi?.twoLine ?? null
@@ -670,7 +720,7 @@ try {
       `3. G2 gerarchia livelli (${tag})`,
       g2Bad.length === 0,
       g2Bad.length === 0
-        ? `botRow=48 mascot=20 pillMod=13/500 tabs=36(14/500) pills=28(13/500) rows=36(14/400,meta=12 tabular,icon=16) · Comandi 2 linee=${tlTxt}`
+        ? `testata=46 schede=32(14/400) titoli=30(14/400 muted) righe=${rg2.rowH}(14/500, quando=13 muted, ritratto=24) · Comandi 2 linee=${tlTxt}`
         : g2Bad.join(' · ')
     )
 
@@ -679,23 +729,20 @@ try {
     const rg3 = riep.g3 ?? {}
     const lg3 = lib.g3 ?? {}
     const cg3 = compSubData.Comandi?.g3 ?? {}
-    if (!vicino(rg3.headH, 48, 0.5)) g3Bad.push(`headH=${rg3.headH}(48)`)
-    if (!vicino(rg3.gapHeadTabs, 0, 0.5)) g3Bad.push(`head→tabs=${rg3.gapHeadTabs}(0)`)
-    if (!vicino(rg3.tabsH, 36, 0.5)) g3Bad.push(`tabsH=${rg3.tabsH}(36)`)
-    if (!vicino(rg3.gapTabsStatus, 16, 0.5)) g3Bad.push(`tabs→status=${rg3.gapTabsStatus}(16)`)
-    if (!(rg3.groupGaps?.length >= 2) || !rg3.groupGaps.every((v) => vicino(v, 12, 0.5))) g3Bad.push(`riepGaps=[${(rg3.groupGaps ?? []).join(',')}](12)`)
-    if (!vicino(lg3.gapTabsPills, 12, 0.5)) g3Bad.push(`libTabs→pills=${lg3.gapTabsPills}(12)`)
-    if (!vicino(lg3.pillsH, 28, 0.5)) g3Bad.push(`libPillsH=${lg3.pillsH}(28)`)
-    if (!vicino(lg3.gapPillsFirstGroup, 16, 0.5)) g3Bad.push(`libPills→grp=${lg3.gapPillsFirstGroup}(16)`)
-    if (!(lg3.dayGaps?.length >= 1) || !lg3.dayGaps.every((v) => vicino(v, 12, 0.5))) g3Bad.push(`libDayGaps=[${(lg3.dayGaps ?? []).join(',')}](12)`)
-    if (!vicino(cg3.gapTabsPills, 54, 0.5)) g3Bad.push(`compTabs→pills=${cg3.gapTabsPills}(54)`)
+    if (!vicino(rg3.headH, 46, 0.5)) g3Bad.push(`headH=${rg3.headH}(46)`)
+    if (!rg3.tabsInsideHead) g3Bad.push('le schede non stanno dentro la testata')
+    if (!vicino(rg3.gapHeadBody, 0, 0.5)) g3Bad.push(`testata→corpo=${rg3.gapHeadBody}(0)`)
+    if (!vicino(rg3.bodyPadTop, 12, 0.5)) g3Bad.push(`corpo→lavori=${rg3.bodyPadTop}(12)`)
+    if (!(rg3.groupGaps?.length >= 1) || !rg3.groupGaps.every((v) => vicino(v, 18, 0.5))) g3Bad.push(`lavori: tra i blocchi=[${(rg3.groupGaps ?? []).join(',')}](18)`)
+    if (!vicino(lg3.gapHeadBody, 0, 0.5)) g3Bad.push(`artefatti: testata→corpo=${lg3.gapHeadBody}(0)`)
+    if (!vicino(lg3.gapHeadFirst, 12, 0.5)) g3Bad.push(`artefatti: testata→primo=${lg3.gapHeadFirst}(12)`)
     if (!vicino(cg3.pillsH, 34, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(34)`)
     if (!vicino(cg3.gapPillsFirstRow, 12, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(12)`)
     check(
       `4. G3 spazi verticali (${tag})`,
       g3Bad.length === 0,
       g3Bad.length === 0
-        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:42→12→34→12`
+        ? `46 (schede dentro) → 12 · lavori: tra i blocchi [${rg3.groupGaps.join(',')}] · artefatti: 12 · comp: sotto-schede→12`
         : g3Bad.join(' · ')
     )
 
@@ -755,115 +802,35 @@ try {
         : `gapTop=${g5.gapTop}(4) dxText=${g5.dxText}(≤0.5, row=${g5.rowTextX} det=${g5.detTextX}) ΔbgL=${g5.dBgLeft}(0) ΔbgR=${g5.dBgRight}(0) gapBot=${g5.gapBottom}(8)`
     )
 
-    // =========================================================================
-    // CONTROLLO 5 (G4): menu contestuale ⋯ e menu del modello
-    // =========================================================================
-    await closeOverlays(s)
-    await OVERLAYS['pannello-menu-altro'](s)
-    await sleep(250)
-    const g4Altro = await s.eval(`
-      ${DOM_HELPERS}
-      const btn = document.querySelector('[data-testid="bot-panel-menu"]')
-      const menu = [...document.querySelectorAll('[data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
-      if (!btn || !menu) return { motivo: 'menu ⋯ non aperto', hasBtn: !!btn, hasMenu: !!menu }
-      const br = btn.getBoundingClientRect()
-      const mr = menu.getBoundingClientRect()
-      const cs = getComputedStyle(menu)
-      const items = [...menu.querySelectorAll('[data-slot="dropdown-menu-item"]')]
-      return {
-        dRight: r1(Math.abs(mr.right - br.right)),
-        dy: r1(mr.top - br.bottom),
-        padL: r1(parseFloat(cs.paddingLeft)),
-        padR: r1(parseFloat(cs.paddingRight)),
-        itemHs: items.map((i) => r1(i.getBoundingClientRect().height))
-      }
-    `)
-    await closeOverlays(s)
-
-    await OVERLAYS['pannello-menu-modello'](s)
-    await sleep(350)
-    // G7.1: il menu del modello è il popover dello STESSO ModelSelect (data-slot
-    // suo); il DropdownMenu della tappa 1 resta riconosciuto (la sonda l'ha vista verde così)
-    const g4Modello = await s.eval(`
-      ${DOM_HELPERS}
-      const pill = document.querySelector('[data-testid="bot-model-pill"]')
-      if (!pill) return { motivo: 'pillola mancante' }
-      const menu = [...document.querySelectorAll('[data-testid="bot-model-menu"][data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
-        ?? document.querySelector('[data-slot="model-select-popover"]')
-      if (!menu) return { motivo: 'menu del modello non aperto' }
-      const isPopover = menu.matches('[data-slot="model-select-popover"]')
-      const pr = pill.getBoundingClientRect()
-      const mr = menu.getBoundingClientRect()
-      const cs = getComputedStyle(menu)
-      const items = [...menu.querySelectorAll(isPopover ? '[role="option"]' : '[data-slot="dropdown-menu-item"]')]
-      const labels = [...menu.querySelectorAll(isPopover ? '[role="group"] > p' : '[data-slot="dropdown-menu-label"]')]
-      const labelOk = labels.length >= 1 && labels.every((l) => {
-        const lcs = getComputedStyle(l)
-        return Math.abs(parseFloat(lcs.fontSize) - 13) <= 0.5 && lcs.textTransform === 'none'
-      })
-      return {
-        isDropdown: !isPopover,
-        isPopover,
-        dLeft: r1(Math.abs(mr.left - pr.left)),
-        dy: r1(mr.top - pr.bottom),
-        padL: r1(parseFloat(cs.paddingLeft)),
-        padR: r1(parseFloat(cs.paddingRight)),
-        itemHs: items.map((i) => r1(i.getBoundingClientRect().height)),
-        labelCount: labels.length,
-        labelOk
-      }
-    `)
-    await closeOverlays(s)
-
-    const g4AltroOk = Boolean(
-      !g4Altro.motivo &&
-      g4Altro.dRight <= 1 &&
-      vicino(g4Altro.dy, 4, 1) &&
-      vicino(g4Altro.padL, 8, 1) && vicino(g4Altro.padR, 8, 1) &&
-      g4Altro.itemHs.length >= 3 && g4Altro.itemHs.every((v) => vicino(v, 32, 1))
-    )
-    const g4ModelloOk = Boolean(
-      !g4Modello.motivo &&
-      (g4Modello.isDropdown || g4Modello.isPopover) &&
-      g4Modello.dLeft <= 1 &&
-      vicino(g4Modello.dy, 4, 1) &&
-      vicino(g4Modello.padL, 8, 1) && vicino(g4Modello.padR, 8, 1) &&
-      g4Modello.itemHs.length >= 2 && g4Modello.itemHs.every((v) => vicino(v, 36, 1)) &&
-      g4Modello.labelOk
-    )
-    check(
-      `5. G4 menu ⋯ e menu modello (${tag})`,
-      g4AltroOk && g4ModelloOk,
-      `altro=${JSON.stringify(g4Altro)} · modello=${JSON.stringify(g4Modello)}`
-    )
+    // (controllo 5, i menu: gira all'inizio della combinazione, finché il «+» elenca tre schede)
 
     // =========================================================================
-    // CONTROLLO 9 (G7.1): la pillola apre lo STESSO ModelSelect — ricerca, UN
-    // elenco di modelli solo, popover ancorato alla pillola, nessun dialogo
+    // CONTROLLO 9 (G7.1): the pill under the text opens the SAME ModelSelect — its search, ONE list
+    // of models only, the popover anchored to the pill, no dialog
     // =========================================================================
     await OVERLAYS['pannello-menu-modello'](s)
     await sleep(350)
     const g71a = await s.eval(`
       ${DOM_HELPERS}
-      const p = document.querySelector('[data-testid="bot-panel"]')
-      const pill = document.querySelector('[data-testid="bot-model-pill"]')
-      if (!p || !pill) return { motivo: 'pillola mancante' }
+      const pill = document.querySelector('[data-testid="prompt-model"]')
+      if (!pill) return { motivo: 'pillola mancante' }
       const search = [...document.querySelectorAll('input[role="combobox"]')].find((i) => i.placeholder === 'Cerca in tutte le fonti' && i.getClientRects().length > 0) ?? null
       const pop = document.querySelector('[data-slot="model-select-popover"]')
       const oldMenu = [...document.querySelectorAll('[data-testid="bot-model-menu"]')].find((el) => el.getClientRects().length > 0) ?? null
       const pr = pill.getBoundingClientRect()
       const mr = (pop ?? oldMenu)?.getBoundingClientRect()
-      const listsInPanel = [...p.querySelectorAll('[role="listbox"]')].filter((el) => el.getClientRects().length > 0)
+      const listsInPopover = [...(pop?.querySelectorAll('[role="listbox"]') ?? [])].filter((el) => el.getClientRects().length > 0).length
       const oldMenus = document.querySelectorAll('[data-testid="bot-model-menu"]').length
       const dialog = [...document.querySelectorAll('[role="dialog"]')].find((el) => el.getClientRects().length > 0 && el.querySelector('input[role="combobox"], [data-testid="bot-model-menu"]')) ?? null
       return {
         hasSearch: !!search,
-        searchInPanel: !!search && p.contains(search),
-        listsInPanel: listsInPanel.length,
+        searchInPopover: !!search && !!pop && pop.contains(search),
+        listsInPopover,
         oldMenus,
         hasDialog: !!dialog,
         dLeft: mr ? r1(Math.abs(mr.left - pr.left)) : null,
-        dy: mr ? r1(mr.top - pr.bottom) : null,
+        dySotto: mr ? r1(mr.top - pr.bottom) : null,
+        dySopra: mr ? r1(pr.top - mr.bottom) : null,
         popoverW: pop ? r1(pop.getBoundingClientRect().width) : null
       }
     `)
@@ -880,13 +847,13 @@ try {
     }
     await closeOverlays(s)
     const g71Ok = Boolean(
-      !g71a.motivo && g71a.hasSearch && g71a.searchInPanel &&
-      g71a.listsInPanel + g71a.oldMenus === 1 && !g71a.hasDialog &&
-      g71a.dLeft !== null && g71a.dLeft <= 1 && vicino(g71a.dy, 4, 1) &&
+      !g71a.motivo && g71a.hasSearch && g71a.searchInPopover &&
+      g71a.listsInPopover + g71a.oldMenus === 1 && !g71a.hasDialog &&
+      g71a.dLeft !== null && g71a.dLeft <= 1 && (vicino(g71a.dySotto, 4, 1) || vicino(g71a.dySopra, 4, 1)) &&
       Array.isArray(g71b.options) && g71b.options.length === 1 && g71b.options[0] === 'prova:piccolo'
     )
     check(
-      `9. G7.1 pillola → STESSO ModelSelect, ricerca, un elenco, ancorato (${tag})`,
+      `9. G7.1 pillola sotto il testo → STESSO ModelSelect, ricerca, un elenco, ancorato (${tag})`,
       g71Ok,
       `aperto=${JSON.stringify(g71a)} · dopo «piccolo»=${JSON.stringify(g71b)}`
     )
@@ -942,12 +909,10 @@ try {
       const grp = document.querySelector('[data-testid="system-events-group"]')
       const toggle = grp?.querySelector('[data-testid="system-events-toggle"]')
       if (!grp || !toggle) return { motivo: 'gruppo avvii mancante' }
-      // Trova la bolla di risposta del bot subito prima del gruppo
       let prev = grp.previousElementSibling
-      while (prev && !prev.className?.includes('max-w-[85%]') && !prev.querySelector?.('.max-w-\\\\[85\\\\%\\\\]')) {
-        prev = prev.previousElementSibling
-      }
-      const botBubble = prev?.className?.includes('max-w-[85%]') ? prev : prev?.querySelector?.('[class*="max-w-[85%]"]')
+      const reply = '[data-testid="chat-reply"]'
+      while (prev && !prev.matches(reply) && !prev.querySelector(reply)) prev = prev.previousElementSibling
+      const botBubble = prev?.matches(reply) ? prev : prev?.querySelector(reply)
       if (!botBubble) return { motivo: 'risposta del bot sopra il gruppo non trovata' }
       const br = botBubble.getBoundingClientRect()
       const botTextLeft = firstCharRect(botBubble)?.left ?? null
@@ -1070,22 +1035,24 @@ try {
       ${DOM_HELPERS}
       const row = [...document.querySelectorAll('[data-notice]')].find((n) => (n.textContent ?? '').includes('Risposta vuota') && n.getClientRects().length > 0)
       if (!row) return { motivo: 'riga «Risposta vuota» non trovata' }
-      // G7.3: la riga può stare nell'involucro della colonna del bot (dopo la correzione) o nuda (prima)
-      const el = row.parentElement?.classList.contains('max-w-[85%]') ? row.parentElement : row
+      const el = row.closest('[class*="max-w-[85%]"]') ?? row
+      const reply = '[data-testid="chat-reply"]'
       let prev = el.previousElementSibling
-      while (prev && !(prev.classList.contains('max-w-[85%]') && !prev.querySelector('[data-notice]'))) prev = prev.previousElementSibling
-      if (!prev) return { motivo: 'risposta del bot sopra la riga non trovata' }
-      const br = prev.getBoundingClientRect()
-      const botTextLeft = firstCharRect(prev)?.left ?? null
-      const leadIcon = row.querySelector(':scope > span:first-child svg')
-      const rowLeft = leadIcon ? leadIcon.getBoundingClientRect().left : (firstCharRect(row)?.left ?? null)
-      const rowText = row.querySelector(':scope > span:nth-child(2)') ?? row
+      while (prev && !prev.matches(reply) && !prev.querySelector(reply)) prev = prev.previousElementSibling
+      const bot = prev?.matches(reply) ? prev : prev?.querySelector(reply)
+      if (!bot) return { motivo: 'risposta del bot sopra la riga non trovata' }
+      const br = bot.getBoundingClientRect()
+      const botTextLeft = firstCharRect(bot)?.left ?? null
+      const leadIcon = row.querySelector('svg')
       const rr = row.getBoundingClientRect()
+      const rowLeft = rr.left
+      const inset = leadIcon ? leadIcon.getBoundingClientRect().left - rowLeft : null
+      const rowText = row.firstElementChild?.lastElementChild ?? row
       return {
         testo: (row.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 90),
         avvolto: el !== row,
         botLeft: r1(botTextLeft), botRight: r1(br.right),
-        rowLeft: r1(rowLeft),
+        rowLeft: r1(rowLeft), inset,
         dxLeft: rowLeft !== null && botTextLeft !== null ? r1(Math.abs(rowLeft - botTextLeft)) : null,
         rowTextLeft: r1(firstCharRect(rowText)?.left ?? null),
         rowRight: r1(rr.right), rowW: r1(rr.width),
@@ -1094,7 +1061,7 @@ try {
     `)
     check(
       `11. G7.3 riga «Risposta vuota» nella colonna del bot (${tag})`,
-      !g73.motivo && g73.dxLeft !== null && g73.dxLeft <= 0.5 && g73.overflowRight <= 0.5,
+      !g73.motivo && g73.inset !== null && Math.abs(g73.inset - 16) <= 0.5 && g73.dxLeft !== null && g73.dxLeft <= 0.5 && g73.overflowRight <= 0.5,
       g73.motivo ?? `«${g73.testo}» avvolta=${g73.avvolto} dxL=${g73.dxLeft}(≤0.5) overR=${g73.overflowRight}(≤0.5) riga sx=${g73.rowLeft} testo riga sx=${g73.rowTextLeft} dx riga=${g73.rowRight}/${g73.botRight} (larga ${g73.rowW})`
     )
   }

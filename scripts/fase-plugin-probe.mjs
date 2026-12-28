@@ -293,14 +293,14 @@ try {
   // ---- 1. la voce «Plugin» nella barra apre la pagina (tavola 8) ----
   check('PL1: la voce «Plugin» c\'è nella barra e apre la pagina', await clickTestid(cdp, 'sidebar-plugin') && await waitDom(cdp, `document.querySelector('[data-testid="plugin-page"]')`, 5_000))
   check('PL1: titolo, frase e ricerca', await waitDom(cdp, `document.querySelector('[data-testid="plugin-page"]')?.textContent?.includes('Plugin')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-search"]')`, 5_000))
-  const segOk = await waitDom(cdp, `document.querySelector('[data-testid="plugin-segments"]')?.textContent?.includes('Connettori')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-segments"]')?.textContent?.includes('Collegati · ')`)
-  check('PL1: i segmenti Tutto · Connettori · Skill · Collegati · N', segOk)
+  const segOk = await waitDom(cdp, `document.querySelector('[data-testid="plugin-segments"]')?.textContent?.includes('Connettori')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-segments"]')?.textContent?.includes('Collegati, ')`)
+  check('PL1: le schede Tutto · Connettori · Skill · Collegati, N (mockup)', segOk)
 
-  // il menù Aggiungi con le SEI voci
-  check('PL1: il bottone Aggiungi apre il menù', await clickTestid(cdp, 'plugin-add') && await waitDom(cdp, `document.querySelector('[data-testid="plugin-add-menu"]') && !document.querySelector('[data-testid="plugin-add-menu"]').className.includes('hidden')`, 5_000))
+  // il menù Aggiungi (mockup): Crea con il bot · Crea una skill · Importa da altre app · Server personalizzato · Per sviluppatori, poi API di lettura; è il menu del catalogo (portale: esiste solo aperto)
+  check('PL1: il bottone Aggiungi apre il menù', await clickTestid(cdp, 'plugin-add') && await waitDom(cdp, `document.querySelector('[data-testid="plugin-add-menu"]')`, 5_000))
   const menuText = await pageEval(cdp, `return document.querySelector('[data-testid="plugin-add-menu"]')?.textContent ?? ''`)
-  const seiVoci = ['Importa da altre app', 'Server MCP personalizzato', 'Importa skill', 'Crea una skill', 'Crea con il bot', 'Aggiungi un marketplace'].every((v) => menuText.includes(v))
-  check('PL1: il menù Aggiungi ha le SEI voci', seiVoci, menuText.slice(0, 120))
+  const seiVoci = ['Crea con il bot', 'Crea una skill', 'Importa da altre app', 'Server personalizzato', 'Per sviluppatori', 'API di lettura'].every((v) => menuText.includes(v))
+  check('PL1: il menù Aggiungi ha le voci del mockup (più API di lettura)', seiVoci, menuText.slice(0, 120))
 
   // in fondo alla barra non c'è un menù: solo il nome e le Impostazioni
   await clickTestid(cdp, 'plugin-add') // chiude
@@ -311,15 +311,15 @@ try {
     fondo?.length === 1 && fondo[0].testid === 'sidebar-settings' && !fondo[0].menu && !/Collega app|Skill|Server MCP/.test(fondo[0].testo), JSON.stringify(fondo))
 
   // ---- 2. «I tuoi» con la riga grigia (tavola 8) ----
-  check('PL1: «I tuoi» elenca il server MCP con la riga grigia «Server MCP · sul Mac»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-row-server:srv-plugin"]')`, 12_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-gray-server:srv-plugin"]')?.textContent === 'Server MCP · sul Mac'`, 12_000))
+  // mockup: la riga dice lo stato e i bot («Attivo, tutti i bot»); la riga grigia sta nella colonna (PL2)
+  check('PL1: «I tuoi» elenca il server MCP: «Attivo, tutti i bot»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-row-server:srv-plugin"]')`, 12_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-row-server:srv-plugin"]')?.textContent?.includes('Attivo, tutti i bot')`, 12_000))
   await waitDom(cdp, `document.querySelector('[data-testid="plugin-row-server:srv-rotto"]')`, 12_000)
   const brokenLabel = await pageEval(cdp, `return document.querySelector('[data-testid="plugin-row-server:srv-rotto"]')?.textContent ?? ''`)
-  check('PL1: il server rotto dice «non parte · Vedi perché»', brokenLabel.includes('non parte') && brokenLabel.includes('Vedi perché'), brokenLabel.slice(0, 100))
+  check('PL1: il server rotto dice «Non parte» con «Vedi perché»', brokenLabel.includes('Non parte') && brokenLabel.includes('Vedi perché'), brokenLabel.slice(0, 100))
 
   await shot(cdp, '1-pagina-plugin.png')
-  // A4: «Per sviluppatori» in fondo CHIUSO di default — una riga che si apre
-  const devClosed = await waitDom(cdp, `document.querySelector('[data-testid="plugin-developers-toggle"]')`, 5_000) && !(await pageEval(cdp, `return document.querySelector('[data-testid="plugin-advanced"]')?.textContent ?? ''`)).includes('Chiave')
-  check('A4: «Per sviluppatori» chiuso di default (la riga c\'è, il contenuto no)', devClosed)
+  // «Per sviluppatori» is a page of its own, opened from «Aggiungi»: nothing of it in the list
+  check('A4: «Per sviluppatori» non sta nell\'elenco', !(await pageEval(cdp, `return !!document.querySelector('[data-testid="plugin-advanced"]')`)))
 
   // ---- 3. i filtri Connettori / Skill ----
   const segButtons = await pageEval(cdp, `return [...document.querySelectorAll('[data-testid="plugin-segments"] button')].map((b) => b.textContent.trim())`)
@@ -349,7 +349,8 @@ try {
   check('PL2: le schede interne Panoramica · Autorizzazioni · Account e bot', tabsOk)
   // la Panoramica: la strada
   // PP4 (fase plugin-pulita): la Panoramica non ha più i riquadri né il titolo «Strada» — i fatti stanno in tre gruppi (Provenienza · Sicurezza · Dati); resta la strada (sul Mac) e il comando
-  check('PL2: la Panoramica mostra la Provenienza (la strada «sul Mac», il comando)', await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Provenienza')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('sul Mac')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('node')`))
+  // mockup: la colonna a destra — in testa la riga grigia «Server MCP · sul Mac», in Panoramica «Da dove viene» (Sul tuo Mac) e «Comando»
+  check('PL2: la colonna dice la riga grigia e la Panoramica «Da dove viene» · «Comando»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-gray"]')?.textContent === 'Server MCP · sul Mac'`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Da dove viene')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Sul tuo Mac')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('node')`))
   // la tab Autorizzazioni
   await pageEval(cdp, `
     const btn = [...document.querySelectorAll('[data-testid="plugin-card-tabs"] button')].find((b) => b.textContent.trim() === 'Autorizzazioni')
@@ -424,7 +425,7 @@ try {
   const afterEnabled = afterServers ? (afterServers.servers ?? []).find((s) => s.id === 'srv-plugin')?.enabledFor : null
   check('PL2: l\'interruttore per bot cambia enabledFor (solo il bot scelto)', afterServers !== null && Array.isArray(afterEnabled) && afterEnabled.join(',') === bot.id, JSON.stringify(afterEnabled))
   // chiudi la scheda
-  await pageEval(cdp, `document.querySelector('[data-testid="plugin-card"] button[aria-label*="Torna"]')?.click(); return true`)
+  await pageEval(cdp, `document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)
 
   // ---- 6. Collegati con «Da sistemare» (tavola 10) ----
   await pageEval(cdp, `
@@ -433,8 +434,7 @@ try {
   `)
   check('PL3: la TABELLA Collegati con le sue colonne', await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-table"]')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-table"] thead')?.textContent?.includes('Ultimo uso')`))
   check('PL3: «Da sistemare · 1» (il server rotto)', await waitDom(cdp, `document.querySelector('[data-testid="plugin-connected-filters"]')?.textContent?.includes('Da sistemare · 1')`, 5_000))
-  // SC5 (fase sveglie-connettori): dal commit 57ef72512 (R4, b20-ritocchi) la colonna
-  // «Collegamento» mostra il solo nome del comando (`prog`) e il percorso intero sta nel `title`.
+  // The «Collegamento» column shows the name alone: the whole command sits in the `title`.
   const rowRotto = await pageEval(cdp, `
     const tr = document.querySelector('[data-testid="plugin-connected-row-server:srv-rotto"]')
     if (!tr) return { text: '', titles: [] }
@@ -446,8 +446,8 @@ try {
   const rowRottoText = rowRotto?.text ?? ''
   const rowRottoTitles = Array.isArray(rowRotto?.titles) ? rowRotto.titles : []
   check(
-    'PL3: la riga del rotto dice «non parte» con il suo comando',
-    rowRottoText.includes('non parte') && rowRottoText.includes('prog') && rowRottoTitles.some((t) => t.includes('/non/esiste/prog')),
+    'PL3: la riga del rotto dice «Non parte», col suo comando nel suggerimento',
+    rowRottoText.includes('Non parte') && rowRottoTitles.some((t) => t.includes('/non/esiste/prog')),
     `${rowRottoText.slice(0, 120)} | titles=${JSON.stringify(rowRottoTitles)}`
   )
   // il filtro «Da sistemare» lascia SOLO il rotto
@@ -476,9 +476,9 @@ try {
   // spunta lavoro e importa (COPIA)
   await pageEval(cdp, `
     const row = [...document.querySelectorAll('[data-testid="plugin-skill-import-row"]')].find((r) => r.textContent.includes('lavoro'))
-    const cb = row?.querySelector('input[type="checkbox"]')
-    if (cb) { cb.click() }
-    return !!cb
+    const sw = row?.querySelector('[role="switch"]')
+    if (sw) { sw.click() }
+    return !!sw
   `)
   check('PL6: Importa apre la revisione', await clickTestid(cdp, 'plugin-skill-import-apply') && await waitDom(cdp, `document.querySelector('[data-testid="skill-transfer-confirm"]:not(:disabled)')`, 5_000))
   check('PL6: annulla senza importare', await clickTestid(cdp, 'skill-transfer-cancel') && await waitDom(cdp, `!document.querySelector('[data-testid="skill-transfer-preview"]') && document.querySelector('[data-testid="plugin-skill-import"]')`, 5_000))
@@ -487,12 +487,13 @@ try {
   const skillRow = await withTimeout((async () => {
     for (let i = 0; i < 20; i++) {
       const t = await pageEval(cdp, `return [...document.querySelectorAll('[data-testid^="plugin-row-skill:"]')].map((r) => r.textContent).join('\\n')`)
-      if (t.includes('importata da')) return t
+      // mockup: la riga dice lo stato — le skill importate arrivano spente
+      if (t.includes('Spento')) return t
       await sleep(300)
     }
     return ''
   })(), 8_000, 'skill importata')
-  check('PL6: la skill importata è in pagina con la riga grigia «Skill · importata da Claude Code»', skillRow.includes('importata da Claude Code'), skillRow.slice(0, 140))
+  check('PL6: la skill importata è in pagina, spenta', /Spento, nessun bot/.test(skillRow), skillRow.slice(0, 140))
 
   // ---- 8. i rimandi vecchi: la scheda «App e skill» non c'è più (PP3, fase
   //         plugin-pulita): chi la chiede ancora arriva alla pagina Plugin ----
@@ -529,11 +530,12 @@ try {
   `)
   check('PL7: chi chiede ancora la scheda apre la pagina Plugin e chiude le Impostazioni', asked === 'chiamata' && await waitDom(cdp, `document.querySelector('[data-testid="plugin-page"]')`, 5_000) && await waitDom(cdp, `!document.querySelector('[role="dialog"]')`, 5_000), String(asked))
 
-  // ---- 9. V5: l'interruttore Attivo della riga (clic vero sul DOM vivo) ----
-  await waitDom(cdp, `document.querySelector('[data-testid="plugin-active-server:srv-plugin"]')`, 8_000)
-  const switchState = () => pageEval(cdp, `return document.querySelector('[data-testid="plugin-active-server:srv-plugin"]')?.getAttribute('aria-checked')`)
-  check('V5: l\'interruttore Attivo c\'è nella riga ed è ACCESO', (await switchState()) === 'true')
-  await clickTestid(cdp, 'plugin-active-server:srv-plugin')
+  // ---- 9. V5: l'interruttore «Acceso» della COLONNA del plugin (mockup: non sta più nella riga; clic vero sul DOM vivo) ----
+  await clickTestid(cdp, 'plugin-row-server:srv-plugin', 8_000)
+  await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-active"]')`, 8_000)
+  const switchState = () => pageEval(cdp, `return document.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-checked')`)
+  check('V5: l\'interruttore Acceso c\'è nella colonna ed è ACCESO', (await switchState()) === 'true')
+  await clickTestid(cdp, 'plugin-card-active')
   const offNow = await withTimeout((async () => {
     for (let i = 0; i < 20; i++) {
       const r = await rpc(cdp, `connectorsInstalled()`)
@@ -548,9 +550,9 @@ try {
   // l'interruttore spento (come chi guarda la riga) — il comando parte dal
   // valore che la riga mostra; cliccare prima, appena il daemon ha scritto,
   // ripeteva «spegni» e la corsa era rossa per una gara, non per l'app
-  const uiOff = await waitDom(cdp, `document.querySelector('[data-testid="plugin-active-server:srv-plugin"]')?.getAttribute('aria-checked') === 'false'`, 5_000)
-  log('V5: la riga mostra l\'interruttore', await switchState(), 'prima del secondo clic')
-  await clickTestid(cdp, 'plugin-active-server:srv-plugin')
+  const uiOff = await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-checked') === 'false'`, 5_000)
+  log('V5: la colonna mostra l\'interruttore', await switchState(), 'prima del secondo clic')
+  await clickTestid(cdp, 'plugin-card-active')
   const onAgain = await withTimeout((async () => {
     for (let i = 0; i < 25; i++) {
       const r = await rpc(cdp, `connectorsInstalled()`)
@@ -560,7 +562,11 @@ try {
     }
     return null
   })(), 10_000, 'interruttore riacceso')
-  check('V5: il clic RIACCENDE (e il test U5 parte da mcp:save: il finto risponde)', uiOff && onAgain !== null && (await switchState()) === 'true', JSON.stringify(onAgain)?.slice(0, 120))
+  check('V5: il clic RIACCENDE (e il test U5 parte da mcp:save: il finto risponde)', uiOff && onAgain !== null && await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-checked') === 'true'`, 5_000), JSON.stringify(onAgain)?.slice(0, 120))
+
+  // la colonna si chiude: si torna alla lista
+  await pageEval(cdp, `document.querySelector('[data-testid="plugin-card"] button[aria-label="Chiudi la colonna"]')?.click(); return true`)
+  await waitDom(cdp, `!document.querySelector('[data-testid="plugin-card"]')`, 5_000)
 
   // ---- 10. V6: la scheda offer_enable_plugin, il clic e la RIPRESA ----
   // un secondo server MCP FINTO ma SPENTO (l\'utente l\'aveva spento): il

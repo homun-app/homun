@@ -1,8 +1,3 @@
-// B3 (fase beta.4), punto 4: «Routine creata (in pausa)» ha il bottone
-// «Attiva». Un clic attiva la routine; se manca il fuso orario prima lo
-// chiede (stessa UI della pagina Routine); la routine RESTA in pausa per
-// default — il clic dell'utente è il consenso. Render vero con
-// react-dom/server + api finta che registra le chiamate.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
@@ -47,11 +42,47 @@ function renderRow(id: number, name: string, routine: { timezone: string } | nul
 
 describe('B3: «Routine creata (in pausa)» col bottone Attiva', () => {
   it('la riga c\'è, col bottone «Attiva» accanto, e RESTA in pausa finché non si clicca', () => {
-    const { html } = renderRow(3, 'Riassunto mattina', { timezone: 'Europe/Rome' })
-    expect(html).toContain('Routine creata (in pausa): Riassunto mattina')
-    expect(html).toContain('Attiva')
+    const { tree } = renderRow(3, 'Riassunto mattina', { timezone: 'Europe/Rome' })
+    const row = tree.children[0]!
+    expect(row.attrs.class).toContain('flex-wrap')
+    expect(row.attrs.class).toContain('gap-btn-inset')
+    expect(row.children[0]!.attrs.class).toContain('grow')
+    const lines = findAll(row, n => n.tag === 'p')
+    expect(lines.map(textOf)).toEqual(['Riassunto mattina', 'Routine creata in pausa'])
+    expect(lines[0]!.attrs.class).toContain('font-medium')
+    expect(lines[1]!.attrs.class).toContain('text-small')
+    const buttons = findAll(row, n => n.tag === 'button')
+    expect(buttons.map(textOf)).toEqual(['Attiva', 'Modifica'])
+    expect(buttons[0]!.attrs.class).toContain('bg-primary')
+    expect(buttons[1]!.attrs.class).toContain('border-input')
+    expect(buttons[0]!.parent).toBe(row.children[1])
+    expect(buttons[1]!.parent).toBe(row.children[1])
+    expect(row.children[1]!.attrs.class).toContain('ml-auto')
     // nessuna attivazione automatica: NESSUNA updateRoutine senza il clic
     expect(callsOf('updateRoutine')).toHaveLength(0)
+  })
+
+  it('mostra giorno e ora della routine, conserva il secondo orario e distingue una routine già attiva', () => {
+    const entry = entryOf(3, 'Controllo del listino Rossi')
+    const trigger = { type: 'schedule', kind: 'every', every: 'week', mode: 'at', weekday: 1, at: '09:00' } as const
+    const render = (enabled: number, secondCron?: string) => parseHtml(renderHtml(createElement(RoutineCreatedRow, {
+      entry, timing: { enabled, schedule: '', trigger: { ...trigger, secondCron } }
+    })))
+    expect(findAll(render(0), n => n.tag === 'p').map(textOf)).toEqual(['Controllo del listino Rossi', 'Routine, ogni lunedì alle 9'])
+    expect(textOf(render(0, '30 16 * * 2'))).toContain('martedì alle 16:30')
+    const active = render(1)
+    expect(textOf(active)).toContain('attivata')
+    expect(findAll(active, n => n.tag === 'button').map(textOf)).toEqual(['Modifica'])
+  })
+
+  it('Modifica apre le impostazioni delle routine senza attivare nulla', () => {
+    const before = callsOf('updateRoutine').length
+    renderRow(8, 'Listino', null)
+    const edit = capture.els.find(e => e.type === 'button' && e.props['data-testid'] === 'routine-edit')
+    ;(edit!.props.onClick as () => void)()
+    expect(useStore.getState()).toMatchObject({ settingsOpen: true, settingsTab: 'routine', routineToEdit: 8 })
+    expect(callsOf('updateRoutine')).toHaveLength(before)
+    useStore.getState().setSettingsOpen(false)
   })
 
   it('col fuso orario: un clic ATTIVA la routine (enabled: 1, senza input)', async () => {

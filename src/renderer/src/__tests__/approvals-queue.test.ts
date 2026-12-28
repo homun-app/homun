@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
 
-const { ApprovalsQueue, missionOffered } = await import('../components/ApprovalsQueue')
+const { ApprovalsQueue } = await import('../components/ApprovalsQueue')
 const { useStore } = await import('../store')
 const { i18n } = await import('../lib/i18n')
 
@@ -20,7 +20,7 @@ const group = () => ({
   createdAt: 1, lastMessageAt: null, autonomy: 'box' as const
 })
 
-const row = (over: Partial<Parameters<typeof missionOffered>[0] extends never ? never : Record<string, unknown>>): Record<string, unknown> => ({
+const row = (over: Record<string, unknown>): Record<string, unknown> => ({
   agentId: 'a2', agentName: 'Turismo', approvalId: 'ap-1', tool: 'fill_credential',
   phrase: 'Compilare il modulo del Museo Egizio con nome ed email.',
   category: 'dati-tuoi', why: 'fisso', when: Date.now() - 120_000, fromSubagent: false,
@@ -55,12 +55,11 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
     const tree = renderQueue([])
     const text = textOf(tree)
     expect(text).toContain('Da approvare')
-    expect(text).toContain('Weekend Torino · tutte le richieste della squadra, in un posto')
+    expect(text).toContain('Da approvare, Weekend Torino')
     // Fase design (DS4): «Torna alla squadra» è il bottone indietro della testata (un'icona, non più
     // un'etichetta): lo dice il suo aria-label — è così che lo trova la sonda della fase squadra
     const indietro = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-back')[0]
     expect(indietro?.attrs['aria-label']).toBe('Torna alla squadra')
-    expect(text).toContain('Solo tu puoi decidere')
     expect(text).toContain('Fatto da soli, senza chiederti')
     expect(text).toContain('Lasciato passare dal revisore')
     expect(text).toContain('14 file scritti nel computer')
@@ -71,7 +70,7 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
   it('la card mostra chip, bot, perché e i bottoni; il clic decide', () => {
     const tree = renderQueue([row({})])
     const text = textOf(tree)
-    expect(text).toContain('i tuoi dati')
+    expect(text).toContain('I tuoi dati')
     expect(text).toContain('Turismo')
     expect(text).toContain('sempre a te')
     expect(text).toContain('Compilare il modulo del Museo Egizio con nome ed email.')
@@ -81,30 +80,17 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-mission').length).toBe(0)
   })
 
-  it('«Consenti per questa missione» c\'è per sito-interattivo e squadra, NON per dati-tuoi, pagamento e invio', () => {
-    const tree = renderQueue([
-      row({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: 'revisore' }),
-      row({ approvalId: 'ap-q', category: 'squadra', tool: 'send_to_agent', why: 'contaminato' })
-    ])
-    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-mission').length).toBe(2)
-    // e la purea: missionOffered
-    expect(missionOffered('sito-interattivo', 'browser_click')).toBe(true)
-    expect(missionOffered('squadra', 'send_to_agent')).toBe(true)
-    for (const c of ['dati-tuoi', 'pagamento', 'invio', 'mac', 'altro'] as const) expect(missionOffered(c, 'browser_click'), c).toBe(false)
-  })
-
-  it('S3: «Consenti per questa missione» NON c\'è per create_agent/create_group (la card vale «una volta»)', () => {
-    const tree = renderQueue([
-      row({ approvalId: 'ap-ca', category: 'squadra', tool: 'create_agent', why: null }),
-      row({ approvalId: 'ap-cg', category: 'squadra', tool: 'create_group', why: null })
-    ])
-    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-mission').length).toBe(0)
-    expect(textOf(tree)).toContain('Consenti una volta')
-    // e la purea: missionOffered con il tool
-    expect(missionOffered('squadra', 'create_agent')).toBe(false)
-    expect(missionOffered('squadra', 'create_group')).toBe(false)
-    // gli altri tool di squadra restano
-    expect(missionOffered('squadra', 'update_group')).toBe(true)
+  it('a request with its details has the choices of the centre; one without them only yes, once, and no', () => {
+    const pending = [row({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: null })]
+    const menus = (tree: ReturnType<typeof parseHtml>): number => findAll(tree, (n) => n.attrs['data-testid'] === 'approval-altre-scelte').length
+    setStoreStateForRender(useStore, { approvalsAll: [] })
+    expect(menus(renderQueue(pending))).toBe(0)
+    setStoreStateForRender(useStore, { approvalsAll: [{ ...pending[0], botId: 'a2', botName: 'Turismo', parentId: null, parentName: null, squad: { id: 1, name: 'Weekend Torino' }, entryId: 1, isDraft: false, preview: null, meta: { squadId: 1 } }] })
+    const tree = renderQueue(pending)
+    expect(menus(tree)).toBe(1)
+    // nothing to put off here: the page shows every request of the team
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-snooze').length).toBe(0)
+    setStoreStateForRender(useStore, { approvalsAll: [] })
   })
 })
 

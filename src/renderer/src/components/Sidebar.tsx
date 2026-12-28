@@ -20,6 +20,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { LayoutGrid, type LucideIcon } from 'lucide-react'
 import { Settings, Plus, Search, Library as LibraryIcon, ChevronRight, Activity as ActivityIcon, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
 import { SearchDialog } from './SearchDialog'
+import { usePageOpen } from '../lib/page-open'
 import { useStore, api } from '../store'
 import {
   buildSidebarModel, attentionSummary, orderRows, cutRows, memberCut,
@@ -378,6 +379,7 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
   const agent = bot.agent
   const info = useBotInfo(agent.id)
   const select = useStore((s) => s.select)
+  const covered = usePageOpen()
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
   const state = bot.state
@@ -390,7 +392,7 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
   }
   if (!info) return null
   const childWaiting = bot.childWaiting
-  const active = agent.id === activeId && openGroupId === null
+  const active = !covered && agent.id === activeId && openGroupId === null
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere quando non è aperta)
   const rs = rowStateOf(state, childWaiting, !active && agent.unread > 0)
   const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null }, creating)
@@ -679,7 +681,8 @@ function RowMenu(props: RowMenuProps) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        align="end"
+        align={props.agentId !== undefined ? 'start' : 'end'}
+        className={props.agentId !== undefined ? 'min-w-47.5' : undefined}
         onCloseAutoFocus={(e) => {
           e.preventDefault()
           const fn = afterCloseRef.current
@@ -705,12 +708,13 @@ function RowMenu(props: RowMenuProps) {
               {props.moveTo && (
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger><Trans>Sposta in</Trans></DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
+                  <DropdownMenuSubContent className="min-w-45" sideOffset={8}>
                     {props.moveTo.sections.map((section) => (
                       <DropdownMenuItem key={section} disabled={section === props.moveTo?.current} onClick={() => props.moveTo?.onMove(section)}>{section}</DropdownMenuItem>
                     ))}
-                    <DropdownMenuItem disabled={props.moveTo.current === ''} onClick={() => props.moveTo?.onMove('')}><Trans>Bot (senza sezione)</Trans></DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                    {props.moveTo.current !== '' && (
+                      <DropdownMenuItem onClick={() => props.moveTo?.onMove('')}><Trans>Bot (senza sezione)</Trans></DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.moveTo?.onNewSection() }}><Trans>Nuova sezione…</Trans></DropdownMenuItem>
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -718,7 +722,7 @@ function RowMenu(props: RowMenuProps) {
             </>
           )
         )}
-        {props.pin && <DropdownMenuSeparator />}
+        {props.pin && props.groupId !== undefined && <DropdownMenuSeparator />}
         {props.onSettings && (
           <>
             <DropdownMenuItem onClick={props.onSettings}><Trans>Apri impostazioni della squadra</Trans></DropdownMenuItem>
@@ -850,7 +854,8 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
   const lead = team.coordinator && team.coordinator.id !== mainId ? team.coordinator : null
   const members = lead ? [{ id: lead.id, member: lead, waiting: states[lead.id] === 'waiting' }, ...rows] : rows
   const cut = memberCut(members, allMembers)
-  const active = openGroupId === team.group.id
+  const covered = usePageOpen()
+  const active = !covered && openGroupId === team.group.id
   // la risposta non letta di un bot che sta solo qui: la dice la sua riga quando si vede, altrimenti la squadra
   const shown = open ? cut.visible.map((m) => m.id) : []
   const inside = members.some(({ member: a }) => a.id !== mainId && a.unread > 0 && !shown.includes(a.id))
@@ -1004,7 +1009,8 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
   const select = useStore((s) => s.select)
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
-  const active = bot.agent.id === activeId && openGroupId === null
+  const covered = usePageOpen()
+  const active = !covered && bot.agent.id === activeId && openGroupId === null
   // K2 (fase team-bot): menu della riga, rinomina in linea, conferma
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -1122,24 +1128,25 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
   const total = r.archivedTeams.length + r.archivedBots.length + r.deletedTeams.length + r.deletedBots.length
   if (total === 0 && !problem) return null
   const restoreRow = (kind: 'agent' | 'group', id: string | number, name: string, deleted: boolean, face: React.ReactNode): React.ReactNode => (
-    <div key={`${kind}-${id}`} className="flex h-row-side shrink-0 items-center gap-nav-inset pl-nav-inset text-body text-muted-foreground">
+    <Text as="div" key={`${kind}-${id}`} tone="muted" className="flex h-row-side shrink-0 items-center gap-nav-inset pl-nav-inset">
       {face}
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      <Button variant="ghost" size="sm" className="px-nav-inset text-muted-foreground hover:bg-sidebar-hover" data-testid={`archived-restore-${kind}-${id}`}
+      <Text as="span" truncate className="flex-1" title={name}>{name}</Text>
+      <Button variant="ghost" size="sm" className="px-nav-inset hover:bg-sidebar-hover" data-testid={`archived-restore-${kind}-${id}`}
         disabled={busy || (problem?.id === id && problem.issue !== 'restore')}
         aria-label={t({ id: 'archive.restoreNamed', message: `Ripristina ${name}` })}
         onClick={() => void restore(kind, id, name, deleted)}
       >
-        <Trans>Ripristina</Trans>
+        <Text as="span" tone="muted"><Trans>Ripristina</Trans></Text>
       </Button>
-    </div>
+    </Text>
   )
   const team = (g: GroupInfo): React.ReactNode => <TeamMark icon={g.icon} color={g.color} />
   return (
     <div className={SECTION}>
-      <Title open={open} onToggle={() => setOpen(!open)} testid="archived-section">
-        <Trans>Archiviati</Trans>
-      </Title>
+      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="archived-section"
+        className="justify-start rounded-control px-item-pad hover:bg-sidebar-hover">
+        <Text as="span" size="small" tone="muted" truncate testId="section-title-text"><Trans>Archiviati</Trans></Text>
+      </Button>
       {open && (
         <>
           {problem && <div role="alert" data-testid="archive-error" className="mx-row-inset my-2 space-y-1">
@@ -1159,7 +1166,7 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false, <Portrait agent={a} size={18} />))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
             <div className={SECTION}>
-              <Text size="small" tone="muted" className="flex min-h-row-side shrink-0 items-center px-nav-inset"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
+              <Text size="small" tone="muted" className="flex min-h-control shrink-0 items-center px-nav-inset py-label-gap"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
               {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team(g)))}
               {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true, <Portrait agent={a} size={18} />))}
             </div>
@@ -1295,11 +1302,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const lastSendAt = useStore((s) => s.lastSendAt)
   const sidebarPins = useStore((s) => s.sidebarPins)
   const approvals = useStore((s) => s.approvalsAll.length)
-  const approvalsOpen = useStore((s) => s.approvalsOpen)
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
-  const pluginOpen = useStore((s) => s.pluginOpen)
-  const activityOpen = useStore((s) => s.activityOpen)
-  const openLibraryId = useStore((s) => s.openLibraryId)
   const select = useStore((s) => s.select)
   const openGroup = useStore((s) => s.openGroup)
 
@@ -1318,7 +1321,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
     })
   }
   const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt, pins: sidebarPins })
-  const pageOpen = approvalsOpen || pluginOpen || activityOpen || openLibraryId !== null
+  const pageOpen = usePageOpen()
   const openId = pageOpen ? null : openGroupId !== null ? groupKey(openGroupId) : activeId !== null ? agentKey(activeId) : null
   const summary = attentionSummary(model, openId, approvals)
   const hasAttention = summary.waiting + summary.working > 0

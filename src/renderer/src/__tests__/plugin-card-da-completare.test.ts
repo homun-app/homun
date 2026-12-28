@@ -124,9 +124,9 @@ beforeEach(() => {
 })
 
 describe('PL7: «Completa» porta dove si completa', () => {
-  it('la riga dice «da completare · Completa»; «Completa» chiede la scheda su «Account e bot», il clic sulla riga senza tab', () => {
+  it('la riga dice «Da completare, tutti i bot» e offre «Completa»; «Completa» chiede la colonna su «Account e bot», il clic sulla riga senza tab', () => {
     const root = pagina([DA_COMPLETARE])
-    expect(textOf(byId(root, `plugin-state-server:${ID}`)[0]!)).toBe('da completare · Completa')
+    expect(textOf(byId(root, `plugin-state-server:${ID}`)[0]!)).toBe('Da completare, tutti i bot')
     expect(textOf(byId(root, `plugin-action-server:${ID}`)[0]!)).toBe('Completa')
     ;(el(`plugin-action-server:${ID}`)!.props.onClick as (e: { stopPropagation(): void }) => void)({ stopPropagation: () => undefined })
     expect(sets.calls).toEqual([[{ serverId: ID, tab: 'accounts' }]])

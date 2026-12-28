@@ -80,6 +80,14 @@ const NAMES: Record<string, ToolNameEntry> = {
   browser_upload: { it: 'Inviare un file a un sito', en: 'Send a file to a site', action: { it: 'inviare un file a un sito', en: 'send a file to a site' } },
   find_contacts: { it: 'Cercare contatti', en: 'Find contacts', action: { it: 'cercare contatti', en: 'find contacts' } },
   save_contact: { it: 'Salvare contatti', en: 'Save contacts', action: { it: 'salvare un contatto', en: 'save a contact' } },
+  browser_open: { it: 'Aprire una pagina nel browser del bot', en: 'Open a page in the bot browser', action: { it: 'aprire una pagina nel suo browser', en: 'open a page in its browser' } },
+  browser_click: { it: 'Clic nel browser del bot', en: 'Click in the bot browser', action: { it: 'fare clic in una pagina web', en: 'click on a web page' } },
+  browser_type: { it: 'Scrivere nel browser del bot', en: 'Type in the bot browser', action: { it: 'scrivere in una pagina web', en: 'type on a web page' } },
+  browser_select: { it: 'Scegliere una voce nel browser del bot', en: 'Choose an option in the bot browser', action: { it: 'scegliere una voce in una pagina web', en: 'choose an option on a web page' } },
+  browser_press_key: { it: 'Premere un tasto nel browser del bot', en: 'Press a key in the bot browser', action: { it: 'premere un tasto in una pagina web', en: 'press a key on a web page' } },
+  browser_snapshot: { it: 'Leggere la pagina nel browser del bot', en: 'Read the page in the bot browser', action: { it: 'leggere una pagina nel suo browser', en: 'read a page in its browser' } },
+  browser_screenshot: { it: 'Fotografare la pagina nel browser del bot', en: 'Take a picture of the page in the bot browser', action: { it: 'fotografare una pagina web', en: 'take a picture of a web page' } },
+  browser_back: { it: 'Tornare indietro nel browser del bot', en: 'Go back in the bot browser', action: { it: 'tornare alla pagina precedente', en: 'go back to the previous page' } },
   '*': { it: 'Tutte le altre azioni', en: 'Everything else' }
 }
 

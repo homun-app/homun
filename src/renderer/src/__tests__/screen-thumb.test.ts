@@ -475,7 +475,8 @@ describe('SV2: ScreenThumb nel render statico della card', () => {
     const open = capture.els.find((e) => e.props['data-testid'] === 'bot-computer-thumb-open')!
     ;(open.props.onClick as () => void)()
     expect(useStore.getState().computerPanel).toEqual({ open: true, tab: 'screen', mode: 'view' })
-    expect(useStore.getState().botPanelTabRequest).toBe('computer')
+    expect(useStore.getState().panelTab).toBe('computer')
+    useStore.setState({ panelTab: 'activity' })
   })
 
   it('con la finestra staccata l’anteprima offre soltanto Riporta qui', () => {
@@ -515,10 +516,6 @@ describe('SV2: ScreenThumb nel render statico della card', () => {
     ;(btn.props.onClick as (e: { stopPropagation(): void }) => void)({ stopPropagation: () => { stopped = true } })
     expect(stopped).toBe(true)
     expect(detached).toEqual(['bot-1'])
-    // il sorgente della card: il clic sulla CARD apre la scheda Computer (come
-    // oggi), il bottone dentro ferma la propagazione — la sonda SV6 lo prova dal vivo
-    const src = readFileSync(fileURLToPath(new URL('../components/RightPanel.tsx', import.meta.url)), 'utf8')
-    expect(src).toMatch(/onClick=\{\(\) => openBotTab\('computer'\)\}/)
     expect(useStore.getState().panelTab).toBe('activity') // nessuno ha aperto niente
   })
 

@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import type { GroupInfo, SquadPendingApprovalInfo } from '../../../shared/types'
+import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { phraseInWords } from '../lib/ui-text'
 import { useStore } from '../store'
 import { BotFace } from './BotControls'
 import { activityPhrase } from '../lib/activity'
@@ -41,7 +43,8 @@ export function TeamMap({ group, write, back, draft, change, approval }: {
       : row.state === 'coordina' ? t`Coordina` : row.state === 'altrove' ? t`Occupato` : t`Fermo`
     const role = m === lead ? t`Coordinatore` : t`Specialista`
     const live = activity[m.agentId]
-    const task = requests[0]?.phrase || (live && row?.state === 'lavora' && i18n._(activityPhrase(live, 'present', i18n.locale === 'en' ? 'en' : 'it')))
+    const asked = requests[0] && markHiddenCharacters(phraseInWords(requests[0].phrase, { lang: i18n.locale === 'en' ? 'en' : 'it' }, requests[0].tool))
+    const task = asked || (live && row?.state === 'lavora' && i18n._(activityPhrase(live, 'present', i18n.locale === 'en' ? 'en' : 'it')))
       || (m === lead ? group.description : '') || (row?.role && t`Istruzioni` + ' · ' + row.role) || status
     return { ...m, status, role, task, requests: requests.map(approval), waiting, instructions: row?.role,
       completed: row?.state === 'finito', face: <BotFace id={m.agentId} size={34} /> }

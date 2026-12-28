@@ -12,6 +12,7 @@ import { formatDate, formatTime } from '../lib/i18n'
 import { previewLines } from '../lib/page-view'
 import { teamArtifacts, type TeamArtifact } from '../lib/team-artifacts'
 import { relayOf } from '../lib/team-timeline'
+import { phraseInWords } from '../lib/ui-text'
 import { api, useStore } from '../store'
 import { AgentSteps, useElapsed, useMemberWork } from './AgentSteps'
 import { Portrait } from './BotControls'
@@ -38,10 +39,10 @@ type Group = 'waiting' | 'working' | 'idle' | 'done'
 const groupOf = (m: Member): Group =>
   m.state === 'aspetta-te' ? 'waiting' : m.state === 'lavora' ? 'working' : m.state === 'finito' ? 'done' : 'idle'
 
-const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** «adesso», the time today, «ieri», then the day. */
-function useWhen(): (at: number) => string {
+export function useWhen(): (at: number) => string {
   const { t } = useLingui()
   return (at) => {
     const day = (n: number): string => new Date(n).toDateString()
@@ -139,8 +140,12 @@ function TeamWork({ group, list, back, initial = [] }: { group: GroupInfo; list:
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   // the coordinator speaks in the chat: here only while it is at work or waits for you
   const shown = members.filter((m) => m.agentId !== group.coordinatorId || m.state === 'lavora' || m.state === 'aspetta-te')
+  const asked = (id: string): string | null => {
+    const r = pending.find((x) => x.agentId === id)
+    return r ? markHiddenCharacters(phraseInWords(r.phrase, { lang }, r.tool)) : null
+  }
   const detail = (m: Member): string => {
-    if (m.state === 'aspetta-te') return markHiddenCharacters(pending.find((r) => r.agentId === m.agentId)?.phrase ?? t`Aspetta te`)
+    if (m.state === 'aspetta-te') return asked(m.agentId) ?? t`Aspetta te`
     if (m.state === 'lavora') return capital(i18n.t(activityPhrase(activity[m.agentId], 'present', lang)))
     if (m.state === 'altrove') return t`Occupato in un altro lavoro`
     const said = last.get(m.agentId)
@@ -165,7 +170,7 @@ function TeamWork({ group, list, back, initial = [] }: { group: GroupInfo; list:
               const said = last.get(m.agentId)
               return <PanelRow key={m.agentId} testId="team-member" state={m.state} mark={agent && <Portrait agent={agent} size={24} />} name={m.name}
                 detail={detail(m)} waiting={id === 'waiting'} hint={hint(m)} when={id === 'waiting' || id === 'working' ? t`adesso` : said && when(said.createdAt)}
-                onClick={() => show({ agent: m.agentId })} below={id === 'working' && <LiveScreen id={m.agentId} />} />
+                onClick={() => show({ agent: m.agentId })} below={id === 'working' && <LiveScreen id={m.agentId} onOpen={() => show({ agent: m.agentId })} />} />
             })}
           </PanelList>
         </PanelGroup>
@@ -191,7 +196,7 @@ function ArtifactMenu({ a, go }: { a: TeamArtifact; go(a: Pick<TeamArtifact, 'ro
 }
 
 /** Whether a bot has a browser open on its computer. */
-function useBrowser(id: string): boolean {
+export function useBrowser(id: string): boolean {
   const known = useStore((s) => s.screenStatus[id]?.browser)
   const [read, setRead] = useState<string>()
   useEffect(() => {
@@ -202,10 +207,10 @@ function useBrowser(id: string): boolean {
   return (known ?? read) === 'running'
 }
 
-function LiveScreen({ id }: { id: string }): ReactNode {
+export function LiveScreen({ id, onOpen }: { id: string; onOpen(): void }): ReactNode {
   const running = useBrowser(id)
   const away = useStore((s) => s.pipAgentId === id)
-  return running && !away && <ScreenThumb mini agentId={id} browserRunning onOpen={() => useStore.getState().showInTeam({ agent: id })} onDetach={() => void api.pipOpen(id).catch(() => undefined)} />
+  return running && !away && <ScreenThumb mini agentId={id} browserRunning onOpen={onOpen} onDetach={() => void api.pipOpen(id).catch(() => undefined)} />
 }
 
 /** One bot of the team: what it was asked, what it says, its screen. */
@@ -268,7 +273,7 @@ function InsideAgent({ group, id, name }: { group: GroupInfo; id: string; name: 
         {screen && <PanelBleed><BotScreen agentId={id} inPanel /></PanelBleed>}
         <PanelLink onClick={() => show({ computer: true })}><Trans>File, comandi e terminale</Trans></PanelLink>
         {going && <AgentSteps work={going} waiting={!!request} />}
-        {request && <PanelNow waiting end={<Button variant="secondary" size="sm" onClick={() => useStore.getState().setApprovalsQueueOpen(true)}><Trans>Rivedi</Trans></Button>}>{markHiddenCharacters(request.phrase)}</PanelNow>}
+        {request && <PanelNow waiting end={<Button variant="secondary" size="sm" onClick={() => useStore.getState().setApprovalsQueueOpen(true)}><Trans>Rivedi</Trans></Button>}>{markHiddenCharacters(phraseInWords(request.phrase, { lang: i18n.locale === 'en' ? 'en' : 'it' }, request.tool))}</PanelNow>}
         {!request && working && <PanelNow working end={<Text as="span" size="small" tone="muted" shrink={false}>{elapsed(going?.startedAt, now)}</Text>}>{capital(i18n.t(activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')))}</PanelNow>}
         <div ref={end} />
       </PanelBody>

@@ -178,6 +178,8 @@ const MEASURE_JS = (rootExpr, { withSidebar }) => `(() => {
     const k = Math.round(box.width) + 'x' + Math.round(box.height)
     // S0 (fase spazi): la freccetta da 12 px SOLO per i titoli di sezione (span.side-chevron)
     if (k === '12x12' && el.closest('span.side-chevron')) continue
+    // side-panel: the chevron of a group title in a right column is 14 px (PanelGroup, [&_svg]:size-3.5)
+    if (k === '14x14' && el.closest('section[data-testid] > button')) continue
     iconSizes[k] = (iconSizes[k] ?? 0) + 1
     if (!['16x16', '20x20'].includes(k) && iconSamples.length < 8) iconSamples.push({ sel: (el.getAttribute('class') ?? '').slice(0, 60), size: k, where: sel(el.parentElement ?? el).slice(0, 50) })
   }

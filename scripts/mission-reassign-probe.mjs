@@ -21,6 +21,8 @@ try {
   await s.scrivi('form textarea', 'Controlla il totale della proposta.')
   await s.clic('composer-add'); await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Calcola il totale')
+  // the sources sit behind «Altre scelte», the ledger behind «Dettagli»
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-source"]', 'Proposta A')
   await s.scrivi('[data-testid="mission-excerpt"]', '40 + 2')
   await s.clicTesto('Avvia missione')
@@ -33,9 +35,13 @@ try {
   const key = async (key, code, modifiers = 0) => {
     for (const type of ['keyDown','keyUp']) await s.tasto({type,key,code:key,windowsVirtualKeyCode:code,modifiers})
   }
+  await s.clic('mission-details')
   const { x, y } = await s.centro(`document.querySelector('[data-testid="mission-ledger"]')`)
   for (const type of ['mousePressed','mouseReleased']) await s.mouse({type,x,y,button:'left',clickCount:1})
   await s.attendi(`document.querySelector('[data-testid="mission-ledger"]').getAttribute('aria-expanded') === 'true'`)
+  // the line that opens «Dettagli» comes between the ledger and the reassignment
+  await key('Tab',9,8)
+  assert.ok(await s.eval(`return document.activeElement?.textContent?.trim() === 'Dettagli'`))
   await key('Tab',9,8)
   assert.ok(await s.eval(`return document.activeElement === ${button}`))
   const shot = async name => {

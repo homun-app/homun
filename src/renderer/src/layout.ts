@@ -19,7 +19,7 @@ export const SIDEBAR_MIN = 220
 export const SIDEBAR_MAX = 420
 
 /** La scheda del pannello del bot. */
-export type PanelTabId = 'activity' | 'library' | 'computer'
+export type PanelTabId = 'activity' | 'library' | 'computer' | 'routines'
 
 export interface LayoutInput {
   windowWidth: number

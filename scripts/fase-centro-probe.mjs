@@ -533,7 +533,7 @@ try {
   check('R1: la riga compatta nei messaggi («In attesa della tua scelta · qui sotto»)',
     compatta && compattaText.includes('In attesa della tua scelta') && compattaText.includes('qui sotto'), String(compattaText).slice(0, 80))
   check('R1: il riquadro NON mostra la stringa grezza dello strumento (caso browser_type con submit)',
-    composerBox && !composerText.includes('browser_type') && composerText.includes('vuole usare Azioni nel browser del bot'),
+    composerBox && !composerText.includes('browser_type') && composerText.includes('vuole scrivere in una pagina web'),
     String(composerText).slice(0, 160))
   check('A3: il campo di scrittura resta usabile, con la richiesta in attesa',
     await sonda.attendi(`!!document.querySelector('form textarea') && !!document.querySelector('[data-testid="composer-approval"]')`, { entro: 5_000, motivo: 'campo e riquadro insieme' }).catch(() => false))
@@ -607,7 +607,7 @@ try {
   // la freccia passa alla seconda (il submit del modulo)
   const wentNext = await clickTestid('composer-approval-next')
   const step2 = wentNext && await sonda.attendi(
-    `document.querySelector('[data-testid="composer-approval-step"]')?.textContent.includes('2 di 2') && document.querySelector('[data-testid="composer-approval-card"]').textContent.includes('Azioni nel browser del bot')`,
+    `document.querySelector('[data-testid="composer-approval-step"]')?.textContent.includes('2 di 2') && document.querySelector('[data-testid="composer-approval-card"]').textContent.includes('Scrivere nel browser del bot')`,
     { entro: 5_000, motivo: 'la seconda richiesta nel riquadro' }).catch(() => false)
   check('R1: la freccia passa alla seconda (il submit del modulo, senza stringa grezza)', step2)
   await shot3('2-riquadro-1-di-2.png')
@@ -616,7 +616,7 @@ try {
   const step1back = wentPrev && await sonda.attendi(`document.querySelector('[data-testid="composer-approval-step"]')?.textContent.includes('1 di 2')`, { entro: 5_000, motivo: 'tornati alla prima richiesta' }).catch(() => false)
   const decidedFirst = step1back && await clickTestid('approval-allow')
   const showsSecond = decidedFirst && await sonda.attendi(
-    `!document.querySelector('[data-testid="composer-approval-count"]') && document.querySelector('[data-testid="composer-approval-card"]') !== null && document.querySelector('[data-testid="composer-approval-card"]').textContent.includes('Azioni nel browser del bot')`,
+    `!document.querySelector('[data-testid="composer-approval-count"]') && document.querySelector('[data-testid="composer-approval-card"]') !== null && document.querySelector('[data-testid="composer-approval-card"]').textContent.includes('Scrivere nel browser del bot')`,
     { entro: 15_000, motivo: 'la seconda richiesta dopo la decisione' }).catch(() => false)
   check('R1: decisa la prima, il riquadro mostra la SECONDA (niente più frecce né «di 2»)', showsSecond)
 

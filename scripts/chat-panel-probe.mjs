@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { avviaSonda } from './lib/sonda.mjs'
-import { preparaDeterministica } from './lib/scene.mjs'
+import { preparaDeterministica, aggiungiScheda } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 import { waitPidGone } from './lib/primo-avvio.mjs'
@@ -90,28 +90,36 @@ try {
   }
   await s.viewport(915, 800)
   await open()
-  await measure('summary', 915, 340)
+  await measure('summary', 915, 380)
+  // «Computer» is a tab added from «+» (it stays until the app reloads)
+  await aggiungiScheda(s, 'computer')
   await s.clic('bot-tab-computer')
   await s.attendiTestid('computer-panel')
-  await measure('computer', 915, 560, true)
+  // one width whatever the column shows; under 900 points it covers the chat
+  await measure('computer', 915, 380)
+  await s.viewport(880, 800)
+  await measure('over-the-chat', 880, 380, true)
   for (const modifiers of [8, 0]) {
     await key('Tab', modifiers)
     assert.equal(await s.eval(`return ${panel}.contains(document.activeElement)`), true)
   }
-  for (const [width, size, modal] of [[880, 560, true], [939, 560, true], [940, 420, false],
-    [1000, 480, false], [1100, 560, false], [915, 560, true]]) {
+  for (const [width, size, modal] of [[899, 380, true], [900, 380, false], [1000, 380, false],
+    [1100, 396, false], [880, 380, true]]) {
     await s.viewport(width, 800)
     await measure('resize-' + width, width, size, modal)
   }
   await key('Escape')
-  await measure('escape', 915)
+  await measure('escape', 880)
   await open()
-  if (!await s.eval('return !!document.querySelector("[data-testid=computer-panel]")')) await s.clic('bot-tab-computer')
-  await measure('veil', 915, 560, true)
+  if (!await s.eval('return !!document.querySelector("[data-testid=computer-panel]")')) {
+    await aggiungiScheda(s, 'computer')
+    await s.clic('bot-tab-computer')
+  }
+  await measure('veil', 880, 380, true)
   for (const type of ['mousePressed', 'mouseReleased']) {
     await s.mouse({ x: 99, y: 377, type, button: 'left', clickCount: 1 })
   }
-  await measure('after-veil', 915)
+  await measure('after-veil', 880)
   await s.viewport(1360, 840)
   await s.attendiTestid('sidebar-nav-fixed')
   await s.attendiStabile('[data-testid="sidebar-nav-fixed"]')

@@ -1,31 +1,20 @@
-// K2 (fase conversione-chat): ChatCard — IL GUSCIO DI OGNI CARD IN CHAT.
-// Prima (K1) ogni card si disegnava da sé il guscio: la superficie da
-// CardShell (DecidedRow.tsx) e poi, card per card, la testata, le righe e la
-// riga delle azioni, ciascuna con le sue misure. Ora il guscio sta QUI, una
-// volta sola: la superficie (il raggio di superficie, il respiro di 16, larga
-// larga quanto la colonna — il testo lungo va a capo DENTRO), il tono
-// del fondo, la TESTATA (il segno da 32 — il file del logo, l'iniziale o
-// un'icona — · il titolo · ciò che completa il titolo, contro il bordo
-// destro) e la RIGA DELLE AZIONI, in fondo. La card porta solo il corpo e i
-// clic: dentro, i blocchi stanno a 8 px l'uno dall'altro (Stack, Text).
-// È il guscio che la sonda di K6 misura: due card che differiscono (margine
-// interno, raggio, testata, azioni) sono una differenza.
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { LOGO_CLASS } from '../../lib/app-logos'
 import { AppLogo } from './app-logo'
 import { Icon } from './icon'
+import { Notice } from './notice'
 import { Text } from './text'
 
 export type ChatCardTone = 'match' | 'muted' | 'waiting' | 'error'
 
-/** Il fondo, per tono: tenue (il default) · l'attesa (ambra) · l'errore (rosso). */
+const CARD = 'rounded-surface border px-card-inset py-4 border-input bg-card'
 const TONE: Record<ChatCardTone, string> = {
-  match: 'bg-muted',
-  muted: 'border-input bg-card',
-  waiting: 'border-input bg-card',
-  error: 'border-transparent bg-destructive-soft'
+  match: 'rounded-surface bg-muted',
+  muted: CARD,
+  waiting: CARD,
+  error: 'rounded-menu bg-muted px-4 py-btn-inset'
 }
 
 /**
@@ -45,17 +34,15 @@ export function ChatSurface({ tone = 'muted', className, testId, children }: {
 }): ReactNode {
   return (
     <div
-      className={cn(tone === 'match' ? 'min-w-0 rounded-surface' : 'w-full min-w-0 rounded-surface border px-card-inset py-4 wrap-anywhere', TONE[tone], className)}
-      {...(testId ? { 'data-testid': testId } : {})}
+      className={cn('min-w-0', tone !== 'match' && 'w-full wrap-anywhere', TONE[tone], className)}
+      data-testid={testId}
     >
       {children}
     </div>
   )
 }
 
-/** K3 (fase conversione-chat): i blocchi del corpo di ChatCard, l'uno dall'altro a 8 px; dentro un gruppo, il ritmo lo decide chi lo riempie (Stack, flex). */
-export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, titoloGrande = false, sottotitolo, nota, azioni, className, testId, children }: {
-  /** il fondo della card: tenue (il default) · attesa · errore */
+export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, titoloGrande = false, sottotitolo, nota, azioni, inLinea = false, className, testId, children }: {
   tone?: ChatCardTone
   /** l'avviso in cima alla card (per esempio la proposta nata dopo letture esterne) */
   avviso?: ReactNode
@@ -79,39 +66,58 @@ export function ChatCard({ tone = 'muted', avviso, logo, nome, icona, titolo, ti
   nota?: ReactNode
   /** la riga delle azioni: in fondo, i bottoni in fila */
   azioni?: ReactNode
+  inLinea?: boolean
   className?: string
   testId?: string
   /** il corpo della card */
   children?: ReactNode
 }): ReactNode {
   const haTestata = titolo !== undefined || Boolean(logo) || nome !== undefined || icona !== undefined
+  const header = haTestata && (
+    <div className={cn('flex min-w-0 items-center', inLinea ? 'grow basis-44 gap-btn-inset' : 'flex-wrap gap-2')}>
+      {logo ? (
+        <img src={logo} alt="" className={cn(LOGO_CLASS, 'size-8')} />
+      ) : nome !== undefined ? (
+        <AppLogo logo={null} name={nome} className="size-8 text-reading" />
+      ) : icona !== undefined ? (
+        <span className={cn('grid shrink-0 place-items-center text-muted-foreground', inLinea ? 'size-icon' : 'size-8')}><Icon icon={icona} /></span>
+      ) : null}
+      {titolo !== undefined && (
+        <div className="min-w-0 flex-1">
+          <Text size="chat" weight={tone === 'error' ? 'normal' : inLinea ? 'medium' : 'semibold'} className={cn(titoloGrande && 'wrap-anywhere')}>{titolo}</Text>
+          {sottotitolo !== undefined && <Text size="small" tone="muted">{sottotitolo}</Text>}
+        </div>
+      )}
+      {nota !== undefined && <span className="shrink-0 max-w-full">{nota}</span>}
+    </div>
+  )
+  if (tone === 'error') {
+    return (
+      <Notice
+        fill
+        tone="destructive"
+        testId={testId}
+        className={className}
+        action={azioni}
+        description={haTestata ? children : undefined}
+      >
+        {avviso}
+        {haTestata ? header : children}
+      </Notice>
+    )
+  }
   return (
     <ChatSurface
       tone={tone}
-      className={cn('flex flex-col gap-nav-inset', className)}
+      className={cn('flex', inLinea ? 'flex-wrap items-center gap-btn-inset' : 'flex-col gap-nav-inset', className)}
       testId={testId}
     >
       {avviso}
-      {haTestata && (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {logo ? (
-            <img src={logo} alt="" className={cn(LOGO_CLASS, 'size-8')} />
-          ) : nome !== undefined ? (
-            <AppLogo logo={null} name={nome} className="size-8 text-reading" />
-          ) : icona !== undefined ? (
-            <span className="grid size-8 shrink-0 place-items-center text-muted-foreground"><Icon icon={icona} /></span>
-          ) : null}
-          {titolo !== undefined && (
-            <span className="min-w-0 flex-1">
-              <Text size="inherit" weight="semibold" className={cn('text-chat', titoloGrande && 'wrap-anywhere')}>{titolo}</Text>
-              {sottotitolo !== undefined && <Text size="small" tone="muted" truncate>{sottotitolo}</Text>}
-            </span>
-          )}
-          {nota !== undefined && <span className="shrink-0">{nota}</span>}
-        </div>
-      )}
+      {header}
       {children}
-      {azioni !== undefined && <div className="flex flex-wrap items-center gap-2">{azioni}</div>}
+      {azioni !== undefined && (
+        <div className={cn('flex flex-wrap items-center', inLinea ? 'ml-auto max-w-full gap-btn-inset' : 'gap-2')}>{azioni}</div>
+      )}
     </ChatSurface>
   )
 }
@@ -134,7 +140,7 @@ export function CardBlock({ tone = 'card', className, testId, children }: {
   children: ReactNode
 }): ReactNode {
   return (
-    <div className={cn('rounded-menu bg-muted px-4 py-btn-inset text-body', tone === 'waiting' && 'text-waiting', className)} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={cn('rounded-menu bg-muted px-4 py-btn-inset text-body', tone === 'waiting' && 'text-waiting', className)} data-testid={testId}>
       {children}
     </div>
   )

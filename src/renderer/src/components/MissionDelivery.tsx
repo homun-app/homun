@@ -60,7 +60,7 @@ export const MissionDelivery = memo(function MissionDelivery({ text }: { text: s
   const { t } = useLingui()
   const [original, setOriginal] = useState(false)
   const blocks = useMemo(() => formatted(text), [text])
-  if (!blocks) return <Text className="max-h-48 w-full overflow-auto whitespace-pre-wrap wrap-anywhere" tabIndex={0}>{text}</Text>
+  if (!blocks) return <Text size="chat" className="w-full whitespace-pre-wrap wrap-anywhere">{text}</Text>
   return <div className="flex w-full min-w-0 flex-col items-start gap-2">
     <Button size="sm" variant="secondary" onClick={() => setOriginal(v => !v)}>
       {original ? t`Mostra tabelle` : t`Mostra testo originale`}

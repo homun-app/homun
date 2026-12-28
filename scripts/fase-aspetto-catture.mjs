@@ -220,14 +220,14 @@ try {
   await s.eval(`window.dispatchEvent(new Event('resize')); return true`)
   await sleep(300)
 
-  // assicura selezione sul principale e pannello aperto su Riepilogo
+  // assicura selezione sul principale e pannello aperto sui lavori (Lavori)
   await s.eval(`
     document.querySelector('[data-agent="${ctx.mainBot.id}"] button')?.click()
     return true
   `)
   await sleep(250)
   await apriPannelloBot()
-  await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro di stato visibile' })
+  await s.attendi(`!!document.querySelector('[data-testid="bot-panel"][aria-label="${ctx.mainName}"] [data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'la colonna dei lavori del principale' })
   await sleep(350)
 
   if (MODE_PRIMA) {
@@ -239,7 +239,7 @@ try {
       await s.eval(`document.querySelector('[data-agent="${id}"] button')?.click(); return true`)
       await sleep(350)
     }
-    // 1. barra e pannello come nei dati della sonda: il principale selezionato, il pannello sul Riepilogo (bot fermo)
+    // 1. barra e pannello come nei dati della sonda: il principale selezionato, la colonna sui suoi lavori (bot fermo)
     await scatto('dopo-finestra', 'chiaro')
     await scatto('dopo-finestra', 'scuro')
 
@@ -260,17 +260,18 @@ try {
     await scatto('dopo-lavora-aspetta', 'chiaro')
     await scatto('dopo-lavora-aspetta', 'scuro')
 
-    // 4. il pannello di un bot che ASPETTA TE («Fatture»): il punto primary e «da …»
+    // 4. la colonna di un bot che ASPETTA TE («Fatture»): da fermo e senza lavori dice solo che i suoi lavori compaiono qui
+    // (lo stato «aspetta te» lo dice il segno nella barra: nella colonna c'è un lavoro che aspetta solo se c'è un lavoro)
     await seleziona('agent_asp_aspetta')
     await apriPannelloBot()
-    await s.attendi(`(document.querySelector('[data-testid="bot-status-box"]')?.getAttribute('data-status-tone') ?? '') === 'waiting'`, { entro: 6_000, motivo: 'riquadro di stato «aspetta te»' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-panel"][aria-label="Fatture"] [data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'la colonna dei lavori di «Fatture»' })
     await sleep(350)
     await scatto('dopo-pannello-aspetta', 'chiaro')
     await scatto('dopo-pannello-aspetta', 'scuro')
 
     // 5. una sezione aperta («Ricerche», 2 righe) e due chiuse di fila («Team», «Bot»): il principale selezionato
     await seleziona(ctx.mainBot.id)
-    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro di stato del principale' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-panel"][aria-label="${ctx.mainName}"] [data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'la colonna dei lavori del principale' })
     await sleep(350)
     await scatto('dopo-sezioni', 'chiaro')
     await scatto('dopo-sezioni', 'scuro')

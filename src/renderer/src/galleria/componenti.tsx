@@ -41,7 +41,7 @@ import { i18n, activateUiLanguage } from '../lib/i18n'
 // inietta a runtime (è un sovrainsieme identico del foglio dell'app: i token
 // e le utility, già deduplicati per nome)
 import '../styles.css'
-import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench, Ellipsis } from 'lucide-react'
+import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench, Ellipsis, Info } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Stack } from '../components/ui/stack'
 import { Row } from '../components/ui/row'
@@ -53,8 +53,12 @@ import { BotDot } from '../components/ui/bot-dot'
 import { Avatar } from '../components/ui/avatar'
 import { ListRow } from '../components/ui/list-row'
 import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
+import { StepLine } from '../components/ui/step-line'
+import { UserBubble } from '../components/ui/user-bubble'
 import { ListGroup } from '../components/ui/list-group'
 import { Trans } from '@lingui/react/macro'
+import { Bot } from '../bot/Bot'
+import { WidgetCard } from '../components/WidgetCard'
 import { ChatHead } from '../components/ui/chat-head'
 import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
@@ -84,7 +88,7 @@ import { ChatCard, CardBlock, ReplySurface } from '../components/ui/chat-card'
 import { Tag } from '../components/ui/tag'
 // K4a (fase conversione-chat): la riga-scelta di una domanda in chat
 import { ChoiceRow } from '../components/ui/choice-row'
-import { Disclosure, DisclosureSummary } from '../components/ui/disclosure'
+import { Disclosure, DisclosureSummary, DisclosurePlain } from '../components/ui/disclosure'
 import { Code } from '../components/ui/code'
 import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
@@ -108,6 +112,7 @@ import { ModelSelect } from '../components/ui/ModelSelect'
 import { PageShell, PageColumn, type PageWidth } from '../components/ui/page-shell'
 import { DocumentBody } from '../components/DocumentMarkdown'
 import { CardInChat, isSezioneCard, seminaCard } from './card-in-chat'
+import { StartMission } from '../components/TeamMission'
 import { BOT_FAMILIES, BOT_COLORS } from '../../../shared/avatar'
 
 /** Le stesse tinte dei puntini di stato dei bot (Sidebar, ColorDot): 8 px, contrasto ≥ 3:1 in entrambi i temi. */
@@ -219,6 +224,7 @@ export const SEZIONI = [
   { id: 'card-corpo', titolo: 'chat-card, disclosure, code, tech-details — il corpo di una card in chat', componenti: ['chat-card', 'disclosure', 'code', 'tech-details'] },
   // K4a (fase conversione-chat): la riga-scelta della domanda (ChoiceRow) con la risposta libera (Input dashed), la fascia d'attesa (CardBlock tone waiting) e la bozza in modifica (Textarea surface card)
   { id: 'scelta', titolo: 'choice-row — la domanda con le scelte e i pezzi del corpo delle card', componenti: ['choice-row'] },
+  { id: 'prima-chat', titolo: 'La prima chat — le scelte con un esempio', componenti: ['choice-row'] },
   { id: 'superfici', titolo: 'card e empty-state — superfici', componenti: ['card', 'empty-state'] },
   { id: 'schede', titolo: 'underline-tabs', componenti: ['underline-tabs'] },
   { id: 'dialogo', titolo: 'dialog aperto', componenti: ['dialog'] },
@@ -249,7 +255,10 @@ export const SEZIONI = [
   { id: 'card-compito', titolo: 'Card in chat — BriefCard: il compito affidato', componenti: [] },
   { id: 'card-attivita', titolo: 'Card in chat — TaskCard: il task', componenti: [] },
   { id: 'card-presa', titolo: 'Card in chat — ImageGalleryCard e TakeoverCard', componenti: [] },
-  { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] }
+  { id: 'card-routine', titolo: 'Card in chat — RoutineCreatedRow e RoutineTzAsk', componenti: [] },
+  { id: 'card-missione', titolo: 'Card in chat — MissionCard: la missione di una squadra', componenti: ['step-line', 'chat-card', 'user-bubble'] },
+  { id: 'missione', titolo: 'step-line e disclosure — la riga di un piano o di una consegna, la riga che apre', componenti: ['step-line', 'disclosure'] },
+  { id: 'missione-modulo', titolo: 'Affida una missione — la scheda in fondo alla chat', componenti: ['chat-card', 'field', 'disclosure'] }
 ] as const
 
 function ControlliLocali() {
@@ -475,14 +484,16 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'avvisi' && (
         <Section title="notice — ogni gravità, con e senza azione" testId="galleria-section-notice">
           <div className="flex flex-col gap-3">
-            <Notice icon={<CheckCircle2 className="size-4" />}>Tutto a posto: nessuna azione da fare.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="warning">Un avviso giallo, senza azione.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="destructive">Un errore permanente senza azione.</Notice>
-            <Notice icon={<TriangleAlert className="size-4" />} tone="destructive" repeat={4} action={<Button variant="secondary" size="sm">Riprova</Button>}>
-              Risposta vuota: il modello ha restituito solo ragionamento
+            <Notice size="body" icon={<Icon icon={CheckCircle2} />}><Trans>Consegnato</Trans></Notice>
+            <Notice fill tone="warning" description={<Trans>Controlla nell’app prima di riprovare.</Trans>}>
+              <Trans>Invio non confermato.</Trans>
             </Notice>
-            <Notice icon={<CircleHelp className="size-4" />} tone="destructive" action={<Button variant="ghost" size="sm">Come si risolve</Button>}>
-              Il comando non è riuscito
+            <Notice fill tone="destructive"><Trans>Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo.</Trans></Notice>
+            <Notice fill tone="destructive" repeat={4} action={<Button variant="secondary"><Trans>Riprova</Trans></Button>}>
+              <Trans>Il modello non ha risposto in tempo e il bot si è fermato.</Trans>
+            </Notice>
+            <Notice fill tone="destructive" description={<Trans>Accedi di nuovo per controllare la posta.</Trans>} action={<Button variant="secondary"><Trans>Riconnetti</Trans></Button>}>
+              <Trans>Il collegamento a Gmail è scaduto.</Trans>
             </Notice>
           </div>
         </Section>
@@ -510,6 +521,47 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <StepRow testId="galleria-step-missing" stato="missing" titolo="Manca">Da scegliere</StepRow>
             </div>
           </GuideStep>
+        </Section>
+      )}
+
+      {id === 'missione' && (
+        <Section title="step-line: la riga di un piano o di una consegna — disclosure: la riga piana che apre" testId="galleria-section-missione">
+          <div className="flex flex-col gap-6">
+            <Riga label="step-line · il passo numerato di un piano (il numero grigio nella casa da 20) — la voce verificata (spunta verde) — quella da guardare (ambra) — quella che nessuno ha guardato (senza segno)">
+              <div className="w-96">
+                <StepLine segno={1}>Confrontare i tre listini</StepLine>
+                <StepLine segno={2}>Controllare i prezzi sui siti</StepLine>
+                <StepLine segno={3}>Preparare i due ordini</StepLine>
+              </div>
+              <div className="w-96">
+                <StepLine segno={<Text as="span" tone="primary" shrink={false}><Icon icon={Check} /></Text>} nota="Verificato">Ogni prezzo ha la sua fonte</StepLine>
+                <StepLine segno={<Text as="span" tone="waiting" shrink={false}><Icon icon={Info} /></Text>} nota="Da guardare">Consegna entro il 7 gennaio</StepLine>
+                <StepLine segno={null} nota="Da verificare">I due ordini sono pronti</StepLine>
+              </div>
+            </Riga>
+            <Riga label="disclosure · la riga piana che apre: chiusa («Altre scelte») · aperta («Prove»)">
+              <div className="w-96">
+                <details>
+                  <DisclosurePlain>Altre scelte</DisclosurePlain>
+                  <div className="mt-2 text-small text-muted-foreground">Il piano di lavoro, le fonti da citare, i turni degli altri membri.</div>
+                </details>
+              </div>
+              <div className="w-96">
+                <details open>
+                  <DisclosurePlain>Prove</DisclosurePlain>
+                  <div className="mt-2 text-small">«Farina 00, sacco 25 kg: 18,40 €» [Listino Rossi, dicembre]</div>
+                </details>
+              </div>
+            </Riga>
+          </div>
+        </Section>
+      )}
+
+      {id === 'missione-modulo' && (
+        <Section title="Affida una missione alla squadra — la scheda in fondo alla chat" testId="galleria-section-missione-modulo">
+          <div>
+            <StartMission group={1} hasSpecialists open setOpen={() => undefined} objective="Scegli i fornitori di gennaio e prepara gli ordini." done={() => undefined} />
+          </div>
         </Section>
       )}
 
@@ -616,7 +668,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       </div>}
       {id === 'schermo' && <div className="grid grid-cols-2 items-start gap-4">
         <Stack>
-          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e usa tu</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame control><ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame><ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame className="max-w-80">
@@ -732,8 +784,15 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         <Section title="search-window — aperta (scena sua: l'overlay copre il resto)" testId="galleria-section-search-window">
           <div className="h-64 relative">
             <SearchWindow title="Cerca" placeholder="Cerca bot, squadre e messaggi" value="listini" onChange={() => undefined} onClose={() => undefined}>
-              <SearchGroup title="Bot e squadre"><ListRow onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" /></SearchGroup>
-              <SearchGroup title="Messaggi, 1"><ListRow onClick={() => undefined} titolo="Conti" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" /></SearchGroup>
+              <SearchGroup title="Bot e squadre">
+                <ListRow naturalSign segno={<TeamMark icon="shopping-cart" color="blue" />} onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" />
+              </SearchGroup>
+              <SearchGroup title="Messaggi, 2">
+                <ListRow naturalSign segno={<Bot family="h-robo" color="c5" still state="idle" size={22} />} onClick={() => undefined}
+                  titolo="Confronto listini" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" />
+                <ListRow naturalSign segno={<Bot family="h-creature" color="c3" primary still state="idle" size={22} />} onClick={() => undefined}
+                  titolo="Bot" sottotitolo="Ho salvato i listini di novembre in Libreria" metadato="28 nov" />
+              </SearchGroup>
               <SearchNote>Alcune chat non sono disponibili. Riprova.</SearchNote>
             </SearchWindow>
           </div>
@@ -923,7 +982,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   titolo="Aggiungi server MCP: Asana"
                   righe={<><Text size="small" tone="muted">Pubblicato da asana (dominio verificato) · remoto</Text><Text size="small" tone="muted">Accesso: con il tuo account (si apre il browser)</Text></>}
                   perché={<Text>Per cercare i task del tuo piano senza lasciare la chat.</Text>}
-                  azioni={<><Button>Aggiungi</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Aggiungi</Button><Button variant="secondary">No</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-2"
@@ -938,11 +997,11 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <div className="flex flex-col gap-4 lg:flex-row">
                 <ProposalCard
                   testId="galleria-proposal-card-3"
-                                    nome="Ricette"
+                  nome="Ricette"
                   titolo="Installa plugin: ricette-claude"
                   righe={<Text size="small" tone="muted">fiducia: marketplace ufficiale · commit 9c31f0aa2b4c · skill: ricette, spesa</Text>}
                   perché={<Text>Mi serve per salvare le ricette che trovi nei documenti.</Text>}
-                  azioni={<><Button>Installa</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Installa</Button><Button variant="secondary">No</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-4"
@@ -950,16 +1009,16 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   titolo="Accendi il plugin Posta"
                   righe={<Text size="small" tone="muted">Server MCP · sul Mac · spento</Text>}
                   perché={<Text>Per cercare la mail della prenotazione che ti ho chiesto.</Text>}
-                  azioni={<><Button>Attiva</Button><Button variant="ghost">Non ora</Button></>}
+                  azioni={<><Button>Attiva</Button><Button variant="secondary">Non ora</Button></>}
                 />
                 <ProposalCard
                   testId="galleria-proposal-card-5"
-                  avviso={<Notice tone="destructive" fill>Proposta fatta dopo aver letto contenuti esterni: controlla che sia quello che volevi</Notice>}
+                  avviso={<Notice tone="warning" fill description={<Trans>Controlla che sia quello che volevi.</Trans>}><Trans>Il bot ha letto contenuti esterni prima di fare questa proposta.</Trans></Notice>}
                   logo={catalogLogoUrl('gmail.svg')}
                   titolo="Collega Gmail"
                   righe={<Text size="small" tone="muted">App del catalogo · tramite Composio</Text>}
                   perché={<Text>Così posso cercare i messaggi quando me lo chiedi.</Text>}
-                  azioni={<><Button>Connetti</Button><Button variant="ghost">No</Button></>}
+                  azioni={<><Button>Connetti</Button><Button variant="secondary">No</Button></>}
                 />
               </div>
             </div>
@@ -1006,14 +1065,10 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 >
                   <Text tone="muted">curl -s https://api.treni.example/v1/partenze</Text>
                 </ChatCard>
-                <ChatCard
-                  tone="error"
-                  titolo="L’ultimo tentativo non è partito"
-                  avviso={<Notice tone="destructive" fill>Il comando non è riuscito: controlla l’indirizzo e riprova</Notice>}
-                  azioni={<><Text tone="destructive">Non riuscito</Text><Button>Riprova</Button></>}
-                >
-                  <Text size="small" tone="muted">curl: (7) Failed to connect to api.treni.example</Text>
-                </ChatCard>
+                <Notice fill tone="destructive" action={<Button variant="secondary"><Trans>Riprova</Trans></Button>}
+                  description={<Trans>Controlla l’indirizzo e riprova.</Trans>}>
+                  <Trans>Il comando non è riuscito.</Trans>
+                </Notice>
               </div>
             </div>
             <div>
@@ -1082,6 +1137,24 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             </Riga>
           </div>
         </Section>
+      )}
+
+      {id === 'prima-chat' && (
+        <Stack className="mx-auto max-w-chat gap-chat-gap">
+          <Text size="chat">Ciao! Sono Bot. Dimmi da dove partiamo.</Text>
+          <WidgetCard entry={{
+            id: 9100, agentId: 'gall-nora', kind: 'send-message', role: 'assistant', content: '', createdAt: 1,
+            meta: { onboardingFocus: true, message: {
+              type: 'widget', prompt: 'Su cosa vuoi che ti aiuti per primo?', allowCustom: true,
+              options: [
+                { label: 'Lavoro di tutti i giorni', value: 'lavoro' },
+                { label: 'Posta e calendario', value: 'posta' },
+                { label: 'Ricerca e scrittura', value: 'ricerca' },
+                { label: 'Un po’ di tutto', value: 'tutto' }
+              ]
+            } }
+          }} />
+        </Stack>
       )}
 
       {id === 'scelta' && (

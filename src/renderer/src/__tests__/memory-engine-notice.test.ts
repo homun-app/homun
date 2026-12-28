@@ -1,15 +1,3 @@
-// Fase memoria-engramma v0.6.19 (E1): l'avviso del motore nella sezione
-// «Memoria» — MemoryEngineNotice.tsx. Il motivo «space» (non c'è lo spazio
-// per copiare le celle prima che il motore nuovo le aggiorni: la memoria
-// resta com'è) deve dire all'utente cosa fare, cioè quanto liberare; gli
-// altri motivi restano la frase di prima. Il GB è decimale come in tutto
-// Homun (disk-space.ts) e arrotondato per eccesso: meglio chiedere un po'
-// di più che pochi byte.
-//
-// Il componente è PURO (riceve lo stato del motore, non chiama nessuno): la
-// sezione Memoria lo carica con un effetto, che in renderToStaticMarkup non
-// gira — così l'avviso si rende vero nei test. Il componente VERO, il
-// catalogo IT compilato, l'HTML letto come negli altri test del renderer.
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
@@ -20,21 +8,21 @@ import { MemoryEngineNotice } from '../components/MemoryEngineNotice'
 
 const render = (engine: Parameters<typeof MemoryEngineNotice>[0]['engine']): string =>
   textOf(parseHtml(renderHtml(createElement(MemoryEngineNotice, { engine }))))
-const PRIMA = 'Motore della memoria non disponibile: le memorie non si leggono né si scrivono finché non torna.'
+const PRIMA = 'Motore della memoria non disponibile. Le memorie non si leggono né si scrivono finché non torna.'
 
 describe('E1: l’avviso del motore della memoria', () => {
   it('col motivo space dice quanto liberare, in GB per eccesso: «…liberane 2 GB»', () => {
     expect(render({ available: false, reason: 'space', neededBytes: 1_500_000_000 })).toBe(
-      'Serve spazio sul disco per aggiornare la memoria in sicurezza: liberane 2 GB'
+      'Spazio sul disco insufficiente. La memoria resta invariata. Libera 2 GB per aggiornarla in sicurezza.'
     )
     expect(render({ available: false, reason: 'space', neededBytes: 7_000_000_001 })).toBe(
-      'Serve spazio sul disco per aggiornare la memoria in sicurezza: liberane 8 GB'
+      'Spazio sul disco insufficiente. La memoria resta invariata. Libera 8 GB per aggiornarla in sicurezza.'
     )
   })
 
   it('meno di un GB, o un valore che non arriva, si dice 1 GB (mai 0)', () => {
-    expect(render({ available: false, reason: 'space', neededBytes: 1 })).toMatch(/liberane 1 GB$/)
-    expect(render({ available: false, reason: 'space' })).toMatch(/liberane 1 GB$/)
+    expect(render({ available: false, reason: 'space', neededBytes: 1 })).toMatch(/Libera 1 GB per aggiornarla in sicurezza\.$/)
+    expect(render({ available: false, reason: 'space' })).toMatch(/Libera 1 GB per aggiornarla in sicurezza\.$/)
   })
 
   it('gli altri motivi restano la frase di prima (il motore non c’è), col motivo o senza', () => {
@@ -50,7 +38,7 @@ describe('E1: l’avviso del motore della memoria', () => {
   // E3: una cella aggiornata da un Engramma più recente del .node (SCHEMA_TOO_NEW)
   it('E3: col motivo schema-too-new dice di aggiornare Homun — è la memoria che non si tocca, non lui', () => {
     expect(render({ available: false, reason: 'schema-too-new' })).toBe(
-      'Questa memoria è stata aggiornata da una versione più recente di Engramma: aggiorna Homun'
+      'Una versione più recente di Engramma ha aggiornato questa memoria. La memoria resta invariata. Aggiorna Homun per aprirla.'
     )
   })
 

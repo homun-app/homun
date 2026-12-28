@@ -43,7 +43,7 @@ export function SearchWindow({ title, placeholder, value, onChange, onEnter, onC
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
       <DialogContent showCloseButton={false} aria-describedby={undefined} data-testid={testId} onKeyDown={arrows}
-        className="flex max-w-150 flex-col gap-0 overflow-hidden p-0"
+        className="flex w-150 max-w-[calc(100%_-_--spacing(12))] max-h-[calc(100dvh_-_--spacing(12))] flex-col gap-0 overflow-hidden p-0"
         onCloseAutoFocus={(e) => { if (keepFocus?.()) e.preventDefault() }}>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <div className="flex shrink-0 items-center gap-nav-inset border-b py-2 pl-card-inset pr-2">

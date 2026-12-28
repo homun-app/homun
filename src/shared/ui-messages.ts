@@ -843,7 +843,7 @@ export const UI = {
   // ---- OA5 (fase onboarding-a): la riga sotto un messaggio senza modello ----
   onboardingNeedModel: msg({
     id: 'notice.needModel',
-    message: 'Per risponderti mi serve un modello.'
+    message: 'Per risponderti mi serve un modello. Il messaggio resta qui e parte appena lo scegli.'
   }),
 
   // ---- OA4 (fase onboarding-a): il focus in chat, deterministico e zero token ----

@@ -14,9 +14,12 @@ export const loosens = (cfg: PermissionsConfig, rule: PermissionRule): boolean =
 export const mayStillAsk = (rule: PermissionRule): boolean =>
   rule.tool === 'run-command' && rule.mode === 'always_allow' && LAUNCHERS.has(rule.pattern.toLowerCase())
 
-/** The engine answers for these before it looks at the rules: they only read what belongs to the bot. A choice would do nothing. */
+/** These only put a card in the chat: nothing is connected, installed or turned on before the person's click. */
+export const ONLY_PROPOSES: ReadonlySet<string> = new Set(['offer_connector', 'add_mcp_server', 'install_plugin', 'offer_mcp_window', 'offer_enable_plugin'])
+
+/** The engine answers for these before it looks at the rules: they read what belongs to the bot, or only propose. A choice would do nothing. */
 export const ALWAYS_ALLOWED: ReadonlySet<string> = new Set(['recall_memory', 'search_history', 'read_history', 'skill',
-  'cerca_file', 'leggi_file', 'search_connectors', 'offer_connector', 'add_mcp_server', 'install_plugin', 'offer_mcp_window', 'offer_enable_plugin'])
+  'cerca_file', 'leggi_file', 'search_connectors', ...ONLY_PROPOSES])
 
 export interface RulesOutcome {
   /** the rules to show; null when nobody could read them */

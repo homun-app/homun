@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
-import { Activity, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { api, useStore } from '../store'
 import { useBotInfo } from '../bot/use-bot'
 import {
@@ -132,6 +132,9 @@ export function ActivityPanel({ activityInitial }: { activityInitial?: GlobalAct
   const search = query.trim()
   const filtra = filter !== 'all' || search !== ''
 
+  // no job at all: nothing to search or to filter
+  const bare = !failed && data !== null && rows.length === 0 && !filtra
+
   // «Apri la chat»: the bot's chat on its job, and the page closes (what the click did before the column)
   const openChat = (row: ActivityRow): void => {
     void select(row.agentId)
@@ -143,10 +146,9 @@ export function ActivityPanel({ activityInitial }: { activityInitial?: GlobalAct
     <ListPage
       testId="activity-panel"
       titolo={t`Attività`}
-      icona={<Activity className="size-5" />}
       indietro={{ onClick: () => setActivityOpen(false), label: t`Torna alla chat` }}
-      ricerca={<SearchField value={query} onChange={setQuery} placeholder={t`Cerca nei lavori`} ariaLabel={t`Cerca nei lavori`} testId="activity-search" className="min-w-0 flex-1" />}
-      vista={
+      ricerca={bare ? undefined : <SearchField value={query} onChange={setQuery} placeholder={t`Cerca nei lavori`} ariaLabel={t`Cerca nei lavori`} testId="activity-search" className="min-w-0 flex-1" />}
+      vista={bare ? undefined :
         <Segmented<ActivityFilter>
           label={t`Filtro`}
           value={filter}
