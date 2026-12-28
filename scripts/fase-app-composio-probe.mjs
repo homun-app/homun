@@ -755,7 +755,7 @@ try {
       info: (() => { const el = find(${JSON.stringify(MIGRATION_TEXT)}); return el ? getComputedStyle(el).color : null })(),
       error: (() => { const el = find('Invio non confermato')?.querySelector('svg'); return el ? getComputedStyle(el).color : null })(),
       mutedRef: probe('text-muted-foreground'),
-      errorRef: probe('text-warning')
+      errorRef: probe('text-waiting')
     }
   `)
   check('R1c la notice di migrazione è GRIGIA (info): il colore calcolato è quello di text-muted-foreground',

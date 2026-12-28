@@ -541,9 +541,12 @@ try {
             const inset = terminal ? 16 : box.querySelector('.border-dashed') ? (R - L - first.width) / 2 : box.querySelector('.size-btn-gap') ? 30 : 15
             g72.first = { label: terminal ? 'xterm' : 'stato', fromEdge: r1(x - innerLeft), dL: r1(x - L - inset) }
           }
+          // without a network the notice takes the place of the state, and the buttons below it have no frame to stay in
+          const notice = terminal ? null : box?.querySelector('[data-testid="box-network-notice"]')
+          if (notice) g72.first = { label: 'avviso di rete', fromEdge: r1(notice.getBoundingClientRect().left - innerLeft), dL: r1(notice.getBoundingClientRect().left - L) }
           if (lastBtn) {
             const end = lastBtn.parentElement.getBoundingClientRect().right
-            const inset = box.querySelector('.border-dashed') ? 8 : 9
+            const inset = notice ? 0 : box.querySelector('.border-dashed') ? 8 : 9
             g72.last = { label: 'azioni', fromRight: r1(innerRight - end), dR: r1(end - R + inset) }
           }
           if (box) {
