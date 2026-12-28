@@ -126,6 +126,7 @@ export function StartMission({ group, objective, done, hasSpecialists, open, set
     return { draft, verification, citation, excerpt, invalidSource, invalidExcerpt, stale, patch }
   })
   const overLimits = lines.length > 8 || lines.some(line => line.length > 300) || goal.length > 4000
+  const [more, setMore] = useState(false)
   const sourcesInvalid = fields.some(f => f.invalidSource || f.invalidExcerpt || f.stale ||
     (!f.citation && drafts.length > 1) || (!!f.verification.check && !f.verification.token))
   const invalid = overLimits || sourcesInvalid || !goal.trim()
@@ -154,7 +155,8 @@ export function StartMission({ group, objective, done, hasSpecialists, open, set
             <Textarea id="mission-criteria" min="sm" value={criteria} onChange={e => setCriteria(e.target.value)}
               placeholder={t`Una cosa per riga. Es. Indica la fonte di ogni prezzo`} data-testid="mission-criteria" />
           </Field>
-          <details open={sourcesInvalid || undefined}>
+          {/* it opens by itself for a source to complete, and never closes while you write */}
+          <details open={more || sourcesInvalid} onToggle={(e) => setMore(e.currentTarget.open)}>
             <DisclosurePlain testId="mission-more"><Trans>Altre scelte</Trans></DisclosurePlain>
             <Stack gap="block" className="mt-2">
               <Stack gap="tight">
