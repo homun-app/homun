@@ -106,7 +106,7 @@ try {
   const job = gate()
   const ask = { agentId: bot.id, text: 'orari-musei: controlla gli orari di sabato del Museo Egizio e della GAM.' }
   script.push({ who: LEAD, when: 'prepara-sabato', tool: 'send_to_agent', args: ask })
-  script.push({ who: LEAD, when: 'risposta=', tool: 'post_to_group', args: { text: 'Sabato mattina Museo Egizio dalle 9, nel pomeriggio la GAM.' } })
+  script.push({ who: LEAD, when: 'risposta=', tool: 'post_to_group', args: { groupId: ctx.group.id, text: 'Sabato mattina Museo Egizio dalle 9, nel pomeriggio la GAM.' } })
   script.push({ who: BOT, when: 'orari-musei', text: 'Il Museo Egizio apre alle 9 e chiude alle 18:30. La GAM apre alle 10.', wait: job.wait })
 
   await check('centre: only who coordinates answers', async () => {
