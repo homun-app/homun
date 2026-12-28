@@ -4,7 +4,7 @@ import { modelEnvelopeDisplay } from '../../../shared/agent-message'
 import type { GlobalActivityData, MemberWork, MemberWorkStep, SubagentInfo, TaskInfo, TranscriptEntry } from '../../../shared/types'
 import { activityRows, type ActivityRow } from './activity-rows'
 import { refInfo } from '../../../shared/browser-ref'
-import { composioArgsOf, targetOfArguments } from './activity'
+import { composioArgsOf, hostOf, targetOfArguments } from './activity'
 import { chatRowHidden } from './chat-rows'
 import { openingRowFor, routineTitleOf } from './opening-rows'
 
@@ -39,6 +39,17 @@ function starts(e: TranscriptEntry): boolean {
 
 const elsewhere = (e: TranscriptEntry): boolean => [e.meta?.groupId, e.meta?.squadId, e.meta?.missionRoot].some((v) => v !== undefined && v !== null)
 const taskOf = (e: TranscriptEntry): number | null => typeof e.meta?.taskId === 'number' ? e.meta.taskId : null
+
+const TITLE_MAX = 48
+
+/** The first line of a request as a name: an address becomes its site, and it stops at a whole word. The request itself stays inside the job. */
+export function jobTitle(request: string): string {
+  const line = request.trim().split('\n')[0]!.replace(/https?:\/\/\S+/gi, (url) => hostOf(url)?.replace(/^www\./, '') ?? url).trim()
+  if (line.length <= TITLE_MAX) return line
+  const cut = line.slice(0, TITLE_MAX)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, '')}…`
+}
 
 /** How a request in the chat ended, from the mark its last turn left. Only the last one can still wait for an answer. */
 function endOf(written: readonly TranscriptEntry[], last: boolean): ActivityRow['status'] {
@@ -100,7 +111,7 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
     // what is over stays, if the bot did something for it: words alone are a conversation, and a routine has its own runs
     if (!now && (routine || jobWork('', written, false).steps.length === 0)) continue
     const status = now ? live : endOf(written, at === opened.at(-1))
-    const title = routine ? routineTitleOf(opening.meta) ?? '' : modelEnvelopeDisplay(opening.content).split('\n')[0]!
+    const title = routine ? routineTitleOf(opening.meta) ?? '' : jobTitle(modelEnvelopeDisplay(opening.content))
     jobs.push({
       key: `chat:${opening.id}`, title, group: groupOf(status), now, entries: written,
       from: routine ? { kind: 'routine' } : opening.meta?.fromAgentId ? { kind: 'bot', name: String(opening.meta.fromAgentName ?? '') } : { kind: 'chat' },
