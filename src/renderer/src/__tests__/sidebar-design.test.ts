@@ -142,6 +142,14 @@ describe('barra: le righe', () => {
     expect(hasAncestor(nav, (a) => has(a, 'overflow-y-auto'))).toBe(false)
   })
 
+  it('with a page open only the page is lit, not the chat it covers', () => {
+    for (const under of [{ openGroupId: 2 }, { openGroupId: null, activeId: 'main' }, { openGroupId: null, activeId: 'b3' }]) {
+      const lit = (patch: object): HtmlNode[] => findAll(renderSidebar(layoutFull, { ...under, ...patch }), (n) => has(n, 'bg-sidebar-accent'))
+      expect(lit({}), JSON.stringify(under)).toHaveLength(1)
+      for (const [patch, name] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: 'd1' }, 'Libreria']] as const) expect(lit(patch).map(textOf), JSON.stringify(under)).toEqual([name])
+    }
+  })
+
   it('la voce aperta ha il fondo della riga attiva, e nessun altro peso o colore', () => {
     for (const [patch, voce] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: '' }, 'Libreria'], [{ sidebarSearchOpen: true }, null]] as const) {
       const tree = renderSidebar(layoutFull, { openGroupId: null, activeId: null, ...patch })

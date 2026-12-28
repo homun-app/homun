@@ -101,7 +101,7 @@ export function PillText({ children, first, waiting }: { children: React.ReactNo
 }
 
 /** Send: grey until there is something to send. */
-export function ComposerSend(props: Omit<React.ComponentProps<'button'>, 'type' | 'children'> & { 'aria-label': string }): React.ReactNode {
+export function ComposerSend(props: Omit<React.ComponentProps<'button'>, 'type' | 'children'> & { 'aria-label': string; 'data-testid'?: string }): React.ReactNode {
   return (
     <Button {...props} type="submit" size="sm" icon
       className="ml-1 rounded-full disabled:border-transparent disabled:bg-border disabled:text-muted-foreground disabled:opacity-100">
@@ -125,7 +125,7 @@ export function ComposerStop({ onClick }: { onClick(): void }): React.ReactNode 
 export function ComposerLine({ onSend, end, send, ...field }: Omit<React.ComponentProps<'textarea'>, 'rows' | 'onKeyDown'> & {
   onSend(): void
   end?: React.ReactNode
-  send: { label: string; disabled: boolean }
+  send: { label: string; disabled: boolean; testId?: string }
 }): React.ReactNode {
   return (
     <ComposerFrame onSend={onSend}>
@@ -141,7 +141,7 @@ export function ComposerLine({ onSend, end, send, ...field }: Omit<React.Compone
           }}
         />
         {end}
-        <ComposerSend aria-label={send.label} title={send.label} disabled={send.disabled} />
+        <ComposerSend aria-label={send.label} title={send.label} disabled={send.disabled} data-testid={send.testId} />
       </div>
     </ComposerFrame>
   )

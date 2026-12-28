@@ -1,5 +1,5 @@
 {
-  "__totale": 912,
+  "__totale": 908,
   "src/renderer/src/App.tsx": 19,
   "src/renderer/src/components/ActivityPanel.tsx": 0,
   "src/renderer/src/components/ApprovalCard.tsx": 0,
@@ -27,7 +27,7 @@
   "src/renderer/src/components/GuideView.tsx": 52,
   "src/renderer/src/components/ImageGalleryCard.tsx": 5,
   "src/renderer/src/components/LibraryCards.tsx": 28,
-  "src/renderer/src/components/LibraryPanel.tsx": 52,
+  "src/renderer/src/components/LibraryPanel.tsx": 48,
   "src/renderer/src/components/MemoryPanel.tsx": 1,
   "src/renderer/src/components/MemoryEngineNotice.tsx": 0,
   "src/renderer/src/components/PageView.tsx": 35,

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
+import { usePageOpen } from './lib/page-open'
 import { useStore } from './store'
 import { Sidebar, SidebarToggleButton, SidebarAttentionGroup, openSidebarFor } from './components/Sidebar'
 import { Chat } from './components/Chat'
@@ -261,6 +262,7 @@ export function App() {
   const approvalsOpen = useStore((s) => s.approvalsOpen)
   // PL1 (fase plugin): la pagina Plugin copre l'area centrale quando è aperta
   const pluginOpen = useStore((s) => s.pluginOpen)
+  const pageOpen = usePageOpen()
   const layout = layoutFor({ windowWidth, sidebarCollapsedByUser: sidebarCollapsed, sidebarWidthPref: sidebarWidth, panelOpen: rightPanel, panelWide })
   // R8 (fase ritocchi-beta31): quando la fila sospesa è visibile (barra chiusa
   // e cassetto chiuso), ne misuriamo la larghezza reale con ResizeObserver (la
@@ -298,7 +300,10 @@ export function App() {
       <Sidebar layout={layout} />
       {/* under a column that takes its place the chat stays mounted, with what you are writing */}
       <div className={cn('relative min-w-0 flex-1', panelWide && layout.panel === 'docked' ? 'hidden' : 'flex')}>
-        {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
+        {/* under a page that covers it the chat stays mounted, but nobody can reach it: not with the keyboard, not with a screen reader */}
+        <div className="contents" data-testid="chat-area" inert={pageOpen || (openGroupId !== null && approvalsQueueOpen)}>
+          {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
+        </div>
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}
         {/* B1 (fase beta10-correzioni): il centro copre l'area centrale SOLO

@@ -20,6 +20,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { LayoutGrid, type LucideIcon } from 'lucide-react'
 import { Settings, Plus, Search, Library as LibraryIcon, ChevronRight, Activity as ActivityIcon, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
 import { SearchDialog } from './SearchDialog'
+import { usePageOpen } from '../lib/page-open'
 import { useStore, api } from '../store'
 import {
   buildSidebarModel, attentionSummary, orderRows, cutRows, memberCut,
@@ -378,6 +379,7 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
   const agent = bot.agent
   const info = useBotInfo(agent.id)
   const select = useStore((s) => s.select)
+  const covered = usePageOpen()
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
   const state = bot.state
@@ -390,7 +392,7 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
   }
   if (!info) return null
   const childWaiting = bot.childWaiting
-  const active = agent.id === activeId && openGroupId === null
+  const active = !covered && agent.id === activeId && openGroupId === null
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere quando non è aperta)
   const rs = rowStateOf(state, childWaiting, !active && agent.unread > 0)
   const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null }, creating)
@@ -852,7 +854,8 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
   const lead = team.coordinator && team.coordinator.id !== mainId ? team.coordinator : null
   const members = lead ? [{ id: lead.id, member: lead, waiting: states[lead.id] === 'waiting' }, ...rows] : rows
   const cut = memberCut(members, allMembers)
-  const active = openGroupId === team.group.id
+  const covered = usePageOpen()
+  const active = !covered && openGroupId === team.group.id
   // la risposta non letta di un bot che sta solo qui: la dice la sua riga quando si vede, altrimenti la squadra
   const shown = open ? cut.visible.map((m) => m.id) : []
   const inside = members.some(({ member: a }) => a.id !== mainId && a.unread > 0 && !shown.includes(a.id))
@@ -1006,7 +1009,8 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
   const select = useStore((s) => s.select)
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
-  const active = bot.agent.id === activeId && openGroupId === null
+  const covered = usePageOpen()
+  const active = !covered && bot.agent.id === activeId && openGroupId === null
   // K2 (fase team-bot): menu della riga, rinomina in linea, conferma
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -1298,11 +1302,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   const lastSendAt = useStore((s) => s.lastSendAt)
   const sidebarPins = useStore((s) => s.sidebarPins)
   const approvals = useStore((s) => s.approvalsAll.length)
-  const approvalsOpen = useStore((s) => s.approvalsOpen)
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
-  const pluginOpen = useStore((s) => s.pluginOpen)
-  const activityOpen = useStore((s) => s.activityOpen)
-  const openLibraryId = useStore((s) => s.openLibraryId)
   const select = useStore((s) => s.select)
   const openGroup = useStore((s) => s.openGroup)
 
@@ -1321,7 +1321,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
     })
   }
   const model = buildSidebarModel(agents, groups, mainAgentId, '', waitingOnChildren, { states, lastSendAt, pins: sidebarPins })
-  const pageOpen = approvalsOpen || pluginOpen || activityOpen || openLibraryId !== null
+  const pageOpen = usePageOpen()
   const openId = pageOpen ? null : openGroupId !== null ? groupKey(openGroupId) : activeId !== null ? agentKey(activeId) : null
   const summary = attentionSummary(model, openId, approvals)
   const hasAttention = summary.waiting + summary.working > 0
