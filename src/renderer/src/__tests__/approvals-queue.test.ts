@@ -55,11 +55,11 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
     const tree = renderQueue([])
     const text = textOf(tree)
     expect(text).toContain('Da approvare')
-    expect(text).toContain('Weekend Torino · tutte le richieste del team, in un posto')
-    // Fase design (DS4): «Torna al team» è il bottone indietro della testata (un'icona, non più
+    expect(text).toContain('Weekend Torino · tutte le richieste della squadra, in un posto')
+    // Fase design (DS4): «Torna alla squadra» è il bottone indietro della testata (un'icona, non più
     // un'etichetta): lo dice il suo aria-label — è così che lo trova la sonda della fase squadra
     const indietro = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-back')[0]
-    expect(indietro?.attrs['aria-label']).toBe('Torna al team')
+    expect(indietro?.attrs['aria-label']).toBe('Torna alla squadra')
     expect(text).toContain('Solo tu puoi decidere')
     expect(text).toContain('Fatto da soli, senza chiederti')
     expect(text).toContain('Lasciato passare dal revisore')
@@ -119,14 +119,14 @@ describe('K3, difetto (d): i plurali di «Fatto da soli, senza chiederti»', () 
     return textOf(parseHtml(renderHtml(createElement(ApprovalsQueue))))
   }
 
-  it('al singolare si dice «1 comando nel computer, senza rete», «1 pagina web letta», «1 file scritto nel computer», «1 messaggio tra bot del team» — il plurale di Lingui, mai «1 comandi»', () => {
+  it('al singolare si dice «1 comando nel computer, senza rete», «1 pagina web letta», «1 file scritto nel computer», «1 messaggio tra bot della squadra» — il plurale di Lingui, mai «1 comandi»', () => {
     const text = testoCon([
       { id: 'commands', count: 1, who: ['Capo'] },
       { id: 'pages', count: 1, who: [] },
       { id: 'files', count: 1, who: ['Capo'] },
       { id: 'bot-messages', count: 1, who: ['Capo'] }
     ])
-    for (const frase of ['1 comando nel computer, senza rete', '1 pagina web letta', '1 file scritto nel computer', '1 messaggio tra bot del team']) expect(text).toContain(frase)
+    for (const frase of ['1 comando nel computer, senza rete', '1 pagina web letta', '1 file scritto nel computer', '1 messaggio tra bot della squadra']) expect(text).toContain(frase)
     for (const sbagliato of ['1 comandi ', '1 pagine ', '1 file scritti ', '1 messaggi tra']) expect(text).not.toContain(sbagliato)
   })
 
@@ -137,6 +137,6 @@ describe('K3, difetto (d): i plurali di «Fatto da soli, senza chiederti»', () 
       { id: 'files', count: 14, who: ['Capo'] },
       { id: 'bot-messages', count: 2, who: ['Capo'] }
     ])
-    for (const frase of ['2 comandi nel computer, senza rete', '44 pagine web lette', '14 file scritti nel computer', '2 messaggi tra bot del team']) expect(text).toContain(frase)
+    for (const frase of ['2 comandi nel computer, senza rete', '44 pagine web lette', '14 file scritti nel computer', '2 messaggi tra bot della squadra']) expect(text).toContain(frase)
   })
 })

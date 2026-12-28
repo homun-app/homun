@@ -275,24 +275,22 @@ const pointerClick = (pageEval, selectorExpr) => pageEval(`
  */
 const saltaGuida = async (r) => {
   for (let round = 0; round < 5; round++) {
-    if (await r.waitDom(`!!document.querySelector('[data-testid="account-menu-trigger"]')`, 1_000)) return true
+    if (await r.waitDom(`!!document.querySelector('[data-testid="sidebar-settings"]')`, 1_000)) return true
     for (const step of ['welcome', 'model', 'computer', 'approvals']) {
       await r.rpc(`onboardingAdvance(${JSON.stringify(step)}, 'skipped')`).catch(() => undefined)
       await sleep(600)
     }
   }
-  return r.waitDom(`!!document.querySelector('[data-testid="account-menu-trigger"]')`, 2_000)
+  return r.waitDom(`!!document.querySelector('[data-testid="sidebar-settings"]')`, 2_000)
 }
-/** Apre le Impostazioni DAL MENU della barra (via «mouse»: pointerdown sugli
+/** Apre le Impostazioni DAL BOTTONE in fondo alla barra (via «mouse»: pointerdown sugli
  *  elementi, nessun tasto della tastiera) — così il :focus-visible non scatta
  *  e le catture della matrice restano pulite come per un utente col mouse.
  *  fase barra-ritocchi: il trigger si ASPETTA nel DOM (il suo testid) e si
  *  clicca LUI, non «l'ultimo bottone con aria-haspopup» alla cieca. */
 const openSettingsViaMenu = async (r) => {
   if (!(await saltaGuida(r))) return false
-  await pointerClick(r.pageEval, `document.querySelector('[data-testid="account-menu-trigger"]')`)
-  if (!(await r.waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, 5000))) return false
-  await clickText(r.pageEval, 'Impostazioni', '[role="menuitem"]', true)
+  await pointerClick(r.pageEval, `document.querySelector('[data-testid="sidebar-settings"]')`)
   return r.waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 6000)
 }
 
@@ -476,12 +474,10 @@ try {
       `avuti ${openaiList?.length} (catalogo + vivo)`)
 
     // ============================ I5 · apertura e matrice ============================
-    // all'apertura col MOUSE (menu della barra in basso): NESSUN anello su «Generali»
+    // all'apertura col MOUSE (bottone in fondo alla barra): NESSUN anello su «Generali»
     // fase barra-ritocchi: prima la guida si salta, poi il trigger si aspetta nel DOM (il suo testid)
-    if (!(await saltaGuida(r))) throw new Error('il menu della barra non è nel DOM dopo aver saltato la guida (nessun [data-testid="account-menu-trigger"])')
-    await pointerClick(r.pageEval, `document.querySelector('[data-testid="account-menu-trigger"]')`)
-    check('I5 il menu della barra si apre', await r.waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, 6000))
-    await clickText(r.pageEval, 'Impostazioni', '[role="menuitem"]')
+    if (!(await saltaGuida(r))) throw new Error('il bottone delle Impostazioni non è nel DOM dopo aver saltato la guida (nessun [data-testid="sidebar-settings"])')
+    await pointerClick(r.pageEval, `document.querySelector('[data-testid="sidebar-settings"]')`)
     check('I5 le Impostazioni si aprono (dialogo)', await r.waitDom(`!!document.querySelector('[role="dialog"]')`, 10_000))
     await sleep(600)
     const ringAtOpen = await r.pageEval(`return (() => {
@@ -499,9 +495,11 @@ try {
     await openSettings(r)
     await r.waitDom(`!!document.querySelector('[role="dialog"]')`)
     await sleep(600)
-    // Tab TRUSTED: il fuoco passa dal titolo al primo bottone della colonna
-    await r.page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
-    await r.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    // two trusted Tabs: from the title to the search field, then to the first button of the column
+    for (let i = 0; i < 2; i++) {
+      await r.page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+      await r.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    }
     await sleep(500)
     const ringKb = await r.pageEval(`return (() => {
       const first = document.querySelector('[role="dialog"] nav button')

@@ -77,9 +77,9 @@ try {
   await s.attendiTesto('Squadra pronta.')
   const groups = await s.rpc('listGroups()')
   assert.equal(groups.length, 1)
-  await s.clicAria('Apri la barra', { esatto: false })
+  if (!await s.eval(`return !!document.querySelector('aside nav')?.getClientRects().length`)) await s.clicAria('Apri la barra', { esatto: false })
   await s.clicRigaBarra('Alfa', { team: true })
-  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')`)
+  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', 'Bozza Alfa, 10 ore a 40 euro. Nessun invio.')
   await s.clic('mission-start')
   await s.scrivi('[data-testid="mission-criteria"]', 'Indica il totale in euro')
@@ -136,7 +136,7 @@ try {
     await back.viewport(1100, 800)
     await back.attendi('!!document.querySelector("aside")')
     if (!await back.eval(`return !!document.querySelector('[data-testid="team-mission"]')`)) {
-      await back.clicAria('Apri la barra', { esatto: false })
+      if (!await back.eval(`return !!document.querySelector('aside nav')?.getClientRects().length`)) await back.clicAria('Apri la barra', { esatto: false })
       await back.clicRigaBarra('Alfa', { team: true })
     }
     await back.attendiTesto('Consegna accettata')

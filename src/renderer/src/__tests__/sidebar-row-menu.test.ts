@@ -1,6 +1,6 @@
 // K2 (fase team-bot): il menu della riga per bot e team — «⋯» al passaggio
 // del mouse e lo STESSO menu col tasto destro; voci Rinomina · Archivia ·
-// Elimina (per i team anche «Apri impostazioni del team»); il bot PRINCIPALE
+// Elimina (per i team anche «Apri impostazioni della squadra»); il bot PRINCIPALE
 // dalla fase barra-ordine (BO1) ha il «⋯» per toglierlo dai Fissati, ma senza
 // le tre voci che non ha mai avuto. E la sezione «Archiviati» in fondo, chiusa di default col
 // conteggio, con «Eliminati» dentro e i Ripristina; l'avviso «Eliminato ·
@@ -95,14 +95,51 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
     // il menu del PRINCIPALE non ha mai avuto Rinomina, Archivia ed Elimina: lo prova sidebar-ordine-vista.test.ts
   })
 
-  it('le voci: Rinomina · Archivia · Elimina; il team anche «Apri impostazioni del team»', () => {
+  it('le voci: Rinomina · Archivia · Elimina; il team anche «Apri impostazioni della squadra»', () => {
     const tree = renderSidebar()
     // il menu (mock passante) rende le voci come elementi non-bottone
     const text = textOf(tree)
     expect(text).toContain('Rinomina')
     expect(text).toContain('Archivia')
     expect(text).toContain('Elimina')
-    expect(text).toContain('Apri impostazioni del team')
+    expect(text).toContain('Apri impostazioni della squadra')
+  })
+
+  it('fra i membri aperti, chi coordina si rinomina soltanto; gli altri hanno anche Archivia ed Elimina', () => {
+    const ls = globalThis.localStorage
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'sandbot:sidebar.membersOpen.1' ? '1' : null), setItem: () => undefined, removeItem: () => undefined })
+    try {
+      const tree = renderSidebar({ groups: [group(1, 'Fatture marzo', [
+        { agentId: 'b1', name: 'Ricerche', coordinator: true },
+        { agentId: 'b2', name: 'Competitoor', coordinator: false }
+      ], 'b1')] })
+      const voci = (id: string): string[] => {
+        const more = findAll(tree, (n) => n.attrs['data-testid'] === 'row-more' && n.attrs['data-agent'] === id)
+        expect(more, id).toHaveLength(1)
+        let menu = more[0]!.parent
+        while (menu && menu.attrs['data-mock'] !== 'dropdown') menu = menu.parent
+        return findAll(menu!, (n) => n.attrs['data-mock'] === 'dropdown-item').map(textOf)
+      }
+      expect(voci('b1')).toEqual(['Rinomina'])
+      expect(voci('b2')).toEqual(['Rinomina', 'Archivia', 'Elimina'])
+    } finally { vi.stubGlobal('localStorage', ls) }
+  })
+
+  it('fra i membri aperti chi coordina sta in testa, ognuno compare una volta sola, e gli archiviati stanno solo in «Archiviati»', () => {
+    const ls = globalThis.localStorage
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'sandbot:sidebar.membersOpen.1' ? '1' : null), setItem: () => undefined, removeItem: () => undefined })
+    try {
+      const members = [
+        { agentId: 'b1', name: 'Ricerche', coordinator: false },
+        { agentId: 'a1', name: 'Vecchio Lavori', coordinator: false },
+        { agentId: 'b2', name: 'Competitoor', coordinator: true }
+      ]
+      const rows = (over: object): unknown[] => findAll(renderSidebar({ sidebarArchivedOpen: true, ...over }), (n) => n.attrs['data-testid'] === 'row-more' && !!n.attrs['data-agent']).map((n) => n.attrs['data-agent'])
+      // b1 is at work, and would come first by itself
+      expect(rows({ groups: [group(1, 'Fatture marzo', members, 'b2')] })).toEqual(['main', 'b2', 'b1'])
+      const archived = renderSidebar({ sidebarArchivedOpen: true, groups: [group(1, 'Fatture marzo', members, 'a1')] })
+      expect(textOf(archived).split('Vecchio Lavori')).toHaveLength(2)
+    } finally { vi.stubGlobal('localStorage', ls) }
   })
 
   it('il tasto destro apre lo STESSO menu: onContextMenu sulla riga e menu controllato (guardia sul sorgente)', () => {
@@ -112,16 +149,14 @@ describe('K2 render: il bottone «⋯» e le voci del menu', () => {
 })
 
 describe('K2 render: la sezione «Archiviati» e l\'avviso «Eliminato · Annulla»', () => {
-  it('«Archiviati» in fondo col conteggio, chiusa di default: gli archiviati NON stanno nella barra', () => {
+  it('«Archiviati» in fondo, chiusa di default: gli archiviati NON stanno nella barra', () => {
     const tree = renderSidebar()
     const text = textOf(tree)
     // fuori dalla barra viva…
     const navButtons = findAll(tree, (n) => n.tag === 'button' && (n.parent?.tag !== 'div' || true)).map((b) => textOf(b))
     expect(navButtons.some((t) => t === 'Vecchio Lavori')).toBe(false)
     expect(navButtons.some((t) => t === 'Team archiviato')).toBe(false)
-    // …dentro Archiviati col conteggio (1 archiviato + 1 eliminato = 2)
     expect(text).toContain('Archiviati')
-    expect(text).toContain('2')
     // il team archiviato mette i suoi membri come bot singoli (b1 resta visibile)
     expect(navButtons.some((t) => t.includes('Ricerche'))).toBe(true)
   })

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { Agent, GroupInfo, GroupMessageInfo, TranscriptEntry } from '../../../shared/types'
-import { sources, searchMessages } from '../lib/message-search'
+import { searchSoon, sources, searchMessages } from '../lib/message-search'
 
 const scope = [{ id: 'a', name: 'A' }, { id: 8, name: 'Team' }]
 const row = { agentId: 'a', id: 12, role: 'user', kind: 'message', content: 'Listino', meta: null, createdAt: 12 } as TranscriptEntry
@@ -32,4 +32,36 @@ it('stops after a cancelled read', async () => {
   expect((await searchMessages({getEntries: async () => { cancelled=true; return [row] }, groupMessages},
     scope,'Listino',()=>cancelled)).hits).toEqual([])
   expect(groupMessages).not.toHaveBeenCalled()
+})
+
+it('waits for a pause, and drops a search that a newer word has replaced', async () => {
+  vi.useFakeTimers()
+  const looked: string[] = []
+  const shown: string[] = []
+  const answers = new Map<string, () => void>()
+  const search = (word: string) => searchSoon((stale) => {
+    looked.push(word)
+    return new Promise<string>((done) => answers.set(word, () => done(`${word} ${stale() ? 'stale' : 'fresh'}`)))
+  }, (found) => { shown.push(found) })
+
+  // still typing: the first word is never looked for
+  const dropFirst = search('li')
+  await vi.advanceTimersByTimeAsync(249)
+  dropFirst()
+  const dropSecond = search('lis')
+  await vi.advanceTimersByTimeAsync(249)
+  expect(looked).toEqual([])
+  await vi.advanceTimersByTimeAsync(1)
+  expect(looked).toEqual(['lis'])
+
+  // replaced while it reads: it can tell, and its late answer is not shown
+  dropSecond()
+  search('listini')
+  await vi.advanceTimersByTimeAsync(250)
+  answers.get('listini')!()
+  answers.get('lis')!()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(looked).toEqual(['lis', 'listini'])
+  expect(shown).toEqual(['listini fresh'])
+  vi.useRealTimers()
 })

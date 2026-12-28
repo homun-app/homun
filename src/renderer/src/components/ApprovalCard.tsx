@@ -248,7 +248,7 @@ export function ApprovalRequestContent({
       case 'server-reads': return t`Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)`
       case 'site':
         return t`Navigare, aprire link e cliccare controlli non di conferma su ${c.domain ?? ''} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni.`
-      case 'mission': return t`Un consenso di 8 ore per tutto il team, solo per questo`
+      case 'mission': return t`Un consenso di 8 ore per tutta la squadra, solo per questo`
     }
   }
   const decideChoice = (c: ApprovalChoice): void => {

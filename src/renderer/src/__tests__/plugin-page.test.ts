@@ -25,10 +25,10 @@ const PANEL = fileURLToPath(new URL('../components/PluginPanel.tsx', import.meta
 const sidebarSrc = (): string => readFileSync(SIDEBAR, 'utf8')
 const storeSrc = (): string => readFileSync(STORE, 'utf8')
 
-/** Il blocco <nav> della barra larga (A2.1, fase aspetto: l'elenco non ha più space-y-px — le voci fisse e i blocchi delle chat portano il loro). */
+/** Il blocco <nav> della barra: le voci fisse e, sotto, le chat che scorrono. */
 function navBlock(): string {
   const src = sidebarSrc()
-  const m = /<nav className="flex-1 overflow-y-auto[\s\S]*?<\/nav>/.exec(src)
+  const m = /<nav className="[^"]*">[\s\S]*?<\/nav>/.exec(src)
   if (!m) throw new Error('blocco <nav> non trovato in Sidebar.tsx')
   return m[0]!
 }
@@ -44,16 +44,8 @@ function sidebarBlock(name: string): string {
   return src.slice(start, ends.length ? Math.min(...ends) : undefined)
 }
 
-/** Il blocco DropdownMenuContent dell'AccountMenu. */
-function accountMenuContent(): string {
-  const src = sidebarSrc()
-  const m = /function AccountMenu\([\s\S]*?<DropdownMenuContent([^>]*)>([\s\S]*?)<\/DropdownMenuContent>/.exec(src)
-  if (!m) throw new Error('AccountMenu non trovata in Sidebar.tsx')
-  return m[2]!
-}
-
 describe('PL1: la voce «Plugin» nella barra', () => {
-  it('sta tra «Da approvare» e «Attività» nella barra larga, con l\'icona Puzzle e la apre', () => {
+  it('sta tra «Da approvare» e «Attività» nella barra larga, con l\'icona della spina, e la apre', () => {
     const nav = navBlock()
     const approvals = nav.indexOf('<ApprovalsRow />')
     const plugin = nav.indexOf('<PluginRow />')
@@ -61,13 +53,12 @@ describe('PL1: la voce «Plugin» nella barra', () => {
     expect(approvals).toBeGreaterThanOrEqual(0)
     expect(plugin).toBeGreaterThan(approvals)
     expect(activity).toBeGreaterThan(plugin)
-    // la voce: testid per le sonde, icona lucide Puzzle, apre con openPlugin
+    // la voce: testid per le sonde, l'icona del catalogo, apre con openPlugin
     const row = sidebarBlock('PluginRow')
     expect(row).toContain('data-testid="sidebar-plugin"')
-    // fase barra-ritocchi (BR1): UNA misura per le icone della barra aperta, 16 (size-4); tappa 3: il test era rimasto a size-5
-    expect(row).toContain('<Puzzle className="size-4" />')
+    expect(row).toContain('icon={Plug}')
     expect(row).toMatch(/openPlugin\(\)/)
-    expect(sidebarSrc()).toMatch(/import \{[^}]*Puzzle[^}]*\} from 'lucide-react'/)
+    expect(sidebarSrc()).toMatch(/import \{[^}]*\bPlug\b[^}]*\} from '\.\/ui\/glyphs'/)
   })
 
   it('niente vecchio bottone App né rail-plugin nella barra', () => {
@@ -80,20 +71,20 @@ describe('PL1: la voce «Plugin» nella barra', () => {
     const row = sidebarBlock('PluginRow')
     expect(row).toMatch(/openPlugin\(\)/)
     // lo stato attivo della voce segue pluginOpen
-    expect(row).toMatch(/pluginOpen \? 'bg-muted text-foreground'/)
+    expect(row).toContain('on={pluginOpen}')
   })
 })
 
-describe('PL1: dal menu dell\'account spariscono le tre voci', () => {
+describe('PL1: in fondo alla barra le tre voci non ci sono', () => {
   it('«Collega app», «Skill» e «Server MCP» non ci sono più; resta Impostazioni e il tema si sceglie in Aspetto', () => {
-    const menu = accountMenuContent()
+    const menu = sidebarBlock('AccountRow')
     expect(menu).not.toContain('<Trans>Collega app</Trans>')
     expect(menu).not.toContain('<Trans>Skill</Trans>')
     expect(menu).not.toContain('<Trans>Server MCP</Trans>')
     expect(menu).not.toContain('setAppsOpen')
     expect(menu).not.toContain('setSkillsOpen')
     expect(menu).not.toContain('setMcpOpen')
-    expect(menu).toContain('<Trans>Impostazioni</Trans>')
+    expect(menu).toContain('title={t`Impostazioni`}')
     expect(menu).not.toContain('<Trans>Tema</Trans>')
     const settings = readFileSync(new URL('../components/Settings.tsx', import.meta.url), 'utf8')
     expect(settings).toMatch(/<SettingsGroup label=\{<Trans>Aspetto<\/Trans>\}>\s*<SettingsRow\s+title=\{<Trans>Tema<\/Trans>\}/)

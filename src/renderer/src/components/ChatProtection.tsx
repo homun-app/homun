@@ -26,9 +26,9 @@ export function ChatProtection() {
     <section className="flex flex-col gap-2" data-testid="chat-protection" aria-live="polite">
       <Text as="h3" weight="medium"><Trans>Protezione delle chat</Trans></Text>
       {state === 'active' ? (
-        <Text size="small" tone="ok"><Trans>Messaggi personali e dei team cifrati. Conserva la chiave di recupero separatamente.</Trans></Text>
+        <Text size="small" tone="ok"><Trans>Messaggi personali e delle squadre cifrati. Conserva la chiave di recupero separatamente.</Trans></Text>
       ) : (
-        <Text size="small" tone="muted"><Trans>Cifra i messaggi personali e dei team, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo.</Trans></Text>
+        <Text size="small" tone="muted"><Trans>Cifra i messaggi personali e delle squadre, anche precedenti, su questo profilo. La ricerca rimane sul dispositivo.</Trans></Text>
       )}
       <Text size="small" tone="muted"><Trans>Allegati, metadati, attività, memoria, registri e copie precedenti possono contenere testo in chiaro.</Trans></Text>
       {state && state !== 'active' && state !== 'unavailable' && (

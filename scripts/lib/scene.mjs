@@ -71,9 +71,7 @@ const ensureSidebarNav = async (s) => {
 /** Apre le Impostazioni su una sezione (e una scheda interna): si CHIUDONO al cambio di larghezza, quindi si riaprono a ogni misura. */
 export const impostazioni = (sezione, scheda) => async (s) => {
   await ensureSidebarNav(s)
-  await s.clic('account-menu-trigger')
-  await s.attendi(`[...document.querySelectorAll('[role="menuitem"]')].some((m) => m.textContent.trim() === 'Impostazioni')`, { entro: 5_000, motivo: 'il menu dell\'account si apra con «Impostazioni»' })
-  await s.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim() === 'Impostazioni')?.click(); return true`)
+  await s.clic('sidebar-settings')
   await s.attendi(`!!document.querySelector('[role="dialog"] nav button')`, { entro: 8_000, motivo: 'le Impostazioni si aprano' })
   await s.clicTesto(sezione, `document.querySelector('[role="dialog"] nav')`)
   await s.attendiRete({ quieta: 250, entro: 4_000 }).catch(() => undefined)
@@ -85,7 +83,11 @@ export const impostazioni = (sezione, scheda) => async (s) => {
 
 /** Quel che si apre a OGNI combinazione, dopo il cambio di misura (si chiude da solo al cambio di larghezza o al tocco fuori). */
 export const OVERLAYS = {
-  'menu-account': async (s) => { await ensureSidebarNav(s); await s.clic('account-menu-trigger'); await s.attendi(`!!document.querySelector('[role="menu"]')`, { entro: 5_000, motivo: 'il menu dell\'account si apra' }) },
+  'finestra-cerca': async (s) => {
+    await ensureSidebarNav(s)
+    await s.eval(`[...document.querySelectorAll('[data-testid="sidebar-nav-fixed"] button')].find((x) => (x.textContent ?? '').trim() === 'Cerca')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="search-dialog"] [data-testid="search-input"]')`, { entro: 5_000, motivo: 'la finestra «Cerca» si apra' })
+  },
   'dialogo-nuovo': async (s) => {
     // barra larga: la voce «Nuovo»; barra chiusa/cassetto: top-new nella fascia in alto
     await s.eval(`const b = document.querySelector('[data-testid="top-new"]') ?? [...document.querySelectorAll('aside button')].find((x) => (x.textContent ?? '').trim() === 'Nuovo' || ['Nuovo', 'Crea'].includes(x.getAttribute('aria-label') ?? '')); b?.click(); return !!b`)
@@ -213,18 +215,18 @@ export const openPage = async (s, page, ctx) => {
   switch (page.open) {
     case undefined: break
     case 'bot':
-      // la barra mostra pochi bot per volta: gli altri stanno dietro «Mostra tutti (N)» (dalla rotaia ci sono tutti)
-      await s.eval(`[...document.querySelectorAll('aside button')].find((x) => /^Mostra tutti/.test((x.textContent ?? '').trim()))?.click(); return true`)
-      await s.attendi(`(() => { return ![...document.querySelectorAll('aside button')].some((x) => /^Mostra tutti/.test((x.textContent ?? '').trim())) })()`, { entro: 4_000, motivo: 'tutti i bot compaiano nella barra' }).catch(() => undefined)
+      // la barra mostra pochi bot per volta: gli altri stanno dietro «Altri N» (dalla rotaia ci sono tutti)
+      await s.eval(`document.querySelectorAll('aside [data-section] > [data-testid="sidebar-more"][aria-expanded="false"]').forEach((x) => x.click()); return true`)
+      await s.attendi(`!document.querySelector('aside [data-section] > [data-testid="sidebar-more"][aria-expanded="false"]')`, { entro: 4_000, motivo: 'tutti i bot compaiano nella barra' }).catch(() => undefined)
       await s.clicRigaBarra(ctx.botName)
       await ok(`(document.querySelector('form textarea')?.placeholder ?? '').includes(${JSON.stringify(ctx.botName)})`, 'la chat del bot')
       break
     case 'team':
       await s.clicRigaBarra(ctx.teamName, { team: true })
       // SOLO il compositore della squadra prova l'apertura: il compositore della
-      // squadra dice «Scrivi al team» (il nome della squadra sta anche nella barra,
+      // squadra dice «Scrivi alla squadra» (il nome della squadra sta anche nella barra,
       // sempre visibile, e il fallback nascondeva le aperture fallite)
-      await ok(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi al team')`, 'la chat della squadra')
+      await ok(`(document.querySelector('form textarea')?.placeholder ?? '').startsWith('Scrivi alla squadra')`, 'la chat della squadra')
       break
     case 'plugin': case 'plugin-connettori': case 'plugin-skill': case 'plugin-collegati':
     case 'plugin-scheda': case 'plugin-autorizzazioni': case 'plugin-account': case 'plugin-server': case 'plugin-importa': case 'plugin-crea':
@@ -313,7 +315,7 @@ export const PAGES = [
   // puntatore FERMO sulla riga (prepare: 'hover-riga', in galleria.mjs)
   { id: 'barra-hover', label: 'Barra di sinistra · una riga al passaggio del mouse', group: 'Barra', root: `document.querySelector('aside')`, sizes: 'all', withSidebar: true, open: 'team', prepare: 'hover-riga', focus: null },
   { id: 'barra', label: 'Barra di sinistra', group: 'Barra', root: `document.querySelector('aside') ?? document.querySelector('[data-testid="sidebar-toggle"]')?.closest('[data-col-head]') ?? document.querySelector('[data-testid="sidebar-toggle"]')`, sizes: 'all', withSidebar: true, focus: `document.querySelector('aside button[title], [data-testid="sidebar-toggle"]')` },
-  { id: 'menu-account', label: 'Menu dell’account', group: 'Menu', root: `[...document.querySelectorAll('[role="menu"]')].find((m) => m.getClientRects().length > 0) ?? null`, sizes: 'all', overlay: 'menu-account', focus: null },
+  { id: 'finestra-cerca', label: 'Finestra «Cerca»', group: 'Dialoghi', root: `document.querySelector('[data-testid="search-dialog"]')`, sizes: 'all', overlay: 'finestra-cerca', focus: null },
   { id: 'dialogo-nuovo', label: 'Dialogo «Nuovo bot»', group: 'Dialoghi', root: `[...document.querySelectorAll('[role="dialog"]')].find((d) => d.getClientRects().length > 0) ?? null`, sizes: 'all', overlay: 'dialogo-nuovo', focus: `[...document.querySelectorAll('[role="dialog"] input')].find((i) => i.getClientRects().length > 0) ?? null` },
   { id: 'plugin-lista', label: 'Plugin › lista', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin', focus: `document.querySelector('[data-testid="plugin-add"]')` },
   { id: 'plugin-connettori', label: 'Plugin › Connettori', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-connettori', focus: `document.querySelector('[data-testid="plugin-connectors"] button')` },

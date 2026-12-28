@@ -1,26 +1,24 @@
-// Fase skill · Sfoglia (B1): «Skill» sta nel MENU DELL'ACCOUNT in fondo alla
-// barra (quello con Collega app, Impostazioni e Tema), subito sotto «Collega
-// app» — e NON è più un bottone nella barra accanto ad App, né nella rotaia
-// stretta. Il collegamento del pannello del bot (RightPanel) e la riga della
-// finestra App RESTANO. Senza DOM (niente jsdom): si legge il sorgente, come
-// le altre guardie del renderer.
+// Skill e app collegate hanno una casa sola, la pagina Plugin: né la barra né il suo
+// fondo le riaprono da un'altra parte. In fondo alla barra ci sono il nome di chi usa
+// Homun e le Impostazioni, senza menu (mockup approvati il 27 dicembre 2026). Il
+// collegamento del pannello del bot (RightPanel) RESTA. Senza DOM: si legge il sorgente,
+// come le altre guardie del renderer.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const SIDEBAR = fileURLToPath(new URL('../../renderer/src/components/Sidebar.tsx', import.meta.url))
 
-/** Il blocco DropdownMenuContent dell'AccountMenu (il menu in fondo). */
-function accountMenuContent(): string {
-  const src = readFileSync(SIDEBAR, 'utf8')
-  const m = /function AccountMenu\([\s\S]*?<DropdownMenuContent([^>]*)>([\s\S]*?)<\/DropdownMenuContent>/.exec(src)
-  if (!m) throw new Error('AccountMenu non trovata in Sidebar.tsx')
-  return m[2]!
+/** Il fondo della barra: tutta la funzione AccountRow. */
+function accountRow(): string {
+  const m = /\nfunction AccountRow\(\) \{[\s\S]*?\n\}\n/.exec(readFileSync(SIDEBAR, 'utf8'))
+  if (!m) throw new Error('AccountRow non trovata in Sidebar.tsx')
+  return m[0]
 }
 
-describe("B1 → PL1: «Skill» non sta più nel menu: la casa è la pagina Plugin", () => {
-  it('il menu dell\'account non ha più «Skill» (né «Collega app»): aprono la pagina Plugin', () => {
-    const menu = accountMenuContent()
+describe("B1 → PL1: «Skill» non sta in fondo alla barra: la casa è la pagina Plugin", () => {
+  it('il fondo della barra non ha «Skill» né «Collega app»: aprono la pagina Plugin', () => {
+    const menu = accountRow()
     expect(menu).not.toContain('<Trans>Skill</Trans>')
     expect(menu).not.toContain('<Trans>Collega app</Trans>')
     expect(menu).not.toContain('data-testid="menu-skills"')
@@ -44,9 +42,13 @@ describe("B1 → PL1: «Skill» non sta più nel menu: la casa è la pagina Plug
     expect(src).not.toMatch(/<Sparkles\b/)
   })
 
-  it('il menu in fondo è UNO solo (AccountMenu)', () => {
+  it('il fondo è UNO solo, e apre una cosa sola: le Impostazioni', () => {
     const src = readFileSync(SIDEBAR, 'utf8')
-    expect((src.match(/function AccountMenu\(/g) ?? []).length).toBe(1)
-    expect(src).toContain('<AccountMenu />')
+    expect((src.match(/function AccountRow\(/g) ?? []).length).toBe(1)
+    expect((src.match(/<AccountRow \/>/g) ?? []).length).toBe(1)
+    const row = accountRow()
+    expect(row).not.toMatch(/DropdownMenu/)
+    expect(row.match(/onClick=/g)).toHaveLength(1)
+    expect(row).toContain('setSettingsOpen(true)')
   })
 })

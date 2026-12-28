@@ -215,7 +215,7 @@ export function Settings({ usageInitial }: { usageInitial?: UsageTabInitial } = 
             return navItem(key, i18n._(SECTIONS[key]!.label), <Icon className="size-4" />)
           })}
           {!!results.length && <Text size="caption" weight="medium" tone="muted" className="mt-4 ml-3">
-            {team ? <Trans>Bot del team</Trans> : <Trans>Bot</Trans>}
+            {team ? <Trans>Bot della squadra</Trans> : <Trans>Bot</Trans>}
           </Text>}
           {results.map(a => {
             const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name

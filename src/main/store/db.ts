@@ -21,7 +21,7 @@ import { JOBS_DDL } from './jobs'
 import { agentRemoved, removedAgentRefusalOf } from './removed'
 // fase 16c (C5): lo storico delle esecuzioni delle routine (Attività globale)
 import { linkHeldOutput, ROUTINE_RUNS_DDL } from './routine-runs'
-import { GROUPS_DDL, migrateGroupCoordinators, migrateGroupAutonomy, ensureGroupCoordinator, groupsOfMember } from './groups'
+import { GROUPS_DDL, migrateGroupCoordinators, migrateGroupAutonomy, ensureGroupCoordinator, groupsOfMember, cancelWaitingTurns, closeAfterWaiting } from './groups'
 // S1 (fase squadra-sicurezza): la durata del grant di missione (8 ore) per
 // riconoscere alla migrazione i grant del formato vecchio
 import { MISSION_GRANT_MS } from '../agent/squad-approvals'
@@ -728,12 +728,14 @@ export function deleteAgent(id: string): Array<{ groupId: number; coordinatorId:
   // fase 10: l'agente esce dai gruppi (i gruppi restano, senza di lui).
   // fase 16b (S1.1): chi perde il coordinatore ne elegge un altro (primo
   // membro rimasto)
+  const waiting = cancelWaitingTurns(id, Date.now())
   db().prepare('DELETE FROM group_members WHERE agent_id = ?').run(id)
   db().prepare('DELETE FROM group_cursors WHERE agent_id = ?').run(id)
   for (const gid of coordinated) {
     const r = ensureGroupCoordinator(gid)
     if (r.changed && r.coordinatorId) elections.push({ groupId: gid, coordinatorId: r.coordinatorId })
   }
+  closeAfterWaiting(waiting)
   db().prepare('DELETE FROM agents WHERE id=?').run(id)
   db().prepare('DELETE FROM entries WHERE agent_id=?').run(id)
   // memoria e skill su disco non restano orfane
@@ -810,8 +812,8 @@ export function appendEntry(e: AppendEntry): TranscriptEntry {
 // What the person reads, and the mark that says there is something to read: both or neither.
 function saveReply<T extends Pick<TranscriptEntry, 'id' | 'agentId' | 'createdAt'>>(meta: Record<string, unknown> | null | undefined, write: () => T): T {
   if (meta?.held === true) return saveHeld(write)
-  // written to another bot, not to the person
-  if (meta?.agentSend) return write()
+  // written to another bot, or already in the chat of the team, which has its own mark
+  if (meta?.agentSend || meta?.inTeam) return write()
   const persist = () => {
     const row = write()
     markAgentUnread(row.agentId)

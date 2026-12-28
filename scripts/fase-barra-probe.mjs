@@ -13,11 +13,10 @@
 // altri fermi.
 //
 // Controlli: l'ordine (le voci fisse; prima chi aspetta te, poi ultima
-// attività); «Mostra tutti (14)» che espande; la squadra che aspetta te
-// aperta da sola e le altre chiuse; i segni di stato con i loro aria-label;
-// l'anteprima nel suggerimento al passaggio del mouse; la rotaia (cerchi
+// attività); «Altri 9» che espande; i membri aperti solo dalla freccia; i segni di stato con i loro aria-label;
+// lo stato nel suggerimento al passaggio del mouse; la rotaia (cerchi
 // con l'iniziale, robottini, mini-segni); la misura dei long task con 30
-// righe animate (nessuno oltre 50 ms).
+// righe col segno (nessuno oltre 50 ms).
 //
 // Catture CDP della barra larga e della rotaia in docs/catture/fase-barra/.
 // VERDE in TRE corse di fila: node scripts/fase-barra-probe.mjs --run 1|2|3.
@@ -404,8 +403,8 @@ try {
   callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TA)
   callTool('browser_type', { ref: 'e4', text: 'Rossi Srl', submit: true }, TA)
   const TC = ['You are Competitoor', 'concorsi']
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
-  callTool('browser', { action: 'open', url: 'https://spa.example/gara' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
+  callTool('browser', { action: 'open', url: 'https://spa.example/prenota' }, TC)
   callTool('browser_type', { ref: 'e4', text: 'Domanda gara', submit: true }, TC)
   // Ricerche lavora per sempre: la sua richiesta non riceve mai risposta
   hold(['You are Ricerche', 'ricerche:'])
@@ -431,16 +430,16 @@ try {
   await sleep(400)
   await closeTeamMembers('Weekend Torino')
   if (!(await openTeamMembers('Fatture marzo', 'Archivio'))) throw new Error('apertura membri di Fatture marzo non riuscita')
-  // i 14 singoli superano il taglio a 4: si ESPANDE la sezione prima dei
+  // i 14 singoli superano il taglio a 5: si ESPANDE la sezione prima dei
   // turni (il controllo del taglio la richiuderà e riaprirà da sola)
-  const expandForTurns = await clickText('Mostra tutti (14)')
-  if (!expandForTurns) throw new Error('espansione «Mostra tutti (14)» non riuscita prima dei turni')
+  const expandForTurns = await clickText('Altri 9', { exact: true })
+  if (!expandForTurns) throw new Error('espansione «Altri 9» non riuscita prima dei turni')
   for (const [bot, msg] of [
     [liberi[2], 'newsletter: riepiloga la settimana'],
     [liberi[3], 'analisi: confronta i prezzi'],
     [liberi[4], 'bilanci: chiudi il mese'],
-    [archivio, 'bozza-archivio: manda il sollecito di Rossi Srl'],
-    [liberi[1], 'concorsi: prepara la domanda per la gara']
+    [archivio, 'bozza-archivio: manda il sollecito di Rossi Srl da https://spa.example/prenota'],
+    [liberi[1], 'concorsi: prepara la domanda per la gara su https://spa.example/prenota']
   ]) {
     if (!(await selectBot(bot.name))) throw new Error(`selezione di ${bot.name} non riuscita`)
     await sendMessage(msg)
@@ -457,33 +456,29 @@ try {
     const idx = (t) => texts.findIndex((x) => x.includes(t))
     return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), att: texts.findIndex((x) => x === 'Attività'), lib: texts.findIndex((x) => x === 'Libreria') }
   `)
-  // PL1 (fase plugin): «Plugin» tra «Da approvare» e «Attività»
-  // fase aspetto A2.1 (sostituisce la R3 di fase ritocchi-beta31): la navigazione fissa sta TUTTA in alto —
-  // Nuovo, Da approvare, Plugin, Attività, Libreria — e le chat (il principale, «la tua chat») vengono dopo
-  check('l\'ordine delle fisse (fase aspetto A2.1): Nuovo, Da approvare, Plugin, Attività, Libreria, poi le chat (la tua chat)',
-    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.plugin > fixedOrder.appr && fixedOrder.att > fixedOrder.plugin && fixedOrder.lib > fixedOrder.att && fixedOrder.bot > fixedOrder.lib,
+  // la navigazione fissa sta tutta in alto, nell'ordine dei mockup approvati, e le chat vengono dopo
+  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, Attività, poi le chat (la tua chat)',
+    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.lib > fixedOrder.appr && fixedOrder.plugin > fixedOrder.lib && fixedOrder.att > fixedOrder.plugin && fixedOrder.bot > fixedOrder.att,
     JSON.stringify(fixedOrder))
 
   // =========== 2. TOLTO (fase aspetto A2.2) ===========
   // Il controllo misurava «mascotte solo sul principale e robottini delle squadre: UNA misura, 16».
   // La spec toglie apposta mascotte e robottini dalle righe della barra (le righe delle chat sono
   // SOLO testo): non c'è più niente da misurare, e nessun sostituto — decide il revisore (REPORT).
-  // fase barra-ritocchi (BR1): una misura per le icone, un peso per i nomi
+  // una misura per le icone, un peso per i nomi; le sezioni non hanno freccette
   const br1 = await pageEval(`
     const vis = (el) => el.getBoundingClientRect().width > 0
-    // fase aspetto A2.5: le freccette dei titoli di sezione sono da 12 (.side-chevron) e NON sono icone: si misurano da sole
-    const icone = [...document.querySelectorAll('aside nav svg.lucide')].filter(vis).filter((x) => !x.closest('.side-chevron'))
-    const misure = [...new Set(icone.map((x) => Math.round(x.getBoundingClientRect().width)))]
-    const frecce = [...new Set([...document.querySelectorAll('aside nav .side-chevron svg')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
-    // fase aspetto A2.6: la riga è l'involucro div[data-agent] / div[data-group] (h-row-side); attiva = fondo bg-muted; il nome è [data-testid="row-name"]
-    const righe = [...document.querySelectorAll('aside nav div[data-agent], aside nav div[data-group]')]
-    const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-muted'), peso: getComputedStyle(r.querySelector('[data-testid="row-name"]') ?? r).fontWeight }))
-    return { misure, frecce, nonRegolari: nomi.filter((n) => !n.attiva && n.peso !== '400').length, attive: nomi.filter((n) => n.attiva).length, attiveMedie: nomi.filter((n) => n.attiva && n.peso === '500').length, righe: nomi.length }
+    const misure = [...new Set([...document.querySelectorAll('aside nav svg.lucide')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
+    const frecce = document.querySelectorAll('aside nav [data-section-head] button[aria-expanded]:not([data-testid="section-more"]) svg').length
+    // il nome pesa di più solo se c'è qualcosa di finito che non hai guardato: mai sulla riga attiva (bg-sidebar-accent)
+    const righe = [...document.querySelectorAll('aside nav div[data-agent], aside nav div[data-group]')].filter((r) => r.querySelector('[data-testid="row-name"]'))
+    const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-sidebar-accent'), finito: !!r.querySelector('[data-testid="row-state"][data-state="finito"]'), peso: getComputedStyle(r.querySelector('[data-testid="row-name"]')).fontWeight }))
+    return { misure, frecce, attive: nomi.filter((n) => n.attiva).length, storti: nomi.filter((n) => (n.attiva || !n.finito) && n.peso !== '400').length, righe: nomi.length }
   `)
-  check('BR1 (fase barra-ritocchi): UNA misura per le icone della barra aperta — 16 (le freccette dei titoli, 12: fase aspetto A2.5, si misurano a parte)', br1.misure.length === 1 && br1.misure[0] === 16 && br1.frecce.every((f) => f === 12), JSON.stringify(br1))
-  check('BR1 (fase barra-ritocchi): un solo peso per i nomi delle righe non attive; quella attiva pesa 500', br1.righe >= 8 && br1.nonRegolari === 0 && br1.attive >= 1 && br1.attiveMedie === br1.attive, JSON.stringify(br1))
+  check('BR1: UNA misura per le icone della barra aperta, 18, e nessuna freccetta nei titoli', br1.misure.length === 1 && br1.misure[0] === 18 && br1.frecce === 0, JSON.stringify(br1))
+  check('BR1: un solo peso per i nomi, 400, tranne chi ha finito e non è aperto', br1.righe >= 8 && br1.attive >= 1 && br1.storti === 0, JSON.stringify(br1))
 
-  // =========== 3. l'anteprima nel SUGGERIMENTO, non sotto il nome ===========
+  // =========== 3. il suggerimento dice il nome e lo stato; sotto il nome non c'è l'anteprima ===========
   const preview = await pageEval(`
     const rows = [...document.querySelectorAll('aside button')]
     const row = rows.find((b) => b.textContent.trim().startsWith('Analisi prezzi'))
@@ -495,8 +490,8 @@ try {
   if (preview) {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: preview.x + 60, y: preview.y + 10 })
   }
-  check('l\'anteprima vive nel suggerimento (title), non sotto il nome',
-    !!preview && preview.testo.startsWith('Analisi prezzi') && !preview.testo.includes('Analisi pronta') && preview.title.includes('Analisi pronta'),
+  check('il suggerimento dice il nome (e lo stato), e l\'anteprima non sta sotto il nome',
+    !!preview && preview.testo.startsWith('Analisi prezzi') && !preview.testo.includes('Analisi pronta') && /^Analisi prezzi(, (al lavoro|aspetta te|ha finito))?$/.test(preview.title),
     JSON.stringify(preview)?.slice(0, 160))
 
   // =========== 4. l'ordine delle righe: prima chi aspetta te ===========
@@ -511,76 +506,70 @@ try {
     botOrder[0] >= 0 && botOrder.slice(1).every((i) => i < 0 || botOrder[0] < i),
     JSON.stringify(botOrder))
 
-  // =========== 5. «Mostra tutti (14)» che espande (e «Meno» che richiude) ===========
-  // la sezione è GIÀ espansa per i turni: si richiude con «Meno» e si riapre
-  const righeBotExpr = `return [...document.querySelectorAll('aside nav button')].filter((b) => /Newsletter|Analisi prezzi|Bilanci|Ricerche|Preventivi|Contratti|Fatturazione|Magazzino|Logistica|Acquisti|Vendite|Report|Budget|^Competitoor/.test(b.textContent.trim())).map((b) => b.textContent.trim())`
-  const chiusa = await clickText('Meno')
-  const primaTesti = chiusa ? await pageEval(righeBotExpr) : []
+  // =========== 5. «Altri 9» che espande (e «Mostra meno» che richiude) ===========
+  // la sezione è GIÀ espansa per i turni: si richiude con «Mostra meno» e si riapre
+  const righeBotExpr = `return [...document.querySelectorAll('aside nav [data-section="bots"] div[data-agent]')].map((b) => b.textContent.trim())`
+  const chiusa = await clickText('Mostra meno', { exact: true })
+  const altri9 = chiusa && await waitDom(`[...document.querySelectorAll('aside [data-testid="sidebar-more"]')].some((b) => b.textContent.trim().startsWith('Altri 9'))`, 5_000)
+  const primaTesti = altri9 ? await pageEval(righeBotExpr) : []
   const visibiliPrima = primaTesti.length
-  const mostra14 = await waitDom(`[...document.querySelectorAll('aside button')].some((b) => b.textContent.includes('Mostra tutti (14)'))`, 5_000)
-  const espansa = mostra14 && await clickText('Mostra tutti (14)')
+  const espansa = altri9 && await clickText('Altri 9')
+  if (espansa) await waitDom(`[...document.querySelectorAll('aside [data-testid="sidebar-more"]')].some((b) => b.textContent.trim() === 'Mostra meno')`, 5_000)
   const dopoTesti = espansa ? await pageEval(righeBotExpr) : []
   const visibiliDopo = dopoTesti.length
-  check('«Mostra tutti (14)» espande la sezione: da 4 a 14 righe',
-    chiusa && visibiliPrima === 4 && visibiliDopo === 14,
+  check('«Altri 9» espande la sezione: da 5 a 14 righe',
+    chiusa && visibiliPrima === 5 && visibiliDopo === 14,
     `prima ${visibiliPrima} (${JSON.stringify(primaTesti).slice(0, 200)}), dopo ${visibiliDopo}`)
 
-  // =========== 6. la squadra che aspetta te si apre DA SOLA; le altre chiuse ===========
+  // =========== 6. i membri li apre solo la freccia: chi l'ha aperta la ritrova aperta, le altre restano chiuse ===========
   const apertura = await pageEval(`
     const rows = [...document.querySelectorAll('aside button')].map((b) => b.textContent.trim())
     return { archivio: rows.some((t) => t.startsWith('Archivio')), treni: rows.some((t) => t.startsWith('Treni')), turismo: rows.some((t) => t.startsWith('Turismo')), permesso: rows.some((t) => t.startsWith('Permesso')) }
   `)
-  check('Fatture marzo (aspetta te) aperta da sola: Archivio rientrato visibile', apertura.archivio === true, JSON.stringify(apertura))
+  check('Fatture marzo, aperta dalla freccia, resta aperta: Archivio rientrato visibile', apertura.archivio === true, JSON.stringify(apertura))
   check('Weekend Torino e Gara Lecco chiuse: i membri non si vedono', apertura.treni === false && apertura.turismo === false && apertura.permesso === false, JSON.stringify(apertura))
 
   // =========== 7. i segni di stato con i loro aria-label ===========
   const segni = await pageEval(`
     const row = (name) => [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith(name))
-    // fase aspetto A2.3: il segno sta nella casella di SINISTRA della riga (.side-slot-sign, fuori dal bottone del nome); .side-sign resta per le righe di ieri
-    const signOf = (name) => row(name)?.querySelector('.side-sign, .side-slot-sign')?.getAttribute('aria-label')
-      ?? row(name)?.closest('[data-agent], [data-group]')?.querySelector('.side-sign, .side-slot-sign')?.getAttribute('aria-label') ?? null
+    // il segno sta a destra del nome, dentro il bottone della riga
+    const signOf = (name) => row(name)?.querySelector('[data-testid="row-state"]')?.getAttribute('aria-label') ?? null
     return { competitoor: signOf('Competitoor'), ricerche: signOf('Ricerche'), archivio: signOf('Archivio') }
   `)
   check('i segni con aria-label: aspetta te (Competitoor e Archivio), lavora (Ricerche)',
     segni.competitoor === 'aspetta te' && segni.ricerche === 'lavora' && segni.archivio === 'aspetta te',
     JSON.stringify(segni))
-  // TOLTO (fase aspetto A2.2): «il robottino della squadra che aspetta te ha aria-label «aspetta te»».
-  // La spec toglie apposta il robottino dalle righe delle squadre; nella casella di sinistra di una
-  // squadra resta la sua freccetta (A2.8) e chi aspetta lo dice il numero accanto al nome.
-  // Nessun sostituto — decide il revisore (REPORT).
-
   // =========== 8. la squadra ha finito: il segno «finito» è PASSATO (1,5 s) ===========
   const finito = await pageEval(`return window.__finitoSeen === true`)
   check('la squadra ha finito: il segno «finito» è comparso (catturato dall\'osservatore)', finito, String(finito))
 
-  // =========== 9. il tempo per i fermi, a destra ===========
-  // fase barra-ritocchi (BR6): il tempo non sta più DENTRO il bottone del nome —
-  // è nella CODA della riga, nello stesso posto del «⋯» (un bottone non sta
-  // dentro un bottone). Si legge la RIGA (l'involucro del bottone): il suo
-  // testo finisce col tempo, e il tempo SI VEDE — a riposo; si nasconde solo
-  // al passaggio del mouse, col fuoco sulla coda e a menu aperto
-  const tempo = await pageEval(`
-    const bottone = [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith('Report'))
-    const riga = bottone?.closest('.group') ?? bottone
-    const t = riga?.querySelector('[data-testid="row-time"]') ?? null
-    return riga ? { testo: riga.textContent.trim(), nelBottone: bottone.textContent.trim(), tempoVisibile: !!t && getComputedStyle(t).visibility !== 'hidden' && t.getBoundingClientRect().width > 0 } : null
+  // un bot appena nato si presenta: finché nessuno lo guarda ha finito qualcosa. Report qui è già stato visto
+  await pageEval(`const a = (await window.sandbot.listAgents()).find((x) => x.name === 'Report'); await window.sandbot.agentSeen(a.id, a.unread); return true`)
+  await waitDom(`![...document.querySelectorAll('aside button')].find((b) => b.textContent.trim() === 'Report')?.querySelector('[data-testid="row-state"]')`)
+  // =========== 9. la riga di un fermo è solo il nome: niente ora, niente segno ===========
+  const fermo = await pageEval(`
+    const riga = [...document.querySelectorAll('aside nav div[data-agent]')].find((r) => r.querySelector('[data-testid="row-name"]')?.textContent.trim() === 'Report')
+    return riga ? { testo: riga.textContent.trim(), segno: !!riga.querySelector('[data-testid="row-state"]') } : null
   `)
-  check('il bot fermo mostra il tempo a destra (m/h/g/adesso)', !!tempo && /m$|h$|g$|adesso$/.test(tempo.testo) && tempo.tempoVisibile, JSON.stringify(tempo))
+  check('il bot fermo mostra solo il nome, senza ora e senza segno', fermo?.testo === 'Report' && fermo.segno === false, JSON.stringify(fermo))
 
-  // =========== 10. il numero arancio SOLO per chi aspetta te ===========
-  const conteggi = await pageEval(`
-    const row = (name) => [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim().startsWith(name))
-    return { fatture: row('Fatture marzo')?.textContent.trim() ?? '', weekend: row('Weekend Torino')?.textContent.trim() ?? '', gara: row('Gara Lecco')?.textContent.trim() ?? '' }
+  // =========== 10. il punto verde SOLO sulla squadra che aspetta te ===========
+  const squadre = await pageEval(`
+    const di = (name) => { const r = [...document.querySelectorAll('aside nav div[data-group]')].find((x) => x.querySelector('[data-testid="row-name"]')?.textContent.trim() === name); return r ? { testo: r.textContent.trim(), stato: r.querySelector('[data-testid="row-state"]')?.getAttribute('data-state') ?? null } : null }
+    return { fatture: di('Fatture marzo'), weekend: di('Weekend Torino'), gara: di('Gara Lecco') }
   `)
-  // il testo della riga concatena senza spazi («Fatture marzo1adesso»): si
-  // tolgono i tempi e si guardano le CIFRE rimaste (il contatore arancio)
-  const cifre = (t) => (t.replace(/adesso/g, '').match(/\d+/g) ?? [])
-  check('il numero arancio solo se aspetta te: Fatture marzo 1, le altre senza',
-    JSON.stringify(cifre(conteggi.fatture)) === '["1"]' && cifre(conteggi.weekend).length === 0 && cifre(conteggi.gara).length === 0,
-    JSON.stringify(conteggi))
+  check('solo Fatture marzo dice «aspetta te», e nessuna squadra porta un numero',
+    squadre.fatture?.stato === 'aspetta-te' && !!squadre.weekend && squadre.weekend.stato !== 'aspetta-te' && !!squadre.gara && squadre.gara.stato !== 'aspetta-te'
+      && Object.values(squadre).every((x) => !/\d/.test(x.testo)),
+    JSON.stringify(squadre))
 
   // =========== 11. cattura della barra larga ===========
   await shot('1-barra-larga.png')
+  await pageEval(`document.documentElement.classList.add('dark'); return true`)
+  await sleep(500)
+  await shot('1-barra-larga-scuro.png')
+  await pageEval(`document.documentElement.classList.remove('dark'); return true`)
+  await sleep(500)
 
   // =========== 12. la barra chiusa: pillola unica di riepilogo e riquadro (BC9/BC10) ===========
   // Apriamo un bot fermo (Newsletter) così né chi aspetta te né Ricerche (lavora)
@@ -636,10 +625,8 @@ try {
   check('dalla barra chiusa si torna alla barra larga (il bottone accanto ai semafori)', wideBack === true)
   await sleep(500)
 
-  // =========== 13. la misura dei long task con 30 righe animate ===========
-  // altri 18 bot al lavoro (richieste sospese) + i fermi: 30+ righe animate.
-  // Erano 17: la trentesima era il robottino della squadra in attesa, che la fase
-  // aspetto (A2.2) toglie apposta dalle righe — un bot al lavoro in più tiene la misura a 30 righe
+  // =========== 13. la misura dei long task con 30 righe al lavoro ===========
+  // altri 18 bot al lavoro (richieste sospese) + i fermi: 30+ righe col segno (fermo: il segno della barra non gira)
   const carichi = []
   for (let i = 1; i <= 18; i++) {
     const c = await mkAgent(`Carico ${String(i).padStart(2, '0')}`, '')
@@ -657,12 +644,11 @@ try {
   }
   // il movimento RIDOTTO va tolto: la misura vuole le animazioni ATTIVE
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
-  // fase aspetto A2.2/A2.3: i robottini non ci sono più; il segno che gira («lavora») è .side-slot-sign nella casella di sinistra
-  const animazione = await waitDom(`document.querySelectorAll('aside .side-sign, aside .side-slot-sign').length >= 30`, 60_000, 500)
-  const animate = await pageEval(`return document.querySelectorAll('aside .side-sign, aside .side-slot-sign').length`).catch(() => 0)
+  const animazione = await waitDom(`document.querySelectorAll('aside .side-slot-sign').length >= 30`, 60_000, 500)
+  const animate = await pageEval(`return document.querySelectorAll('aside .side-slot-sign').length`).catch(() => 0)
   if (!animazione) {
     const stat = await pageEval(`return (await window.sandbot.listAgents()).map((a) => a.name + ':' + a.status).join(', ')`).catch(() => '?')
-    log('DIAGNOSTICA righe animate:', animate, 'stati:', String(stat).slice(0, 400))
+    log('DIAGNOSTICA righe col segno:', animate, 'stati:', String(stat).slice(0, 400))
   }
   await pageEval(`
     window.__long = []
@@ -673,7 +659,7 @@ try {
   await sleep(2_500)
   const long = await pageEval(`return window.__long`)
   const maxLong = Array.isArray(long) && long.length > 0 ? Math.max(...long) : 0
-  check(`30 righe animate (${animate}): nessun long task oltre 50 ms`, animazione && animate >= 30 && maxLong <= 50, `righe animate ${animate}, long task ${JSON.stringify(long)}, max ${maxLong} ms`)
+  check(`30 righe col segno (${animate}): nessun long task oltre 50 ms`, animazione && animate >= 30 && maxLong <= 50, `righe col segno ${animate}, long task ${JSON.stringify(long)}, max ${maxLong} ms`)
 
   // ---- pulizia K4 (come le altre sonde) ----
   // PRIMA si chiudono gli stream lenti: il daemon deve poter finire i turni

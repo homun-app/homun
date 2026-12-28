@@ -8,7 +8,7 @@
 //
 // Fase design (DS4): la coda è fatta coi PEZZI di DS2, non più con classi
 // scritte a mano. Il guscio è PageShell (una pagina: 880), la testata è
-// PageHeader (indietro «Torna al team», l'icona, il titolo, sotto la
+// PageHeader (indietro «Torna alla squadra», l'icona, il titolo, sotto la
 // descrizione); le tre parti del disegno sono Section; le richieste sono
 // schede come le card del centro; i contatori e ciò che il revisore ha
 // lasciato passare sono righe a filo (FlatList / FlatRow); i bottoni sono
@@ -50,7 +50,7 @@ const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescri
   invio: msg`invio verso fuori`,
   'sito-interattivo': msg`sito nuovo, interattivo`,
   mac: msg`il tuo Mac`,
-  squadra: msg`team`,
+  squadra: msg`squadra`,
   altro: msg`altro`
 }
 
@@ -70,7 +70,7 @@ export function pendingWantsLine(r: SquadPendingApprovalInfo, i18n: ReturnType<t
     invio: msg`vuole inviare verso fuori`,
     'sito-interattivo': msg`vuole aprire un sito`,
     mac: msg`vuole usare il tuo Mac`,
-    squadra: msg`chiede un'azione di team`,
+    squadra: msg`chiede un'azione di squadra`,
     altro: msg`chiede un'azione`
   }
   return `${r.agentName} ${i18n.t(wants[r.category])}`
@@ -87,7 +87,7 @@ function Conteggio({ id, count }: { id: 'files' | 'commands' | 'pages' | 'bot-me
     case 'files': return <Plural value={count} one="# file scritto nel computer" other="# file scritti nel computer" />
     case 'commands': return <Plural value={count} one="# comando nel computer, senza rete" other="# comandi nel computer, senza rete" />
     case 'pages': return <Plural value={count} one="# pagina web letta" other="# pagine web lette" />
-    case 'bot-messages': return <Plural value={count} one="# messaggio tra bot del team" other="# messaggi tra bot del team" />
+    case 'bot-messages': return <Plural value={count} one="# messaggio tra bot della squadra" other="# messaggi tra bot della squadra" />
   }
 }
 
@@ -132,8 +132,8 @@ export function ApprovalsQueue() {
           <PageHeader
             title={i18n.t(msg`Da approvare`)}
             icon={<ShieldCheck className="size-5" />}
-            back={{ onClick: () => setApprovalsQueueOpen(false), label: t`Torna al team`, testId: 'approvals-back' }}
-            description={<Trans>{group.name} · tutte le richieste del team, in un posto</Trans>}
+            back={{ onClick: () => setApprovalsQueueOpen(false), label: t`Torna alla squadra`, testId: 'approvals-back' }}
+            description={<Trans>{group.name} · tutte le richieste della squadra, in un posto</Trans>}
           />
         }
         contentClassName="flex flex-col gap-section pt-4 pb-6"
@@ -169,7 +169,7 @@ export function ApprovalsQueue() {
                         <Button
                           variant="secondary"
                           data-testid="approval-mission"
-                          title={i18n.t(msg`Un consenso di 8 ore per tutto il team, solo per questo`)}
+                          title={i18n.t(msg`Un consenso di 8 ore per tutta la squadra, solo per questo`)}
                           onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'allow', 'mission')}
                         >
                           <Trans>Consenti per questa missione</Trans>

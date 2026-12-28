@@ -17,7 +17,7 @@ function Contents({ bots, notes, routines, squads, documents, messages, files }:
     <Plural value={bots} one="# assistente" other="# assistenti" />
     {notes > 0 && <>{' · '}<Plural value={notes} one="# ricordo" other="# ricordi" /></>}
     {routines > 0 && <>{' · '}<Plural value={routines} one="# processo" other="# processi" /></>}
-    {squads > 0 && <>{' · '}<Plural value={squads} one="# team" other="# team" /></>}
+    {squads > 0 && <>{' · '}<Plural value={squads} one="# squadra" other="# squadre" /></>}
     {documents > 0 && <>{' · '}<Plural value={documents} one="# documento" other="# documenti" /></>}
     {messages > 0 && <>{' · '}<Plural value={messages} one="# messaggio" other="# messaggi" /></>}
     {!!files && <>{' · '}<Plural value={files} one="# file" other="# file" /></>}

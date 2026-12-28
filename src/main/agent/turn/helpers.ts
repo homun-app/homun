@@ -441,10 +441,10 @@ const taskWorking = (): void => {
    * cartella condivisa). Non svegliano nessuno: scheduleTurnsForMessage le
    * salta per costruzione (author_kind relay/artifact).
    */
-  const addTimelineRow = (kind: 'relay' | 'artifact', text: string): void => {
+  const addTimelineRow = (kind: 'relay' | 'artifact', text: string, news = false): void => {
     if (base.opts.squadId === undefined) return
     addGroupMessage({
-      groupId: base.opts.squadId, authorKind: kind, authorId: base.agentId, authorName: base.agent.name, text
+      groupId: base.opts.squadId, authorKind: kind, authorId: base.agentId, authorName: base.agent.name, text, news
     })
     base.emit({ type: 'groups' })
   }

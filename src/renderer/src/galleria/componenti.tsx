@@ -67,6 +67,9 @@ import { InlineImage } from '../components/ui/inline-image'
 import { ReviewDetails, ReviewDialogContent, ReviewFiles, ReviewHeading, ReviewList } from '../components/ui/review'
 import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
+import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
+import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
+import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
 import { ProposalCard } from '../components/ui/proposal-card'
@@ -183,6 +186,7 @@ export const SEZIONI = [
   { id: 'impaginazione', titolo: 'stack, row e grid — impaginare', componenti: ['stack', 'row', 'grid'] },
   { id: 'testo', titolo: 'text e icon — testo e icone', componenti: ['text', 'icon'] },
   { id: 'identita', titolo: 'app-logo, bot-dot e avatar — identità', componenti: ['app-logo', 'bot-dot', 'avatar'] },
+  { id: 'squadra', titolo: 'team-look — icona e colore di una squadra', componenti: ['team-look'] },
   { id: 'bottoni', titolo: 'button', componenti: ['button'] },
   { id: 'campi', titolo: 'input e select', componenti: ['input', 'select'] },
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
@@ -207,6 +211,7 @@ export const SEZIONI = [
   { id: 'superfici', titolo: 'card e empty-state — superfici', componenti: ['card', 'empty-state'] },
   { id: 'schede', titolo: 'underline-tabs', componenti: ['underline-tabs'] },
   { id: 'dialogo', titolo: 'dialog aperto', componenti: ['dialog'] },
+  { id: 'finestra-ricerca', titolo: 'search-window aperta', componenti: ['search-window'] },
   { id: 'menu', titolo: 'dropdown-menu aperto', componenti: ['dropdown-menu'] },
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
@@ -642,6 +647,18 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'finestra-ricerca' && (
+        <Section title="search-window — aperta (scena sua: l'overlay copre il resto)" testId="galleria-section-search-window">
+          <div className="h-64 relative">
+            <SearchWindow title="Cerca" placeholder="Cerca bot, squadre e messaggi" value="listini" onChange={() => undefined} onClose={() => undefined}>
+              <SearchGroup title="Bot e squadre"><ListRow onClick={() => undefined} titolo="Ufficio acquisti" sottotitolo="Squadra, 3 agenti" /></SearchGroup>
+              <SearchGroup title="Messaggi, 1"><ListRow onClick={() => undefined} titolo="Conti" sottotitolo="Per la farina conviene Rossi, 18,40 €" metadato="10:38" /></SearchGroup>
+              <SearchNote>Alcune chat non sono disponibili. Riprova.</SearchNote>
+            </SearchWindow>
+          </div>
+        </Section>
+      )}
+
       {id === 'menu' && (
         <Section title="dropdown-menu — aperto (scena sua)" testId="galleria-section-menu">
           <div className="h-64 relative">
@@ -1037,6 +1054,18 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 </div>
               ))}
             </div>
+          </Riga>
+        </Section>
+      )}
+
+      {id === 'squadra' && (
+        <Section title="team-look — il segno e il pannello aperto (scena sua)" testId="galleria-section-team-look">
+          <Riga label="nella barra: chi non ha scelto, e tutti i colori">
+            <TeamMark />
+            {TEAM_COLORS.map((c, i) => <TeamMark key={c} icon={TEAM_ICONS[i + 1]} color={c} />)}
+          </Riga>
+          <Riga label="accanto al nome, col pannello aperto">
+            <TeamLookPicker icon="shopping-cart" color="blue" onChange={() => undefined} defaultOpen><TeamLookButton icon="shopping-cart" color="blue" /></TeamLookPicker>
           </Riga>
         </Section>
       )}

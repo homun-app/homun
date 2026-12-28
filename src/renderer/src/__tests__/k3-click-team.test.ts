@@ -75,9 +75,9 @@ function render(patch: Record<string, unknown> = {}): void {
   renderHtml(createElement(Sidebar, { layout: layoutFull }))
 }
 
-/** il bottone del NOME del team (title = «nome · descrizione», come il suggerimento di oggi) */
+/** il bottone del NOME del team (title = il nome, più ciò che succede) */
 const teamNameButton = (): Record<string, unknown> | undefined =>
-  capture.els.find((e) => e.type === 'button' && e.props.title === 'Weekend Torino · desc del team')?.props
+  capture.els.find((e) => e.type === 'button' && e.props.title === 'Weekend Torino')?.props
 
 beforeEach(() => {
   lsStore.clear()
@@ -85,38 +85,33 @@ beforeEach(() => {
 })
 
 describe('K3: clic sul nome del team', () => {
-  it('un clic su un team NON attivo apre la chat (openGroupId) E i membri (stato salvato)', () => {
+  it('apre la chat del team e lascia stare i membri', () => {
     render()
     const btn = teamNameButton()
     expect(btn).toBeTruthy()
     ;(btn!.onClick as () => void)()
-    // apre la chat del team…
     expect(useStore.getState().openGroupId).toBe(1)
-    // …e mostra i membri: la scelta si salva come today in teamOpen
-    expect(lsStore.get('sandbot:sidebar.teamOpen.1')).toBe('1')
+    expect([...lsStore.keys()].filter((k) => k.includes('membersOpen'))).toEqual([])
   })
 
-  it('un clic sul team GIÀ attivo apre/chiude i membri (senza riaprire la chat)', () => {
-    // il team è aperto e i membri sono APERTI (come li ha lasciati il primo clic)
-    lsStore.set('sandbot:sidebar.teamOpen.1', '1')
-    render({ openGroupId: 1 })
-    const btn = teamNameButton()
-    expect(btn).toBeTruthy()
-    ;(btn!.onClick as () => void)()
-    // li CHIUDE: la scelta si salva, e la chat resta quella del team
-    expect(lsStore.get('sandbot:sidebar.teamOpen.1')).toBe('0')
-    expect(useStore.getState().openGroupId).toBe(1)
-    // e il clic successivo li riapre
-    render({ openGroupId: 1 })
-    ;(teamNameButton()!.onClick as () => void)()
-    expect(lsStore.get('sandbot:sidebar.teamOpen.1')).toBe('1')
+  it('i membri li apre e li chiude la freccia, senza aprire la chat; la scelta si ricorda', () => {
+    const freccia = (): Record<string, unknown> => capture.els.find((e) => e.type === 'button' && String(e.props['aria-label']).includes('i membri di Weekend Torino'))!.props
+    render()
+    expect(freccia()['aria-expanded']).toBe(false)
+    ;(freccia().onClick as () => void)()
+    expect(lsStore.get('sandbot:sidebar.membersOpen.1')).toBe('1')
+    expect(useStore.getState().openGroupId).toBe(null)
+    render()
+    expect(freccia()['aria-expanded']).toBe(true)
+    ;(freccia().onClick as () => void)()
+    expect(lsStore.get('sandbot:sidebar.membersOpen.1')).toBe('0')
   })
 })
 
 describe('K3: doppio clic sul nome → rinomina in linea (team e bot)', () => {
   it('il NOME del team e il nome dei bot hanno onDoubleClick', () => {
     render({ openGroupId: 1 })
-    lsStore.set('sandbot:sidebar.teamOpen.1', '1')
+    lsStore.set('sandbot:sidebar.membersOpen.1', '1')
     render({ openGroupId: 1 })
     const spans = capture.els.filter((e) => e.type === 'span' && typeof e.props.onDoubleClick === 'function')
     const names = spans.map((e) => String(e.props.children))
@@ -129,6 +124,6 @@ describe('K3: doppio clic sul nome → rinomina in linea (team e bot)', () => {
     // Invio committa, Esc annulla, e il commit dei bot/team chiama le RPC
     expect(SRC_SIDEBAR).toMatch(/if \(e\.key === 'Enter'\)[\s\S]{0,160}onCommit\(trimmed\)/)
     expect(SRC_SIDEBAR).toMatch(/else if \(e\.key === 'Escape'\)[\s\S]{0,80}onCancel\(true\)/)
-    expect(SRC_SIDEBAR).toMatch(/onDoubleClick=\{\(\) => setRenaming\(true\)\}/)
+    expect(SRC_SIDEBAR).toMatch(/onRename=\{\(\) => setRenaming\(true\)\}/)
   })
 })

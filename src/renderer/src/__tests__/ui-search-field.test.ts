@@ -49,4 +49,12 @@ describe('C1: SearchField — l\'unica ricerca', () => {
   it('il testid va sul CAMPO (è lui che le sonde cercano)', () => {
     expect(campoOf({ testId: 'plugin-search' }).attrs['data-testid']).toBe('plugin-search')
   })
+
+  it('senza casa (bare): 32 di altezza, lente da 18, testo da 15, nessun bordo suo', () => {
+    const k = (n: { attrs: Record<string, string | undefined> }): string[] => (n.attrs.class ?? '').split(/\s+/)
+    for (const c of ['h-control', 'gap-nav-inset', 'text-chat', 'flex-1']) expect(k(etichettaOf({ bare: true })), c).toContain(c)
+    for (const c of ['border', 'bg-popover', 'w-72', 'rounded-field']) expect(k(etichettaOf({ bare: true })), c).not.toContain(c)
+    expect(k(campoOf({ bare: true }))).toContain('text-chat')
+    expect(k(findAll(etichettaOf({ bare: true }), (n) => n.tag === 'svg')[0]!)).toContain('size-icon')
+  })
 })

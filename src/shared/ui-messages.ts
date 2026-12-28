@@ -255,7 +255,7 @@ export const UI = {
   // ---- motivi delle card di approvazione (ui accanto a reason, C2) ----
   approvalToolRequires: msg({ id: 'approval.toolRequires', message: '{tool} richiede approvazione' }),
   // Q1 (fase squadra): l'insieme FISSO nei turni di squadra — sempre all'utente
-  approvalSquadFixed: msg({ id: 'approval.squadFixed', message: 'Nel team «{tool}» lo decidi sempre tu: quest’azione chiede sempre la tua approvazione.' }),
+  approvalSquadFixed: msg({ id: 'approval.squadFixed', message: 'In una squadra «{tool}» lo decidi sempre tu: quest’azione chiede sempre la tua approvazione.' }),
   // A4 (fase approvazioni-chiare): la regola «Consenti sempre» non toglie
   // l'utente dalle azioni verso fuori (insieme fisso), nemmeno fuori dai team
   approvalFixedSet: msg({ id: 'approval.fixedSet', message: '«{tool}» è un invio o un pagamento verso fuori: chiede sempre la tua approvazione.' }),
@@ -321,7 +321,7 @@ export const UI = {
   deliveryZone: msg({ id: 'delivery.zone', message: 'Cambiare il fuso di consegna da {before} a {after}? Vale per i messaggi non urgenti di tutti i bot, anche quelli in attesa. Gli orari di esecuzione delle routine restano invariati.' }),
   deliverySaved: msg({ id: 'delivery.saved', message: 'Fuso di consegna aggiornato. Puoi cambiarlo in Impostazioni → Generali.' }),
   deliveryStale: msg({ id: 'delivery.stale', message: 'Fuso di consegna invariato. Controlla le impostazioni prima di riprovare.' }),
-  memberModel: msg({ id: 'team.memberModel', message: 'Cambiare il modello di {recipient} nel team {team}? Da {before} a {after}. {destination} Dal prossimo incarico, anche nelle routine che seguono il bot, il servizio può ricevere istruzioni, messaggi ed estratti di documenti. {cost}' }),
+  memberModel: msg({ id: 'team.memberModel', message: 'Cambiare il modello di {recipient} nella squadra {team}? Da {before} a {after}. {destination} Dal prossimo incarico, anche nelle routine che seguono il bot, il servizio può ricevere istruzioni, messaggi ed estratti di documenti. {cost}' }),
   memberMac: msg({ id: 'team.memberMac', message: 'Servizio su questo Mac.' }),
   memberNetwork: msg({ id: 'team.memberNetwork', message: 'Servizio sulla rete locale.' }),
   memberCloud: msg({ id: 'team.memberCloud', message: 'Servizio cloud su Internet.' }),
@@ -330,7 +330,7 @@ export const UI = {
   memberFollow: msg({ id: 'team.memberFollow', message: 'Come gli altri' }),
   memberSaved: msg({ id: 'team.memberSaved', message: 'Modello di {recipient} aggiornato.' }),
   memberStale: msg({ id: 'team.memberStale', message: 'Modello di {recipient} invariato. La proposta è scaduta o il modello non è disponibile.' }),
-  approvalDelegateRoutine: msg({ id: 'approval.delegateRoutine', message: 'Attivare «{title}» per {recipient} nel team {team}? {recipient} la eseguirà {schedule} ({timezone}) con i propri permessi finché non la sospendi. Ogni esecuzione può avere un costo. Istruzioni — {prompt}' }),
+  approvalDelegateRoutine: msg({ id: 'approval.delegateRoutine', message: 'Attivare «{title}» per {recipient} nella squadra {team}? {recipient} la eseguirà {schedule} ({timezone}) con i propri permessi finché non la sospendi. Ogni esecuzione può avere un costo. Istruzioni — {prompt}' }),
   approvalUsCreateActive: msg({
     id: 'approval.usCreateActive',
     message: 'creare la routine "{title}" ATTIVA: partirà da sola alla sua schedule — prompt: {preview}'
@@ -435,14 +435,14 @@ export const UI = {
   groupHourlyCap: msg({ id: 'group.hourlyCap', message: 'Tetto orario raggiunto (40 messaggi di bot in un’ora): i turni del gruppo riprendono a breve.' }),
   // fase 16b (S1.1): il cambio di coordinatore — riga di sistema del gruppo
   // (testo salvato inglese col nome in coda, la vista la riconosce e la traduce)
-  groupNowCoordinates: msg({ id: 'group.nowCoordinates', message: '{name} ora coordina il team' }),
+  groupNowCoordinates: msg({ id: 'group.nowCoordinates', message: '{name} ora coordina la squadra' }),
   // fase 16c correzioni (R3): il membro senza NESSUN modello — riga di sistema
   // del giro saltato con un motivo visibile (stessa convenzione col nome in coda)
   groupMemberNoModel: msg({ id: 'group.memberNoModel', message: '{name} non ha un modello con cui rispondere: imposta il modello principale (o il suo) perché riprenda a parlare.' }),
   // fase 16b (S1.2): la riga discreta nella chat privata del coordinatore
-  groupSummaryPosted: msg({ id: 'group.summaryPosted', message: 'Ho pubblicato il riepilogo nel team «{name}»' }),
+  groupSummaryPosted: msg({ id: 'group.summaryPosted', message: 'Ho pubblicato il riepilogo nella squadra «{name}»' }),
 
-  teamModelAsk: msg({ id: 'group.teamModelAsk', message: '{name} chiede di usare {model} nel team «{team}»' }),
+  teamModelAsk: msg({ id: 'group.teamModelAsk', message: '{name} chiede di usare {model} nella squadra «{team}»' }),
 
   // ---- notifiche native (C3; l'anteprima resta il testo vero) ----
   notifyNeedsInput: msg({ id: 'notify.needsInput', message: '{agent} ha bisogno di te' }),
@@ -459,7 +459,7 @@ export const UI = {
   approvalNotifyBodyOutgoing: msg({ id: 'notify.approvalBodyOutgoing', message: 'chiede un invio verso fuori' }),
   approvalNotifyBodySite: msg({ id: 'notify.approvalBodySite', message: 'chiede di usare un sito interattivo' }),
   approvalNotifyBodyMac: msg({ id: 'notify.approvalBodyMac', message: 'chiede di usare il tuo Mac' }),
-  approvalNotifyBodyTeam: msg({ id: 'notify.approvalBodyTeam', message: "chiede un'azione del team" }),
+  approvalNotifyBodyTeam: msg({ id: 'notify.approvalBodyTeam', message: "chiede un'azione della squadra" }),
   approvalNotifyBodyOther: msg({ id: 'notify.approvalBodyOther', message: "chiede un'altra azione" }),
 
   // ---- errori RPC mostrati dalla UI (C3) ----
@@ -614,13 +614,13 @@ export const UI = {
   rpcSubagentNotFound: msg({ id: 'rpc.subagentNotFound', message: 'Sottoagente non trovato' }),
   rpcGroupNotFound: msg({ id: 'rpc.groupNotFound', message: 'Gruppo non trovato' }),
   // fase 16b (S1.3): validazioni delle RPC delle squadre (UiError inglese + id)
-  rpcGroupNameMissing: msg({ id: 'rpc.groupNameMissing', message: 'Serve il nome del team.' }),
+  rpcGroupNameMissing: msg({ id: 'rpc.groupNameMissing', message: 'Serve il nome della squadra.' }),
   rpcGroupRecipients: msg({ id: 'rpc.groupRecipients', message: 'Scegli al massimo sei destinatari per messaggio, coordinatore incluso.' }),
-  rpcGroupMembersRange: msg({ id: 'rpc.groupMembersRange', message: 'Un team ha da 1 a 10 bot.' }),
+  rpcGroupMembersRange: msg({ id: 'rpc.groupMembersRange', message: 'Una squadra ha da 1 a 10 bot.' }),
   rpcGroupCoordinatorRequired: msg({ id: 'rpc.groupCoordinatorRequired', message: 'Scegli il coordinatore: deve essere uno dei membri.' }),
-  rpcGroupCoordinatorNotMember: msg({ id: 'rpc.groupCoordinatorNotMember', message: 'Il coordinatore deve essere un membro del team.' }),
+  rpcGroupCoordinatorNotMember: msg({ id: 'rpc.groupCoordinatorNotMember', message: 'Il coordinatore deve essere un membro della squadra.' }),
   rpcGroupMemberUnknown: msg({ id: 'rpc.groupMemberUnknown', message: 'Questi id non sono bot: {ids}.' }),
-  rpcGroupNotMember: msg({ id: 'rpc.groupNotMember', message: 'Il bot non è un membro del team.' }),
+  rpcGroupNotMember: msg({ id: 'rpc.groupNotMember', message: 'Il bot non è un membro della squadra.' }),
   /** K2 (fase team-bot): il principale non si archivia né si elimina */
   rpcAgentIsMain: msg({ id: 'rpc.agentIsMain', message: 'Il bot principale non si archivia né si elimina.' }),
   // ---- fase cartelle-mac (CM1): le cartelle del Mac collegate al bot ----
@@ -683,7 +683,7 @@ export const UI = {
   rpcDocumentNotFound: msg({ id: 'rpc.documentNotFound', message: 'documento non trovato' }),
   rpcWebKeyOllama: msg({ id: 'rpc.webKeyOllama', message: 'la chiave per la ricerca web si imposta sul provider Ollama' }),
   rpcUnknownMethod: msg({ id: 'rpc.unknownMethod', message: 'metodo sconosciuto: {method}' }),
-  rpcTeamLookInvalid: msg({ id: 'rpc.teamLookInvalid', message: 'icona o colore del team non validi' }),
+  rpcTeamLookInvalid: msg({ id: 'rpc.teamLookInvalid', message: 'icona o colore della squadra non validi' }),
   rpcAvatarInvalid: msg({
     id: 'rpc.avatarInvalid',
     message: 'avatar non valido: famiglia "{family}" (le 5 possibili: {families})'
@@ -1148,7 +1148,7 @@ export const UI = {
   copyFileProcesses: msg({ id: 'copyFile.processes', message: 'Processi' }),
   copyFileMemory: msg({ id: 'copyFile.memory', message: 'Memoria' }),
   copyFileMain: msg({ id: 'copyFile.main', message: 'assistente principale' }),
-  copyFileTeam: msg({ id: 'copyFile.team', message: 'Team' }),
+  copyFileTeam: msg({ id: 'copyFile.team', message: 'Squadre' }),
   copyFileCoordinator: msg({ id: 'copyFile.coordinator', message: 'coordina' }),
   copyFileLeft: msg({ id: 'copyFile.left', message: 'Non incluso perché sembra contenere una chiave o una password, non si ripete a orario, è troppo grande oppure non si può leggere' }),
   copyFileIntro: msg({ id: 'copyFile.intro', message: 'Questa è la copia del tuo Homun. È in chiaro: chi ha la cartella può leggerla. I testi si aprono con qualunque programma.' }),
@@ -1160,7 +1160,7 @@ export const UI = {
   copyFileYou: msg({ id: 'copyFile.you', message: 'Tu' }),
   copyFileSecret: msg({ id: 'copyFile.secret', message: '[Messaggio non incluso: sembra contenere una chiave o una password]' }),
   copyFileArchived: msg({ id: 'copyFile.archived', message: 'assistente archiviato' }),
-  copyFileArchivedTeam: msg({ id: 'copyFile.archivedTeam', message: 'team archiviato' }),
+  copyFileArchivedTeam: msg({ id: 'copyFile.archivedTeam', message: 'squadra archiviata' }),
   copyFileOff: msg({ id: 'copyFile.off', message: 'Tutti i file degli assistenti: il loro computer non era disponibile' }),
   copyChatEnd: msg({ id: 'notice.copyChatEnd', message: 'Fin qui la conversazione arriva dalla copia. L’assistente può cercarci, ma le richieste di prima non valgono più: scrivigli da qui.' })
 } as const

@@ -3,7 +3,8 @@ import { teamColorOf, teamIconOf } from '../../shared/team-look'
 import { teamWork } from '../../shared/work-cost'
 import { missionCommand, teamMissions } from '../../main/store/missions'
 import type { MissionCommand } from '../../shared/types/groups'
-import { retireAgent } from './support'
+import { keepCoordinator, retireAgent } from './support'
+import { deliveryTransaction } from '../../main/store/delivery'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
 import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT, parseMentions, tooManyRecipients } from '../../main/agent/group-turns'
@@ -136,6 +137,8 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       if (p.coordinatorId !== undefined) {
         const coord = String(p.coordinatorId ?? '')
         if (!coord || !finalMembers.has(coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
+        // an archived bot cannot lead
+        if (coord !== groups.getGroup(gid)?.coordinator_id && !store.listAgents().some((a) => a.id === coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
       }
       if (p.name !== undefined && String(p.name).trim()) groups.updateGroup(gid, { name: String(p.name).trim() })
       if (p.description !== undefined) groups.updateGroup(gid, { description: String(p.description ?? '').trim() })
@@ -158,6 +161,8 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         const r = groups.removeGroupMember(gid, id)
         if (r.coordinatorChanged) coordinatorChanged = true
       }
+      // chi entra può trovare la squadra in mano a un bot archiviato
+      if (groups.ensureGroupCoordinator(gid).changed) coordinatorChanged = true
       if (p.coordinatorId !== undefined) {
         const coord = String(p.coordinatorId ?? '')
         if (!coord || !groups.isGroupMember(gid, coord)) throw uiError(UI.rpcGroupCoordinatorNotMember)
@@ -250,7 +255,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const groups = await import('../../main/store/groups')
       const gid = Number(groupId)
       if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
-      groups.setGroupArchived(gid, null)
+      deliveryTransaction(db(), () => { groups.setGroupArchived(gid, null); keepCoordinator(gid) })
       emit({ type: 'groups' })
       return { ok: true }
     },
@@ -258,7 +263,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const groups = await import('../../main/store/groups')
       const gid = Number(groupId)
       if (!groups.getGroup(gid)) throw uiError(UI.rpcGroupNotFound)
-      groups.setGroupDeleted(gid, null)
+      deliveryTransaction(db(), () => { groups.setGroupDeleted(gid, null); keepCoordinator(gid) })
       emit({ type: 'groups' })
       return { ok: true }
     }

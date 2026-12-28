@@ -73,6 +73,7 @@ import { ComputerPrepRow } from './ComputerPrepRow'
 import { SavedBotAutonomy } from './BotAutonomy'
 import { BotFolders } from './BotFolders'
 // Q1 (fase squadra): la schermata Autonomia della squadra (tavola 3 del disegno)
+import { TeamLook } from './TeamLook'
 import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
@@ -1620,13 +1621,13 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setAutonomyOpen(true)}>
-              <Trans>Autonomia del team</Trans>
+              <Trans>Autonomia della squadra</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void groupArchive(group.id)}>
-              <Trans>Archivia il team</Trans>
+              <Trans>Archivia la squadra</Trans>
             </DropdownMenuItem>
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-              <Trans>Elimina il team</Trans>
+              <Trans>Elimina la squadra</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1635,7 +1636,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
         {/* A3.5 (fase aspetto): le stesse righe e gli stessi titoli del Riepilogo — sul bordo dei 20 px, senza gap: lo spazio sopra un titolo lo decide la regola dei data-side-block */}
         <div className={MEMBERS_BODY}>
           {/* Q5/CD4: la vista del team con righe compatte */}
-          <PanelSection title={<Trans>Il team</Trans>}>
+          <PanelSection title={<Trans>La squadra</Trans>}>
             <FlatList bleed testId="team-overview">
               {groupOverview.members.map((m) => (
                 <TeamMemberRow key={m.agentId} m={m} activity={activityOf(m.agentId)} />
@@ -1644,7 +1645,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </PanelSection>
           {/* Q5: «Prodotto dalla squadra» — i documenti creati nei turni della squadra */}
           {groupOverview.produced.length > 0 && (
-            <PanelSection title={<Trans>Prodotto dal team</Trans>}>
+            <PanelSection title={<Trans>Prodotto dalla squadra</Trans>}>
               <FlatList bleed testId="team-produced">
                 {groupOverview.produced.map((it, i) => (
                   <RowButton key={i} onClick={() => it.kind === 'document' && it.id && openPage(it.id, 'library')}>
@@ -1723,6 +1724,9 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
           </PanelSection>
           {/* le azioni di sotto (autonomia, archivia, elimina): un blocco solo, 20 px sotto la sezione che lo precede */}
           <div data-side-block="open" className="flex flex-col gap-4">
+            <TeamLook key={group.id} group={group} align="end">
+              <Button variant="secondary" className="w-full"><Trans>Cambia icona</Trans></Button>
+            </TeamLook>
             {/* Q1 (fase squadra): il riquadro Autonomia del disegno (tavola 1) —
                 apre la schermata 3 */}
             <button
@@ -1738,14 +1742,14 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
                 percorsi del menu della barra (la casella per portare via anche
                 i bot creati per il team, spenta di default) */}
             <Button variant="secondary" className="w-full" data-testid="team-archive" onClick={() => void groupArchive(group.id)}>
-              <Trans>Archivia team</Trans>
+              <Trans>Archivia squadra</Trans>
             </Button>
             {confirmDelete ? (
               <div className="flex flex-col gap-2">
-                <Text size="small" tone="destructive" shrink={false}><Trans>Eliminare il team «{group.name}»? Si cancellano la timeline del team e le sue impostazioni. I bot restano.</Trans></Text>
+                <Text size="small" tone="destructive" shrink={false}><Trans>Eliminare la squadra «{group.name}»? Si cancellano la timeline della squadra e le sue impostazioni. I bot restano.</Trans></Text>
                 <label className="flex cursor-pointer items-center gap-2 rounded-control bg-muted px-3 py-2 text-body">
                   <input type="checkbox" data-testid="team-delete-members" checked={deleteMembers} onChange={(e) => setDeleteMembers(e.target.checked)} />
-                  <Trans>Elimina anche i bot creati per questo team</Trans>
+                  <Trans>Elimina anche i bot creati per questa squadra</Trans>
                 </label>
                 <div className="flex gap-2">
                   <Button
@@ -1754,7 +1758,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
                     data-testid="team-delete-confirm"
                     onClick={() => void groupDeleteWithUndo(group.id, deleteMembers)}
                   >
-                    <Trans>Elimina team</Trans>
+                    <Trans>Elimina squadra</Trans>
                   </Button>
                   <Button variant="secondary" className="flex-1" onClick={() => setConfirmDelete(false)}>
                     <Trans>Annulla</Trans>
@@ -1763,7 +1767,7 @@ function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group:
               </div>
             ) : (
               <Button variant="ghost" className="w-full text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}>
-                <Trans>Elimina team</Trans>
+                <Trans>Elimina squadra</Trans>
               </Button>
             )}
           </div>

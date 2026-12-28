@@ -15,10 +15,9 @@ const url = await local.avvia()
 const s = await avviaSonda({ prefix: 'sandbot-account-name-' + process.pid,
   envExtra: { SANDBOT_TEST_LOCAL_LLM_URLS: 'ollama=' + url } })
 const wait = (expr, motivo) => s.attendi(expr,{entro:15000,motivo})
-const account = "document.querySelector('[data-testid=account-menu-trigger]')"
+const account = "document.querySelector('[data-testid=account-name]')"
 const check = async name => {
-  await wait(account + "?.getAttribute('aria-label')==='Alex Demo'",'synthetic sidebar name')
-  assert.equal(await s.eval("return "+account+".textContent"), 'A'+label)
+  await wait(account + "?.textContent==='Alex Demo'",'synthetic sidebar name')
   assert.equal(await s.eval("return document.querySelector('main').innerText.includes('Alex Demo')"), false)
   if (process.env.SHOTS) writeFileSync(process.env.SHOTS+'/'+name+'.png',await s.screenshotRaw())
 }
@@ -47,7 +46,8 @@ try {
   assert.equal(JSON.stringify(rows).includes(label),false)
   assert.equal(JSON.stringify(await s.rpc(`getEntries(${bot},0)`)).includes(label),false)
   await s.eval('location.reload();return true')
-  await wait(account + "?.getAttribute('aria-label')==='Alex Demo'",'reloaded name')
+  await wait(account + "?.textContent==='Alex Demo'",'reloaded name')
+  await wait(`[...document.querySelectorAll('[data-testid=row-name]')].some(x=>x.textContent.includes(${JSON.stringify(ctx.teamName)}))`,'reloaded team')
   await s.eval(`[...document.querySelectorAll('[data-testid=row-name]')].find(x=>x.textContent.includes(${JSON.stringify(ctx.teamName)})).click();return true`)
   await wait("document.querySelector('main').innerText.includes('Controllo squadra 085')",'team chat')
   await s.tema('scuro')

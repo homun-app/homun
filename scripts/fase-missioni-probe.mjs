@@ -25,7 +25,7 @@ try {
   const { ctx } = await preparaDeterministica(s, { providerPort: await model.avvia() })
   await s.viewport(1100, 800)
   await s.clicRigaBarra(ctx.teamName, { team: true })
-  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi al team')`)
+  await s.attendi(`document.querySelector('form textarea')?.placeholder?.startsWith('Scrivi alla squadra')`)
   await s.scrivi('form textarea', 'Prepara una proposta per Alfa. Brief A, 10 ore a 40 euro. Solo bozza.')
   await s.clic('mission-start')
   await s.attendiTestid('mission-criteria')
@@ -57,7 +57,7 @@ try {
   await s.clicTesto('Fine')
   const plan = '[data-testid="mission-plan"]'
   await s.scrivi(plan, 'Leggi il brief e calcola il totale.')
-  await s.clicAria('Consenti turni agli altri membri attuali del team')
+  await s.clicAria('Consenti turni agli altri membri attuali della squadra')
   await shot('brief')
   model.requests.length = 0
   answer('Bozza per Alfa. 10 ore × 40 € = 410 €. «10 ore a 40 euro» [Brief A].')

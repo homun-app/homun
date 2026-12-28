@@ -62,7 +62,7 @@ const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescri
   invio: msg`invio verso fuori`,
   'sito-interattivo': msg`sito nuovo, interattivo`,
   mac: msg`il tuo Mac`,
-  squadra: msg`team`,
+  squadra: msg`squadra`,
   altro: msg`altro`
 }
 
@@ -126,7 +126,7 @@ function CenterCard({ r, now }: { r: ApprovalsCenterRow; now: number }) {
       case 'server-reads': return t`Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)`
       case 'site':
         return t`Navigare, aprire link e cliccare controlli non di conferma su ${c.domain ?? ''} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni.`
-      case 'mission': return t`Un consenso di 8 ore per tutto il team, solo per questo`
+      case 'mission': return t`Un consenso di 8 ore per tutta la squadra, solo per questo`
     }
   }
   // la decisione passa dai percorsi di oggi: resolveApproval per le card,
@@ -314,7 +314,7 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
       shown.push(...rows)
     }
   }
-  const count = g.kind === 'squad' ? i18n.t(msg`team · ${g.rows.length}`) : i18n.t(msg`bot · ${g.rows.length}`)
+  const count = g.kind === 'squad' ? i18n.t(msg`squadra · ${g.rows.length}`) : i18n.t(msg`bot · ${g.rows.length}`)
   return (
     // la regione col nome del gruppo (il nome accessibile di oggi) avvolge la
     // sezione: Section non prende un'aria-label, e il gruppo resta una regione con un nome
@@ -328,7 +328,7 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
         title={<>{g.kind === 'squad' ? g.squad!.name : g.bot!.botName}{' '}<span className="ml-2">{count}</span></>}
         action={g.kind === 'squad' ? (
           <Button variant="ghost" size="sm" onClick={() => { openGroup(g.squad!.id); setApprovalsOpen(false) }}>
-            <Trans>Apri il team</Trans>
+            <Trans>Apri la squadra</Trans>
             <ChevronRight className="size-4" />
           </Button>
         ) : undefined}

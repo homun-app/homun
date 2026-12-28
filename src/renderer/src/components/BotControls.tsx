@@ -97,7 +97,7 @@ export function BotPreferences({ agent, team, dirty }: {
   dirty: (pending: boolean) => void
 }) {
   return <div className="flex flex-col gap-6">
-    {team && <Text tone="muted"><Trans>Team</Trans> · {team}</Text>}
+    {team && <Text tone="muted"><Trans>Squadra</Trans> · {team}</Text>}
     <section className="space-y-2">
       <Text as="label" htmlFor="permanent-instructions" weight="medium"><Trans>Istruzioni permanenti</Trans></Text>
       <Text size="small" tone="muted"><Trans>Valgono per ogni conversazione con questo bot. Scrivi le richieste di oggi nella chat.</Trans></Text>
@@ -109,7 +109,7 @@ export function BotPreferences({ agent, team, dirty }: {
       <ReasoningControl agent={agent} expanded />
     </section>
     <section className="space-y-3">
-      <strong><Trans>Modelli nei lavori di Team</Trans></strong>
+      <strong><Trans>Modelli nei lavori di squadra</Trans></strong>
       <BotTeamModels key={agent.id} agent={agent} />
     </section>
     <section className="space-y-3">

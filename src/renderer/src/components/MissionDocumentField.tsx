@@ -72,7 +72,7 @@ export function MissionDocumentField({ verification, original, select }: {
           {!original && check && <Button type="button" size="sm" variant="secondary" onClick={reset}><Trans>Rimuovi</Trans></Button>}
           {check && <span role="status"><Text size="small" tone={['pending','ok'].includes(check.status) ? 'muted' : 'destructive'}>{messages[check.status]}</Text></span>}
         </div>
-        {!original && <Text size="caption" tone="muted"><Trans>Il file resta sul computer. Al team arrivano solo riferimento ed estratto.</Trans></Text>}
+        {!original && <Text size="caption" tone="muted"><Trans>Il file resta sul computer. Alla squadra arrivano solo riferimento ed estratto.</Trans></Text>}
         {original && !check && <Text size="caption" tone="muted"><Trans>Seleziona di nuovo il file per confermare la versione prima di accettare.</Trans></Text>}
       </>}
     </div>
