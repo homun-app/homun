@@ -65,6 +65,10 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-chip` | 30px | a file chip |
 | `--spacing-icon` | 18px | the icon inside a control or a row |
 | `--spacing-btn-inset` | 14px | side padding of a button |
+| `--spacing-bubble-inset` | 15px | side padding of the person's bubble |
+| `--spacing-chat-gap` | 26px | between two messages of a chat |
+| `--spacing-chat-edge` | 38px | from the edge of the chat area to its words |
+| `--spacing-chat-top` | 68px | from the top of the chat to its first message, under the line with the name |
 | `--spacing-btn-gap` | 7px | icon to words inside a button |
 | `--spacing-label-gap` | 6px | from the large title of a guide step to its sentence, and under the title of a soft box |
 | `--spacing-nav-inset` | 10px | side padding and icon gap of navigation rows, menu rows and tabs |
@@ -85,6 +89,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 
 | Token | Value | When to use |
 |---|---|---|
+| `--radius-badge` | 6px | the «Nuovo» mark on a sheet |
 | `--radius-control` | 8px | icon buttons, navigation and menu rows, segments |
 | `--radius-button` | 9px | buttons, selects, tabs, chips |
 | `--radius-field` | 10px | text fields, list rows that open |
@@ -100,12 +105,16 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | Token | Value | When to use |
 |---|---|---|
 | `--w-reading` | 744px | chat and documents (the mockup column is 796 with 26 on each side) |
+| `--w-chat` | 708px | the words of a chat, inside its margins |
+| `--w-composer` | 744px | the writing field, a little wider than the words above it |
 | `--w-wide` | 924px | the Library (980 with its margins) |
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
 | `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
 | `--panel-width` | clamp(380px, 36cqw, 640px) | the right column of a page (DetailColumn): 36% of the area, from 380 to 640 — not a content width |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
+| `--container-chat` | var(--w-chat) | the same measure as a container (max-w-chat) |
+| `--container-composer` | var(--w-composer) | the same measure as a container (max-w-composer) |
 | `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 | `--container-page` | var(--w-page) | the same measure as a container (max-w-page) |
 | `--container-settings` | var(--w-settings) | the same measure as a container (max-w-settings) |
@@ -380,6 +389,14 @@ Gallery: dialogo-nuovo, impostazioni-generali.
 The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px high in `text-body` with radius 8, 10 px at the sides, 18 px icons and 4 px between one item and the next, so two hovers never touch. Destructive variant (the red word), checkbox and radio with a drawn mark, `text-small` grey group labels, shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it for always-visible actions (button) or for tabs (UnderlineTabs).
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
+### side-panel
+The right column, whatever it shows. `PanelColumn` is the frame with one line of tabs and commands (`PanelEnd`), and `PanelBody` scrolls: 12 px at the sides for lists, 24 when it is read like a chat (`reading`; `PanelBleed` gives a piece its own margins back). `PanelGroup` is a title that folds, or that leads to the whole list when it has no `open`. `PanelStrip` holds the `PanelSheet`s side by side and fades under its arrow; `PanelList` holds the `PanelRow`s, each with a mark, a name, one line of detail and the time, a menu that shows with the pointer or the keyboard, and a live screen (`PanelScreen`) hanging below. Inside a bot: `PanelBack`, `PanelAsk` for what was asked and by whom, `PanelNow` for what happens now with `WorkingDots`, `PanelLink` for a deeper place, `PanelFoot` with the field and a `PanelNote`. `WorkChip` stands in the chat for a bot that works or worked, and opens it here. Do not use it for the detail beside a page (PageShell `panel`).
+Gallery: colonna-destra.
+
+### chat-head
+The line on top of a chat, 46 px: the mark and the name on the left, the commands on the right, with the chat scrolling under its veil. The name truncates; the commands never do.
+Gallery: colonna-destra.
+
 ### screen
 `ScreenFrame` holds the remote desktop in a 12 px frame. The primary border and ring indicate control. `ScreenBar` puts the live indicator, takeover request, control status or last frame label before the actions. `ScreenStill` marks a disconnected view in greyscale. `ScreenPlace` reserves at least 200 px for a message, optional explanation, a 13 px `ScreenSpinner` and actions while the desktop is unavailable. The detached window uses the same spinner in its smaller viewport.
 Gallery: schermo.
@@ -428,7 +445,7 @@ Gallery: ricerca.
 
 ### team-board
 
-The team header centres the Chat and Map switch between two flexible columns. The team name takes priority over secondary information. The map shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
+The map of a team opens from «+» in the right column and closes with «Torna alla chat». It shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
 
 Both composers are the composer piece. The model panel changes the bot’s saved model. A specialist selection starts a separate draft and adds a mention on send. The conversation remains visible to the team. Local attachments stay in the coordinator draft. Leaving a team still discards remote copies.
 
@@ -443,7 +460,7 @@ The icon and color of a team, its own and not the coordinator's face. `TeamMark`
 Gallery: squadra.
 
 ### composer
-The writing field of a chat and of a team. `ComposerFrame` is the surface (radius 18, thin border, darker while you write), with the attachments in `top`; `request` is what an agent waits for, `ComposerRequest`: one row with the portrait, the sentence and the answers on the right, and under it what must be read before answering (a command, a file), in the DOM before the answers and outside the form, so nothing in a request can send the message; `ComposerField` is the text, alone on its line, growing up to eight lines; `ComposerBar` is the one row of commands, with what sits on the right in `end`. In the row: `ComposerPill` for a choice that opens a menu (who, how free, which model), `ContextRing` for the space of the conversation (amber from 85%, only a dot when the capacity is unknown, nothing before the first answer), `ComposerSend` (grey until there is text) and `ComposerStop` (in place of Send while the bot works; both when something is written). Under 540 px the pills keep the icon and lose the words. The model panel opens with the `composer-panel` class, against the right edge of the field and never under a floating column.
+The writing field of a chat and of a team. `ComposerFrame` is the surface (radius 18, thin border, darker while you write), with the attachments in `top`; `request` is what an agent waits for, `ComposerRequest`: one row with the portrait, the sentence and the answers on the right, and under it what must be read before answering (a command, a file), in the DOM before the answers and outside the form, so nothing in a request can send the message; `ComposerLine` is the whole field on one line, for writing beside the chat; `ComposerField` is the text, alone on its line, growing up to eight lines; `ComposerBar` is the one row of commands, with what sits on the right in `end`. In the row: `ComposerPill` for a choice that opens a menu (who, how free, which model), `ContextRing` for the space of the conversation (amber from 85%, only a dot when the capacity is unknown, nothing before the first answer), `ComposerSend` (grey until there is text) and `ComposerStop` (in place of Send while the bot works; both when something is written). Under 540 px the pills keep the icon and lose the words. The model panel opens with the `composer-panel` class, against the right edge of the field and never under a floating column.
 Gallery: campo-scrittura.
 
 ### search-window

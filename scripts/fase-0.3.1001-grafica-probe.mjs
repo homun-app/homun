@@ -191,22 +191,6 @@ const uiSend = (text) => pageEval(`
 // ---- helper DOM dei controlli G2/G3 (valutati nel renderer) ----
 // Il bottone PanelRight: l'unico con l'icona lucide-panel-right dentro
 const PANEL_RIGHT = `(() => [...document.querySelectorAll('button')].filter((b) => b.querySelector('svg.lucide-panel-right')))()`
-// La pillola: il bottone con aria-expanded nella fascia alta (bot o squadra)
-const pillByLabel = (label) => `
-  return (() => {
-    const b = [...document.querySelectorAll('button[aria-expanded]')]
-      .find((x) => x.getAttribute('aria-label') === ${JSON.stringify(label)} && x.offsetParent !== null)
-    if (!b) return null
-    const r = b.getBoundingClientRect()
-    return { expanded: b.getAttribute('aria-expanded'), left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), h: Math.round(r.height) }
-  })()`
-const clickPill = (label) => pageEval(`
-  const b = [...document.querySelectorAll('button[aria-expanded]')]
-    .find((x) => x.getAttribute('aria-label') === ${JSON.stringify(label)} && x.offsetParent !== null)
-  if (!b) throw new Error('pillola non trovata: ' + ${JSON.stringify(label)})
-  b.click()
-  return 'cliccata'
-`)
 const clickByLabel = (label) => pageEval(`
   const b = [...document.querySelectorAll('button')]
     .find((x) => (x.getAttribute('aria-label') === ${JSON.stringify(label)} || x.title === ${JSON.stringify(label)}) && x.offsetParent !== null)
@@ -311,80 +295,35 @@ try {
     overlayGone === true && nPanelRight === 1 && focusAfterEsc?.icon === true && focusAfterEsc?.label === 'Mostra il pannello del bot',
     `overlayGone=${overlayGone} panelRight=${nPanelRight} focus=${JSON.stringify(focusAfterEsc)}`)
 
-  // ============ G3 — la pillola del bot apre/chiude il pannello ============
+  // ============ G3 — the line on top of a chat: a drag zone with its commands ============
   await setWindowWidth(1440)
   await sleep(400)
-  // pannello CHIUSO: clic sulla pillola → APERTO
-  await clickPill('Mostra il pannello del bot')
-  await sleep(500)
-  let pill = await pageEval(pillByLabel('Nascondi il pannello del bot'))
-  nPanelRight = await pageEval(`return ${PANEL_RIGHT}.length`)
-  check('G3a clic sulla pillola → pannello APERTO (aria-expanded, PanelRight via)',
-    pill?.expanded === 'true' && nPanelRight === 0, `pill=${JSON.stringify(pill)} panelRight=${nPanelRight}`)
-  // secondo clic → CHIUSO
-  await clickPill('Nascondi il pannello del bot')
-  await sleep(500)
-  pill = await pageEval(pillByLabel('Mostra il pannello del bot'))
-  nPanelRight = await pageEval(`return ${PANEL_RIGHT}.length`)
-  check('G3b secondo clic sulla pillola → pannello CHIUSO (PanelRight torna)',
-    pill?.expanded === 'false' && nPanelRight === 1, `pill=${JSON.stringify(pill)} panelRight=${nPanelRight}`)
-  // 40 px a SINISTRA della pillola: fascia drag-region, non un bottone
-  pill = await pageEval(pillByLabel('Mostra il pannello del bot'))
-  const leftOfPill = await pageEval(`
-    return (() => {
-      const p = ${JSON.stringify(pill)}
-      const x = Math.max(1, p.left - 40)
-      const y = p.top + p.h / 2
-      const el = document.elementFromPoint(x, y)
-      if (!el) return { tag: null }
-      return { tag: el.tagName, cls: String(el.className).slice(0, 50), inDrag: !!el.closest('.drag-region'), isButtonOrIn: !!el.closest('button') }
-    })()
+  const headLine = () => pageEval(`
+    const head = document.querySelector('[data-col-head="chat"]'); const name = head?.querySelector('h2')
+    if (!name) return null
+    const r = name.getBoundingClientRect(); const under = document.elementFromPoint(r.right - 4, r.top + r.height / 2)
+    return { name: name.textContent, drag: !!under?.closest('.drag-region') && !under.closest('button') }
   `)
-  check('G3c 40 px a sinistra della pillola è la fascia drag-region (non un bottone)',
-    leftOfPill?.inDrag === true && leftOfPill?.isButtonOrIn === false, JSON.stringify(leftOfPill))
-  // e la pillola stessa riceve i clic (niente pointer-events:none)
-  const pillHit = await pageEval(`
-    return (() => {
-      const p = ${JSON.stringify(pill)}
-      const el = document.elementFromPoint((p.left + p.right) / 2, p.top + p.h / 2)
-      return el ? !!el.closest('button[aria-expanded]') : false
-    })()
-  `)
-  check('G3d il centro della pillola è un bottone cliccabile (hit-test)', pillHit === true)
-
-  // ---- G3 nella chat di gruppo: la pillola della squadra fa lo stesso ----
+  const opensAndCloses = async (name, show) => {
+    await clickByLabel(show)
+    await sleep(500)
+    const open = await pageEval(`return !!document.querySelector('[data-testid="bot-panel-close"]') && !document.querySelector('[data-col-head="chat"] button[aria-label="${show}"]')`)
+    await clickByLabel('Chiudi il pannello')
+    await sleep(500)
+    const closed = await pageEval(`return !document.querySelector('[data-testid="bot-panel-close"]') && !!document.querySelector('[data-col-head="chat"] button[aria-label="${show}"]')`)
+    check(`G3 ${name}: il comando in testa apre la colonna, la colonna si chiude da sé`, open && closed, `open=${open} closed=${closed}`)
+  }
+  let line = await headLine()
+  check('G3a chat del bot: il nome sta nella fascia che trascina la finestra', line?.drag === true, JSON.stringify(line))
+  await opensAndCloses('bot', 'Mostra il pannello del bot')
   const group = await rpc(`groupCreate(${JSON.stringify('Squadra Prova')}, ${JSON.stringify([orange.id, violet.id])}, ${JSON.stringify(orange.id)}, ${JSON.stringify('sonda G3')})`)
   check('setup squadra creata coi due bot', !!group?.id, `id=${group?.id}`)
   await sleep(800)
   await clickSidebar('Squadra Prova')
-  check('G3e la vista squadra è aperta (pillola dei membri presente)',
-    await waitDom(`!![...document.querySelectorAll('button[aria-expanded]')].find((b) => b.getAttribute('aria-label') === 'Mostra il pannello dei membri')`, 10_000))
-  await sleep(400)
-  // il pannello era chiuso: PanelRight presente → clic pillola squadra → APERTO
-  nPanelRight = await pageEval(`return ${PANEL_RIGHT}.length`)
-  await clickPill('Mostra il pannello dei membri')
-  await sleep(500)
-  let teamPill = await pageEval(pillByLabel('Nascondi il pannello dei membri'))
-  nPanelRight = await pageEval(`return ${PANEL_RIGHT}.length`)
-  check('G3f squadra: clic pillola → pannello membri APERTO (PanelRight via)',
-    teamPill?.expanded === 'true' && nPanelRight === 0, `pill=${JSON.stringify(teamPill)} panelRight=${nPanelRight}`)
-  await clickPill('Nascondi il pannello dei membri')
-  await sleep(500)
-  teamPill = await pageEval(pillByLabel('Mostra il pannello dei membri'))
-  nPanelRight = await pageEval(`return ${PANEL_RIGHT}.length`)
-  check('G3g squadra: secondo clic → pannello CHIUSO',
-    teamPill?.expanded === 'false' && nPanelRight === 1, `pill=${JSON.stringify(teamPill)} panelRight=${nPanelRight}`)
-  teamPill = await pageEval(pillByLabel('Mostra il pannello dei membri'))
-  const leftOfTeamPill = await pageEval(`
-    return (() => {
-      const p = ${JSON.stringify(teamPill)}
-      const el = document.elementFromPoint(Math.max(1, p.left - 40), p.top + p.h / 2)
-      if (!el) return { tag: null }
-      return { inDrag: !!el.closest('.drag-region'), isButtonOrIn: !!el.closest('button') }
-    })()
-  `)
-  check('G3h squadra: 40 px a sinistra della pillola è fascia drag-region',
-    leftOfTeamPill?.inDrag === true && leftOfTeamPill?.isButtonOrIn === false, JSON.stringify(leftOfTeamPill))
+  await waitDom(`document.querySelector('[data-col-head="chat"] h2')?.textContent === 'Squadra Prova'`, 10_000)
+  line = await headLine()
+  check('G3b chat della squadra: il nome sta nella fascia che trascina la finestra', line?.name === 'Squadra Prova' && line.drag === true, JSON.stringify(line))
+  await opensAndCloses('squadra', 'Mostra il pannello della squadra')
 
   // ============ G1 — due bot di colori diversi, UN colore di bolla ============
   await clickSidebar(orange.name ?? 'Bot')
@@ -432,7 +371,7 @@ try {
         // stato noto: prima si CHIUDE (✕ o pillola), poi si riapre se serve
         await ensurePanelClosed()
         await sleep(400)
-        if (opened) { await clickPill('Mostra il pannello del bot'); await sleep(500) }
+        if (opened) { await clickByLabel('Mostra il pannello del bot'); await sleep(500) }
         await shot(`g-${width}-${dark ? 'scuro' : 'chiaro'}-${opened ? 'aperto' : 'chiuso'}.png`)
       }
       if (dark) await pageEval(`document.documentElement.classList.remove('dark')`)

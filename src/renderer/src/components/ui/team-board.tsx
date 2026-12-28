@@ -1,29 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { ArrowUp, AtSign, ChevronRight, MessageSquare, Minus, Plus, Settings2, X, MessagesSquare, Network } from 'lucide-react'
+import { ArrowUp, AtSign, ChevronRight, MessageSquare, Minus, Plus, Settings2, X } from 'lucide-react'
 import { Button } from './button'
 import { cn } from '../../lib/utils'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown-menu'
-
-export function TeamViews({ map, disabled, choose }: { map: boolean; disabled: boolean; choose(map: boolean): void }) {
-  const { t } = useLingui()
-  return <div className="no-drag flex min-w-0 flex-1 justify-center @max-[580px]:flex-none" role="group" aria-label={t`Chat` + ' / ' + t`Mappa`}>
-    <div className="flex shrink-0 rounded-full bg-muted p-1">
-      <Button size="sm" variant="ghost" aria-pressed={!map} aria-label={t`Chat`}
-        className={cn(!map && 'bg-card shadow-soft')} onClick={() => choose(false)}>
-        <MessagesSquare className="size-4" /><span className="@max-pill:hidden"><Trans>Chat</Trans></span>
-      </Button>
-      <Button size="sm" variant="ghost" aria-pressed={map} aria-label={t`Mappa`}
-        disabled={disabled} className={cn(map && 'bg-card shadow-soft')} onClick={() => choose(true)}>
-        <Network className="size-4" /><span className="@max-pill:hidden"><Trans>Mappa</Trans></span>
-      </Button>
-    </div>
-  </div>
-}
-
-export function SegmentBar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap rounded-full bg-muted p-1">{children}</div>
-}
 
 export function FaceFrame({ children }: { children: ReactNode }) {
   return <span className="inline-flex shrink-0">{children}</span>

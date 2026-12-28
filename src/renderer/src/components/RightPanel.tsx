@@ -1,5 +1,3 @@
-import { MANUAL_TEAM_LIMIT, GROUP_RECIPIENT_LIMIT } from '../../../main/agent/group-turns'
-import { canCoordinate } from '../lib/team-members'
 import { InstructionEditor } from './InstructionEditor'
 // Pannello destro (fase 16b, S4 → fase pagine G3): il pannello del BOT a Due
 // schede — Attività · Libreria (catture 12 e 13). In cima la mascotte grande
@@ -76,7 +74,6 @@ import { SavedBotAutonomy } from './BotAutonomy'
 import { BotFolders } from './BotFolders'
 // Q1 (fase squadra): la schermata Autonomia della squadra (tavola 3 del disegno)
 import { TeamLook } from './TeamLook'
-import { TeamAutonomySheet, autonomyShortLabel, autonomyBlurb } from './TeamAutonomySheet'
 // Q5 (fase squadra): la vista del team (tavola 1) — stati, contatori, prodotto
 import { activityPhrase } from '../lib/activity'
 // fase comandi leggibili (C7): il modello della riga di un comando, lo stesso della scheda Comandi
@@ -90,6 +87,7 @@ import {
 } from './ui/dropdown-menu'
 import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 // fase design (DS2): i pezzi del sistema
+import { TeamColumn } from './TeamColumn'
 import { Button } from './ui/button'
 import { BotDot } from './ui/bot-dot'
 import { Section } from './ui/section'
@@ -119,7 +117,6 @@ const PANEL_BODY_LIBRARY = 'flex flex-col panel-edge-scroll pt-3 pb-6'
 /** G1: le schede sotto la testata — larghe quanto la colonna dentro panel-edge (il nome della prima scheda sta su L = 20 px) */
 const PANEL_TABS = 'w-full'
 /** Il corpo del pannello della squadra (Membri): comincia sotto la testata da 48 px (pt-12) */
-const MEMBERS_BODY = 'flex flex-col panel-edge-scroll pt-12 pb-6'
 
 /** L'etichetta ✕ del pannello, sulla riga comune (fase 16b correzioni 2, Q3 · G1: -mr-row-inset così il glifo ✕ sta su R = −20 px). */
 function PanelClose({ onClose }: { onClose(): void }) {
@@ -911,23 +908,6 @@ function SummaryGroup({
   )
 }
 
-/**
- * A3.5 (fase aspetto) · il pannello della squadra: la sezione di Membri ha la
- * stessa anatomia delle sezioni del Riepilogo — titolo `label` alto 32 sul
- * bordo dei 20 px, il contenuto subito sotto (aperta: 20 px al titolo che
- * segue).
- */
-function PanelSection({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section data-side-block="open" className="flex flex-col">
-      <div className={GROUP_HEAD_PLAIN}>
-        <Text as="h2" size="label" tone="muted" truncate>{title}</Text>
-      </div>
-      {children}
-    </section>
-  )
-}
-
 /** Stato icona di un aiutante (CD3). */
 function subagentStatusOf(sub: SubagentInfo): { key: string; icon: React.ReactNode } {
   if (sub.agentStatus === 'paused-for-approval' || sub.pendingApprovals.length > 0) {
@@ -1382,8 +1362,7 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
   // dice a layoutFor quanto dev'essere largo il pannello (Computer = wide)
   const setPanelTab = useStore((s) => s.setPanelTab)
   const [tab, setTab] = useState<PanelTab>(() => {
-    const t = useStore.getState().panelTab
-    return t === 'members' ? 'activity' : t
+    return useStore.getState().panelTab
   })
   const tabRequest = useStore((s) => s.botPanelTabRequest)
   const clearTabRequest = useStore((s) => s.clearBotPanelTabRequest)
@@ -1517,270 +1496,6 @@ function BotPanel({ layout, onClose }: { layout: LayoutResult; onClose(): void }
 }
 
 /** Q5/CD4: la riga compatta di un membro nella vista del team (32 px, FlatRow compact). */
-function TeamMemberRow({ m, activity }: {
-  m: { agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'; role: string; pagesRead: number; filesWritten: number; subagents: number }
-  activity: MessageDescriptor | null
-}) {
-  const { i18n } = useLingui()
-  const info = useBotInfo(m.agentId)
-  const stateLabel =
-    m.state === 'lavora' ? <Trans>lavora</Trans>
-    : m.state === 'aspetta-te' ? <Trans>aspetta te</Trans>
-    : m.state === 'finito' ? <Trans>finito</Trans>
-    : m.state === 'coordina' ? <Trans>coordina</Trans>
-    : m.state === 'altrove' ? <Trans>occupato</Trans>
-    : <Trans>fermo</Trans>
-  const counters = [
-    `${m.pagesRead} ${i18n.t(msg`pagine lette`)}`,
-    ...(m.filesWritten ? [`${m.filesWritten} ${i18n.t(msg`file`)}`] : []),
-    ...(m.subagents ? [`${m.subagents} ${i18n.t(msg`sottoagenti`)}`] : [])
-  ].join(' · ')
-  const detail = [m.role, activity && m.state === 'lavora' ? i18n.t(activity) : counters].filter(Boolean).join(' · ')
-  return (
-    <FlatRow
-      size="compact"
-      inset
-      leading={<BotDot color={info?.avatar.color ?? 'c1'} />}
-      title={<span title={detail}>{m.name}</span>}
-      trailing={(
-        <Text
-          as="span"
-          size="caption"
-          tone={m.state === 'aspetta-te' ? 'waiting' : 'muted'}
-          weight={m.state === 'aspetta-te' ? 'medium' : 'normal'}
-          shrink={false}
-        >
-          {stateLabel}
-        </Text>
-      )}
-    />
-  )
-}
-
-/** Il pannello della SQUADRA: Membri (S4 / CD4). */
-function MembersPanel({ layout, group, onClose }: { layout: LayoutResult; group: GroupInfo; onClose(): void }) {
-  const { i18n } = useLingui()
-  const agents = useStore((s) => s.agents)
-  const groupUpdate = useStore((s) => s.groupUpdate)
-  // K2 (fase team-bot): archivia/elimina dagli stessi percorsi del menu
-  const groupArchive = useStore((s) => s.groupArchive)
-  const groupDeleteWithUndo = useStore((s) => s.groupDeleteWithUndo)
-  const [description, setDescription] = useState(group.description)
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const [deleteMembers, setDeleteMembers] = useState(false)
-  const [busy, setBusy] = useState(false)
-  // Q1 (fase squadra): la schermata 3 del disegno (autonomia della squadra)
-  const [autonomyOpen, setAutonomyOpen] = useState(false)
-  const asideRef = useRef<HTMLElement>(null)
-  // Q5 (fase squadra): la vista del team e l'attività live dei membri
-  const groupOverview = useStore((s) => s.groupOverview)
-  const openPage = useStore((s) => s.openPage)
-  const activityOf = (agentId: string): MessageDescriptor | null => {
-    const a = useStore.getState().activity[agentId]
-    return a ? activityPhrase(a, 'present', i18n.locale === 'en' ? 'en' : 'it') : null
-  }
-  // G2 (fase 0.3.1001 grafica): anche il pannello dei membri docked prende il
-  // focus sul primo controllo all'apertura, come l'overlay
-  useEffect(() => {
-    asideRef.current?.querySelector<HTMLElement>('button')?.focus()
-  }, [])
-  useEffect(() => setDescription(group.description), [group.id, group.description])
-  // K2 (fase team-bot): si aggiunge alla squadra solo un bot VIVO (gli
-  // archiviati e gli eliminati non sono candidati)
-  const notIn = agents.filter((a) => !a.parentId && !a.archivedAt && !a.deletedAt && !group.members.some((m) => m.agentId === a.id))
-  const leads = canCoordinate(group, agents)
-  const overlay = layout.panel === 'overlay'
-  return (
-    <aside
-      ref={asideRef}
-      data-testid="members-panel"
-      // @container: come nel pannello del bot — il margine delle colonne
-      // dipende dalla larghezza del pannello
-      className={cn(
-        '@container flex flex-col',
-        overlay
-          ? 'absolute bottom-0 right-0 top-0 z-10 bg-card shadow-soft'
-          : 'relative shrink-0 border-l border-border/50 bg-card transition-[width]'
-      )}
-      style={{ width: layout.panelWidth }}
-    >
-      <PanelTopBand onClose={onClose}>
-        <Text as="h2" weight="medium" truncate className="no-drag min-w-0 flex-1" data-testid="team-panel-name">
-          {group.name}
-        </Text>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon
-              className="no-drag shrink-0"
-              data-testid="team-panel-menu"
-              aria-label={i18n.t(msg`Altre azioni`)}
-              title={i18n.t(msg`Altre azioni`)}
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setAutonomyOpen(true)}>
-              <Trans>Autonomia della squadra</Trans>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void groupArchive(group.id)}>
-              <Trans>Archivia la squadra</Trans>
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
-              <Trans>Elimina la squadra</Trans>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </PanelTopBand>
-      <div className={PANEL_SCROLL}>
-        {/* A3.5 (fase aspetto): le stesse righe e gli stessi titoli del Riepilogo — sul bordo dei 20 px, senza gap: lo spazio sopra un titolo lo decide la regola dei data-side-block */}
-        <div className={MEMBERS_BODY}>
-          {/* Q5/CD4: la vista del team con righe compatte */}
-          <PanelSection title={<Trans>La squadra</Trans>}>
-            <FlatList bleed testId="team-overview">
-              {groupOverview.members.map((m) => (
-                <TeamMemberRow key={m.agentId} m={m} activity={activityOf(m.agentId)} />
-              ))}
-            </FlatList>
-          </PanelSection>
-          {/* Q5: «Prodotto dalla squadra» — i documenti creati nei turni della squadra */}
-          {groupOverview.produced.length > 0 && (
-            <PanelSection title={<Trans>Prodotto dalla squadra</Trans>}>
-              <FlatList bleed testId="team-produced">
-                {groupOverview.produced.map((it, i) => (
-                  <RowButton key={i} onClick={() => it.kind === 'document' && it.id && openPage(it.id, 'library')}>
-                    <FlatRow size="compact" title={it.title} trailing={<Text as="span" size="caption" tone="muted" shrink={false}>{it.authorName}</Text>} />
-                  </RowButton>
-                ))}
-              </FlatList>
-            </PanelSection>
-          )}
-          <PanelSection title={<Trans>Membri</Trans>}>
-            <FlatList bleed>
-              {group.members.map((m) => {
-                const coord = m.agentId === group.coordinatorId
-                return (
-                  <FlatRow
-                    key={m.agentId}
-                    size="compact"
-                    inset
-                    title={<>{m.name}{coord && <Text as="span" size="caption" tone="muted" shrink={false}> · <Trans>coordinatore</Trans></Text>}</>}
-                    trailing={group.members.length > 1 && !coord ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => { setBusy(true); void groupUpdate(group.id, { removeMemberIds: [m.agentId] }).finally(() => setBusy(false)) }}
-                      >
-                        <Trans>Togli</Trans>
-                      </Button>
-                    ) : undefined}
-                  />
-                )
-              })}
-            </FlatList>
-          </PanelSection>
-          <PanelSection title={<Trans>Chi risponde</Trans>}>
-            {group.members.length > GROUP_RECIPIENT_LIMIT && (
-              <Text size="small" tone="muted"><Trans>Senza menzioni risponde il coordinatore. Puoi coinvolgere fino a cinque altri bot per messaggio.</Trans></Text>
-            )}
-            <select
-              className={FIELD}
-              value={group.coordinatorId ?? ''}
-              disabled={busy}
-              aria-label={i18n.t(msg`Coordinatore`)}
-              onChange={(e) => { setBusy(true); void groupUpdate(group.id, { coordinatorId: e.target.value }).finally(() => setBusy(false)) }}
-            >
-              {!leads.some((m) => m.agentId === group.coordinatorId) && <option value={group.coordinatorId ?? ''} disabled>{i18n.t(msg`Scegli un bot`)}</option>}
-              {leads.map((m) => (
-                <option key={m.agentId} value={m.agentId}>{m.name}</option>
-              ))}
-            </select>
-          </PanelSection>
-          {notIn.length > 0 && group.members.length < MANUAL_TEAM_LIMIT && (
-            <div data-side-block="open">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="w-full border border-dashed border-border">
-                    <Plus className="size-4" /> <Trans>Aggiungi un bot</Trans>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  {notIn.map((a) => (
-                    <DropdownMenuItem key={a.id} onClick={() => { setBusy(true); void groupUpdate(group.id, { addMemberIds: [a.id] }).finally(() => setBusy(false)) }}>
-                      {a.name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          )}
-          <PanelSection title={<Trans>Descrizione</Trans>}>
-            <textarea
-              className={cn(FIELD, 'min-h-20')}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              onBlur={() => { if (description !== group.description) void groupUpdate(group.id, { description }) }}
-            />
-          </PanelSection>
-          {/* le azioni di sotto (autonomia, archivia, elimina): un blocco solo, 20 px sotto la sezione che lo precede */}
-          <div data-side-block="open" className="flex flex-col gap-4">
-            <TeamLook key={group.id} group={group} align="end">
-              <Button variant="secondary" className="w-full"><Trans>Cambia icona</Trans></Button>
-            </TeamLook>
-            {/* Q1 (fase squadra): il riquadro Autonomia del disegno (tavola 1) —
-                apre la schermata 3 */}
-            <button
-              className="block w-full rounded-surface bg-muted/60 px-4 py-3 text-left transition hover:bg-muted"
-              data-testid="team-autonomy-open"
-              onClick={() => setAutonomyOpen(true)}
-            >
-              <Text as="span" weight="medium" shrink={false} className="block"><Trans>Autonomia: {autonomyShortLabel(group.autonomy, i18n)}</Trans></Text>
-              <Text as="span" size="small" tone="muted" shrink={false} className="block">{autonomyBlurb(group.autonomy, i18n)}</Text>
-            </button>
-            {autonomyOpen && <TeamAutonomySheet group={group} onClose={() => setAutonomyOpen(false)} />}
-            {/* K2 (fase team-bot): Archivia ed Elimina passano dagli stessi
-                percorsi del menu della barra (la casella per portare via anche
-                i bot creati per il team, spenta di default) */}
-            <Button variant="secondary" className="w-full" data-testid="team-archive" onClick={() => void groupArchive(group.id)}>
-              <Trans>Archivia squadra</Trans>
-            </Button>
-            {confirmDelete ? (
-              <div className="flex flex-col gap-2">
-                <Text size="small" tone="destructive" shrink={false}><Trans>Eliminare la squadra «{group.name}»? Si cancellano la timeline della squadra e le sue impostazioni. I bot restano.</Trans></Text>
-                <label className="flex cursor-pointer items-center gap-2 rounded-control bg-muted px-3 py-2 text-body">
-                  <input type="checkbox" data-testid="team-delete-members" checked={deleteMembers} onChange={(e) => setDeleteMembers(e.target.checked)} />
-                  <Trans>Elimina anche i bot creati per questa squadra</Trans>
-                </label>
-                <div className="flex gap-2">
-                  <Button
-                    variant="destructive"
-                    className="flex-1"
-                    data-testid="team-delete-confirm"
-                    onClick={() => void groupDeleteWithUndo(group.id, deleteMembers)}
-                  >
-                    <Trans>Elimina squadra</Trans>
-                  </Button>
-                  <Button variant="secondary" className="flex-1" onClick={() => setConfirmDelete(false)}>
-                    <Trans>Annulla</Trans>
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Button variant="ghost" className="w-full text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(true)}>
-                <Trans>Elimina squadra</Trans>
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </aside>
-  )
-}
-
 export function RightPanel({ layout }: { layout: LayoutResult }) {
   const rightPanel = useStore((s) => s.rightPanel)
   const setRightPanel = useStore((s) => s.setRightPanel)
@@ -1813,7 +1528,7 @@ export function RightPanel({ layout }: { layout: LayoutResult }) {
   if (!rightPanel) return null
   const group = groups.find((g) => g.id === openGroupId)
   const body = group ? (
-    <MembersPanel layout={layout} group={group} onClose={close} />
+    <TeamColumn key={group.id} layout={layout} group={group} onClose={close} />
   ) : (
     <BotPanel layout={layout} onClose={close} />
   )

@@ -1056,10 +1056,10 @@ export function SentDocuments({ value }: { value: NonNullable<ReturnType<typeof 
 }
 
 /** The space of the conversation: how much of the model's window the last request used. */
-export function PromptContext({ agentId, groupId }: { agentId: string; /** what the bot used in this team, never in its private chat */ groupId?: number }) {
+export function PromptContext({ agentId, groupId, direct }: { agentId: string; /** what the bot used in this team, never in its private chat */ groupId?: number; /** in the chat with it beside the team */ direct?: boolean }) {
   const { t, i18n } = useLingui()
   const model = useResolvedModel(agentId)
-  const last = useStore(s => s.promptContexts[contextKey({ agentId, groupId })])
+  const last = useStore(s => s.promptContexts[contextKey({ agentId, groupId, direct })])
   // nothing before the first answer, nor after a change of model: that count is of another conversation
   if (!last?.input || last.model !== model?.model || last.providerId !== model.providerId) return null
   const percent = contextUsage(last.input, last.limit)?.percent

@@ -5,15 +5,21 @@ import { api, useStore } from '../store'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from './ui/screen'
 import { DetachedScreen, ScreenViewBar, isAgentBusyForControl, startScreenControl } from './BotScreen'
 import { Button } from './ui/button'
+import { PanelScreen } from './ui/side-panel'
 import { ScreenThumbController, type ThumbPhase, type ThumbRfb } from './screen-thumb'
 
 export function ScreenThumb({
   agentId,
   browserRunning,
-  onDetach
+  onDetach,
+  mini,
+  onOpen
 }: {
   agentId: string
   browserRunning: boolean
+  /** only the live picture, small, in a row of the team: a click opens the bot */
+  mini?: boolean
+  onOpen?: () => void
   onDetach?: () => void
 }) {
   const { t } = useLingui()
@@ -96,6 +102,11 @@ export function ScreenThumb({
     state.openBotTab('computer')
   }
   const live = phase === 'connected'
+  if (mini) return (
+    <PanelScreen live={live} label={t`Apri il lavoro di ${agent?.name ?? t`Bot`}`} onOpen={onOpen} detachLabel={t`Stacca in una finestra`} onDetach={onDetach}>
+      <div ref={holder} aria-hidden="true" style={{ pointerEvents: 'none' }} className="absolute inset-0" />
+    </PanelScreen>
+  )
   const still = phase === 'last' && lastImage
   const detach = (
     <Button variant="ghost" size="sm" icon data-testid="bot-computer-thumb-detach"

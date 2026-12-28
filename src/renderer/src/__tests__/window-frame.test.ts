@@ -181,9 +181,8 @@ describe('R2 (b20-ritocchi): la fascia dei 52 sospesa sul contenuto che scorre',
     // sono le testate posizionate in cima con dentro dei controlli
     const sospese = elements().filter((e) => e.head !== null && has(e.cls, 'absolute') && has(e.cls, 'top-0') && !e.ariaHidden)
     expect(sospese.map((e) => `${e.file} [${e.head}]`).sort()).toEqual([
-      'components/Chat.tsx [chat]',
       'components/RightPanel.tsx [pannello]',
-      'components/TeamChat.tsx [chat]'
+      'components/ui/chat-head.tsx [chat]'
     ])
     for (const e of sospese) expect(has(e.cls, 'col-head-velo'), `${e.file}: la fascia sospesa porta il velo`).toBe(true)
   })

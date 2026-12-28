@@ -90,7 +90,7 @@ describe('B1: un messaggio di un altro bot in chat — solo il contenuto, in mar
 
   it('è markdown COME LE RISPOSTE DEL BOT: titolo, grassetto, elenco, tabella — non il testo crudo', () => {
     const root = parseHtml(renderChat({ entries: [fromBot(1, RULE_PRE_D3)] }))
-    expect(findAll(root, (n) => n.tag === 'h2').map(textOf)).toEqual(['⚠️ Novità di oggi'])
+    expect(findAll(root, (n) => n.tag === 'h2').map(textOf).slice(1)).toEqual(['⚠️ Novità di oggi'])
     expect(findAll(root, (n) => n.tag === 'strong').map(textOf)).toEqual(['Importante'])
     const list = findAll(root, (n) => n.tag === 'ul')
     expect(list).toHaveLength(1)
@@ -106,7 +106,7 @@ describe('B1: un messaggio di un altro bot in chat — solo il contenuto, in mar
   it('con la regola NUOVA (quella di oggi) e SENZA regola: lo stesso', () => {
     for (const rule of [AGENT_MESSAGE_RULE, null]) {
       const root = parseHtml(renderChat({ entries: [fromBot(1, rule)] }))
-      expect(findAll(root, (n) => n.tag === 'h2').map(textOf)).toEqual(['⚠️ Novità di oggi'])
+      expect(findAll(root, (n) => n.tag === 'h2').map(textOf).slice(1)).toEqual(['⚠️ Novità di oggi'])
       expect(textOf(root)).not.toContain('This is a message from ANOTHER BOT')
       expect(textOf(root)).not.toContain('A result needs no reply')
     }

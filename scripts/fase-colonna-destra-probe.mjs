@@ -395,7 +395,7 @@ try {
   const vSc = violPanel(zScuro)
   check('10. zoneDiTrascinamento nel pannello (chiaro e scuro): 0 violazioni', vCh.length === 0 && vSc.length === 0, JSON.stringify({ chiaro: vCh.length, scuro: vSc.length }))
 
-  // ---- Controllo 11: squadra aperta: testata Membri di una riga e righe compatte ----
+  // ---- Controllo 11: squadra aperta: la colonna con gli agenti ----
   await s.eval(`
     const btn = [...document.querySelectorAll('aside nav button')].find((b) => (b.textContent ?? '').includes(${JSON.stringify(ctx.teamName)}))
     btn?.click()
@@ -407,35 +407,24 @@ try {
   if (!teamAlready) {
     await s.eval(`
       const btn = [...document.querySelectorAll('button')].find((b) =>
-        (b.getAttribute('aria-label') ?? '').toLowerCase().includes('membri') ||
-        (b.getAttribute('title') ?? '').toLowerCase().includes('membri') ||
-        (b.getAttribute('aria-label') ?? '').includes('pannello')
+        (b.getAttribute('aria-label') ?? '') === 'Mostra il pannello della squadra'
       )
       btn?.click()
       return !!btn
     `)
-    await s.attendi(`!!document.querySelector('[data-testid="team-overview"]')`, { entro: 6_000, motivo: 'pannello membri' }).catch(() => false)
+    await s.attendi(`!!document.querySelector('[data-testid="team-overview"]')`, { entro: 6_000, motivo: 'colonna della squadra' }).catch(() => false)
   }
   await sleep(250)
   const c11 = await s.eval(`
     const panel = document.querySelector('[data-testid="members-panel"]') ?? document.querySelector('[data-testid="team-overview"]')?.closest('aside')
-    if (!panel) return { ok: false, motivo: 'pannello membri assente' }
-    const head = panel.querySelector('[data-col-head="pannello"]')
-    const hr = head?.getBoundingClientRect()
-    const colHeadPx = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-col-head')) || 52
-    const nameEl = head?.querySelector('[data-testid="team-panel-name"]')
-    const menuEl = head?.querySelector('[data-testid="team-panel-menu"]')
-    const closeEl = head?.querySelector('[data-testid="bot-panel-close"]') ?? head?.querySelector('button[aria-label="Chiudi"]')
-    const rows = [...panel.querySelectorAll('[data-testid="team-overview"] [data-flat-row="compact"]')]
-    const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const legacyRows = rows.length === 0 ? [...panel.querySelectorAll('[data-testid="team-overview"] > div')] : []
-    const legacyHeights = legacyRows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    // fase gerarchia-pannello G2–G3: testata 48 px (prima 52), righe compatte 36 px (prima 32)
-    const okHead = !!hr && Math.abs(hr.height - 48) <= 1 && !!nameEl && !!menuEl && !!closeEl
-    const okRows = rows.length > 0 && heights.every((h) => h >= 34 && h <= 38)
-    return { ok: okHead && okRows, headH: hr ? Math.round(hr.height * 10) / 10 : null, hasName: !!nameEl, hasMenu: !!menuEl, hasClose: !!closeEl, heights, legacyHeights }
+    if (!panel) return { ok: false, motivo: 'colonna della squadra assente' }
+    const hr = panel.querySelector('[data-col-head="pannello"]')?.getBoundingClientRect()
+    const width = Math.round(panel.getBoundingClientRect().width)
+    const heights = [...panel.querySelectorAll('[data-testid="team-member"] > button')].map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
+    const wanted = Math.round(Math.min(640, Math.max(380, innerWidth * 0.36)))
+    return { ok: !!hr && Math.abs(hr.height - 46) <= 1 && Math.abs(width - wanted) <= 1 && heights.length > 0 && heights.every((h) => h === heights[0]) && !!panel.querySelector('[data-testid="bot-panel-close"]'), headH: hr?.height, width, wanted, heights }
   `)
-  check('11. squadra aperta: testata Membri 48 ±1 e righe compatte 36 ±2 px (G2–G3: prima 52 / 32)', c11.ok, JSON.stringify(c11))
+  check('11. squadra aperta: testata da 46, colonna al 36% della finestra e righe alte uguali', c11.ok, JSON.stringify(c11))
 } finally {
   const esito = await s.fine({ porta }).catch((e) => ({ errore: e.message }))
   modello.chiudi()

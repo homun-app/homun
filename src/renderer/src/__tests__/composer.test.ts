@@ -14,7 +14,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { Chat } = await import('../components/Chat')
 const { TeamChat } = await import('../components/TeamChat')
 const { ContextDetails } = await import('../components/ui/draft-sheets')
-const { TeamAccess } = await import('../components/TeamAutonomySheet')
+const { TeamAccess } = await import('../components/TeamAccess')
 const { useStore } = await import('../store')
 
 const bot = (id: string, o: object = {}): object => ({ id, name: id, description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1, avatar: { family: 'h-creature', color: 'c1' }, ...o })

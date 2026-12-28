@@ -6,9 +6,10 @@ import { BotFace } from './BotControls'
 import { activityPhrase } from '../lib/activity'
 import { TeamBoard } from './ui/team-board'
 
+/** Opens Settings on a bot, on a team (`squadra:<id>`) or at the start. */
 export function openPreferences(id?: string) {
   const store = useStore.getState()
-  store.setSettingsTab(id ? 'bot:' + id : 'generale')
+  store.setSettingsTab(!id ? 'generale' : id.startsWith('squadra:') ? id : 'bot:' + id)
   store.setSettingsOpen(true)
 }
 

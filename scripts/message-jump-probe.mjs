@@ -59,8 +59,8 @@ try {
     await s.eval(`[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='Libreria').click();return true`)
     await wait("!!document.querySelector('section[aria-label=\"File della chat\"]')",'library files')
   }
-  const action = async index => {
-    const selector='button[aria-label="Altre azioni · Ordini.txt"]'
+  const action = async (index,label='Altre azioni · Ordini.txt') => {
+    const selector=`button[aria-label="${label}"]`
     await wait(`document.querySelectorAll('${selector}').length>${index}`,'file actions')
     await s.eval(`const b=document.querySelectorAll('${selector}')[${index}];b.focus();return true`)
     for(const type of ['rawKeyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
@@ -84,8 +84,10 @@ try {
   await wait("document.body.innerText.includes('Nuovo ordine del team')",'incoming')
   await sleep(400)
   await focused(old)
-  await s.eval(`document.querySelector('main button[aria-label="File della chat"]').click();return true`)
-  await action(0)
+  // the files of the team are in its column, «Artefatti»
+  await s.eval(`document.querySelector('[data-testid="team-produced"] button').click();return true`)
+  await wait("!!document.querySelector('[data-testid=team-artifacts]')",'team artifacts')
+  await action(0,'Altre azioni su Ordini.txt')
   await focused(recent)
   await shot('team')
   for(const all of [false,true]) {

@@ -113,7 +113,8 @@ export function LibraryPanel({ initial }: { initial?: LibraryPanelInitial }) {
   return id === null ? null : <LibraryList id={id} initial={initial} />
 }
 
-function LibraryPreview({ item }: { item: LibraryItemInfo }) {
+/** What an item looks like, small: also in the right column of a team. */
+export function LibraryPreview({ item }: { item: Pick<LibraryItemInfo, 'id' | 'kind' | 'title' | 'updatedAt'> & Partial<LibraryItemInfo> }) {
   const { t } = useLingui()
   const [preview, setPreview] = useState<{ table?: boolean; text?: string; svg?: string }>({})
   useEffect(() => {
@@ -139,21 +140,23 @@ function LibraryPreview({ item }: { item: LibraryItemInfo }) {
       </Text>
     )
   }
-  if (item.kind === 'file') {
-    const ext = item.fileName?.includes('.') && item.fileName.split('.').pop()?.toLowerCase()
+  const ext = item.kind === 'file' && item.fileName?.includes('.') && item.fileName.split('.').pop()?.toLowerCase()
+  const sheet = !!ext && ['xlsx', 'xls', 'ods', 'numbers', 'csv'].includes(ext)
+  if (item.kind === 'file' && !sheet) {
     return (
       <Text as="span" tone="muted" weight="medium" className="grid aspect-5/3 w-full place-items-center overflow-hidden bg-muted" aria-hidden="true">
         {ext ? t`.${ext}` : <Trans>File</Trans>}
       </Text>
     )
   }
+  const table = preview.table || sheet
   return (
     <svg viewBox="0 0 140 84" className="block h-auto! w-full!" aria-hidden="true">
       {preview.text && <title>{preview.text}</title>}
       <rect width="140" height="84" fill="var(--muted)" />
       <rect x="24" y="12" width="92" height="80" rx="4" fill="var(--background)" stroke="var(--input)" />
-      <rect x="32" y="21" width={preview.table ? 46 : 38} height="5" rx="2" fill="var(--muted-foreground)" />
-      {preview.table ? [36, 48, 60, 72].map((y) => (
+      <rect x="32" y="21" width={table ? 46 : 38} height="5" rx="2" fill="var(--muted-foreground)" />
+      {table ? [36, 48, 60, 72].map((y) => (
         <g key={y} fill="var(--muted-foreground)" fillOpacity=".4">
           <path d={`M32 ${y}h76`} stroke="var(--input)" />
           <rect x="32" y={y + 4} width="22" height="3" rx="1.5" />

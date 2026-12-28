@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { ChevronLeft, TriangleAlert, X } from 'lucide-react'
+import { TriangleAlert, X } from 'lucide-react'
 import { api, useStore, type ComputerTab } from '../store'
 import type { EngineStatusInfo } from '../../../shared/types'
 import { computerNotice } from '../lib/computer-notice'
@@ -11,10 +11,10 @@ import { ComputerFiles } from './ComputerFiles'
 import { ComputerActivity, type ActivityFilter } from './ComputerActivity'
 import { Button } from './ui/button'
 import { FilterChipsInterruttore } from './ui/filter-chips'
-import { Row } from './ui/row'
 import { Segmented } from './ui/segmented'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
+import { PanelBack } from './ui/side-panel'
 import { cn } from '../lib/utils'
 import { Text } from './ui/text'
 
@@ -125,12 +125,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false }: { agentId:
     <section data-testid="computer-panel" className={cn('flex min-h-0 flex-1 flex-col',
       !embedded && 'mx-5 mt-3 max-h-7/10 min-h-105 overflow-hidden rounded-surface border bg-card shadow-soft')}>
       {embedded && (
-        <Row gap="tight" className="h-10.5 shrink-0 border-b px-2">
-          <Button variant="ghost" icon aria-label={t`Torna indietro`} title={t`Torna indietro`} onClick={onClose}>
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </Button>
-          <Text size="chat" weight="medium" truncate>{name ? t`Computer di ${name}` : t`Computer del bot`}</Text>
-        </Row>
+        <PanelBack name={name ? t`Computer di ${name}` : t`Computer del bot`} onBack={onClose} />
       )}
       <header className="panel-edge flex shrink-0 items-center gap-2 py-3">
         {!embedded && <Text weight="medium"><Trans>Computer del bot</Trans></Text>}
