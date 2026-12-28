@@ -64,7 +64,12 @@ export function BotColumn({ layout, onClose, initial = {} }: { layout: LayoutRes
   return (
     <PanelColumn ref={first} label={agent.name} overlay={layout.panel === 'overlay'} width={layout.panelWidth} testId="bot-panel" head={<>
       <UnderlineTabs variant="quiet" label={t`Schede`} value={tabs.includes(tab) ? tab : 'activity'} onChange={(id) => show(id, { panelJob: null })}
-        tabs={(['activity', ...tabs] as const).map((id) => ({ id, label: <span data-testid={`bot-tab-${id}`}>{label[id]}</span> }))} />
+        onClose={(id) => {
+          const panelTabs = tabs.filter((x) => x !== id)
+          if (id === tab) show('activity', { panelTabs, panelJob: null })
+          else useStore.setState({ panelTabs })
+        }}
+        tabs={(['activity', ...tabs] as const).map((id) => ({ id, label: <span data-testid={`bot-tab-${id}`}>{label[id]}</span>, close: id === 'activity' ? undefined : t`Chiudi la scheda ${label[id]}` }))} />
       {more.length > 0 && <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" icon className="no-drag" data-testid="bot-tab-add" aria-label={t`Aggiungi una scheda`}><Icon icon={Plus} /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="start">

@@ -1617,6 +1617,7 @@ msgid "Altri servizi"
 msgstr "Other services"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
@@ -3263,6 +3264,12 @@ msgstr "Close the column"
 #: src/renderer/src/components/PipView.tsx
 msgid "Chiudi la finestra"
 msgstr "Close the window"
+
+#. placeholder {0}: label[id]
+#: src/renderer/src/components/BotColumn.tsx
+#: src/renderer/src/components/TeamColumn.tsx
+msgid "Chiudi la scheda {0}"
+msgstr "Close the {0} tab"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -5336,7 +5343,7 @@ msgstr "Connection error."
 msgid "Errore: {0}"
 msgstr "Error: {0}"
 
-#: src/renderer/src/components/ComputerPanel.tsx
+#: src/renderer/src/components/ComputerActivity.tsx
 msgid "Errori"
 msgstr "Errors"
 

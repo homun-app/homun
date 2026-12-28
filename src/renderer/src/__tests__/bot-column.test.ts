@@ -103,6 +103,19 @@ describe('the column of a bot', () => {
   })
 })
 
+describe('the tabs above', () => {
+  const close = (label: string): void => (capture.els.find((p) => p['aria-label'] === label)!.onClick as () => void)()
+  it('an added tab can be closed, the jobs cannot; closing the open one goes back to the jobs', () => {
+    show({ panelTab: 'computer', panelTabs: ['library', 'computer'] })
+    expect(capture.els.some((p) => p['aria-label'] === 'Chiudi la scheda Lavori')).toBe(false)
+    close('Chiudi la scheda Artefatti')
+    expect([useStore.getState().panelTab, useStore.getState().panelTabs]).toEqual(['computer', ['computer']])
+    show({ panelTab: 'computer', panelTabs: ['computer'] })
+    close('Chiudi la scheda Computer')
+    expect([useStore.getState().panelTab, useStore.getState().panelTabs]).toEqual(['activity', []])
+  })
+})
+
 describe('the model of the open bot', () => {
   it('opens from a notice in its own chat, and not in the field of a team', () => {
     show({ botModelOpen: true })

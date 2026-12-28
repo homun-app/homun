@@ -45,14 +45,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { clsx } from 'clsx'
 import { cn } from '../../lib/utils'
+import { X } from './glyphs'
+import { Icon } from './icon'
 
-/** Una scheda: { id, label }, oppure la coppia [id, label]. */
-export type UnderlineTab<T extends string> = { id: T; label: ReactNode } | readonly [id: T, label: ReactNode]
+/** Una scheda: { id, label }, oppure la coppia [id, label]. `close` names the button that closes it («Chiudi la scheda Computer»). */
+export type UnderlineTab<T extends string> = { id: T; label: ReactNode; close?: string } | readonly [id: T, label: ReactNode]
 
-const tabOf = <T extends string>(tab: UnderlineTab<T>): { id: T; label: ReactNode } => {
+const tabOf = <T extends string>(tab: UnderlineTab<T>): { id: T; label: ReactNode; close?: string } => {
   // Array.isArray non restringe una tupla readonly: si legge per posizione
   if (Array.isArray(tab)) return { id: tab[0] as T, label: tab[1] as ReactNode }
-  return tab as { id: T; label: ReactNode }
+  return tab as { id: T; label: ReactNode; close?: string }
 }
 
 /** La riga com'è nel DOM: quanto è scorsa, quanto è larga col suo contenuto, quanto se ne vede. */
@@ -148,11 +150,13 @@ export function tabVeil(side: 'left' | 'right', on: boolean): { 'aria-hidden': '
 /** A riposo, prima di misurare: nessun velo (se tutto ci sta, restano spenti). */
 const NO_EDGES: TabEdges = { left: false, right: false }
 
-export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, testId, tabTestId, className }: {
+export function UnderlineTabs<T extends string>({ tabs, value, onChange, onClose, label, testId, tabTestId, className }: {
   tabs: ReadonlyArray<UnderlineTab<T>>
   /** la scheda attiva */
   value: T
   onChange(id: T): void
+  /** closes a tab that has `close`: with its cross, or with Delete on the tab */
+  onClose?(id: T): void
   /** il nome accessibile del gruppo («Visualizza», «Schede del plugin»…) */
   label?: string
   /** fase colonna-destra: default (py-2 text-body) o compact (py-1 text-small, 28 px) */
@@ -172,6 +176,7 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
   className?: string
 }): ReactNode {
   const scroller = useRef<HTMLDivElement>(null)
+  const closed = useRef(false)
   const [edges, setEdges] = useState<TabEdges>(NO_EDGES)
 
   // quali veli servono: si misura dal vivo (l'effect non gira nel render del
@@ -210,6 +215,9 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
     const el = scroller.current
     const tab = el?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
     if (!el || !tab) return
+    // what had the focus went away with its tab: the open one takes it
+    if (closed.current) tab.focus({ preventScroll: true })
+    closed.current = false
     // la scheda nelle coordinate del contenuto della riga (lo scorrimento già fatto compreso)
     const row = el.getBoundingClientRect()
     const box = tab.getBoundingClientRect()
@@ -217,47 +225,71 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
     el.scrollLeft = tabReveal({ start, end: start + box.width }, el)
   }, [value, tabs.length])
 
+  const shut = (id: T): void => {
+    closed.current = true
+    onClose?.(id)
+  }
+
   // freccia destra: la prossima (dall'ultima alla prima); sinistra: la precedente
   const onKey = (e: React.KeyboardEvent, i: number): void => {
+    const { id, close } = tabOf(tabs[i]!)
+    if (close && (e.key === 'Delete' || e.key === 'Backspace')) {
+      e.preventDefault()
+      shut(id)
+      return
+    }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
     const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : (i - 1 + tabs.length) % tabs.length
     onChange(tabOf(tabs[next]!).id)
     // il fuoco segue la scheda scelta
-    const buttons = (e.currentTarget.parentElement ?? e.currentTarget).querySelectorAll<HTMLElement>('[role="tab"]')
-    buttons[next]?.focus()
+    const row = scroller.current ?? e.currentTarget.parentElement ?? e.currentTarget
+    row.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus()
   }
   return (
     // quiet: niente filetto di base — l'involucro resta il contenitore dei veli
-    <div className={cn('relative', className)}>
+    <div className={cn('relative min-w-0', className)}>
       <div
         role="tablist"
         ref={scroller}
-        className={'flex flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none]'}
+        className={clsx('flex flex-nowrap items-center overflow-x-auto [scrollbar-width:none]', onClose ? 'gap-0.5' : 'gap-1')}
         {...(label ? { 'aria-label': label } : {})}
         {...(testId ? { 'data-testid': testId } : {})}
       >
         {tabs.map((tab, i) => {
-          const { id, label: text } = tabOf(tab)
+          const { id, label: text, close } = tabOf(tab)
           const active = id === value
-          return (
+          const button = (
             <button
               key={id}
               type="button"
               role="tab"
+              aria-keyshortcuts={close && 'Delete'}
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               {...(tabTestId ? { 'data-testid': tabTestId(id) } : {})}
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
                 'no-drag inline-flex h-control shrink-0 cursor-pointer items-center rounded-button border px-nav-inset text-body whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                active ? 'border-input text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent'
+                active ? 'border-input text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent',
+                close && 'pl-2 pr-6'
               )}
               onClick={() => onChange(id)}
               onKeyDown={(e) => onKey(e, i)}
             >
               {text}
             </button>
+          )
+          if (!close) return button
+          return (
+            <span key={id} role="presentation" className="group relative flex shrink-0">
+              {button}
+              {/* always on the open tab, on the others under the pointer; the keyboard has Delete */}
+              <button type="button" tabIndex={-1} aria-label={close} title={close} onClick={() => shut(id)}
+                className={clsx('no-drag absolute inset-y-0 right-0.5 my-auto grid size-5 place-items-center rounded-control text-muted-foreground hover:bg-accent hover:text-foreground', !active && 'opacity-0 group-hover:opacity-100')}>
+                <Icon icon={X} />
+              </button>
+            </span>
           )
         })}
       </div>

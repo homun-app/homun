@@ -73,7 +73,11 @@ export function TeamColumn({ layout, group, onClose, initial }: {
   return (
     <PanelColumn ref={first} label={t`Pannello della squadra`} overlay={layout.panel === 'overlay'} width={layout.panelWidth} testId="members-panel" head={<>
       <UnderlineTabs variant="quiet" label={t`Schede`} value={tab} onChange={(id) => show({ tab: id, agent: null, computer: false })}
-        tabs={(['agents', ...tabs] as const).map((id) => ({ id, label: label[id] }))} />
+        onClose={(id) => {
+          const rest = { tabs: tabs.filter((x) => x !== id) }
+          show(id === tab ? { ...rest, tab: 'agents', agent: null, computer: false } : rest)
+        }}
+        tabs={(['agents', ...tabs] as const).map((id) => ({ id, label: label[id], close: id === 'agents' ? undefined : t`Chiudi la scheda ${label[id]}` }))} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" icon className="no-drag" aria-label={t`Aggiungi una scheda`}><Icon icon={Plus} /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="start">
