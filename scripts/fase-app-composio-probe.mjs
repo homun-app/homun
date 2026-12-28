@@ -5,14 +5,12 @@
 // (SANDBOT_TEST_FAKE_COMPOSIO, valido solo insieme alle altre SANDBOT_TEST_*:
 // mai una chiamata vera a Composio, mai il Portachiavi/safeStorage veri,
 // niente Docker). Copre:
-//   A1: la finestra «App» senza la parola «MCP» nella vista principale e col
-//       foglio «Per sviluppatori» raggiungibile dal link in fondo;
-//   A2: le tre schermate dell'attivazione (cos'è → chiave → prova) e
-//       «Composio attivo» col finto;
-//   A3: la lista unica con Gmail UNA volta sola (la curata vince) e le app
-//       del catalogo finto dopo le curate;
-//   A4: Collega su un'app finta (Slack): foglio d'attesa del login, poi la
-//       riga passa in «Collegate»;
+//   A1: the Plugin page, tab «Connettori», without the word «MCP»; gateway,
+//       registry and project key live in «Per sviluppatori»;
+//   A2: the three steps of the project key, up to «Composio attivo»;
+//   A3: one row per app, even when two roads lead to it;
+//   A4: with the key on «Connetti» asks before changing road; Slack, linked
+//       with the key, gets to «Collegati» with its column;
 //   A5/A6: un turno col provider finto che chiama
 //       composio__slack__SLACK_SEND_MESSAGE → BOZZA → Invia → UNA execute
 //       sul finto (letta dal log <file>.calls.log); una LETTURA che passa
@@ -325,9 +323,49 @@ const clickSidebar = (name) => pageEval(`
   b.click()
   return 'selezionato'
 `)
-/** il dialogo della finestra App: a 900 px anche il pannello del bot è un
- *  overlay role=dialog — si riconosce la finestra App dalla sua sezione */
-const APP_DIALOG = `[...document.querySelectorAll('[role="dialog"]')].find((d) => d.textContent.includes('Tutte le app'))`
+/** The Plugin page, on one of its tabs: always from the wide window, where the sidebar is open. */
+const openPlugins = async (tab) => {
+  await setWindowWidth(1440)
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="plugin-segments"]')`))) {
+    await clickTestid('sidebar-plugin')
+    if (!(await waitDom(`!!document.querySelector('[data-testid="plugin-segments"]')`, 10_000))) return false
+  }
+  await pageEval(`[...document.querySelectorAll('[data-testid="plugin-segments"] button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(tab)}))?.click()`)
+  await sleep(500)
+  return true
+}
+/** Back to the chat from the Plugin page, whatever is open on it. */
+const closePlugins = async () => {
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="plugin-page"]')`))) return
+  await clickByLabel('Torna alla chat')
+  if (!(await waitDom(`!document.querySelector('[data-testid="plugin-page"]')`, 8_000))) throw new Error('the Plugin page did not close')
+  await sleep(300)
+}
+/** «Aggiungi», then «Per sviluppatori»: the menu opens on the pointer, not on the click. */
+const openDevelopers = async () => {
+  await pageEval(`
+    const b = document.querySelector('[data-testid="plugin-add"]')
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }))
+    return 'menu'
+  `)
+  if (!(await waitDom(`!!document.querySelector('[data-testid="plugin-add-marketplace"]')`, 5_000))) return false
+  await clickTestid('plugin-add-marketplace')
+  return waitDom(`!!document.querySelector('[data-testid="developers-gateway"]')`, 8_000)
+}
+const searchPlugins = async (text) => {
+  await pageEval(`
+    const field = document.querySelector('[data-testid="plugin-search"]')
+    const input = field?.matches('input') ? field : field?.querySelector('input')
+    if (!input) throw new Error('the search field is missing')
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    set.call(input, ${JSON.stringify(text)})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return 'typed'
+  `)
+  await sleep(600)
+}
+/** What the person reads on the Plugin page (closed details and hidden panels stay out). */
+const pluginText = () => pageEval(`return document.querySelector('[data-testid="plugin-page"]')?.innerText ?? ''`)
 const setDark = async (dark) => {
   await pageEval(`document.documentElement.classList.${dark ? 'add' : 'remove'}('dark')`)
   await sleep(350)
@@ -376,160 +414,91 @@ try {
   check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await setWindowWidth(1440)
 
-  // ============ A1: la finestra «App» senza «MCP» ============
-  await clickByLabel('App')
-  check('A1a la finestra App si apre', await waitDom(`!!document.querySelector('[data-testid="developers-link"]')`, 10_000))
-  const mainText = await pageEval(`return document.querySelector('[role="dialog"]').textContent`)
-  check('A1b la parola «MCP» NON compare nella vista principale', !mainText.includes('MCP'), `presente: ${mainText.match(/MCP/g)?.length ?? 0} volte`)
-  check('A1c le sezioni sono Collegate / Tutte le app / Skill dei bot',
-    mainText.includes('Collegate') && mainText.includes('Tutte le app') && mainText.includes('Skill dei bot'))
-  // il foglio sviluppatori si raggiunge dal link piccolo in fondo
-  await clickTestid('developers-link')
-  check('A1d il foglio «Per sviluppatori» si apre (lì «MCP» c\'è e va bene)',
-    await waitDom(`!!document.querySelector('[data-testid="developers-sheet"]')`, 8_000))
-  const devText = await pageEval(`return document.querySelector('[data-testid="developers-sheet"]').textContent`)
-  check('A1e il foglio ha server personalizzati, gateway, plugin e registro',
-    devText.includes('Server MCP personalizzato') && devText.includes('gateway') && devText.includes('marketplace') && devText.includes('registro'))
-  await pageEval(`document.querySelector('[data-testid="developers-sheet"]').parentElement.click()`)
-  await sleep(400)
+  // ============ A1: the Plugin page speaks of apps, the protocol stays with the developers ============
+  check('A1a the Plugin page opens on the connectors', await openPlugins('Connettori') && await waitDom(`!!document.querySelector('[data-testid="plugin-connectors"]')`, 10_000))
+  const mainText = await pluginText()
+  check('A1b the word «MCP» is not among the connectors', mainText.length > 0 && !mainText.includes('MCP'), `${mainText.match(/MCP/g)?.length ?? 0} times`)
+  check('A1c nothing asks for a key among the connectors', !(await pageEval(`return !!document.querySelector('[data-testid="plugin-page"] input[type="password"]')`)))
+  check('A1d «Aggiungi» leads to «Per sviluppatori»', await openDevelopers())
+  const devText = await pluginText()
+  check('A1e gateway, registry and project key are there',
+    /gateway/i.test(devText) && devText.includes('Cerca nel registro MCP') && devText.includes('Chiave di progetto Composio'))
 
-  // ============ A2: le tre schermate dell'attivazione ============
-  check('A2a la card «Più di mille app con Composio» è in cima a Tutte le app',
-    await waitDom(`!!document.querySelector('[data-testid="composio-card"]')`, 8_000))
-  // cattura: la vista principale PRIMA dell'attivazione (col foglio chiuso)
-  await clickTestid('composio-card') // il bottone Attiva sta dentro la card
-  check('A2b il foglio di attivazione si apre', await waitDom(`!!document.querySelector('[data-testid="composio-activation"]')`, 8_000))
+  // ============ A2: the three steps of the key ============
+  await clickByText('Usa la chiave di progetto')
+  check('A2b the sheet of the key opens', await waitDom(`!!document.querySelector('[data-testid="composio-activation"]')`, 8_000))
   const step1 = await pageEval(`return document.querySelector('[data-testid="composio-activation"]').textContent`)
-  check('A2c passo 1: cos\'è (servizio di terzi + piano gratuito) e «Apri Composio»',
+  check('A2c step 1 says what it is, a third party with a free plan',
     step1.includes('servizio di terzi') && step1.includes('piano gratuito') && step1.includes('Apri Composio'))
-  // catture passo 1 (1440/900 × chiaro/scuro)
-  for (const [w, dark, tag] of VARIANTS) {
-    await setWindowWidth(w)
-    await setDark(dark)
-    await shot(`attivazione-1-${tag}.png`)
-  }
+  for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`attivazione-1-${tag}.png`) }
   await setDark(false)
   await clickInTestid('composio-activation', 'Avanti')
   await sleep(300)
   const step2 = await pageEval(`return document.querySelector('[data-testid="composio-activation"]').textContent`)
-  check('A2d passo 2: incolla la chiave, con «Dove la trovo?» e il campo password',
-    step2.includes('Incolla la chiave') && step2.includes('Dove la trovo') && !!await pageEval(`return !!document.querySelector('[data-testid="composio-activation"] input[type="password"]')`))
-  for (const [w, dark, tag] of VARIANTS) {
-    await setWindowWidth(w)
-    await setDark(dark)
-    await shot(`attivazione-2-${tag}.png`)
-  }
-  await setDark(false)
+  check('A2d step 2 takes the key in a hidden field and says where to find it',
+    step2.includes('Incolla la chiave') && step2.includes('Dove la trovo') && await pageEval(`return !!document.querySelector('[data-testid="composio-activation"] input[type="password"]')`))
   await pageEval(`
     const input = document.querySelector('[data-testid="composio-activation"] input[type="password"]')
     const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
     set.call(input, 'ak_finta_sonda_000111')
     input.dispatchEvent(new Event('input', { bubbles: true }))
-    return 'chiave incollata'
+    return 'typed'
   `)
   await clickInTestid('composio-activation', 'Avanti')
   await sleep(300)
-  for (const [w, dark, tag] of VARIANTS) {
-    await setWindowWidth(w)
-    await setDark(dark)
-    await shot(`attivazione-3-${tag}.png`)
-  }
+  for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`attivazione-3-${tag}.png`) }
   await setDark(false)
   await clickInTestid('composio-activation', 'Prova la chiave')
-  check('A2e passo 3: la prova riesce col finto → «Composio attivo»',
-    await waitDom(`!!document.querySelector('[data-testid="composio-active"]')`, 15_000))
-  // la chiave NON torna mai: lo status porta solo hint
+  check('A2e step 3 tries the key and says «Composio attivo»', await waitDom(`!!document.querySelector('[data-testid="composio-active"]')`, 15_000))
   const status = await rpc('composioStatus()')
-  check('A2f lo status porta hasKey e le ultime 4 (…0111), mai la chiave',
+  check('A2f the status carries the last four characters, never the key',
     status.hasKey === true && status.keyHint === '…0111' && !JSON.stringify(status).includes('ak_finta_sonda_000111'),
     JSON.stringify({ hasKey: status.hasKey, keyHint: status.keyHint }))
   await clickInTestid('composio-activation', 'Fatto')
   await sleep(500)
+  check('A2g the developers page now offers to switch the key off', (await pluginText()).includes('Disattiva la chiave'))
 
-  // ============ A3: la lista unica ============
-  check('A3a le app del catalogo finto arrivano dopo le curate',
-    await waitDom(`!!document.querySelector('[data-testid="composio-row-slack"]')`, 15_000))
-  // a 900 px (ultime catture) il pannello del bot è un overlay role=dialog:
-  // si torna a 1440 e si prende il dialogo GIUSTO (quello con «Tutte le app»)
-  await setWindowWidth(1440)
-  const gmailRows = await pageEval(`
-    const dialog = ${APP_DIALOG}
-    if (!dialog) return -1
-    // i NOMI delle righe sono span col testo esatto: Gmail deve comparire UNA
-    // volta sola in tutto il dialog (curata sì, toolkit Composio no)
-    return [...dialog.querySelectorAll('span, button, p')]
-      .filter((d) => d.offsetParent !== null && d.textContent.trim() === 'Gmail').length
-  `)
-  check('A3b Gmail compare UNA volta sola (la curata vince sul toolkit Composio)', gmailRows === 1,
-    gmailRows === 1 ? 'righe Gmail: 1' : `righe Gmail: ${gmailRows} — dialog: ${String(await pageEval(`return (${APP_DIALOG})?.textContent.slice(0, 300)`)).slice(0, 300)}`)
-  const hubspot = await pageEval(`return !!document.querySelector('[data-testid="composio-row-hubspot"]')`)
-  check('A3c le altre app Composio ci sono (HubSpot)', hubspot)
-  const oldCrmTitle = await pageEval(`
-    const row = document.querySelector('[data-testid="composio-row-oldcrm"] button')
-    return row ? row.title : ''
-  `)
-  check('A3d il toolkit «da sviluppatore» ha la riga chiara nel titolo del bottone',
-    oldCrmTitle.includes('configurata dallo sviluppatore'), oldCrmTitle.slice(0, 60))
+  // ============ A3: one row per app ============
+  await clickByLabel('Torna ai plugin')
+  await openPlugins('Connettori')
+  await searchPlugins('gmail')
+  const gmailRows = await pageEval(`return [...document.querySelectorAll('[data-testid="plugin-connectors"] [data-testid^="app-row-"]')].filter((r) => r.offsetParent !== null && [...r.querySelectorAll('*')].some((e) => e.children.length === 0 && e.textContent.trim() === 'Gmail')).length`)
+  check('A3b Gmail has one row only, although two roads lead there', gmailRows === 1, `${gmailRows}`)
+  await searchPlugins('hubspot')
+  check('A3c the apps of Composio have a row of their own (HubSpot)', await pageEval(`return !!document.querySelector('[data-testid="app-row-hubspot"]')`))
 
-  // ============ A4: Collega su un'app finta (Slack, OAuth con redirect) ============
-  await clickTestid('composio-row-slack')
-  check('A4a il dettaglio dell\'app si apre dal bottone della riga',
-    await waitDom(`!!document.querySelector('[data-testid="composio-app-sheet"]')`, 8_000))
-  await clickInTestid('composio-app-sheet', 'Collega')
-  check('A4b il foglio d\'attesa del login compare (con la provenienza, A7)',
-    await waitDom(`!!document.querySelector('[data-testid="composio-waiting"]')`, 8_000),
-    `foglio dettaglio dopo il clic: ${String(await pageEval(`return document.querySelector('[data-testid="composio-app-sheet"]')?.textContent.slice(0, 200)`)).slice(0, 200)}`)
-  const waitingText = await pageEval(`return document.querySelector('[data-testid="composio-waiting"]').textContent`)
-  check('A4c il foglio d\'attesa dice «In attesa del login nel browser…» con Annulla',
-    waitingText.includes('In attesa del login nel browser') && waitingText.includes('Annulla'))
-  // il login finto completa da solo (autoLoginMs): la riga passa in Collegate
-  check('A4d il collegamento completa e Slack va in «Collegate»',
-    await waitDom(`!![...((${APP_DIALOG})?.querySelectorAll('button') ?? [])].some((b) => b.textContent.includes('Slack') && b.textContent.includes('Collegata'))`, 20_000))
+  // ============ A4: with the key on, «Connetti» does not mix the two roads ============
+  await searchPlugins('slack')
+  await clickTestid('app-connect-slack')
+  check('A4a «Connetti» asks before leaving the key for the sign-in',
+    await waitDom(`document.querySelector('[data-testid="app-conflict-slack"]')?.textContent.includes('Disattiva la chiave e collega')`, 8_000))
+  await clickInTestid('app-conflict-slack', 'Annulla')
+  check('A4b «Annulla» leaves the key on and the row as it was',
+    await waitDom(`!!document.querySelector('[data-testid="app-connect-slack"]')`, 8_000) && (await rpc('composioStatus()')).active === true)
+  // with the key the link starts from the card a bot offers: same call, no page of its own
+  await rpc(`composioConnect('slack')`)
+  await searchPlugins('')
+  await openPlugins('Collegati')
+  const SLACK_ROW = '[data-testid="plugin-connected-row-app:slack"]'
+  check('A4d Slack gets to «Collegati» by itself', await waitDom(`!!document.querySelector('${SLACK_ROW}')`, 20_000))
   const status2 = await rpc('composioStatus()')
   const slackApp = (status2.connected ?? []).find((a) => a.slug === 'slack')
-  check('A4e lo status ha Slack ACTIVE con le azioni caricate', slackApp?.status === 'ACTIVE' && (slackApp?.toolsCount ?? 0) >= 3, JSON.stringify(slackApp))
-
-  // ---- catture: vista principale (collegata) e dettaglio di un'app Composio ----
-  // riapre la finestra se il dialog è stato chiuso dai fogli
-  if (!(await pageEval(`return !!(${APP_DIALOG})`))) {
-    await clickByLabel('App')
-    await waitDom(`!!document.querySelector('[data-testid="developers-link"]')`, 8_000)
-  }
-  for (const [w, dark, tag] of VARIANTS) {
-    await setWindowWidth(w)
-    await setDark(dark)
-    await shot(`app-${tag}.png`)
-  }
+  check('A4e Slack is active and its actions are loaded', slackApp?.status === 'ACTIVE' && (slackApp?.toolsCount ?? 0) >= 3, JSON.stringify(slackApp))
+  for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`app-${tag}.png`) }
   await setDark(false)
   await setWindowWidth(1440)
-  // il dettaglio di Slack dalla riga di «Collegate»
-  await pageEval(`
-    const dialog = ${APP_DIALOG}
-    const row = [...((dialog ?? document).querySelectorAll('button'))]
-      .find((b) => b.textContent.includes('Slack') && b.textContent.includes('Collegata'))
-    if (!row) throw new Error('riga Slack in Collegate non trovata')
-    row.click()
-    return 'dettaglio'
-  `)
-  check('A4f il dettaglio dell\'app Composio si apre (provenienza + per bot + Scollega)',
-    await waitDom(`!![...document.querySelectorAll('[data-testid="composio-app-sheet"] div')].some((d) => d.offsetParent !== null && d.textContent.includes('per bot:'))`, 8_000))
-  for (const [w, dark, tag] of VARIANTS) {
-    await setWindowWidth(w)
-    await setDark(dark)
-    await shot(`dettaglio-${tag}.png`)
-  }
+  await pageEval(`document.querySelector('${SLACK_ROW}').click()`)
+  check('A4f its column opens with where it runs, the account and «Scollega»',
+    await waitDom(`!!document.querySelector('[data-testid="plugin-card"]')`, 8_000) && await pageEval(`
+      const c = document.querySelector('[data-testid="plugin-card"]')
+      return /Composio/.test(c.querySelector('[data-testid="plugin-card-gray"]')?.textContent ?? '')
+        && c.querySelector('[data-testid="plugin-accounts"]')?.textContent.includes('con la chiave di progetto') === true
+        && c.querySelector('[data-testid="plugin-card-remove-bottom"]')?.textContent.trim() === 'Scollega'
+    `), String(await pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.textContent.slice(0, 200) ?? ''`)))
+  for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`dettaglio-${tag}.png`) }
   await setDark(false)
   await setWindowWidth(1440)
-  await pageEval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`)
-  await sleep(400)
-  // chiude anche la finestra App: il turno si svolge in chat
-  await pageEval(`
-    const dialog = ${APP_DIALOG}
-    const x = [...((dialog ?? document).querySelectorAll('button'))].find((b) => b.getAttribute('aria-label') === 'Chiudi')
-    x?.click()
-    return 'chiusa'
-  `)
-  await sleep(500)
+  await closePlugins()
 
   // ============ A5/A6: il turno col provider finto ============
   // dopo i cicli 900/1440 la barra laterale può restare in modalità rail:
@@ -625,10 +594,10 @@ try {
 
   // ============ R3 (ritocchi): la card visibile senza riga tecnica ============
   // innerText NON include il contenuto dei <details> CHIUSI: è ciò che l'utente
-  // VEDE. La card si riconosce dal suo guscio (rounded-18) che CONTIENE i
+  // VEDE. La card si riconosce dal suo guscio che CONTIENE i
   // «Dettagli tecnici» — non dai testi, che cambiano con la lingua
   const cardVisible = await pageEval(`
-    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('.rounded-\\\\[18px\\\\]')
+    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('[data-testid="composer-approval-card"], [data-testid="card-approvazione"]')
     return card ? card.innerText : ''
   `)
   check('R3a nel VISIBLE della card non compare né composio__ né mcp__',
@@ -651,7 +620,7 @@ try {
   check('R4a ricarica in inglese', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await sleep(1_200)
   const cardEn = await pageEval(`
-    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('.rounded-\\\\[18px\\\\]')
+    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('[data-testid="composer-approval-card"], [data-testid="card-approvazione"]')
     return card ? card.innerText : ''
   `)
   check('R4b in inglese il titolo è «Slack · Create reminder» (nome originale di Composio)',
@@ -661,7 +630,7 @@ try {
   check('R4c ricarica in italiano', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await sleep(1_200)
   const cardIt = await pageEval(`
-    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('.rounded-\\\\[18px\\\\]')
+    const card = document.querySelector('[data-testid="approval-tech-details"]')?.closest('[data-testid="composer-approval-card"], [data-testid="card-approvazione"]')
     return card ? card.innerText : ''
   `)
   check('R4d di nuovo in italiano il titolo è «Slack · Crea promemoria»',

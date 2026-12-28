@@ -10,8 +10,9 @@
 // e il «browser» è finto anche lui: SANDBOT_TEST_FAKE_BROWSER=1 fa seguire i
 // redirect con fetch fino al callback di loopback, mai il browser vero.
 // Copre:
-//   C1: Accedi → login finto → «Composio collegato» (e l'AS finto ha visto
-//       resource=<server MCP> e i 4 scope, PKCE S256, DCR client pubblico);
+//   C1: one «Connetti» on an app of the Plugin page signs in to Composio
+//       (resource=<MCP server>, the 4 scopes, PKCE S256, DCR public client)
+//       and links the app;
 //   C3: il provider finto vede SOLO i 6 strumenti offerti (il corpo delle
 //       richieste chat/completions viene registrato);
 //   C2: blocco di sole letture senza card; lettura + scrittura → card con le
@@ -21,18 +22,15 @@
 //   C4: dopo un risultato non fidato, lettura su un'app NUOVA → card;
 //   C5: MANAGE_CONNECTIONS add → card di collegamento → Collega apre il link
 //       (registrato dal finto, non dal browser vero) → card «Collegata»;
-//   C6: la strada della chiave sta SOLO nel foglio «Per sviluppatori».
-// RITOCCI K1–K7 verificati QUI:
-//   K1: la finestra App si CHIUDE prima di ogni turno in chat e ogni cattura
-//       è preceduta da visibleOnTop (elementFromPoint DENTRO l'elemento);
-//       C2e riscritto (non più tautologia); a fine sonda due PNG con nomi
-//       diversi non possono avere lo stesso hash;
-//   K2: nel dettaglio del gateway niente «Non riuscito» accanto a
-//       «Collegata»;
-//   K3: la card dice «Slack» e «Tramite Composio», la card d'approvazione
-//       «Slack · Collega» e la riga decisa pure;
-//   K4: nessuna riga normale di Composio sotto la card (con e senza ricerca);
-//   K5: la riga Composio in «Collegate» non dice «Diretta»;
+//   C6: the project key lives in «Per sviluppatori» only.
+// RITOCCHI K1–K7 checked here:
+//   K1: every capture is preceded by visibleOnTop (elementFromPoint INSIDE the
+//       element); two captures with different names never share a hash;
+//   K2: no «Non riuscito» in the column of a linked app;
+//   K3: the card says «Slack» and «Tramite Composio», the request
+//       «Slack · Collega», and so does the decided row;
+//   K4: Composio is not a row of the list, with or without a search;
+//   K5: the row of a linked app names Composio, never «diretto»;
 //   K7: la bozza estratta contiene «Gmail tramite Composio».
 // A FINE SONDA si chiude ANCHE il daemon di sviluppo (pid in daemon.lock
 // dentro la cartella dati temporanea), la cartella viene rimossa, nessun push.
@@ -442,32 +440,49 @@ const clickSidebar = (name) => pageEval(`
   b.click()
   return 'selezionato'
 `)
-const APP_DIALOG = `[...document.querySelectorAll('[role="dialog"]')].find((d) => d.textContent.includes('Tutte le app'))`
-
-/**
- * K1 (ritocchi): chiude la finestra App (Esc, col bottone × come ripiego)
- * PRIMA di ogni turno in chat — ieri le catture card-fiducia-* e
- * card-blocco-* mostravano la finestra APERTA SOPRA la chat. Fallisce se un
- * dialogo resta aperto: le card si devono fotografare in chat, scoperte.
- */
-const closeAppWindow = async () => {
-  await pageEval(`
-    for (let i = 0; i < 8; i++) {
-      const dialog = document.querySelector('[role="dialog"]')
-      if (!dialog) break
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-      const x = dialog.querySelector('button[aria-label="Chiudi"]')
-      if (x) x.click()
-      await new Promise((r) => setTimeout(r, 250))
-    }
-    return 'cicli fatti'
-  `)
-  await sleep(400)
-  const open = await pageEval(`return document.querySelectorAll('[role="dialog"]').length`)
-  if (open) throw new Error(`K1: la finestra App non si è chiusa (${open} dialoghi ancora aperti)`)
-  return 'chiusa'
+/** The Plugin page, on one of its tabs: always from the wide window, where the sidebar is open. */
+const openPlugins = async (tab) => {
+  await setWindowWidth(1440)
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="plugin-segments"]')`))) {
+    await clickTestid('sidebar-plugin')
+    if (!(await waitDom(`!!document.querySelector('[data-testid="plugin-segments"]')`, 10_000))) return false
+  }
+  await pageEval(`[...document.querySelectorAll('[data-testid="plugin-segments"] button')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(tab)}))?.click()`)
+  await sleep(500)
+  return true
 }
-
+/** Back to the chat from the Plugin page, whatever is open on it. */
+const closePlugins = async () => {
+  if (!(await pageEval(`return !!document.querySelector('[data-testid="plugin-page"]')`))) return
+  await clickByLabel('Torna alla chat')
+  if (!(await waitDom(`!document.querySelector('[data-testid="plugin-page"]')`, 8_000))) throw new Error('the Plugin page did not close')
+  await sleep(300)
+}
+/** «Aggiungi», then «Per sviluppatori»: the menu opens on the pointer, not on the click. */
+const openDevelopers = async () => {
+  await pageEval(`
+    const b = document.querySelector('[data-testid="plugin-add"]')
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }))
+    return 'menu'
+  `)
+  if (!(await waitDom(`!!document.querySelector('[data-testid="plugin-add-marketplace"]')`, 5_000))) return false
+  await clickTestid('plugin-add-marketplace')
+  return waitDom(`!!document.querySelector('[data-testid="developers-gateway"]')`, 8_000)
+}
+const searchPlugins = async (text) => {
+  await pageEval(`
+    const field = document.querySelector('[data-testid="plugin-search"]')
+    const input = field?.matches('input') ? field : field?.querySelector('input')
+    if (!input) throw new Error('the search field is missing')
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
+    set.call(input, ${JSON.stringify(text)})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    return 'typed'
+  `)
+  await sleep(600)
+}
+/** What the person reads on the Plugin page (closed details and hidden panels stay out). */
+const pluginText = () => pageEval(`return document.querySelector('[data-testid="plugin-page"]')?.innerText ?? ''`)
 /**
  * K1 (ritocchi): l'elemento è VISIBILE IN CIMA? Lo porta in vista
  * (scrollIntoView al centro) e controlla che elementFromPoint del suo centro
@@ -543,58 +558,28 @@ try {
   check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await setWindowWidth(1440)
 
-  // ============ C6: la chiave SOLO nel foglio sviluppatori ============
-  await clickByLabel('App')
-  check('C6a la finestra App si apre', await waitDom(`!!document.querySelector('[data-testid="developers-link"]')`, 10_000))
-  const mainText = await pageEval(`return document.querySelector('[role="dialog"]').textContent`)
-  check('C6b la card in cima è «Più di mille app con Composio» con Accedi e NESSUN campo chiave',
-    mainText.includes('Più di mille app con Composio') && mainText.includes('Accedi') && !mainText.includes('Incolla la chiave'))
-  await clickTestid('developers-link')
-  check('C6c il foglio sviluppatori ha «Chiave di progetto Composio (sviluppatori)»',
-    await waitDom(`!!document.querySelector('[data-testid="developers-sheet"]') && [...document.querySelectorAll('[data-testid="developers-sheet"] strong, [data-testid="developers-sheet"] p')].some((x) => x.textContent.includes('Chiave di progetto Composio'))`, 8_000))
-  await pageEval(`document.querySelector('[data-testid="developers-sheet"]').parentElement.click()`)
-  await sleep(400)
+  // ============ C6: the project key lives with the developers only ============
+  check('C6a the Plugin page opens on the connectors', await openPlugins('Connettori') && await waitDom(`!!document.querySelector('[data-testid="plugin-connectors"]')`, 10_000))
+  check('C6b no key is asked for among the connectors',
+    !(await pageEval(`return !!document.querySelector('[data-testid="plugin-page"] input[type="password"]')`)) && !(await pluginText()).includes('Chiave di progetto'))
+  check('C6c «Per sviluppatori» has the project key', await openDevelopers() && (await pluginText()).includes('Chiave di progetto Composio'))
+  await clickByLabel('Torna ai plugin')
+  await openPlugins('Connettori')
+  await shotsOf('connettori')
 
-  // ---- catture: la card Accedi (1440/900 × chiaro/scuro) ----
-  await shotsOf('accedi-card')
+  // ============ K4: Composio is the engine, not an app of the list ============
+  await searchPlugins('composio')
+  check('K4 no row is called Composio, not even when looking for it',
+    await pageEval(`return ![...document.querySelectorAll('[data-testid="plugin-connectors"] [data-testid^="app-row-"] *')].some((e) => e.children.length === 0 && e.textContent.trim() === 'Composio')`))
 
-  // ============ K4: Composio NON compare due volte in «Tutte le app» ============
-  // sotto la card «Più di mille app con Composio» non ci deve essere ANCHE la
-  // riga normale del catalogo («Composio — Più di mille app con un solo
-  // accesso · Collega»), né senza ricerca né cercando «composio»
-  const k4aText = await pageEval(`return (${APP_DIALOG}).textContent`)
-  check('K4a nessuna riga normale di Composio sotto la card (tagline «un solo accesso» assente)',
-    !k4aText.includes('un solo accesso'))
-  await pageEval(`
-    const input = document.querySelector('input[placeholder="Cerca tra app e skill"]')
-    if (!input) throw new Error('campo di ricerca non trovato')
-    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-    set.call(input, 'composio')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    return 'ricerca: composio'
-  `)
-  await sleep(700)
-  const k4bText = await pageEval(`return (${APP_DIALOG}).textContent`)
-  check('K4b cercando «composio» resta la CARD, non la riga',
-    k4bText.includes('Più di mille app con Composio') && !k4bText.includes('un solo accesso'))
-  await pageEval(`
-    const input = document.querySelector('input[placeholder="Cerca tra app e skill"]')
-    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
-    set.call(input, '')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    return 'ricerca pulita'
-  `)
-  await sleep(500)
-
-  // ============ C1: Accedi → login finto → Composio collegato ============
-  await clickTestid('composio-login-card') // il bottone Accedi sta dentro la card
-  check('C1a la card passa ad «Apri il browser e accedi a Composio»',
-    await waitDom(`!!document.querySelector('[data-testid="composio-login-waiting"]')`, 8_000))
-  // il flusso OAuth gira: discovery 401 → PRM → AS → DCR → authorize → browser
-  // finto → callback → token. Il connettore diventa connesso e la card lo dice
-  check('C1b il login finto completa → «Composio collegato»',
-    await waitDom(`!!document.querySelector('[data-testid="composio-linked"]')`, 30_000),
-    `AS finto: ${asState.registrations} registrazioni, ${asState.authorizeRequests.length} authorize`)
+  // ============ C1: one «Connetti» signs in and links the app ============
+  await searchPlugins('hubspot')
+  await clickTestid('app-connect-hubspot')
+  check('C1b a single click signs in to Composio and links HubSpot',
+    await waitDom(`document.querySelector('[data-testid="app-state-hubspot"]')?.dataset.flow === 'idle' && !document.querySelector('[data-testid="app-connect-hubspot"]')`, 40_000) &&
+      ((await rpc('composioGatewayStatus()')).connected ?? []).some((a) => a.slug === 'hubspot' && a.status === 'ACTIVE'),
+    `fake sign-in: ${asState.registrations} registrations, ${asState.authorizeRequests.length} authorize; row: ${await pageEval(`return document.querySelector('[data-testid="app-state-hubspot"]')?.textContent ?? 'missing'`)}`)
+  await searchPlugins('')
   const q = asState.authorizeRequests[0]?.searchParams
   check('C1c la richiesta di autorizzazione porta resource=<server MCP> e i 4 scope',
     q?.get('resource') === mcpState.url && q?.get('scope') === 'openid profile email offline_access' && q?.get('code_challenge_method') === 'S256',
@@ -614,7 +599,7 @@ try {
   // ============ C3: il modello vede SOLO i 6 strumenti offerti ============
   // un turno qualsiasi: la prima richiesta al provider finto porta gli strumenti
   pushText('Ciao.')
-  await closeAppWindow() // K1: da qui in poi la chat dev'essere SCOPERTA
+  await closePlugins() // K1: da qui in poi la chat dev'essere SCOPERTA
   await uiSend('Ciao!')
   await waitDom(`[...document.querySelectorAll('div')].some((d) => d.textContent.trim() === 'Ciao.')`, 30_000).catch(() => undefined)
   await sleep(1_200)
@@ -630,7 +615,7 @@ try {
   // ============ C2: blocco di sole letture → NESSUNA card ============
   pushTool(BATCH, { tools: [{ tool_slug: 'GMAIL_LIST_THREADS', arguments: { max: 5 } }], thought: 'elenca', sync_response_to_workbench: true })
   pushText('Fatto: 5 conversazioni.')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Elencami le conversazioni di Gmail.')
   await waitDom(`[...document.querySelectorAll('div')].some((d) => d.textContent.includes('5 conversazioni'))`, 30_000).catch(() => undefined)
   await sleep(1_000)
@@ -650,7 +635,7 @@ try {
   pushTool(BATCH, { tools: [{ tool_slug: 'SLACK_SEARCH_MESSAGES', arguments: { query: 'sonda' } }], sync_response_to_workbench: false })
   pushTool(BATCH, { tools: [{ tool_slug: 'NOTION_GET_PAGES', arguments: {} }], sync_response_to_workbench: false })
   pushText('Fatto.')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Cerca su Slack e poi dimmi le pagine di Notion.')
   check('C4 dopo il risultato di Slack, la lettura su Notion (app nuova) chiede la card',
     await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('tramite Composio'))`, 30_000))
@@ -675,7 +660,7 @@ try {
     sync_response_to_workbench: false
   })
   pushText('aspetto il consenso')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Leggi Gmail e crea un promemoria su Slack.')
   check('C2c lettura + scrittura → card d\'approvazione con le DUE azioni',
     await waitDom(`!![...document.querySelectorAll('[data-testid="composio-batch-actions"]')].some((x) => x.offsetParent !== null && x.textContent.includes('Gmail · Elenca conversazioni') && x.textContent.includes('Slack · Crea promemoria'))`, 30_000))
@@ -691,7 +676,7 @@ try {
     if (!details) return 'dettagli non trovati'
     if (details.tagName !== 'DETAILS') return 'non è un <details>: ' + details.tagName
     if (details.open || details.hasAttribute('open')) return 'i dettagli sono APERTI'
-    const card = details.closest('.rounded-\\\\[18px\\\\]')
+    const card = details.closest('[data-testid="composer-approval-card"], [data-testid="card-approvazione"]')
     if (!card) return 'card non trovata'
     if (!card.innerText.includes('tramite Composio')) return 'manca la riga «tramite Composio»'
     if (!details.textContent.includes('COMPOSIO_MULTI_EXECUTE_TOOL')) return 'il nome tecnico non è nei dettagli'
@@ -713,7 +698,7 @@ try {
   // ============ C2: distruttiva senza «Sempre» ============
   pushTool(BATCH, { tools: [{ tool_slug: 'NOTION_DELETE_PAGE', arguments: { page_id: 'p1' } }], sync_response_to_workbench: false })
   pushText('aspetto')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Elimina la pagina p1 su Notion.')
   check('C2g distruttiva → card',
     await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && /non si (può|possono) annullare/.test(d.textContent))`, 30_000))
@@ -747,7 +732,7 @@ try {
     sync_response_to_workbench: false
   })
   pushText('Bozza pronta.')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Leggi Gmail e manda un\'email al capo.')
   check('C7a la voce d\'invio diventa BOZZA (card Invia/Scarta)',
     await waitDom(`!![...document.querySelectorAll('button')].some((b) => b.offsetParent !== null && b.textContent.trim() === 'Invia')`, 30_000))
@@ -783,7 +768,7 @@ try {
   // «sempre»), poi l'esecuzione crea la card di collegamento col link
   pushTool(MANAGE, { toolkits: [{ name: 'slack', action: 'add' }] })
   pushText('Link pronto in card.')
-  await closeAppWindow() // K1
+  await closePlugins() // K1
   await uiSend('Collega Slack.')
   // K3: l'azione della card è LOCALIZZATA («Slack · Collega», non «Slack · add»)
   const c5approval = await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && (d.textContent.includes('vuole collegare o cambiare le app connesse tramite Composio') || /Slack · Collega/.test(d.textContent)))`, 30_000)
@@ -828,33 +813,20 @@ try {
   check('C5d la card si aggiorna a «Collegata» dopo il login finto (WAIT_FOR_CONNECTIONS)',
     await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Collegata'))`, 20_000))
 
-  // ---- la finestra App: il dettaglio di Composio con le app collegate ----
-  await clickByLabel('App')
-  check('C5e la riga Composio sta in «Collegate»', await waitDom(`!!(${APP_DIALOG}) && ${APP_DIALOG}.textContent.includes('Composio')`, 10_000))
-  // K5: la riga Composio dice «Tramite Composio», MAI «Diretta» (login e
-  // azioni passano dai server di Composio, non restano sul Mac)
-  const k5row = await pageEval(`
-    const dialog = ${APP_DIALOG}
-    const row = [...((dialog ?? document).querySelectorAll('button'))].find((b) => b.textContent.includes('Composio'))
-    if (!row) throw new Error('riga Composio non trovata')
-    return row.textContent
-  `)
-  check('K5 la riga Composio in «Collegate» non contiene «Diretta» (dice Tramite Composio)',
-    k5row.includes('Tramite Composio') && !k5row.includes('Diretta'), k5row.slice(0, 140))
-  await pageEval(`
-    const dialog = ${APP_DIALOG}
-    const row = [...((dialog ?? document).querySelectorAll('button'))].find((b) => b.textContent.includes('Composio'))
-    if (!row) throw new Error('riga Composio non trovata')
-    row.click()
-    return 'dettaglio'
-  `)
-  check('C5f il dettaglio del gateway elenca «App collegate tramite Composio» con Slack Collegata',
-    await waitDom(`!!document.querySelector('[data-testid="composio-gateway-detail"]') && [...document.querySelectorAll('[data-testid="gateway-app-slack"]')].some((x) => x.offsetParent !== null && x.textContent.includes('Collegata'))`, 15_000))
-  // K2: quando slack è Collegata, nel dettaglio NON c'è più il riquadro
-  // «Non riuscito» della sua attesa (ieri convivevano)
-  const k2detail = await pageEval(`return document.querySelector('[data-testid="composio-gateway-detail"]')?.textContent ?? ''`)
-  check('K2 nel dettaglio non c\'è «Non riuscito» quando slack è Collegata',
-    !k2detail.includes('Non riuscito'), k2detail.split('\\n').filter((l) => l.includes('Slack') || l.includes('riuscito')).join(' | ').slice(0, 160))
+  // ---- the Plugin page: the linked apps, each with its own row and column ----
+  await openPlugins('Collegati')
+  const SLACK_ROW = '[data-testid="plugin-connected-row-app:slack"]'
+  check('C5e Slack and HubSpot are in «Collegati», each on its own row',
+    await waitDom(`!!document.querySelector('${SLACK_ROW}') && !!document.querySelector('[data-testid="plugin-connected-row-app:hubspot"]')`, 15_000))
+  const k5row = await pageEval(`return document.querySelector('${SLACK_ROW}')?.innerText ?? ''`)
+  check('K5 the row says that Slack passes through Composio, never «diretto»', k5row.includes('Composio') && !/dirett/i.test(k5row), k5row.replace(/\n/g, ' | ').slice(0, 140))
+  await pageEval(`document.querySelector('${SLACK_ROW}').click()`)
+  await waitDom(`!!document.querySelector('[data-testid="plugin-card-tabs"]')`, 8_000)
+  await pageEval(`[...document.querySelectorAll('[data-testid="plugin-card-tabs"] [role="tab"], [data-testid="plugin-card-tabs"] button')].find((b) => b.textContent.trim() === 'Account e bot')?.click()`)
+  check('C5f its column lists the account linked just now',
+    await waitDom(`[...document.querySelectorAll('[data-testid^="app-account-acc_slack"]')].some((x) => x.offsetParent !== null)`, 10_000))
+  const k2detail = await pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.innerText ?? ''`)
+  check('K2 nothing says «Non riuscito» beside a linked app', k2detail.length > 0 && !k2detail.includes('Non riuscito'))
   await shotsOf('dettaglio-gateway')
 
   // ============ C8: la riga dei pari dice le app, non «Composio» ============
