@@ -245,7 +245,7 @@ describe('M2 (migrazione-catalogo): il vocabolario e i file di una corsa', () =>
     expect(vocab.tagDefault).toBe('p')
     expect([...vocab.tags].sort()).toEqual(['div', 'figcaption', 'h2', 'h3', 'label', 'legend', 'li', 'p', 'span', 'strong'])
     // A1 (fase aspetto): text-label è l'ottava taglia (i titoli di sezione)
-    expect([...vocab.classi].sort()).toEqual(['font-medium', 'font-semibold', 'text-body', 'text-caption', 'text-destructive', 'text-foreground', 'text-label', 'text-muted-foreground', 'text-page', 'text-reading', 'text-small', 'text-title', 'text-chart-2', 'text-primary', 'text-waiting', 'text-working'].sort())
+    expect([...vocab.classi].sort()).toEqual(['font-medium', 'font-semibold', 'text-body', 'text-caption', 'text-chat', 'text-destructive', 'text-foreground', 'text-label', 'text-muted-foreground', 'text-page', 'text-reading', 'text-small', 'text-title', 'text-chart-2', 'text-primary', 'text-waiting', 'text-working'].sort())
     // il prodotto scritto con meno prop: truncate e min-w-0 non sono varianti, li decide il codemod
     expect(vocab.prodotti.get('text-caption text-destructive')?.props).toEqual({ size: 'caption', tone: 'destructive' })
     expect(vocab.prodotti.has('')).toBe(false)
