@@ -478,14 +478,14 @@ try {
   check('A4b «Annulla» leaves the key on and the row as it was',
     await waitDom(`!!document.querySelector('[data-testid="app-connect-slack"]')`, 8_000) && (await rpc('composioStatus()')).active === true)
   // with the key the link starts from the card a bot offers: same call, no page of its own
-  await rpc(`composioConnect('slack')`)
+  const started = await rpc(`composioConnect('slack')`)
   await searchPlugins('')
   await openPlugins('Collegati')
   const SLACK_ROW = '[data-testid="plugin-connected-row-app:slack"]'
   check('A4d Slack gets to «Collegati» by itself', await waitDom(`!!document.querySelector('${SLACK_ROW}')`, 20_000))
   const status2 = await rpc('composioStatus()')
   const slackApp = (status2.connected ?? []).find((a) => a.slug === 'slack')
-  check('A4e Slack is active and its actions are loaded', slackApp?.status === 'ACTIVE' && (slackApp?.toolsCount ?? 0) >= 3, JSON.stringify(slackApp))
+  check('A4e Slack is active and its actions are loaded', slackApp?.status === 'ACTIVE' && (slackApp?.toolsCount ?? 0) >= 3, JSON.stringify({ started, slackApp, connected: status2.connected, pending: status2.pending, error: status2.error }).slice(0, 600))
   for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`app-${tag}.png`) }
   await setDark(false)
   await setWindowWidth(1440)

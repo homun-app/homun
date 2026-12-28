@@ -699,7 +699,7 @@ try {
   })()`)
   check('C2e la card ha la riga «tramite Composio»; il nome tecnico sta SOLO nei Dettagli chiusi', c2e === true, String(c2e))
   // K1: la card del blocco dev'essere VISIBILE IN CIMA prima della cattura
-  const k1blocco = await visibleOnTop('[data-testid="composio-batch-actions"]')
+  const k1blocco = await visibleOnTop('[data-testid="composer-approval-card"] [data-testid="composio-batch-actions"]')
   check('K1 la card del blocco è scoperta (elementFromPoint dentro la card)', k1blocco === true, String(k1blocco))
   await shotsOf('card-blocco')
   await clickByText('Consenti')
@@ -716,10 +716,10 @@ try {
   check('C2g distruttiva → card',
     await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && /non si (può|possono) annullare/.test(d.textContent))`, 30_000))
   // K1: anche senza cattura, la card dev'essere VISIBILE IN CIMA
-  const k1distruttiva = await visibleOnTop('[data-testid="approval-tech-details"]')
+  const k1distruttiva = await visibleOnTop('[data-testid="composer-approval-card"] [data-testid="approval-tech-details"]')
   check('K1 la card distruttiva è scoperta (elementFromPoint dentro la card)', k1distruttiva === true, String(k1distruttiva))
   const sembreDisabled = await pageEval(`
-    const card = [...document.querySelectorAll('div')].filter((d) => d.offsetParent !== null && /non si (può|possono) annullare/.test(d.textContent)).pop()
+    const card = document.querySelector('[data-testid="composer-approval-card"]')
     const menu = card?.querySelector('[aria-haspopup="menu"]')
     if (!menu) return null
     menu.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true }))
@@ -727,6 +727,7 @@ try {
     await new Promise((r) => setTimeout(r, 500))
     const items = [...document.querySelectorAll('[role="menuitem"]')]
     const sempre = items.find((x) => x.textContent.trim() === 'Sempre')
+    if (items.length > 0 && !sempre) return true // the choice is not there at all
     return sempre ? (sempre.getAttribute('aria-disabled') === 'true' || sempre.getAttribute('data-disabled') === 'true' || sempre.disabled === true) : null
   `)
   check('C2h la distruttiva NON offre «Sempre» (voce disabilitata)', sembreDisabled === true, `sempre disabilitato: ${sembreDisabled}`)
@@ -773,7 +774,9 @@ try {
   check('C7e «Invia» esegue UNA volta il blocco con la SOLA voce d\'invio (e sync false)',
     (await waitFakeCalls(callsBeforeSend + 1)) && fakeCalls().at(-1)?.args?.tools?.length === 1 &&
     fakeCalls().at(-1)?.args?.tools[0]?.tool_slug === 'GMAIL_SEND_EMAIL' && fakeCalls().at(-1)?.args?.sync_response_to_workbench === false,
-    JSON.stringify({ voci: fakeCalls().at(-1)?.args?.tools?.length, sync: fakeCalls().at(-1)?.args?.sync_response_to_workbench }))
+    JSON.stringify({ voci: fakeCalls().at(-1)?.args?.tools?.length, sync: fakeCalls().at(-1)?.args?.sync_response_to_workbench,
+      card: await pageEval(`return [...document.querySelectorAll('[data-testid="draft-card"]')].filter((x) => x.offsetParent !== null).pop()?.innerText ?? ''`),
+      binding: draftEntry?.meta?.draftBinding, after: (await rpc(`getEntries(${JSON.stringify(bot.id)})`)).slice(-3).map((e) => [e.kind, e.content?.slice(0, 160), e.meta?.status]) }))
   await sleep(1_200)
 
   // ============ C5: MANAGE_CONNECTIONS add → card di collegamento ============

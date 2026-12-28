@@ -8,7 +8,7 @@
 // nessuna rete fuori da 127.0.0.1.
 //
 //   node scripts/fase-gerarchia-pannello-probe.mjs
-import { chmodSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
@@ -499,7 +499,7 @@ try {
       `)
       if (subLabel === 'File') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' }).catch(async (e) => {
-          throw new Error(`${e.message} — nel pannello: ${await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)}`)
+          throw new Error(`${e.message} — nel pannello: ${await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)} — elenco ${await s.eval(`const t = Date.now(); const a = (await window.sandbot.listAgents())[0]; const r = await window.sandbot.filesList(a.id, '').then((v) => JSON.stringify(v).slice(0, 300), (e) => String(e)); return r + ' in ' + (Date.now() - t) + ' ms'`)}\n${readFileSync(fakeCliLog, 'utf8').slice(-1500)}`)
         })
       } else if (subLabel === 'Comandi') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
