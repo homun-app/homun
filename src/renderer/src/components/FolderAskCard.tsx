@@ -54,7 +54,7 @@ export function FolderAskCard({ entry }: { entry: TranscriptEntry }) {
       testId="card-cartella-permesso"
     >
       <Text size="small" tone="muted" shrink={false}>
-        <Trans>Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura.</Trans>
+        <Trans>Questa cartella non è collegata al bot. Se la colleghi, potrà solo leggerla. «Solo questa volta» vale fino alla fine del turno.</Trans>
       </Text>
       {error !== null && (
         <Notice tone="destructive" fill testId="folder-ask-error">{error}</Notice>

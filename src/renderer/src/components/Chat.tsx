@@ -1420,12 +1420,11 @@ function NoticeRow({ entry, repeat = 1, inGroup = false }: { entry: TranscriptEn
   if (needModel) {
     return (
       <Notice
+        fill
         icon={<Cpu className="size-4" />}
         repeat={volte}
         action={inGroup ? undefined : (
           <Button
-            variant="ghost"
-            size="sm"
             data-testid="need-model-choose"
             onClick={() => {
               // riapre la guida al passo model (se era saltato); se non si può

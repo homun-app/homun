@@ -1,6 +1,5 @@
 import { Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { Monitor } from 'lucide-react'
 import { cardBotId, useStore } from '../store'
 import { ChatCard } from './ui/chat-card'
 import { i18n } from '../lib/i18n'
@@ -28,7 +27,6 @@ export function TakeoverCard({ entry }: { entry: TranscriptEntry }) {
 
   const card = (
     <ChatCard
-      icona={Monitor}
       titolo={agent ? <Trans>{agent.name} ha bisogno di te sullo schermo</Trans> : <Trans>Il bot ha bisogno di te sullo schermo</Trans>}
       azioni={status === 'pending' ? (
         <Button disabled={!botId} onClick={() => void openScreen()}>

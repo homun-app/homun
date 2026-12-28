@@ -35,7 +35,7 @@ export function OwnRequestBody({ meta, phrase }: { meta: Meta; phrase: string })
     <>
       <Text className="wrap-anywhere">{markHiddenCharacters(ask.shortPath)}</Text>
       <Text size="small" tone="muted">
-        <Trans>Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura.</Trans>
+        <Trans>Questa cartella non è collegata al bot. Se la colleghi, potrà solo leggerla. «Solo questa volta» vale fino alla fine del turno.</Trans>
       </Text>
       {typeof command === 'string' && (
         <>

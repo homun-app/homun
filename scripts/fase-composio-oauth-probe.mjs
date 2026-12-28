@@ -29,7 +29,7 @@
 //       diversi non possono avere lo stesso hash;
 //   K2: nel dettaglio del gateway niente «Non riuscito» accanto a
 //       «Collegata»;
-//   K3: la card dice «Collega Slack tramite Composio», la card d'approvazione
+//   K3: la card dice «Slack» e «Tramite Composio», la card d'approvazione
 //       «Slack · Collega» e la riga decisa pure;
 //   K4: nessuna riga normale di Composio sotto la card (con e senza ricerca);
 //   K5: la riga Composio in «Collegate» non dice «Diretta»;
@@ -795,8 +795,8 @@ try {
   // K3: la riga decisa dice «Slack · Collega», non «Slack · add»
   const k3decisa = await waitDom(`!![...document.querySelectorAll('button, div')].some((d) => d.offsetParent !== null && d.textContent.includes('Consentito una volta') && d.textContent.includes('Slack · Collega'))`, 15_000)
   check('K3 la riga decisa dice «Slack · Collega»', k3decisa)
-  const c5card = await waitDom(`!![...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('Collega Slack tramite Composio'))`, 20_000)
-  check('C5a2 dopo il consenso → card di collegamento «Collega Slack tramite Composio» (nome umano, K3)',
+  const c5card = await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Slack') && c.textContent.includes('Tramite Composio'))`, 20_000)
+  check('C5a2 dopo il consenso → card di collegamento di Slack, tramite Composio (nome umano, K3)',
     c5card,
     c5card ? '' : `testo card: ${String(await pageEval(`return (() => { const cards = [...document.querySelectorAll('div')].filter((d) => d.textContent.includes('composio-app')); return document.body.innerText.split('\\n').filter((l) => l.includes('Collega') || l.includes('tramite Composio')).join(' | ').slice(-400) })()`))}`)
   // il risultato al modello NON contiene il link
@@ -810,7 +810,7 @@ try {
   const k1collegamento = await visibleOnTop('[data-testid="connector-card"]')
   check('K1 la card di collegamento è scoperta (elementFromPoint dentro la card)', k1collegamento === true, String(k1collegamento))
   await shotsOf('card-collegamento')
-  await clickByText('Collega')
+  await clickByText('Connetti')
   check('C5c il clic apre il link nel «browser finto» (registrato, mai il browser vero)',
     await (async () => {
       const deadline = Date.now() + 15_000
@@ -823,7 +823,7 @@ try {
       }
     })())
   check('C5d la card si aggiorna a «Collegata» dopo il login finto (WAIT_FOR_CONNECTIONS)',
-    await waitDom(`!![...document.querySelectorAll('p')].some((p) => p.offsetParent !== null && p.textContent.includes('✓ Collegata'))`, 20_000))
+    await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Collegata'))`, 20_000))
 
   // ---- la finestra App: il dettaglio di Composio con le app collegate ----
   await clickByLabel('App')

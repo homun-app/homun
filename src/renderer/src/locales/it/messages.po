@@ -965,10 +965,6 @@ msgstr "✓ {0} collegato · {toolsCount} strumenti"
 msgid "✓ Aggiunto — il bot ha ricevuto l'esito"
 msgstr "✓ Aggiunto — il bot ha ricevuto l'esito"
 
-#: src/renderer/src/components/ConnectorCard.tsx
-msgid "✓ Collegata — il bot può usarla"
-msgstr "✓ Collegata — il bot può usarla"
-
 #. placeholder {0}: (result?.tools ?? []).length
 #: src/renderer/src/components/ServerSetup.tsx
 msgid "✓ Collegato · {0} strumenti"
@@ -1057,10 +1053,6 @@ msgstr "Accedi con {0}"
 #: src/renderer/src/galleria/componenti.tsx
 msgid "Accedi di nuovo per controllare la posta."
 msgstr "Accedi di nuovo per controllare la posta."
-
-#: src/renderer/src/components/ConnectorCard.tsx
-msgid "Accedi nel browser. La scheda si aggiorna da sola."
-msgstr "Accedi nel browser. La scheda si aggiorna da sola."
 
 #: src/renderer/src/components/TakeoverCard.tsx
 msgid "Accedi tu sul suo schermo, poi premi «Ho finito». La password non passa dal bot."
@@ -2880,7 +2872,6 @@ msgstr "Codice Markdown"
 msgid "codice TOTP"
 msgstr "codice TOTP"
 
-#: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/ServerSetup.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
@@ -2900,10 +2891,6 @@ msgstr "Collega {0} con un server MCP"
 #: src/renderer/src/lib/activity.ts
 msgid "collega {app}…"
 msgstr "collega {app}…"
-
-#: src/renderer/src/components/ConnectorCard.tsx
-msgid "Collega {name} tramite Composio"
-msgstr "Collega {name} tramite Composio"
 
 #: src/renderer/src/components/FolderAskCard.tsx
 #: src/renderer/src/components/OwnRequest.tsx
@@ -2947,6 +2934,10 @@ msgstr "Collegamento non riuscito: riprova."
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "Collegamento non salvato. Riprova."
 msgstr "Collegamento non salvato. Riprova."
+
+#: src/renderer/src/components/ConnectorCard.tsx
+msgid "Collegata"
+msgstr "Collegata"
 
 #. placeholder {0}: yourRows.length
 #: src/renderer/src/components/PluginPanel.tsx
@@ -6934,6 +6925,10 @@ msgstr "La prova non è riuscita. Controlla la chiave e riprova."
 msgid "La routine gira quando torni al computer dopo un'assenza lunga."
 msgstr "La routine gira quando torni al computer dopo un'assenza lunga."
 
+#: src/renderer/src/components/ConnectorCard.tsx
+msgid "La scheda si aggiorna da sola."
+msgstr "La scheda si aggiorna da sola."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "skill.err.invalidSkill"
@@ -9675,8 +9670,8 @@ msgstr "Questa build non riceve aggiornamenti"
 
 #: src/renderer/src/components/FolderAskCard.tsx
 #: src/renderer/src/components/OwnRequest.tsx
-msgid "Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura."
-msgstr "Questa cartella non è collegata al bot. «Solo questa volta» vale fino alla fine del turno; «Collega a questo bot» la aggiunge in sola lettura."
+msgid "Questa cartella non è collegata al bot. Se la colleghi, potrà solo leggerla. «Solo questa volta» vale fino alla fine del turno."
+msgstr "Questa cartella non è collegata al bot. Se la colleghi, potrà solo leggerla. «Solo questa volta» vale fino alla fine del turno."
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Questa è una chiave di Composio «For You» (inizia con ck_). Homun usa la chiave di un progetto Composio: su composio.dev apri il pannello per sviluppatori, crea un progetto e copia la sua chiave API da Settings → API Keys (inizia con ak_)."

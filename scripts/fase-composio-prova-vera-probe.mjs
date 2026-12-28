@@ -921,14 +921,14 @@ try {
   check('V6.0a la card d\'approvazione del collegamento Dropbox appare',
     await waitDom(`[...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('Dropbox · Collega'))`, 20_000))
   await clickByText('Consenti')
-  check('V6a la card «Collega Dropbox tramite Composio» appare',
-    await waitDom(`[...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('Collega Dropbox tramite Composio'))`, 20_000))
-  await connectorCardButton('Dropbox', 'Collega')
+  check('V6a la card di collegamento di Dropbox, tramite Composio, appare',
+    await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Dropbox') && c.textContent.includes('Tramite Composio'))`, 20_000))
+  await connectorCardButton('Dropbox', 'Connetti')
   check('V6b la card entra in attesa con ANNULLA',
     await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('In attesa del login nel browser') && [...c.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Annulla'))`, 10_000))
   await connectorCardButton('Dropbox', 'Annulla')
-  check('V6c dopo Annulla la card torna a «Collega» (niente attesa)',
-    await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Dropbox') && [...c.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Collega'))`, 10_000))
+  check('V6c dopo Annulla la card torna a «Connetti» (niente attesa)',
+    await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Dropbox') && [...c.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Connetti'))`, 10_000))
   const gwAfterCancel = await rpc('composioGatewayStatus()')
   check('V6d il gateway non ha più un\'attesa dopo l\'annullo', gwAfterCancel.pending === null, JSON.stringify(gwAfterCancel.pending))
   await waitDom(`[...document.querySelectorAll('div')].some((d) => d.textContent.trim() === 'Card Dropbox pronta.')`, 30_000).catch(() => undefined)
@@ -941,8 +941,8 @@ try {
   await uiSend('Collega Trello.')
   await waitDom(`[...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('Trello · Collega'))`, 20_000)
   await clickByText('Consenti')
-  await waitDom(`[...document.querySelectorAll('div')].some((d) => d.offsetParent !== null && d.textContent.includes('Collega Trello tramite Composio'))`, 20_000)
-  await connectorCardButton('Trello', 'Collega')
+  await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Trello') && c.textContent.includes('Tramite Composio'))`, 20_000)
+  await connectorCardButton('Trello', 'Connetti')
   check('V6e l\'attesa finita male dice «Non riuscito» con RIPROVA',
     await waitDom(`[...document.querySelectorAll('[data-testid="connector-card"]')].some((c) => c.offsetParent !== null && c.textContent.includes('Trello') && c.textContent.includes('Non riuscito') && [...c.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Riprova'))`, 20_000))
   const addsBefore = composio.state.adds.get('trello') ?? 0

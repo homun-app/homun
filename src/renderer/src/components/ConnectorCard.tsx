@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
-import { Plug } from 'lucide-react'
+import { Trans } from '@lingui/react/macro'
+import { Check } from 'lucide-react'
 import { api, useStore } from '../store'
 import type { TranscriptEntry } from '../../../shared/types'
 import { logoUrlForSlug } from '../lib/app-logos'
 import { composioRouteFor } from '../lib/connector-route'
 // B3 (fase b20-bug): l'esito che il daemon pubblica per i flussi in background (stessa regola della riga)
 import { appConnectPublishedFailure } from '../lib/app-connect-flow'
-// K2 (fase conversione-chat): la card è LOGICA — i dati e i clic — sopra ProposalCard, l'oggetto del catalogo (a sua volta sopra ChatCard, il guscio): la testata col logo o col segno, l'etichetta, le righe, lo stato e la riga delle azioni sono suoi slot; qui non si disegna più niente (stessi testi, azioni e testid di prima)
-import { ProposalCard } from './ui/proposal-card'
+// La card è LOGICA — i dati e i clic — sopra ChatCard, il guscio del catalogo, nella sua forma su una riga
+import { ChatCard } from './ui/chat-card'
+import { Icon } from './ui/icon'
+import { Row } from './ui/row'
 import { Notice } from './ui/notice'
 import { Text } from './ui/text'
 import { Button } from './ui/button'
 
 export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
-  const { t } = useLingui()
   const message = (entry.meta?.message ?? {}) as { connectorId?: string; name?: string; reason?: string }
   const [status, setStatus] = useState<'pending' | 'connecting' | 'connected' | 'failed'>(
     entry.meta?.connected ? 'connected' : 'pending'
@@ -210,13 +211,8 @@ export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
   const expired = needsAuth && status === 'pending'
   const details = (
     <>
-      {message.reason && (expired
-        ? message.reason
-        : <Text>{message.reason}</Text>)}
+      {message.reason}
       {viaComposio && <Text size="small" tone="muted"><Trans>Tramite Composio: login e azioni passano dai suoi server</Trans></Text>}
-      {isGatewayApp && status !== 'connected' && (
-        <Text size="small" tone="muted"><Trans>Accedi nel browser. La scheda si aggiorna da sola.</Trans></Text>
-      )}
     </>
   )
 
@@ -234,52 +230,56 @@ export function ConnectorCard({ entry }: { entry: TranscriptEntry }) {
     )
   }
 
-  let stato: ReactNode
+  // One line, as in the mockup: the app on the left, what to do or how it ended on the right.
   let azioni: ReactNode
   if (status === 'connected') {
-    // fase 16b: lo stato «collegato» è testo verde, non un badge
-    stato = <Text tone="ok"><Trans>✓ Collegata — il bot può usarla</Trans></Text>
-  } else if (status === 'failed') {
-    stato = (
-      <Notice
-        fill
-        tone="destructive"
-        action={isGatewayApp && <Button variant="secondary" onClick={() => void retryGateway()}><Trans>Riprova</Trans></Button>}
-        description={!isGatewayApp && (
-          <>
-            <Trans>Chiedi al bot di riprovare il collegamento.</Trans>
-            {liveError && <Text size="small">{liveError}</Text>}
-            {routeError && <Text size="small" testId="connector-card-error">{routeError}</Text>}
-          </>
-        )}
-      >
-        <Trans>Non riuscito</Trans>
-      </Notice>
-    )
+    azioni = <Text as="span" tone="primary"><Row gap="tight"><Icon icon={Check} /><Trans>Collegata</Trans></Row></Text>
   } else if (status === 'connecting' && (route || isGatewayApp)) {
-    stato = <Text tone="muted">{login}</Text>
     azioni = (
       <Button variant="secondary" onClick={() => void (route ? cancelRoute() : cancelGateway())}>
         <Trans>Annulla</Trans>
       </Button>
     )
-  } else {
+  } else if (status !== 'failed') {
     azioni = (
       <Button disabled={status === 'connecting'} onClick={() => void connect()}>
-        {status === 'connecting' ? login : isGatewayApp ? <Trans>Collega</Trans> : <Trans>Connetti</Trans>}
+        {status === 'connecting' ? login : <Trans>Connetti</Trans>}
       </Button>
     )
   }
 
   return (
-    <ProposalCard
+    <ChatCard
+      inLinea
       testId="connector-card"
       logo={catalogLogo}
-      icona={catalogLogo ? undefined : Plug}
-      titolo={isGatewayApp ? t`Collega ${name} tramite Composio` : name}
-      perché={details}
-      stato={stato}
+      nome={name}
+      titolo={name}
+      sottotitolo={message.reason || viaComposio ? (
+        <>
+          {message.reason && <Text as="span" size="small" tone="muted" shrink={false} className="block">{message.reason}</Text>}
+          {viaComposio && <Text as="span" size="small" tone="muted" shrink={false} className="block"><Trans>Tramite Composio: login e azioni passano dai suoi server</Trans></Text>}
+          {status === 'connecting' && (route || isGatewayApp) && <Text as="span" size="small" tone="muted" shrink={false} className="block">{login} <Trans>La scheda si aggiorna da sola.</Trans></Text>}
+        </>
+      ) : undefined}
       azioni={azioni}
-    />
+    >
+      {status === 'failed' && (
+        <Notice
+          fill
+          tone="destructive"
+          action={isGatewayApp && <Button variant="secondary" onClick={() => void retryGateway()}><Trans>Riprova</Trans></Button>}
+          description={!isGatewayApp && (
+            <>
+              <Trans>Chiedi al bot di riprovare il collegamento.</Trans>
+              {liveError && <Text size="small">{liveError}</Text>}
+              {routeError && <Text size="small" testId="connector-card-error">{routeError}</Text>}
+            </>
+          )}
+        >
+          <Trans>Non riuscito</Trans>
+        </Notice>
+      )}
+    </ChatCard>
   )
 }
