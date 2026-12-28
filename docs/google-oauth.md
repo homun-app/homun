@@ -20,37 +20,38 @@ the list of MCP endpoints is in
 
 In *Google Auth Platform → Branding*:
 
-- app name: e.g. "SandBot MCP";
+- app name: e.g. "Homun MCP";
 - audience: *Internal* if you have a Google Workspace organization, otherwise
   *External* and add your account as a **test user**;
 - add the scopes of the service (for Gmail:
   `https://www.googleapis.com/auth/gmail.readonly` and
   `https://www.googleapis.com/auth/gmail.compose` — these are the minimum scopes
-  SandBot requires, read-only + drafts).
+  Homun requires, read-only + drafts).
 
 ## 3. OAuth client of type "Desktop app" (loopback redirect)
 
 In *Auth Platform → Clients → Create client*:
 
 - **type: "Desktop app"** — desktop clients use the **loopback** redirect
-  `http://127.0.0.1:<port>/callback` (RFC 8252): SandBot opens a local server
+  `http://127.0.0.1:<port>/callback` (RFC 8252): Homun opens a local server
   on the port that is free at connection time, so there is no need to register
   a fixed port;
 - save **client_id** and **client_secret**.
 
 Note: Google's official guide shows the "Web application" type with the fixed
-redirects of their sample clients (Antigravity/Claude). SandBot is a native app:
+redirects of their sample clients (Antigravity/Claude). Homun is a native app:
 the "Desktop app" type + loopback is the equivalent form for your own clients.
 
-## 4. Enter the credentials in SandBot
+## 4. Enter the credentials in Homun
 
-Settings → **Connect apps** → Gmail connector (or Calendar/Drive) →
-"OAuth client": paste client_id and client_secret. They are stored **encrypted**
-(AES-256-GCM, key in the macOS Keychain) and never appear in the settings in
-clear. Then press **Connect**: the system browser opens on Google's consent page
-and when you come back the connector is connected.
+**The app has no form for these credentials today.** The daemon accepts them
+(`connectors:save-static`, exposed to the renderer as
+`connectorsSaveStaticClient`), stores them **encrypted** (AES-256-GCM, key in the
+macOS Keychain) and never returns them in clear, but no screen calls it. In the
+Plugin page the Google services connect through Composio, which needs no client
+of your own. This guide applies to the direct route once a screen for it exists.
 
-To obtain a **long-lived refresh token** SandBot adds `access_type=offline` and
+To obtain a **long-lived refresh token** Homun adds `access_type=offline` and
 `prompt=consent` to the authorization request, as the official guide recommends
 (without `access_type=offline` Google does not issue the refresh token and the
 connector would ask to reconnect every hour).
