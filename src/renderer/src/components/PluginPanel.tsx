@@ -14,7 +14,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { BadgeCheck, Puzzle, X } from 'lucide-react'
+import { BadgeCheck, X } from 'lucide-react'
 import { api, useStore, type PluginCardTab, type PluginPoint } from '../store'
 import { i18n } from '../lib/i18n'
 import { loadAppCatalog, appCategoryLabel, type AppCategoryId } from '../../../shared/app-catalog'
@@ -342,7 +342,7 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
   const backToList = { onClick: () => setView('list'), label: t`Torna ai plugin` }
   /** The shell of the three inner pages: reading width, the arrow that returns to the plugins. */
   const innerPage = (title: ReactNode, children: ReactNode, back = backToList): ReactNode => (
-    <PageShell width="reading" testId="plugin-page" z={20} header={<PageHeader back={back} title={title} />} contentClassName="flex flex-col gap-5">
+    <PageShell width="settings" testId="plugin-page" z={20} header={<PageHeader back={back} title={title} />} contentClassName="flex flex-col gap-5">
       {children}
     </PageShell>
   )
@@ -495,7 +495,6 @@ export function PluginPanel({ initial }: { initial?: PluginPanelInitial }): Reac
     <ListPage
       testId="plugin-page"
       titolo={t`Plugin`}
-      icona={<Puzzle className="size-5" />}
       indietro={{ onClick: () => { setSkillsFilterAgent(null); setPluginOpen(false) }, label: t`Torna alla chat` }}
       azione={(
         // «Aggiungi» with its menu (the mockup's five roads, then the one that has no place in it: the read APIs). The menu pierces the drag strip: it is portalled

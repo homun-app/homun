@@ -1,5 +1,5 @@
 // W2 (fase avvio-finestra): il caricamento del primo avvio DICE cosa sta
-// succedendo — «Sto avviando il motore di Homun…», «Aggiorno il motore alla
+// succedendo — «Homun si sta aprendo», «Aggiorno il motore alla
 // versione nuova…» quando il main sa del riavvio per aggiornamento, e dopo
 // 20 s senza connessione «Ci sta mettendo più del solito» col bottone
 // «Riprova» che rifà la connessione. MAI una finestra vuota senza testo.
@@ -46,7 +46,7 @@ describe('W2: il wiring di BootSplash (guardia sul sorgente di App.tsx)', () => 
   const splash = /function BootSplash\(\) \{[\s\S]*?\n\}/.exec(APP_SRC)?.[0] ?? ''
 
   it('le righe nuove ci sono (IT sorgente) e «Preparo tutto…» non torna', () => {
-    expect(splash).toContain('Sto avviando il motore di Homun…')
+    expect(splash).toContain('Homun si sta aprendo')
     expect(splash).toContain('Aggiorno il motore alla versione nuova…')
     expect(splash).toContain('Ci sta mettendo più del solito')
     expect(splash).toContain('Riprova')

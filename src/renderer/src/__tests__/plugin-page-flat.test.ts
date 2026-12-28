@@ -254,7 +254,7 @@ describe('the page in the shell of the system (ListPage)', () => {
   /** The slot of the shell (header, description, toolbar, scroll) and the column of the content inside it. */
   const slot = (root: HtmlNode, name: string): HtmlNode => findAll(root, (n) => n.attrs['data-page-shell'] === name)[0]!
 
-  it('the header: the 46 px row (the drag strip, the same in every column) with «Torna alla chat», the Puzzle, the page title and «Aggiungi» — a filled Button, 32 high, no-drag', () => {
+  it('the header: the 46 px row (the drag strip, the same in every column) with «Torna alla chat», the page title with no icon and «Aggiungi» — a filled Button, 32 high, no-drag', () => {
     const root = renderPage()
     const page = byId(root, 'plugin-page')[0]!
     const heads = findAll(page, (n) => n.attrs['data-col-head'] !== undefined)
@@ -269,10 +269,7 @@ describe('the page in the shell of the system (ListPage)', () => {
     expect(has(title, 'text-chat')).toBe(true)
     expect(has(title, 'font-medium')).toBe(true)
     expect(textOf(title)).toBe('Plugin')
-    // the icon of the page (18 px: the header gives the size from its slot)
-    const icon = findAll(heads[0]!, (n) => n.tag === 'svg').find((n) => n.parent !== null && has(n.parent!, '[&>svg]:size-icon'))
-    expect(icon).toBeTruthy()
-    expect(icon!.attrs.class).toContain('lucide-puzzle')
+    expect(findAll(heads[0]!, (n) => has(n, '[&>svg]:size-icon'))).toHaveLength(0)
     const add = byId(root, 'plugin-add')[0]!
     expect(add.attrs['data-slot']).toBe('button')
     expect(textOf(add)).toBe('Aggiungi')

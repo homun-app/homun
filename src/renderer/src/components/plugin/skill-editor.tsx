@@ -186,6 +186,7 @@ export function SkillEditor({ folder, onDone, onCancel, embedded = false, page =
         ) : (
           <Textarea
             min="lg"
+            rows={page ? 9 : undefined}
             className={page ? undefined : 'font-mono text-small'}
             placeholder={page ? t`Scrivi i passaggi come li spiegheresti a un collega.` : undefined}
             value={body}

@@ -561,7 +561,7 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     return nativi[i]!.props
   }
 
-  it('chiusa non c\'è; aperta è la pagina di elenco (ListPage: activity-panel, largo page: 804) con la testata: l\'indietro discreto «Torna alla chat», l\'icona Activity di 20, il titolo «Attività»', () => {
+  it('chiusa non c\'è; aperta è la pagina di elenco (ListPage: activity-panel, largo page: 804) con la testata: l\'indietro discreto «Torna alla chat» e il titolo «Attività», senza icona', () => {
     setStoreStateForRender(useStore, { activityOpen: false })
     expect(renderHtml(createElement(ActivityPanel))).toBe('')
     const root = renderAttività()
@@ -571,8 +571,7 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     const h1 = first(head, (n) => n.tag === 'h1')
     expect(textOf(h1)).toBe('Attività')
     expectHasAll(h1, ['text-chat', 'font-medium'])
-    const icona = first(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-activity'))
-    expect(has(icona, 'size-5')).toBe(true)
+    expect(all(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-activity'))).toHaveLength(0)
     // indietro torna alla chat
     ;(nativeOf(root, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Torna alla chat').onClick as () => void)()
     expect(useStore.getState().activityOpen).toBe(false)
@@ -704,10 +703,10 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     expect(radice.children[1]!.attrs['data-testid']).toBe('galleria-colonna')
   })
 
-  it('senza lavori lo dice coi mockup (EmptyState: «Ancora nessun lavoro» e la sua frase; nel corpo nessuna riga, i bottoni restano quelli del toolbar); finché carica lo dice', () => {
+  it('senza lavori lo dice coi mockup (EmptyState: «Ancora nessun lavoro» e la sua frase; nel corpo nessuna riga, e niente da cercare o filtrare: il toolbar non c\'è); finché carica lo dice', () => {
     const vuota = renderAttività({ tasks: [], runs: [], waiting: [] })
     expect(all(slot(vuota, 'scroll'), (n) => n.tag === 'div' && n.attrs.role === 'button')).toHaveLength(0)
-    expect(all(slot(vuota, 'toolbar'), (n) => n.tag === 'button')).toHaveLength(4)
+    expect(all(vuota, (n) => n.attrs['data-page-shell'] === 'toolbar')).toHaveLength(0)
     const vuoto = byTestid(vuota, 'activity-empty')
     expect(vuoto).toBeDefined()
     expectHasAll(vuoto, ['flex-col', 'items-center', 'py-empty', 'text-center'])

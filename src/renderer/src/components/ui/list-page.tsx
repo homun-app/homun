@@ -49,7 +49,8 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, indiet
   headName?: string
   contentClassName?: string
 }): ReactNode {
-  const barra = toolbar ?? (
+  const empty = schede === undefined && ricerca === undefined && pillole === undefined && vista === undefined
+  const barra = toolbar ?? (empty ? undefined : (
     <PageToolbar
       ricerca={schede !== undefined
         ? <UnderlineTabs<T> tabs={schede.tabs} value={schede.value} onChange={schede.onChange} {...(schede.testId ? { testId: schede.testId } : {})} className="min-w-0 flex-1" />
@@ -57,7 +58,7 @@ export function ListPage<T extends string>({ titolo, icona, logo, azione, indiet
       pillole={pillole}
       vista={vista}
     />
-  )
+  ))
   return (
     <PageShell
       width="page"

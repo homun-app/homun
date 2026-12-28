@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const APP = readFileSync(fileURLToPath(new URL('../App.tsx', import.meta.url)), 'utf8')
+const BOT = readFileSync(fileURLToPath(new URL('../bot/Bot.tsx', import.meta.url)), 'utf8')
 const ICON = readFileSync(fileURLToPath(new URL('../../../../build/icon.svg', import.meta.url)), 'utf8')
 
 describe('BootSplash: il marchio di Homun', () => {
@@ -12,10 +13,10 @@ describe('BootSplash: il marchio di Homun', () => {
     const splash = APP.slice(APP.indexOf('function BootSplash'))
     expect(splash.slice(0, splash.indexOf('\n}\n'))).not.toContain('🧚')
   })
-  it('usa la stessa geometria e gli stessi colori di build/icon.svg', () => {
-    for (const frag of ['rx="185"', '#157A6E', 'x="358" y="408" width="92" height="205"', 'x="574" y="408" width="92" height="205"', '#F4F1EE']) {
-      expect(ICON).toContain(frag)
-      expect(APP).toContain(frag)
-    }
+  it('la faccia del bot principale, nel verde di build/icon.svg (mockup del 27 dicembre)', () => {
+    expect(ICON).toContain('#157A6E')
+    const shape = /'h-creature': '([^']+)'/.exec(BOT)?.[1]
+    expect(shape).toBeTruthy()
+    expect(APP).toContain(`<path d="${shape}" fill="#157A6E" />`)
   })
 })

@@ -388,6 +388,14 @@
  */
 :root {
   color-scheme: light;
+  /* The small sheets of the library are paper: light on a light desk, in the dark theme too (never redefined there) */
+  --sheet-desk: oklch(0.962 0.007 185);
+  --sheet: oklch(1 0 0);
+  --sheet-line: oklch(0.896 0.006 183);
+  --sheet-title: oklch(0.494 0.009 197);
+  --sheet-cell: oklch(0.806 0.01 181);
+  --sheet-text: oklch(0.845 0.009 180);
+  --sheet-mark: oklch(0.523 0.088 183);
   /* Tema Impresa — chiaro */
   --background: oklch(1 0 0);
   --card: oklch(1 0 0);

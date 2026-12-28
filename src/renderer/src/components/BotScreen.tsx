@@ -89,7 +89,7 @@ export function ScreenViewBar({ name, request, busy, onTake, detach, close }: {
       {detach}
       <Button size="sm" className="px-nav-inset" variant={request ? 'primary' : 'secondary'}
         title={busy ? t`Interrompe il lavoro del bot` : undefined} onClick={onTake}>
-        {busy ? t`Ferma e usa tu` : t`Prendi il controllo`}
+        {busy ? t`Ferma e prendi il controllo` : t`Prendi il controllo`}
       </Button>
       {close}
     </ScreenBar>

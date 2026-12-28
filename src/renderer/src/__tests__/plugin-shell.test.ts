@@ -138,7 +138,7 @@ describe('the page, its inner pages and the column use the shell of the catalog'
   const widthsOf = (root: HtmlNode, testId: string): Array<string | undefined> =>
     findAll(findAll(root, (n) => n.attrs['data-testid'] === testId)[0]!, isContent).map((n) => n.attrs.style)
 
-  it('the list and the four inner pages (api-reads, mcp, skill-import, skill-new) have the body that scrolls as a direct child of the root and the 46 row on top; the list is at page width on every tab, the inner pages at reading width', async () => {
+  it('the list and the four inner pages (api-reads, mcp, skill-import, skill-new) have the body that scrolls as a direct child of the root and the 46 row on top; the list is at page width on every tab, the inner pages at the width of the settings', async () => {
     await quiet()
     const { PluginPanel } = await import('../components/PluginPanel')
     const views: Array<[string, Record<string, unknown>, number]> = [
@@ -162,8 +162,8 @@ describe('the page, its inner pages and the column use the shell of the catalog'
       expect(head[0]!.parent!.parent!.parent, name).toBe(page)
       const widths = widthsOf(root, 'plugin-page')
       expect(widths, name).toHaveLength(columns)
-      // the list keeps ONE width whichever tab is chosen; the inner pages are read at reading width (720)
-      const width = columns === 2 ? 'max-width:var(--w-page)' : 'max-width:var(--w-reading)'
+      // the list keeps ONE width whichever tab is chosen; the inner pages have the width of the settings (664)
+      const width = columns === 2 ? 'max-width:var(--w-page)' : 'max-width:var(--w-settings)'
       for (const w of widths) expect(w, name).toBe(width)
     }
   }, 30_000) // seven renders of the page (it loads the app catalog): on the macOS runner it went beyond the 5 s of the default

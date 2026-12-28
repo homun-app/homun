@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { X, CornerUpLeft, Hand } from 'lucide-react'
+import { X, CornerUpLeft, MousePointer2 } from 'lucide-react'
 import type RFB from '@novnc/novnc'
 import { followTheme, type UiTheme } from '../theme'
 import { api, useStore } from '../store'
@@ -182,7 +182,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
     busy
   })
   const inControl = mode === 'control'
-  const takeLabel = controlOffer === 'stop-and-take' ? t`Ferma e usa tu` : t`Prendi il controllo`
+  const takeLabel = controlOffer === 'stop-and-take' ? t`Ferma e prendi il controllo` : t`Prendi il controllo`
   const name = info?.agent.name ?? t`Bot`
   const noDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
 
@@ -204,7 +204,7 @@ export function PipView({ agentId, initial }: { agentId: string; initial?: PipVi
           <Button variant="secondary" size="sm" data-testid="pip-take-control" style={noDrag}
             className="@max-[380px]:w-control @max-[380px]:px-0" title={takeLabel} aria-label={takeLabel} onClick={takeControl}>
             <span className="@max-[380px]:hidden">{takeLabel}</span>
-            <span className="hidden @max-[380px]:block"><Hand className="size-4" aria-hidden="true" /></span>
+            <span className="hidden @max-[380px]:block"><MousePointer2 className="size-4" aria-hidden="true" /></span>
           </Button>
         )}
         <Button variant="ghost" size="sm" icon data-testid="pip-bring-back" style={noDrag}

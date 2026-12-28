@@ -668,7 +668,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       </div>}
       {id === 'schermo' && <div className="grid grid-cols-2 items-start gap-4">
         <Stack>
-          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e usa tu</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame control><ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame><ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
           <ScreenFrame className="max-w-80">
