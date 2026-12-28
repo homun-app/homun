@@ -181,7 +181,7 @@ function BotWork({ agentId, list, onBack, show, initial }: { agentId: string; li
           {made.slice(0, 12).map((i) => <PanelSheet key={i.id} preview={<LibraryPreview item={i} />} name={i.title} when={when(i.updatedAt)} fresh={i.updatedAt > asked && <Trans>Nuovo</Trans>} onClick={() => open(i)} />)}
         </PanelStrip>
       </PanelGroup>}
-      {jobs.length === 0 && <PanelList><PanelNote><Trans>I lavori di questo bot compaiono qui.</Trans></PanelNote></PanelList>}
+      {jobs.length === 0 && <PanelList><PanelNote row><Trans>I lavori di questo bot compaiono qui.</Trans></PanelNote></PanelList>}
       {(['waiting', 'working', 'done'] as const).map((id) => {
         const rows = jobs.filter((j) => j.group === id)
         // what is done is folded under what is not; alone, it is what there is to see
@@ -313,7 +313,7 @@ function BotRoutines({ agentId, onBack, initial }: { agentId: string; onBack?():
               onClick={() => void api.updateRoutine(r.id, { enabled: r.enabled ? 0 : 1 }).then(read).catch(() => setFailed('save'))}>
               {r.enabled ? <Trans>Metti in pausa</Trans> : <Trans>Riprendi</Trans>}
             </Button>} />)}
-          {rows?.length === 0 && <PanelNote><Trans>Nessuna routine.</Trans></PanelNote>}
+          {rows?.length === 0 && <PanelNote row><Trans>Nessuna routine.</Trans></PanelNote>}
           <PanelRow mark={<Icon icon={Plus} />} name={t`Nuova routine`} onClick={all} />
         </PanelList>
       </PanelBody>

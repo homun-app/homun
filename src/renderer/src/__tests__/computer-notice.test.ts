@@ -160,7 +160,7 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
     setStoreStateForRender(useStore, {
       agents: [{ id: 'a', name: 'Ricerche' }], computerPanel: { open: true, tab: 'activity', mode: 'view' }
     })
-    const tree = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', onClose: () => undefined })))
+    const tree = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', onClose: () => undefined, initial: { screen: true, terminal: true } })))
     const header = findAll(tree, (n) => n.tag === 'header')[0]!
     expect(header.attrs.class).toContain('panel-edge')
     expect(header.attrs.class).toContain('py-3')
@@ -168,12 +168,15 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
     const group = findAll(header, (n) => n.attrs.role === 'radiogroup')[0]!
     expect(group.attrs.class).toContain('rounded-segment')
     const buttons = findAll(group, (n) => n.attrs.role === 'radio')
-    expect(buttons.map(textOf)).toEqual(['File', 'Comandi'])
-    expect(buttons.map((b) => b.attrs['aria-checked'])).toEqual(['false', 'true'])
+    expect(buttons.map(textOf)).toEqual(['Schermo', 'File', 'Comandi', 'Terminale'])
+    expect(buttons.map((b) => b.attrs['aria-checked'])).toEqual(['false', 'false', 'true', 'false'])
     expect(findAll(header, (n) => n.attrs['aria-label'] === 'Chiudi')).toHaveLength(1)
-    const panel = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined })))
+    const panel = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined, initial: { screen: false, terminal: false } })))
     expect(findAll(panel, (n) => n.attrs['aria-label'] === 'Torna indietro')).toHaveLength(1)
     expect(textOf(panel)).toMatch(/^Computer di RicercheFileComandi/)
     expect(textOf(panel)).toContain('Il computer di Ricerche è uno solo: qui vedi anche file e comandi delle altre sue chat.')
+    // until it knows which ones there are it shows none: they never arrive one after the other
+    const unread = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined })))
+    expect(findAll(unread, (n) => n.attrs.role === 'radio')).toHaveLength(0)
   })
 })

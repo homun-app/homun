@@ -52,7 +52,7 @@ export function PanelThumb({ children }: { children: ReactNode }): ReactNode {
 
 /** A piece with its own margins inside the reading body. */
 export function PanelBleed({ children }: { children: ReactNode }): ReactNode {
-  return <div className="-mx-5">{children}</div>
+  return <div className="-mx-5 -mb-5">{children}</div>
 }
 
 /** The body of the column: it scrolls, and every group starts on the same line. */
@@ -175,6 +175,18 @@ export function PanelBack({ name, mark, onBack, children }: { name: string; mark
   )
 }
 
+/** Things done, one line each, with their time on the right. */
+export function PanelTimes({ label, rows }: { label: string; rows: ReadonlyArray<{ text: string; when: string }> }): ReactNode {
+  return (
+    <ul aria-label={label} data-testid="screen-steps" className="panel-edge flex flex-col gap-1.5 pb-5">
+      {rows.map((r, i) => <li key={i} className="flex items-baseline gap-row-gap">
+        <Text as="span" truncate title={r.text} className="flex-1">{r.text}</Text>
+        <Text as="span" size="small" tone="muted" shrink={false}>{r.when}</Text>
+      </li>)}
+    </ul>
+  )
+}
+
 /** A state as a dot of its colour, on the right line of the column. Its name shows under the pointer and is read aloud. */
 export function PanelDot({ tone, label, testId }: { tone: string; label: string; testId?: string }): ReactNode {
   return <span role="img" aria-label={label} title={label} data-testid={testId} className="mr-label-gap grid size-5 shrink-0 place-items-center"><span className={cn('size-2 rounded-full', tone)} /></span>
@@ -196,8 +208,9 @@ export function PanelFoot({ children }: { children: ReactNode }): ReactNode {
 }
 
 /** One line under the field: who reads it, or what went wrong. */
-export function PanelNote({ error, testId, children }: { error?: boolean; testId?: string; children: ReactNode }): ReactNode {
-  return <Text role={error ? 'alert' : undefined} size="small" tone={error ? 'destructive' : 'muted'} className="px-1" data-testid={testId}>{children}</Text>
+/** `row`: on the line where the rows of a list start. */
+export function PanelNote({ error, row, testId, children }: { error?: boolean; row?: boolean; testId?: string; children: ReactNode }): ReactNode {
+  return <Text role={error ? 'alert' : undefined} size="small" tone={error ? 'destructive' : 'muted'} className={row ? 'px-row-gap' : 'px-1'} data-testid={testId}>{children}</Text>
 }
 
 /** What is happening now, on one line. */

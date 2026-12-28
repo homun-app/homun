@@ -72,7 +72,7 @@ export function TeamColumn({ layout, group, onClose, initial }: {
   const resize = wide ? t`Riduci il pannello` : t`Ingrandisci il pannello`
   return (
     <PanelColumn ref={first} label={t`Pannello della squadra`} overlay={layout.panel === 'overlay'} width={layout.panelWidth} testId="members-panel" head={<>
-      <UnderlineTabs variant="quiet" label={t`Schede`} value={tab} onChange={(id) => show({ tab: id, agent: null, computer: false })}
+      <UnderlineTabs variant="quiet" label={t`Schede`} value={tab === 'agents' || tabs.includes(tab) ? tab : 'agents'} onChange={(id) => show({ tab: id, agent: null, computer: false })}
         onClose={(id) => {
           const rest = { tabs: tabs.filter((x) => x !== id) }
           show(id === tab ? { ...rest, tab: 'agents', agent: null, computer: false } : rest)

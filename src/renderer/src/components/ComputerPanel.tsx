@@ -6,6 +6,7 @@ import { api, useStore, type ComputerTab } from '../store'
 import type { EngineStatusInfo } from '../../../shared/types'
 import { computerNotice } from '../lib/computer-notice'
 import { BotScreen } from './BotScreen'
+import { ScreenSteps } from './ScreenSteps'
 import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
 import { ComputerActivity, type ActivityFilter } from './ComputerActivity'
@@ -17,7 +18,11 @@ import { PanelBack } from './ui/side-panel'
 import { cn } from '../lib/utils'
 import { Text } from './ui/text'
 
-export function ComputerPanel({ agentId, onClose, embedded = false, status }: { agentId: string; onClose: () => void; embedded?: boolean; status?: ReactNode }) {
+interface Place { screen: boolean; terminal: boolean }
+/** What was read the last time: from the second opening on, the tabs are there at once. */
+let lastPlace: Place | null = null
+
+export function ComputerPanel({ agentId, onClose, embedded = false, status, initial }: { agentId: string; onClose: () => void; embedded?: boolean; status?: ReactNode; initial?: Place }) {
   const { t, i18n } = useLingui()
   const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name)
   const shared = name && (
@@ -28,14 +33,15 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
   const panel = useStore((s) => s.computerPanel)
   const setPanel = useStore((s) => s.setComputerPanel)
   // null until it is read: the tabs come all together, never one after the other
-  const [place, setPlace] = useState<{ screen: boolean; terminal: boolean } | null>(null)
+  const [place, setPlace] = useState(initial ?? lastPlace)
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>('all')
   useEffect(() => {
     void api.settingsGet<string>('sandbox.mode', 'host')
       .then(async (mode) => {
         const box = mode === 'box' || mode === 'docker'
         const network = box ? await api.settingsGet<string>('sandbox.network', 'bridge') : null
-        setPlace({ screen: network === 'bridge', terminal: box })
+        lastPlace = { screen: network === 'bridge', terminal: box }
+        setPlace(lastPlace)
       })
       .catch(() => setPlace({ screen: false, terminal: false }))
   }, [])
@@ -99,7 +105,7 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
   const available = (tab: ComputerTab): boolean =>
     tab === 'files' || tab === 'activity' || !!(tab === 'screen' ? place?.screen : place?.terminal)
   const tab: ComputerTab = available(panel.tab) ? panel.tab : 'activity'
-  const [visited, setVisited] = useState<Set<ComputerTab>>(new Set())
+  const [visited, setVisited] = useState<Set<ComputerTab>>(() => new Set(place ? [tab] : []))
   useEffect(() => {
     if (place) setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab)))
   }, [tab, place])
@@ -194,7 +200,10 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status }: { 
       {/* Keep visited sessions mounted across tab changes, never across bots. */}
       <div key={agentId} className="relative min-h-0 flex-1 overflow-hidden">
         <div className={`h-full overflow-y-auto scroll-thin ${tab === 'screen' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'screen'}>
-          {visited.has('screen') && <BotScreen agentId={agentId} inPanel active={tab === 'screen'} />}
+          {visited.has('screen') && <>
+            <BotScreen agentId={agentId} inPanel active={tab === 'screen'} />
+            <ScreenSteps agentId={agentId} active={tab === 'screen'} />
+          </>}
         </div>
         <div className={`h-full overflow-y-auto scroll-thin ${tab === 'terminal' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'terminal'}>
           {visited.has('terminal') && <ComputerTerminal agentId={agentId} footer={shared} />}

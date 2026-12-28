@@ -103,6 +103,18 @@ describe('the column of a bot', () => {
   })
 })
 
+describe('under the screen of a bot', () => {
+  it('lists the last things done on its computer, with their time, and nothing else', async () => {
+    const { ScreenSteps } = await import('../components/ScreenSteps')
+    const call = (id: number, tool: string, args: string, result = 'ok'): unknown[] => [
+      { id, agentId: 'n', kind: 'tool-call', role: 'assistant', content: tool, meta: { id: `c${id}`, arguments: args }, createdAt: id * 1000 },
+      { id: id + 1, agentId: 'n', kind: 'tool-result', role: 'tool', content: result, meta: { callId: `c${id}` }, createdAt: id * 1000 }]
+    show({ conversations: {}, entries: [...call(1, 'browser_open', '{"url":"https://esempio.it"}', '- button "Cerca" [ref=e1]'), ...call(3, 'recall_memory', '{}'), ...call(5, 'browser_click', '{"ref":"e1"}')] })
+    const list = parseHtml(renderHtml(createElement(ScreenSteps, { agentId: 'n', active: true })))
+    expect(findAll(list, (n) => n.tag === 'li').map((n) => textOf(n.children[0]!))).toEqual(['Ha aperto esempio.it', 'Ha cliccato «Cerca»'])
+  })
+})
+
 describe('the tabs above', () => {
   const close = (label: string): void => (capture.els.find((p) => p['aria-label'] === label)!.onClick as () => void)()
   it('an added tab can be closed, the jobs cannot; closing the open one goes back to the jobs', () => {

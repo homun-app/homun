@@ -450,6 +450,11 @@ msgstr "{0}, runs in Ollama's cloud"
 msgid "{0}, non adatto ai lavori"
 msgstr "{0}, not suited to jobs"
 
+#. placeholder {0}: phrase(r)
+#: src/renderer/src/components/ScreenSteps.tsx
+msgid "{0}, non riuscito"
+msgstr "{0}, didn’t work"
+
 #. placeholder {0}: toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')
 #. placeholder {1}: markHiddenCharacters(r.resume!.what)
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -1225,6 +1230,7 @@ msgstr "Homun’s adaptations"
 
 #: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/BotColumn.tsx
+#: src/renderer/src/components/ScreenSteps.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "adesso"
@@ -14484,6 +14490,10 @@ msgstr "Latest reply from the coordinator"
 #: src/renderer/src/components/Settings.tsx
 msgid "Ultima riuscita"
 msgstr "Last success"
+
+#: src/renderer/src/components/ScreenSteps.tsx
+msgid "Ultime azioni"
+msgstr "Latest actions"
 
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "ultimo errore"

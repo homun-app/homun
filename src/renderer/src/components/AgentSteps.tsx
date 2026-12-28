@@ -57,12 +57,21 @@ export function useElapsed(): (startedAt: number | null | undefined, now: number
   }
 }
 
+/** A step in words. The sign, or the time, already says that it is going on. */
+export function useStepPhrase(): (row: Shown) => string {
+  const { i18n } = useLingui()
+  return ({ step, sign }) => {
+    const words = markHiddenCharacters(i18n.t(activityPhrase(step, sign === 'done' ? 'past' : 'present', i18n.locale === 'en' ? 'en' : 'it')))
+    return words.charAt(0).toUpperCase() + words.slice(1).replace(/…$/, '')
+  }
+}
+
 export function AgentSteps({ work, waiting = false }: { work: MemberWork; waiting?: boolean }): ReactNode {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
+  const phrase = useStepPhrase()
   const [open, setOpen] = useState(false)
   const rows = signsOf(work, waiting)
   if (rows.length === 0) return null
-  const lang = i18n.locale === 'en' ? 'en' : 'it'
   const short = inShort(rows, work.running)
   const total = rows.length
   const done = rows.filter((r) => r.sign === 'done').length
@@ -73,11 +82,6 @@ export function AgentSteps({ work, waiting = false }: { work: MemberWork; waitin
     : done === total ? (total === 1 ? well : t`${total} passi, tutti fatti`) : done === 1 ? t`1 passo fatto su ${total}` : t`${done} passi fatti su ${total}`
   const note: Partial<Record<StepSign, string>> = { failed: t`Non riuscito`, stopped: t`Interrotto`, waiting: t`Aspetta te` }
   const said: Record<StepSign, string> = { done: t`Fatto`, running: t`In corso`, waiting: t`Aspetta te`, failed: t`Non riuscito`, stopped: t`Interrotto` }
-  const phrase = ({ step, sign }: Shown): string => {
-    const words = markHiddenCharacters(i18n.t(activityPhrase(step, sign === 'done' ? 'past' : 'present', lang)))
-    // the sign already says that it is going on
-    return words.charAt(0).toUpperCase() + words.slice(1).replace(/…$/, '')
-  }
   return (
     <PanelSteps title={title} open={open} more={short.length < total ? (open ? t`Mostra meno` : t`Mostra tutti`) : undefined} onToggle={() => setOpen(!open)}>
       {(open ? rows : short).map((row) => <PanelStep key={rows.indexOf(row)} sign={row.sign} note={note[row.sign]} said={said[row.sign]}>{phrase(row)}</PanelStep>)}
