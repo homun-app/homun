@@ -71,6 +71,9 @@ export function ManualServers() {
   // null: the card adds a server; otherwise the server being edited (its key fields start EMPTY: a secret is replaced, not read)
   const [edit, setEdit] = useState<McpServerInfo | null>(null)
   const form = edit ?? EMPTY
+  // read after a wait: the form may have moved to another server meanwhile
+  const editing = useRef('')
+  editing.current = form.id
   const [editBearer, setEditBearer] = useState('')
   const [envRows, setEnvRows] = useState<EnvRow[]>([])
   const [tests, setTests] = useState<Record<string, { ok: boolean; error?: string; tools?: string[]; pending?: boolean }>>({})
@@ -133,6 +136,7 @@ export function ManualServers() {
     return outcomes
   }
 
+  const emptyForm = (): void => { setEdit(null); setEditBearer(''); setEnvRows([]) }
   const setForm = (next: McpServerInfo): void => setEdit(next)
   const botsOf = (s: McpServerInfo): string | null => {
     if (!s.enabledFor) return null
@@ -209,7 +213,7 @@ export function ManualServers() {
                       variant="destructive"
                       size="sm"
                       data-testid="mcp-delete-confirm"
-                      onClick={async () => { await api.mcpDelete(s.id); clearTest(s.id); setConfirmDelete(null); await refresh() }}
+                      onClick={async () => { await api.mcpDelete(s.id); clearTest(s.id); setConfirmDelete(null); if (editing.current === s.id) emptyForm(); await refresh() }}
                     >
                       <Trans>Elimina davvero</Trans>
                     </Button>
@@ -247,7 +251,7 @@ export function ManualServers() {
       {/* the card: it adds a server, or edits the one chosen («Modifica») — the key fields start empty */}
       <Card testId="mcp-server-form">
         <Stack gap="block">
-          <Text weight="semibold">{edit ? t`Modifica ${edit.name}` : <Trans>Aggiungi un server</Trans>}</Text>
+          <Text weight="semibold">{form.id ? t`Modifica ${form.name}` : <Trans>Aggiungi un server</Trans>}</Text>
           <Field label={t`Nome`}>
             <Input placeholder={t`Es. meteo`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
@@ -345,7 +349,7 @@ export function ManualServers() {
           )}
           <Row gap="tight" className="justify-end">
             {/* «Annulla»: it leaves the edit (or empties the form of a new server); the way back to the plugins is the arrow of the header */}
-            <Button variant="ghost" data-testid="mcp-cancel" onClick={() => { setEdit(null); setEditBearer(''); setEnvRows([]) }}>
+            <Button variant="ghost" data-testid="mcp-cancel" onClick={emptyForm}>
               <Trans>Annulla</Trans>
             </Button>
             <Button
@@ -363,7 +367,7 @@ export function ManualServers() {
                 const saved = list.find((server) => server.id === id)
                 clearTest(id)
                 setServers(list)
-                setEdit(null); setEditBearer(''); setEnvRows([])
+                emptyForm()
                 // The daemon recomputes needsAuth and starts the check on save.
                 if (saved?.enabled && !saved.needsAuth) void runTest(id, 'save')
               }}

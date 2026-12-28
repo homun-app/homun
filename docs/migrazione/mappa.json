@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"961b65c8d","data":"2026-12-28T00:36:29.393Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"844d544b4","data":"2026-12-28T00:43:47.923Z"},
   "totale": 1035,
   "cifre": {"classiVisive":962,"classiStatiche":781,"classiDinamiche":181,"tagAMano":73,"inCommento":0,"file":111,"elementi":468,"combinazioni":252,"copertura":{"10":99,"20":160,"40":325},"nonContate":0,"nonViste":140},
   "aree": [
@@ -706,7 +706,7 @@
     {"file":"components/plugin/import-list.tsx","tipo":"elemento","riga":81,"tag":"Globe","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-muted-foreground"],"disposizione":["shrink-0"],"altre":["size-4"],"peso":1},
     {"file":"components/plugin/import-list.tsx","tipo":"elemento","riga":103,"tag":"p","tagAMano":false,"statico":true,"forma":"stringa","visive":["py-2","text-muted-foreground","text-small"],"disposizione":[],"altre":[],"peso":3},
     {"file":"components/plugin/import-list.tsx","tipo":"elemento","riga":110,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["pt-1"],"disposizione":["flex","gap-2","items-center"],"altre":[],"peso":1},
-    {"file":"components/plugin/manual-servers.tsx","tipo":"elemento","riga":176,"tag":"AppLogo","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-body"],"disposizione":[],"altre":["size-8"],"peso":1},
+    {"file":"components/plugin/manual-servers.tsx","tipo":"elemento","riga":180,"tag":"AppLogo","tagAMano":false,"statico":true,"forma":"stringa","visive":["text-body"],"disposizione":[],"altre":["size-8"],"peso":1},
     {"file":"components/plugin/plugin-detail.tsx","tipo":"elemento","riga":18,"tag":"button","tagAMano":true,"statico":false,"forma":"variabile: espressione","visive":[],"disposizione":[],"altre":[],"peso":0},
     {"file":"components/plugin/plugin-detail.tsx","tipo":"elemento","riga":25,"tag":"span","tagAMano":false,"statico":true,"forma":"stringa","visive":["font-semibold","text-title"],"disposizione":["block","truncate"],"altre":[],"peso":2},
     {"file":"components/plugin/plugin-detail.tsx","tipo":"elemento","riga":29,"tag":"p","tagAMano":false,"statico":true,"forma":"stringa","visive":["bg-muted/60","px-3","py-2","rounded-surface","text-muted-foreground","text-small"],"disposizione":[],"altre":[],"peso":6},

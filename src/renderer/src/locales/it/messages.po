@@ -7557,7 +7557,7 @@ msgstr "modifica"
 msgid "Modifica"
 msgstr "Modifica"
 
-#. placeholder {0}: edit.name
+#. placeholder {0}: form.name
 #. placeholder {0}: r.title
 #: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/Settings.tsx
