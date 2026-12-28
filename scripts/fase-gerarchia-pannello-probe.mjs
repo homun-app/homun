@@ -500,9 +500,10 @@ try {
       if (subLabel === 'File') {
         const rows = `document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`
         const since = Date.now()
-        await s.attendi(rows, { entro: 6_000, motivo: 'righe File' }).catch(async (e) => {
+        // the first list waits for the computer to answer: up to 8 s measured with the fake one
+        await s.attendi(rows, { entro: 20_000, motivo: 'righe File' }).catch(async (e) => {
           const panel = await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)
-          const later = await s.attendi(rows, { entro: 60_000, motivo: 'righe File, in ritardo' }).then(() => `arrivate dopo ${Date.now() - since} ms`, () => 'mai arrivate in 66 s')
+          const later = await s.attendi(rows, { entro: 60_000, motivo: 'righe File, in ritardo' }).then(() => `arrivate dopo ${Date.now() - since} ms`, () => 'mai arrivate in 80 s')
           throw new Error(`${e.message} — nel pannello: ${panel} — ${later}\n${readFileSync(fakeCliLog, 'utf8').slice(-3000)}`)
         })
         log(`File ${tag}: righe dopo ${Date.now() - since} ms`)

@@ -294,9 +294,12 @@ const clickByLabel = (label) => pageEval(`
   return 'cliccato'
 `)
 const clickByText = (text, scope = 'button') => pageEval(`
-  const b = [...document.querySelectorAll(${JSON.stringify(scope)})]
+  // a card can be drawn again while its turn ends: give the button a moment
+  const find = () => [...document.querySelectorAll(${JSON.stringify(scope)})]
     .filter((x) => x.offsetParent !== null)
     .find((x) => x.textContent.trim() === ${JSON.stringify(text)})
+  let b = find()
+  for (let i = 0; !b && i < 25; i++) { await new Promise((r) => setTimeout(r, 200)); b = find() }
   if (!b) throw new Error('nessun bottone col testo: ' + ${JSON.stringify(text)})
   b.click()
   return 'cliccato'
@@ -675,6 +678,7 @@ try {
     await waitDom(`!![...document.querySelectorAll('button')].some((b) => b.offsetParent !== null && b.textContent.trim() === 'Invia')`, 30_000))
   const noticesBeforeFail = (await noticesOf()).length
   await clickByText('Invia')
+  await clickByText('Conferma e invia') // a connection of one's own asks once more
   check('R2h l\'invio fallito produce la notice «Invio non riuscito»',
     await waitDom(`[...document.querySelectorAll('[data-notice]:not([data-testid="draft-card"] *)')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non riuscito'))`, 20_000))
   await sleep(800)
