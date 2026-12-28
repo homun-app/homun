@@ -301,8 +301,13 @@ try {
   check('K2: il «⋯» c\'è sulla riga del bot (aria-label «Altre azioni»)', await waitDom(`document.querySelector(${JSON.stringify(moreBot)}) !== null`, 5_000) &&
     await pageEval(`return document.querySelector(${JSON.stringify(moreBot)})?.getAttribute('aria-label')`) === 'Altre azioni')
   check('K2: il «⋯» c\'è sulla riga del team', await waitDom(`document.querySelector(${JSON.stringify(moreTeam)}) !== null`, 5_000))
-  check('K2: il PRINCIPALE non ha il «⋯»', await pageEval(`return document.querySelectorAll('[data-testid="row-more"]').length`) >= 2 &&
-    !(await pageEval(`return document.querySelector(${JSON.stringify(`[data-testid="row-more"][data-agent="${mainId}"]`)}) !== null`)))
+  // the main bot can be pinned or moved from its menu, never renamed, archived or deleted
+  const mainOpen = await openRowMenu(`[data-testid="row-more"][data-agent="${mainId}"]`)
+  const mainItems = await pageEval(`return [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim())`)
+  check('K2: il menu del PRINCIPALE non ha Rinomina, Archivia né Elimina', mainOpen && mainItems.some((x) => x === 'Fissa in alto' || x === 'Togli dai fissati') &&
+    !['Rinomina', 'Archivia', 'Elimina'].some((x) => mainItems.includes(x)), JSON.stringify(mainItems))
+  await pageEval(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true`)
+  check('K2: il menu del PRINCIPALE si chiude', await waitDom(`document.querySelectorAll('[role="menuitem"]').length === 0`, 3_000))
 
   // il menu del bottone: le tre voci
   const menuItems = async () => pageEval(`return [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim())`).catch(() => [])

@@ -11,7 +11,7 @@ import { triggerShapeErrors } from '../../shared/triggers'
 import { describeTrigger } from '../../shared/cron-human'
 import { BOT_COLORS, BOT_FAMILIES } from '../../shared/avatar'
 import type { AgentAvatar, RoutineTrigger } from '../../shared/types'
-import type { CopyMade, CopyOpened, CopySeen } from '../../shared/types/copy'
+import { NEWER_COPY, type CopyMade, type CopyOpened, type CopySeen } from '../../shared/types/copy'
 import { parseCron } from '../../daemon/cron'
 import { deliveryTransaction } from '../store/delivery'
 import { createAgent, createRoutine, db, getSetting, listAgents, listAgentsIncludingRemoved, listRoutines, setSetting, updateAgent } from '../store/db'
@@ -40,7 +40,7 @@ type Doc = {
 /** `of`: an assistant (b1) or a team (s1, in the order of `squads`). */
 type Chat = { of: string; file: string; sha256: string; bytes: number; messages: number }
 // Version 1 had no chats and no files, and still opens.
-type Manifest = { format: 'homun-copy'; version: 1 | 2; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[]; chats: Chat[]; files: CopiedFile[] }
+type Manifest = { format: 'homun-copy'; version: 1 | 2 | 3; createdAt: string; bots: Bot[]; shared: Note[]; squads: Squad[]; documents: Doc[]; chats: Chat[]; files: CopiedFile[] }
 
 const MANIFEST = 'homun.json'
 const SOURCE = 'homun:copy-import'
@@ -188,6 +188,7 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
     await mkdir(join(folder, w.chats), { mode: 0o700 })
     const chats: Chat[] = []
     const chatName = namer()
+    let aside = false
     for (const talk of talks) {
       let hiddenOnes = 0
       const said = talk.said.map(({ by, ...s }): Said => {
@@ -203,6 +204,7 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
       await put(`${w.chats}/${name}.md`, `# ${talk.name}\n\n` + said.map(s =>
         `**${s.who === 'user' ? w.you : s.by ? nameOf(s.by) ?? s.by : talk.name}**, ${new Date(s.at).toLocaleString(uiLanguage())}\n\n${s.text}`).join('\n\n') + '\n')
       await put(file, raw)
+      if (said.some(s => s.to)) aside = true
       chats.push({ of: talk.of, file, sha256: sha(raw), bytes: Buffer.byteLength(raw), messages: said.length })
     }
     const folderName = namer()
@@ -222,7 +224,8 @@ export async function exportCopy(parent: string): Promise<CopyMade> {
     await put(`${w.readme}.md`, [`# Homun, ${day}`, w.intro, w.back, w.out,
       squads.length ? `## ${w.team}\n\n` + squads.map(s => `- ${s.name}: ${s.members.map(nameOf).join(', ')} (${w.coordinator} ${nameOf(s.coordinator)})`).join('\n') : '',
       left.length ? `## ${w.left}\n\n` + left.map(l => `- ${l}`).join('\n') : ''].filter(Boolean).join('\n\n') + '\n')
-    const manifest: Manifest = { format: 'homun-copy', version: 2, createdAt: now.toISOString(), bots, shared, squads, documents, chats, files: files ?? [] }
+    // Version 3 holds messages between the person and one bot of a team: a Homun that does not know them must not open it.
+    const manifest: Manifest = { format: 'homun-copy', version: aside ? 3 : 2, createdAt: now.toISOString(), bots, shared, squads, documents, chats, files: files ?? [] }
     const raw = JSON.stringify(manifest, null, 2)
     if (Buffer.byteLength(raw) > MANIFEST_BYTES) throw Error('Copy too large')
     // Last on purpose: a copy that stopped halfway cannot be opened as if it were whole.
@@ -250,8 +253,9 @@ const hidden = (body: string) => /[\u200c\u200d\ufe0f]{2}/u.test(body) ||
 
 function checked(raw: string): Manifest {
   const m = JSON.parse(raw) as Manifest
+  if (m?.format === 'homun-copy' && Number.isInteger(m.version) && m.version > 3) throw Error(NEWER_COPY)
   fields(m, ['format', 'version', 'createdAt', 'bots', 'shared', 'squads', 'documents', 'chats', 'files'])
-  if (m.format !== 'homun-copy' || (m.version !== 2 && (m.version !== 1 || 'chats' in m || 'files' in m))) throw Error('Unsupported copy')
+  if (m.format !== 'homun-copy' || (m.version !== 2 && m.version !== 3 && (m.version !== 1 || 'chats' in m || 'files' in m))) throw Error('Unsupported copy')
   const notes = (v: unknown) => list(v, 100000).map(n => {
     fields(n, ['body', 'tier', 'confidence', 'createdAt', 'validFrom', 'validTo'])
     if ((n.tier !== 'core' && n.tier !== 'log') || !['stated', 'inferred', 'external'].includes(n.confidence as string)) throw Error('Invalid note')

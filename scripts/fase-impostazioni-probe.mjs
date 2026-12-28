@@ -494,9 +494,11 @@ try {
     await openSettings(r)
     await r.waitDom(`!!document.querySelector('[role="dialog"]')`)
     await sleep(600)
-    // Tab TRUSTED: il fuoco passa dal titolo al primo bottone della colonna
-    await r.page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
-    await r.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    // two trusted Tabs: from the title to the search field, then to the first button of the column
+    for (let i = 0; i < 2; i++) {
+      await r.page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+      await r.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
+    }
     await sleep(500)
     const ringKb = await r.pageEval(`return (() => {
       const first = document.querySelector('[role="dialog"] nav button')

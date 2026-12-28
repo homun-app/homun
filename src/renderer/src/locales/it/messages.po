@@ -14355,6 +14355,10 @@ msgid "Questa copia è già stata aperta qui."
 msgstr "Questa copia è già stata aperta qui."
 
 #: src/renderer/src/components/settings/OfficeCopy.tsx
+msgid "Questa copia è stata fatta con una versione più recente di Homun. Aggiorna Homun e riprova."
+msgstr "Questa copia è stata fatta con una versione più recente di Homun. Aggiorna Homun e riprova."
+
+#: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Il tuo Homun, sempre tuo"
 msgstr "Il tuo Homun, sempre tuo"
 

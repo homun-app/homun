@@ -565,6 +565,11 @@ try {
 
   // =========== 11. cattura della barra larga ===========
   await shot('1-barra-larga.png')
+  await pageEval(`document.documentElement.classList.add('dark'); return true`)
+  await sleep(500)
+  await shot('1-barra-larga-scuro.png')
+  await pageEval(`document.documentElement.classList.remove('dark'); return true`)
+  await sleep(500)
 
   // =========== 12. la barra chiusa: pillola unica di riepilogo e riquadro (BC9/BC10) ===========
   // Apriamo un bot fermo (Newsletter) così né chi aspetta te né Ricerche (lavora)
