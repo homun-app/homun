@@ -189,7 +189,7 @@ const routineCreata = (id: number, automation: Record<string, unknown>): Transcr
 export const seminaCard = (id: IdCard) => {
   useStore.setState({
     agents: [NORA, RICERCHE], activeId: NORA.id, mainAgentId: NORA.id,
-    approvalsAll: [], approvalsSnoozed: {}, composerApprovalIndex: 0, openGroupId: null,
+    approvalsAll: [], approvalsSnoozed: {}, composerApprovalId: null, openGroupId: null,
     subagents: AIUTANTI, tasks: TASKS, activity: { 'gall-sub-1': { tool: 'web_search', target: 'preventivi 2026' } },
     composioGateway: null
   })

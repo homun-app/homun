@@ -24,8 +24,9 @@ describe('C1: Avatar — la mascotte vera, alle misure del catalogo', () => {
     expect([...unici]).toHaveLength(disegni.length)
   })
 
-  it('le misure sono una variante chiusa: sm 20 · md 32 (default) · lg 40 · xl 64', () => {
-    expect(htmlOf({ family: 'jelly', color: 'c2' })).toContain('width="32"')
+  // approved mockups of 27 December 2026: the row face is 24
+  it('le misure sono una variante chiusa: sm 20 · md 24 (default) · lg 40 · xl 64', () => {
+    expect(htmlOf({ family: 'jelly', color: 'c2' })).toContain('width="24"')
     expect(htmlOf({ family: 'jelly', color: 'c2', size: 'sm' })).toContain('width="20"')
     expect(htmlOf({ family: 'jelly', color: 'c2', size: 'lg' })).toContain('width="40"')
     expect(htmlOf({ family: 'jelly', color: 'c2', size: 'xl' })).toContain('width="64"')

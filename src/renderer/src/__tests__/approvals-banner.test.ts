@@ -93,7 +93,7 @@ describe('A3: il riquadro in cima resta SOLO per gli ALTRI («+N altrove»)', ()
     // solo richieste della squadra aperta: nessun riquadro globale
     let tree = renderSquadChat([row({ squad: { id: 7, name: 'Weekend Torino' } })], [{ agentId: 'a1', agentName: 'Capo', approvalId: 'q1', tool: 'run-command', phrase: 'x', category: 'mac', why: null, when: 1, fromSubagent: false }])
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-banner').length).toBe(0)
-    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'team-pending-bar').length).toBe(1)
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'composer-approval').length).toBe(1)
     // richieste di ALTRE squadre o bot: «+N altrove»
     tree = renderSquadChat([
       row({ squad: { id: 7, name: 'Weekend Torino' } }),

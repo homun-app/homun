@@ -1,23 +1,3 @@
-// Fase design (DS4): la LIBRERIA, il DOCUMENTO APERTO e le schede in chat nel
-// sistema — i test di rendering di COM'È FATTA la pagina (senza DOM:
-// react-dom/server, i testi veri in italiano, gli handler VERI catturati dal
-// runtime JSX, come library-b4). Là si prova che la pagina FA le cose (menu,
-// selezione, dialoghi: i testid, i testi e le RPC non cambiano); qui che le
-// regole del sistema le scrive davvero:
-//   · il guscio — PageShell: il corpo che scorre è figlio diretto della radice
-//     (barra di scorrimento sul bordo dell'area) e DENTRO c'è una colonna
-//     sola, centrata alla larghezza giusta (page 880 per la Libreria, reading
-//     720 per il documento);
-//   · la testata — PageHeader sulla riga dei 52, e la colonna dentro LARGA
-//     QUANTO LA TESTATA (DS3: prima la riga interna della testata del
-//     documento era larga quanto il suo contenuto, e «Esporta» e il «⋯» non
-//     arrivavano al bordo destro); i controlli da 32, no-drag;
-//   · la barra degli strumenti, le righe della scheda (DOC_CARD: la stessa in
-//     Libreria e in chat), FlatList/FlatRow nella lista;
-//   · le icone lucide al posto dei glifi «★ ⚠ ↩».
-// Le misure VIVE (le altezze, i bordi, il centramento) le prende la sonda di
-// misura sull'app vera: qui stanno le classi che le producono — e, nel CSS
-// compilato, che ognuna di quelle classi esista davvero.
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -26,6 +6,7 @@ import { renderHtml, setStoreStateForRender, parseHtml, textOf, findAll, hasAnce
 import { callsOf } from './render-helper-install'
 import { compileRenderer, deadClasses, squashed } from './tailwind-compile'
 import { stringsOf, isClassList } from './design-scan'
+import type { LibraryPanelInitial } from '../components/LibraryPanel'
 import type { LibraryItemInfo, LibraryContentInfo, Agent, TranscriptEntry } from '../../../shared/types'
 
 const capture = vi.hoisted(() => ({ els: [] as Array<{ type: unknown; props: Record<string, unknown> }> }))
@@ -98,10 +79,10 @@ function render(library = true, props: Record<string, unknown> = {}): { root: Ht
 /** La Libreria (la lista). */
 const renderLibrary = (initial: Record<string, unknown> = {}): { root: HtmlNode; html: string } => render(true, { initial })
 /** La vista di UNA voce della Libreria. */
-const renderItemView = (id: string): { root: HtmlNode; html: string } => {
+const renderItemView = (id: string, initial: LibraryPanelInitial = {}): { root: HtmlNode; html: string } => {
   capture.els.length = 0
   setStoreStateForRender(useStore, { openLibraryId: id, openPageInfo: null, agents: [BOT], activeId: 'bot' })
-  const html = renderHtml(createElement(LibraryPanel))
+  const html = renderHtml(createElement(LibraryPanel, { initial }))
   return { root: parseHtml(html), html }
 }
 /** Il documento aperto, venendo dalla Libreria o dalla chat. */
@@ -132,7 +113,7 @@ const byId = (root: HtmlNode, id: string): HtmlNode[] => findAll(root, (n) => n.
 const bySlot = (root: HtmlNode, slot: string): HtmlNode[] => findAll(root, (n) => n.attrs['data-page-shell'] === slot)
 const buttonsIn = (node: HtmlNode): HtmlNode[] => findAll(node, (n) => n.tag === 'button')
 const svgsIn = (node: HtmlNode): HtmlNode[] => findAll(node, (n) => n.tag === 'svg')
-/** La testata della pagina (la riga dei 52 che la sonda riconosce da data-col-head). */
+/** La testata della pagina (la riga dei 46 che la sonda riconosce da data-col-head). */
 const head = (root: HtmlNode): HtmlNode => findAll(root, (n) => n.attrs['data-col-head'] === 'pagina')[0]!
 /** Le colonne del contenuto dentro un contenitore che scorre: UNA per scorrimento (la sonda la trova da data-page-content). */
 const columnsOf = (scroller: HtmlNode): HtmlNode[] => findAll(scroller, (n) => 'data-page-content' in n.attrs)
@@ -148,7 +129,7 @@ const click = async (id: string): Promise<void> => {
 
 beforeEach(() => { capture.els.length = 0 })
 
-describe('DS4 Libreria: il guscio (PageShell, larghezza «page»)', () => {
+describe('DS4 Libreria: il guscio (PageShell, larghezza «wide»)', () => {
   it('la radice è il guscio: il testid resta su di lei, sta sopra la chat (z-20) ed è no-drag', () => {
     const { root } = renderLibrary({ items: [DOC] })
     const shell = byId(root, 'library-panel')[0]!
@@ -158,20 +139,18 @@ describe('DS4 Libreria: il guscio (PageShell, larghezza «page»)', () => {
     expect(byId(root, 'library-panel')).toHaveLength(1)
   })
 
-  it('il corpo che scorre è figlio diretto della radice (la barra di scorrimento sta sul bordo dell\'area) e DENTRO c\'è una colonna sola, centrata, larga «page»', () => {
+  it('il corpo scorre sotto la testata e contiene una colonna centrata con i margini della Libreria', () => {
     const { root } = renderLibrary({ items: [DOC] })
     const shell = byId(root, 'library-panel')[0]!
-    // nell'ordine: testata, barra degli strumenti, corpo (ferme le prime due)
-    expect(shell.children.map((c) => c.attrs['data-page-shell'])).toEqual(['header', 'toolbar', 'scroll'])
+    const area = shell.children[0]!
+    expect(area.children.map((c) => c.attrs['data-page-shell'])).toEqual(['header', 'scroll'])
     const scroll = bySlot(root, 'scroll')[0]!
-    expect(scroll.parent).toBe(shell)
+    expect(scroll.parent).toBe(area)
     hasAll(scroll, ['flex-1', 'min-h-0', 'overflow-y-auto'])
     const columns = columnsOf(scroll)
     expect(columns).toHaveLength(1)
-    // la colonna: centrata (mx-auto), larga al più quanto --w-wide (1120), col ritmo del sistema
-    hasAll(columns[0]!, ['mx-auto', 'w-full', 'flex', 'flex-col', 'gap-block'])
+    hasAll(columns[0]!, ['mx-auto', 'w-full', 'flex', 'flex-col', 'gap-5', 'pt-5', 'pb-10'])
     expect(columns[0]!.attrs.style).toContain('max-width:var(--w-wide)')
-    // il margine laterale dipende dall'AREA: 32 px, 24 sotto i 900 (sta sul gutter, attorno alla colonna)
     hasAll(columns[0]!.parent!, ['w-full', 'min-w-0', 'px-page-margin', '@max-[900px]:px-page-margin-narrow'])
   })
 
@@ -185,7 +164,7 @@ describe('DS4 Libreria: il guscio (PageShell, larghezza «page»)', () => {
 })
 
 describe('DS4 Libreria: la testata', () => {
-  it('è la testata di PageHeader sulla riga dei 52 (la fascia che trascina la finestra), larga quanto l’area: il titolo a sinistra, le azioni al bordo destro', () => {
+  it('è la testata di PageHeader sulla riga dei 46 (la fascia che trascina la finestra), larga quanto l’area: il titolo a sinistra, le azioni al bordo destro', () => {
     const { root } = renderLibrary({ items: [DOC] })
     const h = head(root)
     hasAll(h, ['drag-region', 'h-col-head', 'shrink-0', 'items-center'])
@@ -197,130 +176,131 @@ describe('DS4 Libreria: la testata', () => {
     hasAll(findAll(h, (n) => n.tag === 'h1')[0]!, ['min-w-0', 'flex-1'])
   })
 
-  it('indietro · icona · «Libreria» — e nient\'altro: né i filtri né il selettore della vista stanno in testata (R2, fase linguaggio-ritocchi: il selettore è UNO, nella barra)', () => {
-    const { root, html } = renderLibrary({ items: [DOC] })
+  it('mostra il ritorno alla chat, il titolo e Archiviati nella fascia trascinabile', () => {
+    const { root } = renderLibrary({ items: [DOC] })
     const h = head(root)
-    expect(buttonsIn(h).map((b) => b.attrs['aria-label'])).toEqual(['Torna alla chat'])
-    // indietro è il PRIMO bottone della pagina (è lui che la sonda preme per l'anello di fuoco)
-    expect(buttonsIn(root)[0]).toBe(buttonsIn(h)[0])
-    // l'icona della pagina (quella fuori dai bottoni) è da 18, e la misura gliela dà lo slot;
-    // il titolo ha la taglia del testo, peso 500
-    const icons = svgsIn(h).filter((s) => !hasAncestor(s, (n) => n.tag === 'button'))
-    expect(icons).toHaveLength(1)
-    hasAll(icons[0]!.parent!, ['[&>svg]:size-icon'])
-    const h1 = findAll(h, (n) => n.tag === 'h1')
-    expect(h1).toHaveLength(1)
-    expect(textOf(h1[0]!)).toBe('Libreria')
-    hasAll(h1[0]!, ['text-chat', 'font-medium'])
-    // in testata nessun campo: la ricerca e i filtri stanno nella barra degli strumenti
+    const buttons = buttonsIn(h)
+    expect(buttons.map((b) => b.attrs['aria-label'] ?? textOf(b))).toEqual(['Torna alla chat', 'Archiviati'])
+    expect(buttonsIn(root)[0]).toBe(buttons[0])
+    hasAll(buttons[0]!, ['h-control-sm', 'no-drag'])
+    hasAll(buttons[1]!, ['h-control', 'no-drag', 'rounded-button'])
+    expect(buttons[1]!.attrs['aria-pressed']).toBe('false')
+    expect(svgsIn(h).filter((n) => !hasAncestor(n, (p) => p.tag === 'button'))).toHaveLength(0)
+    const titles = findAll(h, (n) => n.tag === 'h1')
+    expect(titles.map(textOf)).toEqual(['Libreria'])
+    hasAll(titles[0]!, ['text-chat', 'font-medium'])
     expect(findAll(h, (n) => n.tag === 'select' || n.tag === 'input')).toHaveLength(0)
-    // la larghezza non è più una colonna scritta a mano: la dà PageShell
-    for (const gone of ['max-w-4xl', 'max-w-3xl', 'max-w-sm']) expect(html).not.toContain(gone)
-  })
-
-  it('OGNI bottone della testata è da 32 e porta no-drag (sta nella fascia che trascina la finestra: senza, il clic trascina) — e il selettore della vista sta nella BARRA, coi suoi no-drag', () => {
-    for (const initial of [{ items: [DOC] }, { items: [DOC], view: 'list' }]) {
-      const { root } = renderLibrary(initial)
-      const buttons = [...buttonsIn(head(root)), ...buttonsIn(bySlot(root, 'toolbar')[0]!).filter((b) => ['Griglia', 'Elenco'].includes(String(b.attrs['aria-label'])))]
-      expect(buttons.map((b) => b.attrs['aria-label'])).toEqual(['Torna alla chat', 'Griglia', 'Elenco'])
-      for (const b of buttons) {
-        expect(has(b, 'no-drag'), `no-drag su «${b.attrs['aria-label']}»`).toBe(true)
-        expect(has(b, 'h-control-sm'), `32 px su «${b.attrs['aria-label']}»`).toBe(true)
-      }
-    }
-  })
-
-  it('«indietro» chiude la Libreria (il VERO handler); griglia ed elenco hanno il loro', () => {
-    renderLibrary({ items: [DOC] })
     const back = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Torna alla chat')!
-    expect(back.type).toBe('button')
     ;(back.props.onClick as () => void)()
     expect(useStore.getState().openLibraryId).toBeNull()
-    for (const label of ['Griglia', 'Elenco']) {
-      renderLibrary({ items: [DOC] })
-      const toggle = capture.els.find((e) => e.props['aria-label'] === label)!
-      expect(toggle.props.onClick, label).toBeTypeOf('function')
+  })
+})
+
+describe('Libreria, ricerca e filtri', () => {
+  it('mantiene i file delle altre chat dopo i documenti e riusa quello della squadra giusta', () => {
+    const file = { group: 7, root: 91, index: 2, team: 'Acquisti', createdAt: 1, file: { name: 'Listino.pdf', size: 12 } }
+    const { root } = renderLibrary({ items: [DOC], uploads: [file] })
+    const column = columnsOf(bySlot(root, 'scroll')[0]!)[0]!
+    const files = column.children.at(-1)!
+    expect(files.attrs['aria-label']).toBe('File della chat')
+    expect(textOf(files)).toContain('Acquisti')
+    expect(textOf(files)).toContain('Listino.pdf')
+    expect(textOf(files)).toContain('Vai al messaggio')
+    const reuse = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Riusa nella chat · Listino.pdf')!
+    ;(reuse.props.onClick as () => void)()
+    expect(useStore.getState().openGroupId).toBe(file.group)
+    expect(useStore.getState().openLibraryId).toBeNull()
+    expect(useStore.getState().fileIntent).toEqual({ file, action: 'reuse' })
+    setStoreStateForRender(useStore, { openGroupId: null, fileIntent: undefined })
+  })
+
+  it('la ricerca, i due filtri e la vista sono in ordine sopra le voci e scorrono insieme', () => {
+    for (const view of ['grid', 'list']) {
+      const { root } = renderLibrary({ items: [DOC], view })
+      const column = columnsOf(bySlot(root, 'scroll')[0]!)[0]!
+      const bar = column.children[0]!
+      hasAll(bar, ['flex', 'gap-2', 'flex-wrap', 'items-center'])
+      const [field, bot, kind, toggle] = bar.children
+      expect(bar.children).toHaveLength(4)
+      expect(byId(field!, 'library-search')[0]!.attrs.placeholder).toBe('Cerca per titolo')
+      hasAll(field!, ['flex-1', 'min-w-45', 'h-row-side', 'rounded-field', 'border-input', 'bg-popover'])
+      hasAll(svgsIn(field!)[0]!, ['size-4'])
+      expect([bot, kind].map((n) => n!.tag)).toEqual(['select', 'select'])
+      expect([bot, kind].map((n) => n!.attrs['aria-label'])).toEqual(['Bot', 'Tipo'])
+      expect(bot!.children.map(textOf)).toEqual(['Tutti i bot', 'Competitoor'])
+      expect(kind!.children.map(textOf)).toEqual(['Tutti i tipi', 'Pagine', 'Grafici', 'File'])
+      for (const menu of [bot, kind]) hasAll(menu!, ['w-auto', 'h-control', 'rounded-button', 'border-input'])
+      expect(toggle!.attrs['aria-label']).toBe('Vista')
+      hasAll(toggle!, ['rounded-segment', 'p-seg-pad', 'h-row-side'])
+      expect(buttonsIn(toggle!).map(textOf)).toEqual(['Griglia', 'Elenco'])
+      expect(buttonsIn(toggle!).filter((b) => b.attrs['aria-checked'] === 'true').map(textOf)).toEqual([view === 'grid' ? 'Griglia' : 'Elenco'])
+      for (const mode of ['grid', 'list']) expect(el('library-' + mode)!.props.onClick).toBeTypeOf('function')
+      expect(openButtonIn(column.children[1]!).attrs['data-testid']).toBe('library-open-lib_1')
     }
   })
-})
 
-describe('DS4 Libreria: la barra degli strumenti', () => {
-  it('ferma sotto la testata e PRIMA del corpo che scorre: la ricerca (SearchField), i filtri come PILLOLE (menu per bot e tipo) e «Archiviati» l\'interruttore a pillola — C3', () => {
-    const { root } = renderLibrary({ items: [DOC] })
-    const toolbar = bySlot(root, 'toolbar')[0]!
-    expect(toolbar.parent!.attrs['data-page-shell']).toBe('root')
-    expect(has(toolbar, 'shrink-0')).toBe(true)
-    // la ricerca è l'UNICA dell'app: SearchField, 36 px, fondo tenue
-    const search = findAll(toolbar, (n) => n.tag === 'input')[0]!
-    expect(search.attrs.placeholder).toBe('Cerca per titolo…')
-    hasAll(search.parent!, ['h-row-side', 'rounded-field', 'border-input', 'bg-popover'])
-    // i filtri per bot e tipo sono pillole-MENU («Bot: tutti ▾»): il testid del filtro bot resta
-    const menuBot = byId(root, 'library-filter-bot')[0]!
-    expect(textOf(menuBot)).toContain('Bot: ')
-    const menuTipo = findAll(toolbar, (n) => (n.attrs['data-mock'] ?? '') === 'dropdown-trigger').at(1)!
-    expect(textOf(menuTipo)).toContain('Tipo: ')
-    // «Archiviati» è la pillola-interruttore del catalogo
-    const archived = byId(root, 'library-filter-archived')[0]!
-    expect(archived.attrs['data-slot']).toBe('button')
-    expect(archived.attrs['aria-pressed']).toBe('false')
-    expect(textOf(archived)).toBe('Archiviati')
-    hasAll(archived, ['rounded-button', 'h-control-sm'])
-    // l'icona della ricerca è da 16, dentro il campo
-    hasAll(svgsIn(toolbar)[0]!, ['size-4'])
+  it('distingue il caricamento, il primo avvio, la ricerca senza risultati e gli archivi vuoti', () => {
+    const loading = renderLibrary().root
+    expect(textOf(loading)).toContain('Caricamento…')
+    expect(textOf(loading)).not.toContain('Ancora nessun documento')
+    const empty = renderLibrary({ items: [] }).root
+    expect(textOf(bySlot(empty, 'scroll')[0]!)).toContain('Ancora nessun documento')
+    expect(textOf(empty)).toContain('Quello che i bot scrivono per te arriva qui.')
+    expect(byId(empty, 'library-search')).toHaveLength(0)
+    expect(byId(empty, 'library-filter-archived')).toHaveLength(1)
+    const noMatches = renderLibrary({ items: [], query: 'xyz' }).root
+    expect(textOf(noMatches)).toContain('Nessun risultato')
+    expect(textOf(noMatches)).not.toContain('Ancora nessun documento')
+    expect(byId(noMatches, 'library-search')[0]!.attrs.value).toBe('xyz')
+    expect(textOf(renderLibrary({ items: [], archived: true }).root)).toContain('Nessun documento archiviato.')
   })
 })
 
-describe('DS4 Libreria: le schede della griglia', () => {
-  it('rounded-surface, bordo, bg-card, p-4: dentro, il bottone che apre si ALLUNGA alla scheda (flex-1) — l\'altezza uguale fra sorelle la dà la griglia', () => {
+describe('Libreria, griglia', () => {
+  it('ordina i fissati per primi e dispone le schede su colonne da almeno 200 px', async () => {
     const { root } = renderLibrary({ items: [DOC, DOC2] })
     const cards = byId(root, 'library-card')
     expect(cards.map((c) => c.attrs['data-id'])).toEqual(['lib_2', 'lib_1'])
+    const grid = cards[0]!.parent!
+    hasAll(grid, ['grid', 'gap-side-group'])
+    const css = squashed(await compileRenderer(grid.attrs.class!.split(' ')))
+    expect(css).toContain('--spacing: 0.25rem;')
+    expect(css).toContain('--spacing-side-group: 14px;')
+    expect(css).toContain('--w-wide: 924px;')
+    expect(css).toMatch(/grid-template-columns: repeat\(auto-fill,\s*minmax\(min\(100%,\s*calc\(var\(--spacing\)\s*\*\s*50\)\),\s*1fr\)\)/)
     for (const card of cards) {
-      hasAll(card, ['relative', 'flex', 'flex-col', 'rounded-surface', 'border', 'bg-card', 'p-4'])
+      hasAll(card, ['relative', 'flex', 'flex-col', 'rounded-menu'])
       const open = openButtonIn(card)
       expect(open.tag).toBe('button')
-      expect(open.parent, 'il bottone che apre sta dentro la scheda').toBe(card)
-      hasAll(open, ['flex', 'flex-1', 'flex-col', 'w-full', 'text-left'])
+      expect(open.parent).toBe(card)
+      hasAll(open, ['flex-col', 'w-full', 'text-start', 'border-input', 'rounded-menu', 'p-0', 'overflow-hidden'])
     }
-    // due colonne, tre quando l'AREA passa i 768 px (una query sul contenitore di PageShell)
-    hasAll(cards[0]!.parent!, ['grid', 'grid-cols-2', 'gap-4', '@3xl:grid-cols-3'])
   })
 
-  it('le righe della scheda: il titolo in due righe al massimo (text-body, peso medio), la zona dell\'anteprima ALTA QUATTRO RIGHE, i metadati in fondo (text-caption)', () => {
-    const { root } = renderLibrary({ items: [DOC2, DOC] })
+  it('mostra il foglio, poi il titolo su una riga e il bot con la data', () => {
+    const { root } = renderLibrary({ items: [{ ...DOC2, updatedAt: Date.now() }] })
     const open = byId(root, 'library-open-lib_2')[0]!
-    const [titleRow, zone, meta] = open.children
-    expect(open.children).toHaveLength(3)
-    const title = findAll(titleRow!, (n) => has(n, 'line-clamp-2'))[0]!
-    expect(textOf(title)).toBe('Ricettario — indice')
-    hasAll(title, ['text-body', 'font-medium'])
-    // il titolo intero al passaggio, perché in due righe può troncare
-    expect(title.attrs.title).toBe('Ricettario — indice')
-    hasAll(zone!, ['h-18'])
-    expect(textOf(meta!)).toMatch(/^Pagina · Competitoor · /)
-    hasAll(meta!, ['text-caption', 'text-muted-foreground', 'mt-auto'])
+    expect(open.children).toHaveLength(2)
+    const [preview, caption] = open.children
+    expect(svgsIn(preview!)[0]!.attrs.viewBox).toBe('0 0 140 84')
+    hasAll(caption!, ['border-t', 'px-3', 'py-item-pad'])
+    const [title, meta] = caption!.children
+    hasAll(title!, ['text-body', 'font-medium'])
+    const label = title!.children.at(-1)!
+    hasAll(label, ['truncate'])
+    expect(textOf(label)).toBe(DOC2.title)
+    expect(label.attrs.title).toBe(DOC2.title)
+    expect(textOf(meta!)).toBe('Competitoor, oggi')
+    hasAll(meta!, ['text-small', 'text-muted-foreground'])
   })
 
-  it('la zona dell\'anteprima è QUATTRO righe di text-small (4 × 18 = 72 px), e la griglia passa a tre colonne a 48rem di AREA: le classi, nel CSS compilato', async () => {
-    const css = squashed(await compileRenderer(['h-18', '@3xl:grid-cols-3', 'grid-cols-2', 'gap-block', 'size-control-sm']))
-    // la radice resta a 16 px: la scala di Tailwind è 4 px, 18 × 4 = 72 = 4 × l'interlinea di text-small
-    expect(css).toContain('--spacing: 0.25rem;')
-    expect(css).toContain('--text-small--line-height: 18px;')
-    expect(css).toMatch(/\.h-18 \{ height: calc\(var\(--spacing\) \* 18\); \}/)
-    // la variante @3xl è una container query sull'area: 48rem = 768 px
-    expect(css).toContain('@container (width >= 48rem) { .\\@3xl\\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }')
-    expect(css).toMatch(/\.gap-block \{ gap: var\(--spacing-block\); \}/)
-  })
-
-  it('i glifi sono icone lucide: il «★» dei fissati è un\'icona da 16, rossa come prima; nella pagina non resta né «★» né «⚠» né «↩»', () => {
+  it('la stella compare solo sul fissato e gli avvisi hanno icone', () => {
     const { root, html } = renderLibrary({ items: [{ ...DOC2, tainted: true }, DOC] })
     expect(html).not.toMatch(/[★⚠↩]/)
-    const open = byId(root, 'library-open-lib_2')[0]!
-    const star = svgsIn(open.children[0]!)[0]!
-    hasAll(star, ['size-4', 'fill-current', 'text-destructive'])
-    expect(textOf(star)).toBe('')
-    // la scheda non fissata non ha l'asterisco
-    expect(svgsIn(byId(root, 'library-open-lib_1')[0]!.children[0]!)).toHaveLength(0)
+    const stars = svgsIn(root).filter((n) => n.attrs['aria-label'] === 'Fissato')
+    expect(stars).toHaveLength(1)
+    expect(hasAncestor(stars[0]!, (n) => n.attrs['data-testid'] === 'library-open-lib_2')).toBe(true)
+    hasAll(stars[0]!, ['size-4', 'fill-current', 'text-muted-foreground'])
   })
 
   it('il «⋯» della scheda è il bottone tondo da 32 di Button, no-drag, in alto a destra — e senza ombra (dopo un clic del mouse nessun anello)', () => {
@@ -334,30 +314,24 @@ describe('DS4 Libreria: le schede della griglia', () => {
 })
 
 describe('DS4 Libreria: la lista', () => {
-  it('le righe sono FlatList/FlatRow: l\'icona del tipo nello slot da 32, il titolo text-body in peso medio, i metadati text-small, la data a destra text-caption', () => {
+  it('le righe hanno il foglio da 48 px, titolo, bot e data a destra', () => {
     const { root } = renderLibrary({ items: [DOC, CHART, FILE], view: 'list' })
     const rows = byId(root, 'library-row')
     expect(rows.map((r) => r.attrs['data-id'])).toEqual(['lib_1', 'lib_c', 'lib_f'])
-    // FlatList: un filetto fra una riga e l'altra
-    hasAll(rows[0]!.parent!, ['divide-y', 'divide-border'])
-    for (const row of rows) {
+    hasAll(rows[0]!.parent!, ['flex-col', 'gap-1'])
+    for (const [index, row] of rows.entries()) {
       const open = openButtonIn(row)
       expect(open.tag).toBe('button')
-      // FlatRow: le misure sono quelle di DS1, le scrive il pezzo (non la pagina)
-      const flat = open.children[0]!
-      hasAll(flat, ['flex', 'w-full', 'items-center', 'gap-row-gap', 'py-row-pad', 'min-h-row'])
-      const [slot, text, trailing] = flat.children
-      hasAll(slot!, ['min-w-6'])
-      hasAll(svgsIn(slot!)[0]!, ['size-4'])
-      hasAll(text!.children[0]!, ['truncate', 'text-chat', 'font-medium'])
-      hasAll(text!.children[1]!, ['truncate', 'text-small', 'text-muted-foreground'])
-      hasAll(trailing!.children[0]!, ['text-caption', 'text-muted-foreground'])
+      hasAll(open, ['w-full', 'items-center', 'gap-row-gap', 'px-3', 'py-item-pad', 'rounded-field'])
+      const [preview, text, date] = open.children
+      hasAll(preview!, ['w-12', 'border-input', 'overflow-hidden'])
+      hasAll(text!.children[0]!, ['text-chat', 'font-medium'])
+      expect(textOf(text!.children[0]!)).toBe([DOC, CHART, FILE][index]!.title)
+      hasAll(text!.children[1]!, ['truncate', 'text-body', 'text-muted-foreground'])
+      expect(textOf(text!.children[1]!)).toBe('Competitoor')
+      hasAll(date!, ['text-small', 'text-muted-foreground'])
+      expect(textOf(date!)).toMatch(/^\d+ \w+$/)
     }
-    // i metadati: il tipo (o il nome del file e la sua misura) · il bot — la data sta a destra
-    const subtitleOf = (id: string): string => textOf(openButtonIn(byId(root, 'library-row').find((r) => r.attrs['data-id'] === id)!).children[0]!.children[1]!.children[1]!)
-    expect(subtitleOf('lib_1')).toBe('Pagina · Competitoor')
-    expect(subtitleOf('lib_c')).toBe('Grafico · Competitoor')
-    expect(subtitleOf('lib_f')).toBe('grafico.png · 12 byte · Competitoor')
   })
 
   it('la casella di selezione e il «⋯» stanno FUORI dal bottone che apre; il bottone ha l\'evento del clic (⌘/Ctrl/Maiusc) e il mousedown della selezione', () => {
@@ -386,7 +360,7 @@ describe('DS4 Libreria: la lista', () => {
 })
 
 describe('DS4 Libreria: i dialoghi', () => {
-  it('la larghezza è quella del dialogo (niente più max-w-sm scritto a mano), il titolo usa DialogTitle così com\'è, il campo è alto 36 col raggio dei campi, le azioni sono Button', () => {
+  it('la larghezza è quella del dialogo (niente più max-w-sm scritto a mano), il titolo usa DialogTitle così com\'è, il campo usa la misura dei campi, le azioni sono Button', () => {
     const conferma = renderLibrary({ items: [DOC], confirmDeleteId: 'lib_1' }).root
     const dialog = byId(conferma, 'library-delete-confirm')[0]!
     expect(dialog.attrs.class ?? '').not.toMatch(/max-w-/)
@@ -398,29 +372,59 @@ describe('DS4 Libreria: i dialoghi', () => {
     hasAll(byId(conferma, 'library-delete-confirm-ok')[0]!, ['h-control', 'border-input', 'text-destructive'])
 
     const rinomina = renderLibrary({ items: [DOC], rename: { id: 'lib_1', title: 'Pastiera della domenica' } }).root
-    hasAll(byId(rinomina, 'library-rename-input')[0]!, ['h-control', 'w-full', 'rounded-control', 'text-body'])
+    hasAll(byId(rinomina, 'library-rename-input')[0]!, ['h-field', 'w-full', 'rounded-field', 'text-body'])
     hasAll(byId(rinomina, 'library-rename-cancel')[0]!, ['border-input'])
     // Salva è l'azione principale: una pillola
     hasAll(byId(rinomina, 'library-rename-save')[0]!, ['rounded-button', 'bg-primary'])
   })
 })
 
-describe('DS4 Libreria: la vista di una voce', () => {
-  it('lo stesso guscio e la stessa testata: indietro è il primo bottone (il ritorno alla lista), l\'icona del tipo, il titolo; non c\'è più un bottone col testo «← Lista»', () => {
-    const { root, html } = renderItemView('lib_c')
-    const h = head(root)
-    const back = buttonsIn(h)[0]!
-    expect(back.attrs['aria-label']).toBe('torna alla lista')
-    expect(buttonsIn(root)[0]).toBe(back)
-    hasAll(back, ['h-control-sm', 'w-control-sm', 'no-drag'])
-    // l'icona del tipo (fuori dai bottoni) è da 20
-    const icons = svgsIn(h).filter((s) => !hasAncestor(s, (n) => n.tag === 'button'))
-    expect(icons).toHaveLength(1)
-    hasAll(icons[0]!.parent!, ['[&>svg]:size-icon'])
-    const h1 = findAll(h, (n) => n.tag === 'h1')[0]!
-    hasAll(h1, ['text-chat', 'font-medium'])
-    expect(textOf(h1)).toBe('lib_c')
-    expect(html).not.toContain('←')
+describe('Libreria, colonna del documento', () => {
+  it('esporta la versione in lettura e permette di ripristinarla senza sovrascrivere la nuova', async () => {
+    const { root } = renderItemView(DOC.id, {
+      items: [{ ...DOC, currentVersion: 2 }],
+      content: { ...CONTENT, versions: [1, 2] }, version: 1
+    })
+    const panel = byId(root, 'page-view')[0]!
+    expect(textOf(byId(panel, 'page-version')[0]!)).toBe('Versione 1 di Competitoor')
+    expect(buttonsIn(panel).filter((b) => b.attrs['aria-pressed'] === 'true').map(textOf)).toEqual(['v1'])
+    expect(buttonsIn(panel).map(textOf)).toContain('Ripristina v1 come nuova versione')
+    const before = callsOf('libraryRestoreVersion').length
+    await click('library-view-export-pdf')
+    expect(callsOf('libraryExport').at(-1)!.args).toEqual([DOC.id, 'pdf', 1])
+    expect(callsOf('libraryRestoreVersion')).toHaveLength(before)
+  })
+
+  it('mantiene la Libreria accanto alla colonna e chiude solo il documento', () => {
+    const { root } = renderItemView('lib_c')
+    const shell = byId(root, 'library-panel')[0]!
+    const panel = byId(root, 'page-view')[0]!
+    expect(panel.tag).toBe('aside')
+    expect(shell.children[1]).toBe(panel)
+    hasAll(panel, ['page-panel', 'border-l', 'flex-col'])
+    expect(textOf(head(root))).toContain('Libreria')
+    const close = buttonsIn(panel).find((b) => b.attrs['aria-label'] === 'Chiudi il pannello')!
+    hasAll(close, ['h-control-sm', 'w-control-sm', 'no-drag'])
+    expect(textOf(panel)).toContain('Caricamento…')
+    const button = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Chiudi il pannello')!
+    ;(button.props.onClick as () => void)()
+    expect(useStore.getState().openLibraryId).toBe('')
+  })
+
+  it('mostra una sola copia del titolo nel corpo, la versione, il documento e la richiesta al bot', () => {
+    const { root } = renderItemView(DOC.id, { items: [DOC], view: 'list', content: CONTENT })
+    const panel = byId(root, 'page-view')[0]!
+    expect(byId(root, 'library-open-lib_1')[0]!.attrs['aria-expanded']).toBe('true')
+    const h = findAll(panel, (n) => n.attrs['data-col-head'] === 'colonna')[0]!
+    expect(textOf(byId(h, 'page-title-pill')[0]!)).toBe(DOC.title)
+    expect(buttonsIn(h).map((b) => b.attrs['aria-label'])).toEqual(['Esporta', 'Altre azioni', 'Chiudi il pannello'])
+    const scroll = findAll(panel, (n) => n.attrs['data-detail-column'] === 'scroll')[0]!
+    expect(textOf(scroll).split(DOC.title)).toHaveLength(2)
+    hasAll(byId(scroll, 'page-title')[0]!, ['text-title', 'font-semibold'])
+    expect(textOf(byId(scroll, 'page-version')[0]!)).toMatch(/^Versione 1, aggiornata il \d+ \w+ da Competitoor$/)
+    expect(textOf(scroll)).toContain('Grano, ricotta, cidro.')
+    expect(byId(scroll, 'library-request')[0]!.attrs.placeholder).toBe('Chiedi a Competitoor di cambiarlo')
+    expect(byId(scroll, 'library-send')[0]!.attrs['aria-label']).toBe('Invia')
   })
 })
 

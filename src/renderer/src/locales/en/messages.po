@@ -78,6 +78,10 @@ msgstr "…and an unnamed entry: it always asks for approval"
 msgid "…grafico…"
 msgstr "…chart…"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid ".{ext}"
+msgstr ".{ext}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "folders.isProtectedRoot"
@@ -119,7 +123,7 @@ msgid "skill.metadataInvalid"
 msgstr "\"metadata\" must be a map of strings (each value a string)."
 
 #. placeholder {0}: file.size
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/FileRequest.tsx
 msgid "({0} byte)"
 msgstr "({0} bytes)"
 
@@ -187,11 +191,6 @@ msgstr "[task no. {id}{hasTitle, select, yes { \"{title}\"} other {}} — to clo
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "{0, plural, one {, # modello} other {, # modelli}}"
 msgstr "{0, plural, one {, # model} other {, # models}}"
-
-#. placeholder {0}: i.fileSize ?? 0
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "{0, plural, one {# byte} other {# byte}}"
-msgstr "{0, plural, one {# byte} other {# bytes}}"
 
 #. placeholder {0}: made.skipped
 #: src/renderer/src/components/settings/OfficeCopy.tsx
@@ -301,21 +300,16 @@ msgstr "{0} ›"
 msgid "{0} / {1} per M"
 msgstr "{0} / {1} per M"
 
-#. placeholder {0}: groupPending.length
+#. placeholder {0}: c.agentName
 #: src/renderer/src/components/TeamChat.tsx
-msgid "{0} azioni aspettano te"
-msgstr "{0} actions are waiting for you"
-
-#. placeholder {0}: fileWrite.size ?? 0
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "{0} byte"
-msgstr "{0} bytes"
+msgid "{0} chiede a te"
+msgstr "{0} asks you"
 
 #. placeholder {0}: fmtBytes(p.bytes)
 #. placeholder {0}: fmtBytes(row.bytes)
 #. placeholder {0}: i + 1
-#. placeholder {1}: ordered.length
 #. placeholder {1}: progress.total
+#. placeholder {1}: rows.length
 #. placeholder {1}: totalOf(p.bytes, p.total)
 #: src/renderer/src/components/BoxSetupProgress.tsx
 #: src/renderer/src/components/ComposerApproval.tsx
@@ -334,8 +328,10 @@ msgstr "{0} and {1} per million"
 msgid "{0} g"
 msgstr "{0} d"
 
+#. placeholder {0}: Math.floor(ms / ORA)
 #. placeholder {0}: Math.round(s / 3600)
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{0} h"
 msgstr "{0} h"
 
@@ -359,8 +355,10 @@ msgstr "{0}k"
 msgid "{0} milioni di"
 msgstr "{0} million"
 
+#. placeholder {0}: Math.floor(ms / MINUTO)
 #. placeholder {0}: Math.round(s / 60)
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{0} min"
 msgstr "{0} min"
 
@@ -529,6 +527,10 @@ msgstr "{bot} wants to search in {folder}"
 msgid "{bot} vuole leggere i file in {folder}"
 msgstr "{bot} wants to read the files in {folder}"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "{bot}, {date}"
+msgstr "{bot}, {date}"
+
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{bots, plural, one {# assistente} other {# assistenti}}"
 msgstr "{bots, plural, one {# assistant} other {# assistants}}"
@@ -617,6 +619,14 @@ msgstr "{got} GB of {size}"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "{h} h"
 msgstr "{h} h"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "{h} ore"
+msgstr "{h} hours"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "{h} ore e {m} minuti"
+msgstr "{h} hours and {m} minutes"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -709,6 +719,7 @@ msgid "{n, plural, one {# strumento} other {# strumenti}}"
 msgstr "{n, plural, one {# tool} other {# tools}}"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "{n} minuti"
 msgstr "{n} minutes"
 
@@ -1183,6 +1194,10 @@ msgstr "Fit to view"
 msgid "Adattamenti di Homun"
 msgstr "Homun’s adaptations"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "adesso"
+msgstr "now"
+
 #: src/renderer/src/components/MissionComparison.tsx
 msgid "Adesso · aggiunte sottolineate"
 msgstr "Now · additions underlined"
@@ -1381,6 +1396,10 @@ msgstr "Helpers"
 msgid "al lavoro"
 msgstr "working"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Al lavoro"
+msgstr "Working"
+
 #: src/renderer/src/components/Chat.tsx
 msgid "Al lavoro: le card di approvazione del figlio compaiono qui."
 msgstr "At work: the child's approval cards appear here."
@@ -1547,6 +1566,14 @@ msgstr "also in {0}"
 msgid "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 msgstr "Including those already written, personal and of the teams. Attachments, metadata, tasks, memory, logs and earlier backups may stay unencrypted."
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Ancora nessun documento"
+msgstr "No documents yet"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Ancora nessun lavoro"
+msgstr "No jobs yet"
+
 #: src/renderer/src/components/Chat.tsx
 msgid "ancora nessun passo"
 msgstr "no steps yet"
@@ -1617,13 +1644,14 @@ msgstr "Cancel mission"
 msgid "Annullata"
 msgstr "Cancelled"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "annullato"
 msgstr "cancelled"
 
 #: src/renderer/src/components/LibraryCards.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Annullato"
 msgstr "Cancelled"
 
@@ -1837,7 +1865,9 @@ msgstr "Open the sidebar"
 msgid "Apri la barra (⌘\\)"
 msgstr "Open the sidebar (⌘\\)"
 
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/LibraryPanel.tsx
 msgid "Apri la chat"
 msgstr "Open the chat"
 
@@ -1963,6 +1993,7 @@ msgstr "Archive team"
 msgid "Archivia squadra"
 msgstr "Archive team"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Archiviata: non compare in Libreria finché non la ripristini."
 msgstr "Archived: it does not appear in the Library until you restore it."
@@ -2005,7 +2036,6 @@ msgstr "They reach the command as environment variables. Secret ones are saved e
 msgid "Aspetta la tua risposta"
 msgstr "Waiting for your answer"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/StateSign.tsx
 #: src/renderer/src/components/SubagentCard.tsx
@@ -2014,6 +2044,7 @@ msgstr "waiting for you"
 
 #: src/renderer/src/bot/bot-state.ts
 #: src/renderer/src/components/TeamMap.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Aspetta te"
 msgstr "Waiting for you"
 
@@ -2635,14 +2666,15 @@ msgstr "loading…"
 msgid "instructions.loading"
 msgstr "Loading…"
 
-#. js-lingui-explicit-id
-#: src/renderer/src/components/MarkdownImage.tsx
-msgid "remote.loading"
-msgstr "Loading…"
-
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Caricamento…"
+msgstr "Loading…"
+
+#. js-lingui-explicit-id
+#: src/renderer/src/components/MarkdownImage.tsx
+msgid "remote.loading"
 msgstr "Loading…"
 
 #: src/renderer/src/components/ComputerFiles.tsx
@@ -2795,8 +2827,8 @@ msgid "Cerca per nome…"
 msgstr "Search by name…"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "Cerca per titolo…"
-msgstr "Search by title…"
+msgid "Cerca per titolo"
+msgstr "Search by title"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -2974,10 +3006,6 @@ msgstr "WAREHOUSE_KEY"
 msgid "Chiave, se il server la chiede"
 msgstr "Key, if the server asks for one"
 
-#: src/renderer/src/components/TeamChat.tsx
-msgid "chiede a te"
-msgstr "is asking you"
-
 #: src/renderer/src/lib/activity.ts
 msgid "chiede a un aiutante…"
 msgstr "asks a helper…"
@@ -3043,18 +3071,10 @@ msgstr "asks for a payment or a purchase"
 msgid "notify.approvalBodyOther"
 msgstr "asks for another action"
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "chiede un'azione"
-msgstr "is asking for an action"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "notify.approvalBodyTeam"
 msgstr "asks for a team action"
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "chiede un'azione di squadra"
-msgstr "is asking for a team action"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiedere un piano usa il modello del coordinatore e può avere un costo. La squadra aspetterà la tua conferma."
@@ -3067,6 +3087,16 @@ msgstr "ask"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Chiedi"
 msgstr "Ask"
+
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Chiedi a {0}"
+msgstr "Ask {0}"
+
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Chiedi a {0} di cambiarlo"
+msgstr "Ask {0} to change it"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Chiedi al bot di ricordare una preferenza."
@@ -3140,6 +3170,7 @@ msgstr "Close comparison"
 msgid "Chiudi i membri di {0}"
 msgstr "Close the members of {0}"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Chiudi il pannello"
 msgstr "Close the panel"
@@ -3147,6 +3178,10 @@ msgstr "Close the panel"
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Chiudi la barra (⌘\\)"
 msgstr "Close the sidebar (⌘\\)"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Chiudi la colonna"
+msgstr "Close the column"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -3498,10 +3533,14 @@ msgstr "Finish signing in to {0} in the browser…"
 msgid "completato"
 msgstr "completed"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "Completato"
 msgstr "Completed"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Completato in {dur}"
+msgstr "Completed in {dur}"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Composio"
@@ -4458,10 +4497,6 @@ msgstr "cron \"{expr}\""
 msgid "rpc.cronInvalid"
 msgstr "invalid cron: \"{cron}\" (5 fields, e.g. \"0 9 * * *\")"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "Cronologia"
-msgstr "History"
-
 #. js-lingui-explicit-id
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "instructions.failed"
@@ -4905,6 +4940,10 @@ msgstr "document not found"
 msgid "documento non trovato"
 msgstr "document not found"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Documento non trovato."
+msgstr "Document not found."
+
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Domanda a Codex"
 msgstr "Question for Codex"
@@ -4985,6 +5024,10 @@ msgstr "Download failed: {failed}"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "download settimanali: {0}"
 msgstr "weekly downloads: {0}"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Durata"
+msgstr "Duration"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
@@ -5294,9 +5337,13 @@ msgstr "It already exists: saving replaces it."
 msgid "Esito"
 msgstr "Result"
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "esito da verificare"
 msgstr "verify outcome"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Esito da verificare"
+msgstr "Outcome to check"
 
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Esito della risposta da verificare."
@@ -5340,10 +5387,15 @@ msgstr "Export role"
 msgid "Esporta skill"
 msgstr "Export skill"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Esportalo per vederlo."
+msgstr "Export it to see it."
+
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Esportazione non completata. Riapri l’anteprima."
 msgstr "Export failed. Open the preview again."
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Esportazione non riuscita. Riprova."
 msgstr "Export failed. Try again."
@@ -5495,7 +5547,6 @@ msgstr "trust: {pluginTrust} · commit {0}{1}"
 msgid "copyFile.files"
 msgstr "files"
 
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "file"
 msgstr "file"
@@ -5563,13 +5614,10 @@ msgstr "Unable to read this file. Check its format and password protection."
 msgid "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
 msgstr "Could not read the file. Choose a PDF, DOCX, TXT, MD or CSV file up to 5 MB."
 
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "File nuovo"
-msgstr "New file"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "File nuovo, nella cartella {folder}"
-msgstr "New file, in the folder {folder}"
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
+msgid "File nuovo, nella cartella {0}"
+msgstr "New file, in the folder {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5608,11 +5656,13 @@ msgstr "Files, commands and reads it does on its own; clicks on websites are che
 msgid "File, comandi e letture fanno da soli. Dati tuoi, pagamenti e invii chiedono sempre a te."
 msgstr "Files, commands and reads it does on its own. Your data, payments and sends always ask you."
 
-#. placeholder {0}: item?.fileName
-#. placeholder {1}: item?.fileSize
+#. placeholder {0}: i.fileName
+#. placeholder {0}: item.fileName
+#. placeholder {1}: i.fileSize
+#. placeholder {1}: item.fileSize
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "File: {0} ({1} byte) — esportalo per vederlo."
-msgstr "File: {0} ({1} byte) — export it to view it."
+msgid "File: {0} ({1} byte)"
+msgstr "File: {0} ({1} bytes)"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Filtra per esito"
@@ -5631,6 +5681,7 @@ msgstr "Filter by type"
 msgid "Filtri"
 msgstr "Filters"
 
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Filtro"
 msgstr "Filter"
@@ -5683,6 +5734,10 @@ msgstr "Pin to top"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Fissati"
+msgstr "Pinned"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Fissato"
 msgstr "Pinned"
 
 #. js-lingui-explicit-id
@@ -5900,6 +5955,10 @@ msgid "Grafica"
 msgstr "Design"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+msgid "Grafici"
+msgstr "Charts"
+
+#: src/renderer/src/components/LibraryPanel.tsx
 msgid "grafico"
 msgstr "chart"
 
@@ -5984,9 +6043,9 @@ msgstr "Opened {host}"
 msgid "Ha aperto una pagina"
 msgstr "Opened a page"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "ha bisogno di te"
-msgstr "needs you"
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Ha bisogno di te"
+msgstr "Needs you"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha cercato lo strumento giusto"
@@ -6005,9 +6064,9 @@ msgstr "Asked {name}: {0}"
 msgid "Ha chiesto a un aiutante"
 msgstr "Asked a helper"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "ha chiesto il tuo intervento"
-msgstr "requested your input"
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Ha chiesto il tuo intervento"
+msgstr "Asked you to step in"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha collegato {app}"
@@ -6237,6 +6296,10 @@ msgstr "Commands that are on keep running on their own in routines. For the othe
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot."
 msgstr "Commands run directly on the Mac, with approvals; no bot browser."
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "I compiti dei bot e le loro routine finiscono qui."
+msgstr "The jobs of the bots and their routines end up here."
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "I dati restano qui, tranne con i modelli nel cloud."
@@ -6619,10 +6682,6 @@ msgstr "This file is plain text. The new copy asks before external actions, subj
 msgid "Il file è vuoto."
 msgstr "The file is empty."
 
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "Il file precedente va nel Cestino: si può ripristinare."
-msgstr "The previous file goes to the Trash: it can be restored."
-
 #: src/renderer/src/components/MissionDocumentField.tsx
 msgid "Il file resta sul computer. Alla squadra arrivano solo riferimento ed estratto."
 msgstr "The file stays on this computer. Only the reference and quote go to the team."
@@ -6715,6 +6774,10 @@ msgstr "The model is unavailable (provider rate limit): the round is suspended. 
 #: src/shared/ui-messages.ts
 msgid "notice.modelNotResponding"
 msgstr "The model did not respond in time and the bot stopped."
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "il modello non risponde"
+msgstr "the model does not answer"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Il modello precedente ha sbagliato un calcolo."
@@ -7159,10 +7222,6 @@ msgstr "Waiting for the user’s reply"
 msgid "In attesa della tua scelta · qui sotto"
 msgstr "Waiting for your choice · below"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "In attesa di te"
-msgstr "Waiting for you"
-
 #: src/renderer/src/lib/computer-card.ts
 msgid "In avvio"
 msgstr "Starting"
@@ -7180,16 +7239,15 @@ msgstr "queued"
 msgid "In coda per {name} · parte alle {0}"
 msgstr "Queued for {name} · starts at {0}"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "in corso"
 msgstr "in progress"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/components/TeamMission.tsx
 #: src/renderer/src/components/ui/step-row.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "In corso"
 msgstr "In progress"
 
@@ -7242,6 +7300,7 @@ msgstr "Being set up…"
 msgid "In preparazione… {pct}%"
 msgstr "Being set up… {pct}%"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "In questa pagina"
 msgstr "On this page"
@@ -7362,6 +7421,10 @@ msgstr "GraphQL address"
 msgid "Ingrandisci"
 msgstr "Zoom in"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Inizio"
+msgstr "Start"
+
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Inserisci il codice solo su auth.openai.com. Non condividerlo."
 msgstr "Enter the code only at auth.openai.com. Do not share it."
@@ -7478,6 +7541,7 @@ msgstr "Headers: {0}"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/DraftCard.tsx
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 #: src/renderer/src/components/WidgetCard.tsx
@@ -7563,6 +7627,7 @@ msgstr "Send failed: {error}"
 msgid "Invio non riuscito. Controlla i file e indirizza il messaggio solo al coordinatore."
 msgstr "Send failed. Check the files and address the message only to the coordinator."
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/team-board.tsx
 msgid "Invio non riuscito. Riprova."
@@ -7802,10 +7867,6 @@ msgstr "The uninstall didn't work: try again."
 #: src/shared/ui-messages.ts
 msgid "boxSetup.verifySignature"
 msgstr "The package signature doesn't appear to be Apple's: I deleted it."
-
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "La libreria è vuota: i documenti, i grafici e i file che i bot preparano finiscono qui."
-msgstr "The library is empty: documents, charts and files your bots prepare end up here."
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "La libreria supera 2 GB: valuta cosa cancellare (nessun blocco automatico)."
@@ -8178,7 +8239,6 @@ msgstr "Library · v{0}"
 msgid "Libreria non disponibile"
 msgstr "Library unavailable"
 
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Libreria non disponibile."
 msgstr "Library unavailable."
@@ -8197,7 +8257,7 @@ msgstr "Book"
 msgid "Licenza"
 msgstr "License"
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "limite d'uso"
 msgstr "usage limit"
 
@@ -8503,6 +8563,11 @@ msgstr "Message"
 msgid "Messaggio dalla mappa"
 msgstr "Message from the map"
 
+#. placeholder {0}: bot.name
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Messaggio inviato a {0}."
+msgstr "Message sent to {0}."
+
 #: src/renderer/src/components/Chat.tsx
 msgid "Messaggio non consegnato. Il bot non ha potuto iniziare a elaborarlo."
 msgstr "Message not delivered. The bot could not start processing it."
@@ -8595,10 +8660,6 @@ msgstr "Models to use, in order"
 msgid "Modello"
 msgstr "Model"
 
-#: src/renderer/src/components/ActivityPanel.tsx
-msgid "modello che non risponde"
-msgstr "model not responding"
-
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/ModelLimits.tsx
 msgid "limits.model"
@@ -8666,7 +8727,7 @@ msgstr "Local model, or price unknown"
 msgid "Modello principale"
 msgstr "Main model"
 
-#: src/renderer/src/components/ActivityPanel.tsx
+#: src/renderer/src/lib/activity-rows.ts
 msgid "modello senza credito"
 msgstr "model out of credit"
 
@@ -8829,6 +8890,7 @@ msgid "Mostra tutte le regole ({count})"
 msgstr "Show all rules ({count})"
 
 #. placeholder {0}: headings.length
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
 msgid "Mostra tutti ({0})"
 msgstr "Show all ({0})"
@@ -9009,8 +9071,12 @@ msgid "nessun intermediario"
 msgstr "no intermediary"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-msgid "Nessun lavoro qui: i compiti dei bot e le loro routine finiscono in questo elenco."
-msgstr "No jobs here: the bots’ tasks and their routines end up in this list."
+msgid "Nessun lavoro con questo filtro"
+msgstr "No jobs with this filter"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Nessun lavoro contiene «{search}»"
+msgstr "No jobs contain “{search}”"
 
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Nessun messaggio nella squadra."
@@ -9050,6 +9116,7 @@ msgstr "No plugin with a saved secret."
 msgid "Nessun revisore. Le azioni non verificabili richiedono conferma."
 msgstr "No reviewer. Actions that cannot be verified require confirmation."
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Nessun risultato"
@@ -9469,6 +9536,10 @@ msgstr "Cannot connect: try again."
 msgid "Non riesco a leggere che cosa serve su questo Mac."
 msgstr "I can't read what this Mac needs."
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Non riesco a leggere i file della chat."
+msgstr "I can’t read the chat files."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Non riesco a leggere l’uso dei modelli."
 msgstr "I can’t read the model usage."
@@ -9539,7 +9610,6 @@ msgstr "Not responding"
 msgid "Non riusciti"
 msgstr "Failed"
 
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "non riuscito"
@@ -9548,9 +9618,15 @@ msgstr "failed"
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/ui/step-row.tsx
+#: src/renderer/src/lib/activity-rows.ts
 #: src/renderer/src/lib/ui-text.ts
 msgid "Non riuscito"
 msgstr "Didn't work"
+
+#. placeholder {0}: t(REASON_LABELS[reason])
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Non riuscito: {0}"
+msgstr "Failed: {0}"
 
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "Non riuscito: chiedi al bot di riprovare il collegamento."
@@ -9779,6 +9855,7 @@ msgstr "Subject"
 msgid "Oggetto: {0}"
 msgstr "Subject: {0}"
 
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "oggi"
@@ -10029,7 +10106,6 @@ msgid "pagina"
 msgstr "page"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/ui/media-preview.tsx
 msgid "Pagina"
@@ -10057,6 +10133,12 @@ msgstr "Previous page"
 msgid "Pagina successiva"
 msgstr "Next page"
 
+#. placeholder {0}: i.currentVersion
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Pagina, versione {0}"
+msgstr "Page, version {0}"
+
+#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 msgid "Pagine"
 msgstr "Pages"
@@ -10252,6 +10334,10 @@ msgstr "To find everything on another computer: Homun, Settings, General, \"Open
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Per sviluppatori"
 msgstr "For developers"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "per un motivo sconosciuto"
+msgstr "for an unknown reason"
 
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Per una correzione generale, scrivi cosa cambiare."
@@ -10670,6 +10756,11 @@ msgstr "Protection was not enabled. Check your keychain and try again with a new
 msgid "Prova"
 msgstr "Test"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Prova a cambiare la ricerca o i filtri."
+msgstr "Try changing the search or the filters."
+
+#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Prova con altre parole."
 msgstr "Try other words."
@@ -10893,6 +10984,10 @@ msgstr "Almost forgotten: a few bytes remain in the write log and are removed at
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Quelle che elimini restano qui finché non le dimentichi per sempre."
 msgstr "The ones you delete stay here until you forget them forever."
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Quello che i bot scrivono per te arriva qui."
+msgstr "What the bots write for you arrives here."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Quello del bot"
@@ -11704,10 +11799,6 @@ msgid "Rosso"
 msgstr "Red"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-msgid "routine"
-msgstr "routine"
-
-#: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/lib/opening-rows.ts
@@ -11772,6 +11863,10 @@ msgstr "Routine \"{title}\" late (due: {late})"
 msgid "event.routineUpdate"
 msgstr "Routine updated: {name}"
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Routine al lavoro"
+msgstr "Routine at work"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "event.routineResume"
@@ -11816,6 +11911,10 @@ msgstr "Routines unavailable. Try again."
 #: src/shared/ui-messages.ts
 msgid "rpc.routineNotFound"
 msgstr "Routine not found"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "Routine, completata"
+msgstr "Routine, completed"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Routine:"
@@ -12107,6 +12206,10 @@ msgstr "Discarded"
 #: src/renderer/src/components/BotTeamModels.tsx
 msgid "Scegli"
 msgstr "Choose"
+
+#: src/renderer/src/components/ActivityPanel.tsx
+msgid "Scegli «Tutti» per vedere gli altri lavori."
+msgstr "Choose “All” to see the other jobs."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/TeamChat.tsx
@@ -13040,13 +13143,10 @@ msgstr "Surprise me"
 msgid "Sostituire «{name}»?"
 msgstr "Replace \"{name}\"?"
 
-#: src/renderer/src/components/ApprovalCard.tsx
-msgid "Sostituisce il file esistente"
-msgstr "Replaces the existing file"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Sostituisce il file esistente nella cartella {folder}. Il file precedente va nel Cestino."
-msgstr "Replaces the existing file in the folder {folder}. The previous file goes to the Trash."
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
+msgid "Sostituisce il file esistente nella cartella {0}. Il file precedente va nel Cestino."
+msgstr "Replaces the existing file in the folder {0}. The previous file goes to the Trash."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -13636,8 +13736,8 @@ msgid "Torna alla libreria"
 msgstr "Back to the library"
 
 #: src/renderer/src/components/LibraryPanel.tsx
-msgid "torna alla lista"
-msgstr "back to the list"
+msgid "Torna alla lista"
+msgstr "Back to the list"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Torna alla squadra"
@@ -14005,6 +14105,10 @@ msgstr "A gateway guards access to all the apps you connect there: it is a third
 msgid "approval.useAppSend"
 msgstr "Pressing Return in {app} can send something: this action always asks."
 
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un minuto"
+msgstr "a minute"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "onboarding.focusEverything"
@@ -14013,6 +14117,14 @@ msgstr "A bit of everything"
 #: src/renderer/src/components/Settings.tsx
 msgid "Un solo file"
 msgstr "One file"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un'ora"
+msgstr "an hour"
+
+#: src/renderer/src/lib/activity-rows.ts
+msgid "un'ora e {m} minuti"
+msgstr "an hour and {m} minutes"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Una chiamata web"
@@ -14166,6 +14278,10 @@ msgstr "USD per million tokens, input {input}, output {output}. Total cost depen
 #: src/renderer/src/components/Settings.tsx
 msgid "Uso e costi"
 msgstr "Usage & costs"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "v{v}"
+msgstr "v{v}"
 
 #: src/renderer/src/lib/guide-scene.ts
 msgid "Va bene, uso quello nel cloud di Ollama."
@@ -14404,6 +14520,17 @@ msgstr "version {version}"
 msgid "Versione {version}"
 msgstr "Version {version}"
 
+#. placeholder {0}: content.authorName
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versione {version} di {0}"
+msgstr "Version {version} by {0}"
+
+#. placeholder {0}: formatDate(item.updatedAt, { day: 'numeric', month: 'long' })
+#. placeholder {1}: content.authorName
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versione {version}, aggiornata il {0} da {1}"
+msgstr "Version {version}, updated on {0} by {1}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Versione e aggiornamenti"
 msgstr "Version and updates"
@@ -14425,6 +14552,10 @@ msgstr "Original version confirmed"
 msgid "versione ripristinata"
 msgstr "version restored"
 
+#: src/renderer/src/components/LibraryPanel.tsx
+msgid "Versioni"
+msgstr "Versions"
+
 #. js-lingui-explicit-id
 #: src/renderer/src/components/InstructionEditor.tsx
 msgid "instructions.history"
@@ -14434,10 +14565,6 @@ msgstr "Previous versions"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Versioni precedenti"
 msgstr "Previous versions"
-
-#: src/renderer/src/components/LibraryPanel.tsx
-msgid "Versioni:"
-msgstr "Versions:"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -14493,10 +14620,6 @@ msgstr "Want to see me at work? These need no connections."
 msgid "approval.useAppUrl"
 msgstr "It wants to open {host} in your browser."
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole aprire un sito"
-msgstr "wants to open a site"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.composioProxy"
@@ -14506,10 +14629,6 @@ msgstr "Wants to call a connected app's API directly (raw HTTP request through C
 #: src/shared/ui-messages.ts
 msgid "approval.composioConnect"
 msgstr "Wants to connect or change the apps connected through Composio"
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole compilare un modulo con i tuoi dati"
-msgstr "wants to fill a form with your data"
 
 #: src/renderer/src/lib/approval-app.ts
 msgid "Vuole fare azioni che non si possono annullare su {apps}."
@@ -14525,27 +14644,15 @@ msgstr "It wants to perform this action on {0}."
 msgid "Vuole fare un'azione che non si può annullare su {0}."
 msgstr "It wants to perform an action that cannot be undone on {0}."
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole inviare verso fuori"
-msgstr "wants to send something outside"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.composioTrust"
 msgstr "Wants to read from a Composio app this turn hasn't used yet, after untrusted content entered it"
 
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole pagare"
-msgstr "wants to pay"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.useApp"
 msgstr "It wants to use {app} on your Mac."
-
-#: src/renderer/src/components/ApprovalsQueue.tsx
-msgid "vuole usare il tuo Mac"
-msgstr "wants to use your Mac"
 
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Vuota"

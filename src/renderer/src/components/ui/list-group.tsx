@@ -11,11 +11,13 @@ import { cn } from '../../lib/utils'
  * nessuno spazio né riquadro. La distanza fra un gruppo e l'altro la decide
  * chi li elenca (Stack gap-section).
  */
-export function ListGroup({ titolo, azione, children, className, testId }: {
+export function ListGroup({ titolo, azione, inset = false, children, className, testId }: {
   /** il titolo di sezione: un'etichetta corta («Bot che lo usano») */
   titolo?: ReactNode
   /** l'azione del titolo, a destra («Mostra tutto») */
   azione?: ReactNode
+  /** the title starts on the text of the rows below (12 px in): for clickable rows, whose hover needs its own air */
+  inset?: boolean
   children: ReactNode
   className?: string
   testId?: string
@@ -24,7 +26,7 @@ export function ListGroup({ titolo, azione, children, className, testId }: {
     <div className={cn('flex flex-col gap-1', className)} {...(testId ? { 'data-testid': testId } : {})}>
       {(titolo !== undefined || azione !== undefined) && (
         <div className="flex items-center justify-between gap-3">
-          {titolo !== undefined && <h3 className="text-label text-muted-foreground">{titolo}</h3>}
+          {titolo !== undefined && <h3 className={cn('text-label text-muted-foreground', inset && 'px-3')}>{titolo}</h3>}
           {azione !== undefined && <span className="flex shrink-0 items-center gap-2">{azione}</span>}
         </div>
       )}

@@ -71,7 +71,7 @@ import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
 import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
-import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
+import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerRequest, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
 import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
@@ -86,6 +86,7 @@ import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
 import { ListPage } from '../components/ui/list-page'
 import { DetailPage } from '../components/ui/detail-page'
+import { DetailColumn } from '../components/ui/detail-column'
 import { DocumentPage } from '../components/ui/document-page'
 import { Input, FIELD_CLASS } from '../components/ui/input'
 import { Select } from '../components/ui/select'
@@ -220,7 +221,7 @@ export const SEZIONI = [
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
-  { id: 'gusci', titolo: 'page-shell, list-page, detail-page e document-page', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page'] },
+  { id: 'gusci', titolo: 'page-shell, list-page, detail-page, document-page e detail-column', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page', 'detail-column'] },
   { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['chat-files', 'draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
   { id: 'markdown-2', titolo: 'DocumentBody — elenchi annidati, tabella, citazione e codice', componenti: [] },
@@ -742,7 +743,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             <span className="inline-flex items-center rounded-full bg-destructive text-destructive-foreground px-2 h-control-sm text-caption">badge rosso</span>
           </Riga>
           {/* C1: la demo di fondamenta-galleria disegnava un CERCHIO qualsiasi — le famiglie si vedevano tutte uguali e il difetto sembrava dell'Avatar: la demo sbagliava. Ora rende il pezzo VERO del catalogo */}
-          <Riga label="avatar — le cinque famiglie del disegno vero, a 32">
+          <Riga label="avatar — le cinque famiglie del disegno vero, a 24">
             <div className="flex items-center gap-4">
               {BOT_FAMILIES.map((f) => (
                 <div key={f} className="flex items-center gap-2 rounded-full bg-muted px-3 py-2">
@@ -752,7 +753,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               ))}
             </div>
           </Riga>
-          <Riga label="le misure (20 · 32 · 40 · 64) e i colori c1–c4 sulla creatura">
+          <Riga label="le misure (20 · 24 · 40 · 64) e i colori c1–c4 sulla creatura">
             <div className="flex items-end gap-4">
               <Avatar family="h-creature" color="c1" size="sm" />
               <Avatar family="h-robo" color="c2" />
@@ -809,6 +810,26 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   </DocumentPage>
                 </div>
               </div>
+            </div>
+          </div>
+          {/* DetailColumn (approved mockups of 27 December 2026): the list page gives up its place on the right to the column of the chosen row */}
+          <div className="mb-2">
+            <Etichetta>list-page con la colonna a destra (detail-column): l'elenco prende il resto dell'area</Etichetta>
+            <div className="relative h-56 overflow-hidden rounded-surface border border-border">
+              <ListPage
+                titolo="Attività" testId="galleria-list-page-column" headName="componenti"
+                indietro={{ onClick: () => undefined, label: 'Torna alla chat' }}
+                ricerca={<SearchField value="" onChange={() => undefined} placeholder="Cerca nei lavori" className="min-w-0 flex-1" />}
+                vista={<Segmented options={[{ value: 'all', label: 'Tutti' }, { value: 'mine', label: 'Da te' }]} value="all" onChange={() => undefined} label="Filtro" />}
+                panel={<DetailColumn titolo="Confronto dei tre listini" chiudi="Chiudi la colonna" onClose={() => undefined} testId="galleria-detail-column">
+                  <div className="text-body">Chi, il riassunto, i fatti e l'azione della riga scelta: alle linee del pannello.</div>
+                </DetailColumn>}
+                contentClassName="py-4"
+              >
+                <ListGroup inset titolo="Oggi">
+                  <ListRow segno={<Avatar family="h-creature" color="c1" />} titolo="Confronto dei tre listini" sottotitolo="Completato in 4 minuti" metadato="10:38" clickable />
+                </ListGroup>
+              </ListPage>
             </div>
           </div>
           {/* G2: ogni guscio sta in un riquadro relative ad altezza FISSA con
@@ -1080,7 +1101,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'campo-scrittura' && (
         <Section title="composer — a riposo, con testo e allegato, mentre il bot lavora" testId="galleria-section-composer">
           <div className="@container flex max-w-reading flex-col gap-4">
-            <ComposerFrame onSend={() => undefined}>
+            <ComposerFrame onSend={() => undefined} request={<ComposerRequest portrait={<Avatar family="h-creature" color="c3" size="sm" />} title="Scrittura vuole salvare un file sul tuo Mac" actions={<><Button>Consenti</Button><Button variant="secondary">Rifiuta</Button></>} />}>
               <ComposerField aria-label="Messaggio a riposo" placeholder="Scrivi a Bot" />
               <ComposerBar end={<><Button variant="ghost" size="sm" icon aria-label="Spazio, 38% usato"><ContextRing percent={38} /></Button><ComposerSend aria-label="Invia, spento" disabled /></>}>
                 <ComposerPill aria-label="Permesso">Chiede prima</ComposerPill>

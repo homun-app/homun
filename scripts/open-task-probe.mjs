@@ -80,7 +80,10 @@ try {
   await s.eval(`[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Attività').click();return true`)
   await wait(`!!document.querySelector('[data-testid="activity-panel"]')?.innerText.includes('Confronto listini')`,'activity list')
   await shot('activity')
-  await s.eval(`[...document.querySelectorAll('[data-testid="activity-panel"] button')].find(x=>x.innerText.includes('#${ids[0].id} · Confronto listini')).click();return true`)
+  // approved mockups of 27 December 2026: a row (ListRow, role=button) opens the right column; «Apri la chat» opens the chat on the job
+  await s.eval(`[...document.querySelectorAll('[data-testid="activity-panel"] [role="button"]')].find(x=>x.innerText.includes('#${ids[0].id} · Confronto listini')).click();return true`)
+  await wait(`!!document.querySelector('[data-testid="activity-detail"]')`,'activity column')
+  await s.eval(`[...document.querySelectorAll('[data-testid="activity-detail"] button')].find(x=>x.innerText.trim()==='Apri la chat').click();return true`)
   await wait("document.body.innerText.includes('Quale listino uso per Alfa?')",'open Alfa')
   assert.equal(await s.eval("return document.body.innerText.includes('Quale listino uso per Beta?')"),false)
   await shot('alfa')

@@ -25,7 +25,7 @@ const id = 'lib_gall_01'
 const md = '# Consegne\n\n## Verifica\n\n- [ ] Conferma indirizzo\n- [x] Richiedi listino\n\nLotto ALFA'
 const note = 'Nota riservata 782'
 const checks = '.page-prose input[type=checkbox]'
-const text = 'details textarea'
+const text = '[data-testid=page-view] details textarea'
 const shot = async (s,name) => {
   if(process.env.SHOTS) writeFileSync(join(process.env.SHOTS,name+'.png'),await s.screenshotRaw())
 }
@@ -65,7 +65,7 @@ try {
     writeFileSync(join(first.data,'data','library',id,'v1.md'),md)
     withDb(first,db=>db.prepare('UPDATE library_items SET title=? WHERE id=?').run('Consegne',id))
     await open(first)
-    await first.eval(`document.querySelector('${checks}').click();document.querySelector('details').open=true;return true`)
+    await first.eval(`document.querySelector('${checks}').click();document.querySelector('[data-testid=page-view] details').open=true;return true`)
     await first.scrivi(text,note)
     await first.attendi(`(await window.sandbot.pageMarks('${id}',1)).note==='${note}'`,{entro:5000,motivo:'saved note'})
     mkdirSync(join(s.data,'data'),{recursive:true})
@@ -77,7 +77,7 @@ try {
   porta=(await s.avvia()).porta
   await open(s)
   console.log('restart',s.pid)
-  await s.eval("document.querySelector('details').open=true;return true")
+  await s.eval("document.querySelector('[data-testid=page-view] details').open=true;return true")
   assert.deepEqual(await s.eval(`return [...document.querySelectorAll('${checks}')].map(e=>e.checked)`),[true,true])
   assert.equal(await s.eval(`return document.querySelector('${text}').value`),note)
   assert.deepEqual(await s.eval(`return [...document.querySelectorAll('${checks}')].map(e=>e.getAttribute('aria-label'))`),['Conferma indirizzo','Richiedi listino'])
@@ -92,7 +92,8 @@ try {
   try {await exportPage(s,'html',true);await sleep(350);await shot(s,'failed')}
   finally {renameSync(join(dir,'hold.md'),join(dir,'v1.md'))}
   await exportPage(s,'html')
-  await s.clic('page-close')
+  for (const type of ['rawKeyDown', 'keyUp']) await s.tasto({ type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await s.attendi(`!document.querySelector('[data-testid=page-view]') && document.activeElement?.dataset.testid === 'library-open-${id}'`, { entro: 5000, motivo: 'Esc riporta il fuoco alla scheda' })
   await s.clic('library-open-'+id)
   await s.attendi(`!!document.querySelector('${text}') && document.body.innerText.includes('BETA')`,{entro:6000,motivo:'revision 2'})
   assert.equal(await s.eval(`return document.querySelector('${text}').value`),'')
@@ -105,7 +106,7 @@ try {
   }
   await historyButton('v1')
   await s.attendi(`document.body.innerText.includes('ALFA') && document.querySelector('${text}')?.value==='${note}'`,{entro:5000,motivo:'v1 and original note'})
-  await s.eval("document.querySelector('details').open=true;return true")
+  await s.eval("document.querySelector('[data-testid=page-view] details').open=true;return true")
   await shot(s,'history')
   await historyButton('Ripristina v1 come nuova versione')
   await s.attendi("[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='v3')",{entro:6000,motivo:'restored v3'})

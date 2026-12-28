@@ -33,9 +33,11 @@ const show = (card: unknown, e: TranscriptEntry, queue: unknown[] = openChatHasO
 
 it('a permission of another bot stays whole, that of the open chat points to the field', () => {
   expect(show(ApprovalCard, approval('b'))).not.toContain('approval-compact-row')
-  expect(show(ApprovalCard, approval('a'))).toContain('approval-compact-row')
-  // a helper is not in the list of bots: it belongs to the open chat, as before
-  expect(show(ApprovalCard, approval('helper'))).toContain('approval-compact-row')
+  const attached = [...openChatHasOne, { ...openChatHasOne[0], approvalId: 'x' }]
+  expect(show(ApprovalCard, approval('a'), attached)).toContain('approval-compact-row')
+  expect(show(ApprovalCard, approval('helper'), attached)).toContain('approval-compact-row')
+  // one the field does not hold is decided on its own card
+  expect(show(ApprovalCard, approval('a'))).not.toContain('approval-compact-row')
 })
 
 it('a permission of another bot\'s helper does not point to the field of the open chat', () => {

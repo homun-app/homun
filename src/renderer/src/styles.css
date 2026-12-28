@@ -201,6 +201,8 @@
   --w-page: 804px;
   --w-settings: 664px;
   --w-usage: 704px;
+  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the area, from 380 to 640 (not a content width: --w-* stay the page ones) */
+  --panel-width: clamp(380px, 36cqw, 640px);
   --container-reading: var(--w-reading);
   --container-wide: var(--w-wide);
   --container-page: var(--w-page);
@@ -704,6 +706,19 @@
 .panel-edge-scroll {
   padding-left: var(--spacing-panel-edge);
   padding-right: calc(var(--spacing-panel-edge) - 6px);
+}
+/* DetailColumn: the right column of a page (PageShell `panel`). Under 860 px of area it lies over the page,
+   as in the mockups, instead of squeezing the list; the container is the root of PageShell. */
+.page-panel {
+  width: var(--panel-width);
+}
+@container (max-width: 859px) {
+  .page-panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 3;
+    box-shadow: var(--shadow-menu);
+  }
 }
 /* A2.5 / A2.8 (fase aspetto): freccetta 12 px nei titoli di sezione e nei gruppi della barra (fuori da @layer così non la sovrascrive [&_svg]:size-4 di Button) */
 .side-chevron, .side-chevron svg { width: 12px; height: 12px; }

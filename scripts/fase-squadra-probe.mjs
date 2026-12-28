@@ -391,11 +391,11 @@ try {
       `${museoCard.category}/${museoCard.agentName}`)
     check('Q2: il perché è l\'insieme fisso (sempre a te)', museoCard.why === 'fisso', String(museoCard.why))
   }
-  // la barra in cima alla chat di squadra: «N azioni aspettano te» + Rivedi tutte
+  // la richiesta agganciata al campo della squadra + Rivedi tutte
   await waitQuiet()
   await apriChatSquadra('Weekend Torino')
-  const barSeen = await sonda.attendi(`!!document.querySelector('[data-testid="team-pending-bar"]')`, { entro: 5_000, motivo: 'la barra delle approvazioni pendenti' }).catch(() => false)
-  check('Q2: la barra in cima dice «N azioni aspettano te»', barSeen && (await sonda.eval(`return document.querySelector('[data-testid="team-pending-bar"]').textContent`)).includes('azioni aspettano te'))
+  const barSeen = await sonda.attendi(`!!document.querySelector('[data-testid="composer-approval"]')`, { entro: 5_000, motivo: 'la richiesta agganciata al campo' }).catch(() => false)
+  check('Q2: la richiesta di Turismo è agganciata al campo', barSeen && (await sonda.eval(`return document.querySelector('[data-testid="composer-approval"]').textContent`)).includes('Turismo'))
   const queueOpened = await clickTesto('Rivedi tutte', { exact: true }) &&
     await sonda.attendi(`document.querySelector('[data-testid="approvals-queue"]') !== null`, { entro: 5_000, motivo: 'la coda aperta', passo: 500 }).catch(() => false)
   check('Q2: «Rivedi tutte» apre la coda', queueOpened)

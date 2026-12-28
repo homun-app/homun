@@ -14,7 +14,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 
-export type TextSize = 'page' | 'title' | 'body' | 'small' | 'caption' | 'label' | 'reading' | 'inherit'
+export type TextSize = 'page' | 'title' | 'body' | 'chat' | 'small' | 'caption' | 'label' | 'reading' | 'inherit'
 export type TextTone = 'normal' | 'foreground' | 'muted' | 'destructive' | 'ok' | 'waiting' | 'working' | 'primary'
 export type TextWeight = 'normal' | 'medium' | 'semibold'
 /** Il tag che il testo è davvero: un paragrafo (il default), un pezzo di riga, un'etichetta, un titolo, una voce… */
@@ -25,6 +25,8 @@ const SIZE: Record<Exclude<TextSize, 'inherit'>, string> = {
   page: 'text-page',
   title: 'text-title',
   body: 'text-body',
+  // approved mockups (27 December 2026): the main line of a request and of a right column
+  chat: 'text-chat',
   small: 'text-small',
   caption: 'text-caption',
   label: 'text-label',
@@ -59,7 +61,7 @@ type AttributiDi<TAG extends TextTag> = TAG extends keyof React.JSX.IntrinsicEle
 export type TextProps<TAG extends TextTag = 'p'> = {
   /** il tag: p (default) · span · div · label (con `htmlFor`) · h2 · h3 · strong · li · figcaption · legend */
   as?: TAG
-  /** la taglia: page 28 · title 20 · body 14 (default) · small 13 · caption 12 · label 11 (mono maiuscolo, titoli di sezione) · reading 16 · inherit (nessuna classe: viene dal padre) */
+  /** la taglia: page 24 · title 20 · body 14 (default) · chat 15 · small 13 · caption 12 · label 14 (titoli di sezione) · reading 16 · inherit (nessuna classe: viene dal padre) */
   size?: TextSize
   /** il tono: normale (muted di serie per size="label") · grigio (le seconde righe) · errore · riuscito · attesa · al lavoro (blu) · l'inchiostro dell'app */
   tone?: TextTone
