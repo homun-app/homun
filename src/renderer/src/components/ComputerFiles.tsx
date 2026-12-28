@@ -26,6 +26,8 @@ export function ComputerFiles({ agentId, active, footer }: { agentId: string; ac
   const [path, setPath] = useState('')
   const [home, setHome] = useState<string | null>(null)
   const [entries, setEntries] = useState<FileEntry[]>([])
+  // until the first answer nothing is known: an empty list would read as «no files»
+  const [listed, setListed] = useState(false)
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState('')
   const [showHidden, setShowHidden] = useState(false)
@@ -48,6 +50,7 @@ export function ComputerFiles({ agentId, active, footer }: { agentId: string; ac
         const r: FilesListResult = await api.filesList(agentId, target)
         setError('')
         setEntries(r.entries)
+        setListed(true)
         setTruncated(r.truncated)
         if (r.home !== undefined && home === null) {
           setHome(r.home)
@@ -321,7 +324,9 @@ export function ComputerFiles({ agentId, active, footer }: { agentId: string; ac
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
           <PageColumn inset="panel-scroll" className="flex flex-col gap-3 pb-5">
             {visible.length === 0 && !error && (
-              <Text size="small" tone="muted" className="py-6 text-center"><Trans>Cartella vuota.</Trans></Text>
+              <Text size="small" tone="muted" className="py-6 text-center">
+                {listed ? <Trans>Cartella vuota.</Trans> : <Trans>Caricamento…</Trans>}
+              </Text>
             )}
             <ListGroup>
               {visible.map((e) => (
