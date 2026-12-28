@@ -1,34 +1,7 @@
-// Fase impostazioni (I5): la riga «nome a sinistra, controllo a destra»,
-// divisa dalle sorelle da un filetto sottile (border-t dalla seconda in poi).
-// Sotto i 420 px di CONTENUTO (@container del dialogo Impostazioni) il
-// controllo scende sotto il nome. `clickable` fa della riga un bottone (la
-// riga del provider che si apre sul posto). Fase mcp-setup ritocchi (R3):
-// `muted` attenua la riga (la via OAuth del modulo quando c'è un token);
-// `stacked` tiene il controllo SOTTO il nome a ogni larghezza (le righe del
-// modulo di configurazione, fatte per i campi larghi della card in chat).
-//
-// Fase design (DS4, Impostazioni): le misure sono quelle di DS1, che stanno in
-// un posto solo (styles.css). La riga è alta ALMENO 52 (min-h-row) col respiro
-// verticale di 12 (py-row-pad): col solo nome resta 52; con la descrizione, o
-// con un controllo più alto di 28, cresce — è la regola di DS1 («con la
-// descrizione la riga cresce»), non un'eccezione. Il nome è il titolo di riga
-// del sistema (text-body, peso 500), la descrizione la riga grigia
-// (text-small): prima erano 15 px e 13 px scritti a mano. I filetti restano
-// border-border/40. La soglia dei 420 px non cambia, e non diventa una query
-// sul contenitore della scheda: le finestre di chat che usano questa riga
-// dichiarano l'@container in UN punto (apps-window-ritocchi, skills-window-ritocchi).
-//
-// QUI STA ANCHE CIÒ CHE ENTRA NELLA RIGA E NELLA SCHEDA — i controlli delle
-// Impostazioni, in un posto solo perché li usano tutte le pagine (Generali,
-// Approvazioni, Modelli, Cassaforte, Routine, il foglio dei provider): le
-// misure dei campi (FIELD_ROW_CLS, FIELD_PAGE_CLS), l'anello del fuoco dei
-// controlli scritti a mano (FOCUS_RING), i segmenti (SettingsSegments), le
-// azioni che tolgono (ROSSA_QUIETA, ROSSA_AL_PASSAGGIO), la riga «altra»
-// della scheda (CARD_ROW_CLS) e la frase sotto una riga (SettingsNote).
-// PERCHÉ qui e non in components/ui: i pezzi di DS2 sono chiusi (chi ha
-// bisogno di un pezzo nuovo lo scrive nel suo commit), e Settings.tsx non può
-// esporli — le pagine sono figlie sue, e un import all'indietro sarebbe un
-// ciclo. Questo file lo importano già tutte le pagine: nessun ciclo.
+// The settings row (mockups approved on 27 December 2026): the name on the left in `text-chat`, 400,
+// with its grey sentence 2 px below; the control on the right, 20 px away; 13 px above and below.
+// The hairline belongs to the group. Under 420 px of content the control goes below the name.
+// The plugin windows in chat use it too: they declare the @container in one place.
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 import { Text } from '../ui/text'
@@ -63,42 +36,18 @@ export const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-
  */
 export const ROSSA_QUIETA = 'text-destructive hover:text-destructive'
 
-/**
- * Come ROSSA_QUIETA, ma GRIGIA finché non ci si passa sopra (elimina, revoca):
- * sta in mezzo ad altre azioni grigie, e a riposo non deve pesare più di loro.
- * Il rosso resta nel testo, mai nel fondo.
- */
-export const ROSSA_AL_PASSAGGIO = 'hover:text-destructive'
-
-/**
- * La riga «altra» di una scheda: quella che NON è nome + controllo (lo stato
- * del motore con la sua azione, una voce dello spazio su disco, una scelta
- * con i segmenti). Stesse misure di SettingsGroup/SettingsRow — alta almeno
- * 52, respiro 12, 16 ai lati — col filetto SOTTO se non è l'ultima.
- */
-export const CARD_ROW_CLS = 'flex min-h-row items-center justify-between gap-3 py-row-pad [&:not(:last-child)]:border-b [&:not(:last-child)]:border-border/40'
-
-/**
- * Il filetto sotto una frase che sta fra due righe (senza, se è l'ultima cosa della scheda). Serve
- * nudo a chi dentro la frase ci mette un <p> (un testo col suo link, che non deve entrare nel
- * messaggio di Lingui); per una frase sola c'è SettingsNote.
- */
-export const CARD_NOTE_CLS = 'pb-3 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-border/40'
-
-/**
- * La frase sotto una riga di una scheda: è la spiegazione di quella riga, e
- * sta attaccata (nessun respiro in cima). È la riga grigia di DS1 (text-small);
- * `tone="destructive"` per gli errori.
- */
-export function SettingsNote({ children, tone = 'muted', className, testId }: {
+/** A sentence between two rows of a group (progress, an outcome, an error), or at its foot. */
+export function SettingsNote({ children, tone = 'muted', foot, className, testId }: {
   children: ReactNode
+  /** it closes the group: nearer to the rows, and never wider than it reads well */
+  foot?: boolean
   tone?: 'muted' | 'destructive'
   className?: string
   testId?: string
 }): ReactNode {
   return (
     <p
-      className={cn(CARD_NOTE_CLS, 'text-small', tone === 'destructive' ? 'text-destructive' : 'text-muted-foreground', className)}
+      className={cn(foot ? 'max-w-foot pt-2 text-small' : 'py-3 text-small', tone === 'destructive' ? 'text-destructive' : 'text-muted-foreground', className)}
       {...(testId ? { 'data-testid': testId } : {})}
     >
       {children}
@@ -106,8 +55,10 @@ export function SettingsNote({ children, tone = 'muted', className, testId }: {
   )
 }
 
-export function SettingsRow({ title, description, control, children, clickable, onClick, muted, stacked, testId }: {
+export function SettingsRow({ title, leading, description, control, children, clickable, onClick, muted, stacked, testId }: {
   title: ReactNode
+  /** a 32 px mark before the name (the logo of a source) */
+  leading?: ReactNode
   description?: ReactNode
   /** il controllo a destra (interruttore, selettore, campo…) */
   control?: ReactNode
@@ -122,28 +73,28 @@ export function SettingsRow({ title, description, control, children, clickable, 
   /** il testid della riga. Sta sulla riga, non su un involucro: un div in mezzo alla scheda rompebbe il filetto (la riga diventerebbe il primo figlio di quell'involucro) */
   testId?: string
 }) {
-  const body = (
-    <>
+  const words = (
       <span className="min-w-0 flex-1">
-        {/* stacked: il titolo va a CAPO (le etichette lunghe del modulo non si tagliano) */}
-        <span className={cn('block text-body font-medium', stacked !== true && 'truncate')}>{title}</span>
+        <span className="block wrap-break-word text-chat">{title}</span>
         {description !== undefined && (
-          <Text as="span" size="small" tone="muted" shrink={false} className="block">{description}</Text>
+          <Text as="span" size="small" tone="muted" shrink={false} className="block max-w-sentence pt-0.5">{description}</Text>
         )}
       </span>
+  )
+  const body = (
+    <>
+      {leading === undefined ? words : <span className="flex min-w-0 flex-1 items-center gap-row-gap">{leading}{words}</span>}
       {control !== undefined && (
-        <span className="flex min-w-0 shrink-0 items-center justify-end gap-2 @[420px]:justify-end">
+        <span className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2">
           {control}
         </span>
       )}
       {children}
     </>
   )
-  // C3 (fase linguaggio): la riga è A FILO come quelle delle pagine (nessun
-  // riquadro, nessun respiro laterale: il filetto lo porta il gruppo)
   const cls =
-    'flex min-h-row w-full flex-col gap-2 py-row-pad text-left ' +
-    (stacked === true ? '' : '@[420px]:flex-row @[420px]:items-center @[420px]:gap-4 ') +
+    'flex w-full flex-col gap-2 py-row-pad text-left ' +
+    (stacked === true ? '' : '@[420px]:flex-row @[420px]:items-center @[420px]:gap-5 ') +
     (muted === true ? 'opacity-55 transition-opacity ' : '')
   if (clickable || onClick) {
     return (
@@ -161,73 +112,4 @@ export function SettingsRow({ title, description, control, children, clickable, 
     )
   }
   return <div className={cls} {...(testId ? { 'data-testid': testId } : {})}>{body}</div>
-}
-
-/**
- * I segmenti: due o più voci ESCLUSIVE in una pillola — «Sistema · Chiaro ·
- * Scuro», «Chiedi · Automatico · Non chiedere», il periodo di «Uso e costi».
- * La voce attiva è piena (in primo piano), le altre grigie. È il controllo
- * unico al posto delle pillole che ogni pagina scriveva a mano con misure
- * libere e diverse fra loro.
- *
- * Sono un radiogroup: chi ascolta sente «Tema, Sistema, selezionato, 1 di 3»,
- * non tre bottoni senza nome. Restano dei <button> (le sonde li cercano così).
- * Non c'è il giro di Tab a scacchi delle schede: qui si sceglie un valore, e
- * ogni voce deve potersi raggiungere — come nelle select native.
- *
- * `size`: sm (32) dove sta in una riga, md (36) quando sta in una pagina, come
- * ogni controllo di DS1. `fill`: le voci si dividono la larghezza (il segmento
- * largo quanto la scheda). Il contorno c'è per il tema SCURO: la scheda delle
- * impostazioni e la pillola sono quasi lo stesso colore, e senza quel filetto
- * la pillola non si vedrebbe.
- */
-export function SettingsSegments<T extends string>({ options, value, onChange, label, size = 'sm', fill, disabled, testId }: {
-  /** le voci, nell'ordine in cui si vedono */
-  options: ReadonlyArray<{ value: T; label: ReactNode; testId?: string }>
-  /** la voce attiva; null finché non si conosce (nessuna scelta: tutte le voci con aria-checked="false") */
-  value: T | null
-  onChange(value: T): void
-  /** il nome accessibile del gruppo («Tema», «Quando chiedere»…) */
-  label?: string
-  /** sm: 32 px, in una riga · md: 36 px, in una pagina */
-  size?: 'sm' | 'md'
-  /** le voci si dividono la larghezza che c'è */
-  fill?: boolean
-  /** nessuna voce si può scegliere (mentre lavora) */
-  disabled?: boolean
-  testId?: string
-}): ReactNode {
-  return (
-    <div
-      role="radiogroup"
-      {...(label ? { 'aria-label': label } : {})}
-      {...(testId ? { 'data-testid': testId } : {})}
-      className={cn('inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-card p-1', fill && 'flex w-full')}
-    >
-      {options.map((o) => {
-        const active = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            disabled={disabled}
-            {...(o.testId ? { 'data-testid': o.testId } : {})}
-            className={cn(
-              'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-body transition',
-              FOCUS_RING,
-              'disabled:pointer-events-none disabled:opacity-50',
-              size === 'sm' ? 'h-control-sm' : 'h-control',
-              fill && 'min-w-0 flex-1',
-              active ? 'bg-foreground font-medium text-background' : 'text-muted-foreground hover:text-foreground'
-            )}
-            onClick={() => onChange(o.value)}
-          >
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
 }

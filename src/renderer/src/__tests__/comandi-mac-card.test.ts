@@ -41,7 +41,7 @@ vi.mock('../components/ui/dropdown-menu', () => {
   }
 })
 
-const { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, approvalRuleOffered, grantDisplayName, grantKindOf } = await import('../lib/approval-app')
+const { approvalChoicesOf, approvalChoiceId, approvalChoiceReason, approvalRuleOffered, grantDisplayName } = await import('../lib/approval-app')
 const { ApprovalCard } = await import('../components/ApprovalCard')
 const { ApprovalsCenter } = await import('../components/ApprovalsCenter')
 const { ApprovalsPage } = await import('../components/settings/ApprovalsPage')
@@ -272,22 +272,19 @@ describe('fase comandi-mac: il centro «Da approvare» mostra le stesse voci', (
 // ---- 4. Impostazioni › Approvazioni (CM-C) ----
 
 describe('fase comandi-mac: Impostazioni › Approvazioni mostra le concessioni di comando_mac', () => {
-  it('il nome leggibile: «Comando sul Mac: <comando>», il tipo «comando»', () => {
+  it('il nome leggibile: «Comando sul Mac: <comando>»', () => {
     expect(grantDisplayName({ tool: 'comando_mac', target: 'git', scope: null }, 'it')).toBe('Comando sul Mac: git')
-    expect(grantKindOf('comando_mac')).toBe('comando')
   })
 
-  it('la concessione di tutti i bot (agentId NULL) sta sotto «Tutti i bot», col nome leggibile e senza il nome tecnico', () => {
+  it('la concessione di tutti i bot (agentId NULL) dice «Tutti i bot», col nome leggibile e senza il nome tecnico', () => {
     const root = renderPage([
       { id: 1, tool: 'comando_mac', target: 'git', createdAt: 1, agentId: 'bot-a' },
       { id: 2, tool: 'comando_mac', target: 'find', createdAt: 2, agentId: null }
     ])
-    expect(byTestid(root, 'grants-bot-all')).toHaveLength(1)
-    const tutti = byTestid(root, 'grants-bot-group').filter((g) => byTestid(g, 'grants-bot-all').length > 0)[0]!
-    expect(textOf(tutti)).toContain('Tutti i bot')
-    expect(textOf(tutti)).toContain('Comando sul Mac: find')
-    // la parola in monospazio è il comando, mai «comando_mac · find»
-    expect(findAll(tutti, (n) => n.tag === 'code').map(textOf)).toEqual(['find'])
+    const righe = byTestid(root, 'grants-row').map(textOf)
+    expect(righe).toHaveLength(2)
+    expect(righe[0]).toMatch(/^Comando sul Mac: git.*bot-a, dal /)
+    expect(righe[1]).toMatch(/^Comando sul Mac: find.*Tutti i bot, dal /)
     expect(textOf(root)).not.toContain('comando_mac')
   })
 })

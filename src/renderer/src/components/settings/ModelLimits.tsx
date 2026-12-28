@@ -5,7 +5,6 @@ import type { FallbackRoute } from '../../../../shared/types'
 import { api } from '../../store'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
-import { SettingsBlock } from '../ui/settings-block'
 import { Text } from '../ui/text'
 import { ModelSelect } from '../ui/ModelSelect'
 
@@ -15,17 +14,17 @@ export function ModelLimitsEditor({ initial }: { initial: FallbackRoute | null }
   const [open, toggle] = useState(false)
   const key = route && limitsKey(route.providerId, route.model)
   return (
-    <SettingsBlock testId="model-limits">
-      <Button type="button" variant="link" className="self-start" data-testid="limits-open"
-        aria-expanded={open} onClick={() => toggle(!open)}>
-        <Text as="span" size="small" tone="primary"><Trans id="limits.title">Limiti per modello</Trans></Text>
+    // two children of the group's line of actions: the button, and what it opens on a line of its own
+    <div data-testid="model-limits" className="contents">
+      <Button variant="ghost" data-testid="limits-open" aria-expanded={open} onClick={() => toggle(!open)}>
+        <Trans id="limits.title">Limiti per modello</Trans>
       </Button>
-      {open && <div className="flex flex-col gap-2">
+      {open && <div className="flex basis-full flex-col gap-3">
         <Text size="small" tone="muted"><Trans id="limits.scope">Scegli il modello da configurare. La scelta principale resta invariata.</Trans></Text>
         <ModelSelect value={route} onChange={select} ariaLabel={t({ id: 'limits.model', message: 'Modello da configurare' })} />
         {key && <Fields key={key} setting={key} />}
       </div>}
-    </SettingsBlock>
+    </div>
   )
 }
 
@@ -78,10 +77,10 @@ function Fields({ setting }: { setting: string }) {
     {invalid && <Text role="alert" tone="destructive"><Trans id="limits.invalid">Usa interi positivi. La risposta deve essere più piccola del contesto.</Trans></Text>}
     {state === 'failed' && <Text role="alert" tone="destructive"><Trans id="limits.failed">Salvataggio non riuscito. Riprova.</Trans></Text>}
     <div className="flex flex-wrap items-center gap-2">
-      <Button data-testid="limits-save" disabled={busy || invalid} onClick={() => void save(value)}>
+      <Button data-testid="limits-save" variant="secondary" disabled={busy || invalid} onClick={() => void save(value)}>
         <Trans id="limits.save">Salva limiti</Trans>
       </Button>
-      <Button data-testid="limits-reset" variant="secondary" disabled={busy} onClick={() => void save(null)}>
+      <Button data-testid="limits-reset" variant="ghost" disabled={busy} onClick={() => void save(null)}>
         <Trans id="limits.reset">Ripristina predefiniti</Trans>
       </Button>
       {state === 'saved' && <Text role="status" size="small"><Trans id="limits.saved">Salvato</Trans></Text>}

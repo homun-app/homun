@@ -895,7 +895,7 @@ export function useDraftSheets(
 export function PromptAccess({ agent }: { agent: Agent }) {
   const { t } = useLingui()
   const mode = agent.approvalMode ?? agent.defaultApprovalMode ?? 'ask'
-  const label = mode === 'ask' ? t`Richiedi approvazione` : mode === 'auto' ? t`Approva per me` : t`Accesso completo`
+  const label = mode === 'ask' ? t`Chiede prima` : mode === 'auto' ? t`Approva per me` : t`Accesso completo`
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const [offset, setOffset] = useState(10)

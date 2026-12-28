@@ -20,9 +20,9 @@
     "perché": "compensa i 6 px per lato della barra scroll-thin per allineare il campo di scrittura al transcript di squadra che scorre"
   },
   {
-    "file": "src/renderer/src/components/Settings.tsx",
-    "classe": "px-1.5",
-    "perché": "compensa i 6 px per lato della barra scroll-thin per allineare la testata fissa al corpo delle impostazioni che scorre"
+    "file": "src/renderer/src/components/settings/SettingsRow.tsx",
+    "classe": "pt-0.5",
+    "perché": "2 px fra il nome di una riga e la sua descrizione, la misura dei mockup approvati il 27 dicembre 2026"
   },
   {
     "file": "src/renderer/src/components/DocumentMarkdown.tsx",

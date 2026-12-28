@@ -248,7 +248,11 @@ const openSettings = async (page) => {
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
-    if (await waitDom(page, NAV, 5000)) return true
+    if (await waitDom(page, NAV, 5000)) {
+      // the engine and the disk space are in «Dati e computer»
+      await pageEval(page, `[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => b.textContent.trim() === 'Dati e computer')?.click(); return true`)
+      return waitDom(page, `!!document.querySelector('[data-testid="engine-section"]')`, 5000)
+    }
   }
   return false
 }
@@ -265,10 +269,10 @@ const engineFacts = (page) => pageEval(page, `return (() => {
   const btns = [...sec.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.textContent.trim())
   const hint = document.querySelector('[data-testid="engine-install-hint"]')
   return {
-    status: txt ? txt.textContent.trim() : null,
+    status: txt ? txt.querySelectorAll('span.block')[1]?.textContent.trim() ?? null : null,
     buttons: btns,
     hasGithubLink: !!(hint && hint.querySelector('a') && hint.querySelector('a').href.includes('github.com/apple/container/releases')),
-    autoActive: btns.includes('Automatico')
+    autoActive: sec.querySelector('[data-testid="engine-choice"]')?.value === 'auto'
   }
 })()`)
 
@@ -278,8 +282,8 @@ const diskFacts = (page) => pageEval(page, `return (() => {
   if (!sec) return null
   const rows = [...sec.querySelectorAll('[data-testid^="disk-space-"]')].filter((el) => el.dataset.testid !== 'disk-space-section' && el.dataset.testid !== 'disk-space-error').map((el) => ({
     id: el.dataset.testid.replace('disk-space-', ''),
-    text: el.querySelector('p') ? el.querySelector('p').textContent.trim() : '',
-    size: el.querySelectorAll('p')[1] ? el.querySelectorAll('p')[1].textContent.trim() : '',
+    text: el.querySelector('span.block')?.textContent.trim() ?? '',
+    size: (el.querySelectorAll('span.block')[1]?.textContent.trim() ?? '').split('. ')[0],
     disabled: el.querySelector('button') ? el.querySelector('button').disabled : null,
     action: el.querySelector('button') ? el.querySelector('button').textContent.trim() : ''
   }))
@@ -293,7 +297,7 @@ const clickRowAction = (page, rowId) => pageEval(page, `
   const btn = row.querySelector('button')
   if (!btn) return { ok: false, why: 'bottone non trovato' }
   if (btn.disabled) {
-    const rows = [...document.querySelectorAll('[data-testid^="disk-space-"]')].map((el) => ({ id: el.dataset.testid, size: el.querySelectorAll('p')[1]?.textContent.trim() ?? '' }))
+    const rows = [...document.querySelectorAll('[data-testid^="disk-space-"]')].map((el) => ({ id: el.dataset.testid, size: el.querySelectorAll('span.block')[1]?.textContent.trim() ?? '' }))
     const err = document.querySelector('[data-testid="disk-space-error"]')?.textContent?.trim() ?? ''
     return { ok: false, why: 'bottone DISABILITATO', rows, err }
   }
@@ -323,7 +327,7 @@ const GIRI = [
   { mode: 'not-installed', expect: (f) => f.status.includes('Da installare') && f.hasGithubLink },
   { mode: 'stopped', expect: (f) => f.status.includes('Spento') && f.buttons.includes('Accendi') },
   { mode: 'kernel-missing', expect: (f) => f.status.includes('sistema Linux') && f.buttons.includes('Installa il sistema') },
-  { mode: 'ready', expect: (f) => f.status.includes('Pronto') && f.status.includes('Apple container') }
+  { mode: 'ready', expect: (f) => f.status === 'Motore scelto in automatico: Apple container' }
 ]
 
 /**
@@ -538,7 +542,7 @@ try {
   // system-df-json (images.reclaimable 244289536 e containers.reclaimable 0 in
   // entrambe): vecchia era l'aspettativa della sonda, non la lettura dell'app.
   check('BAV5 le dimensioni del df APPLE (forma vera: oggetto con sizeInBytes): immagine 1.3 GB, file dei bot 120 MB, recuperabile 0 kB (U4: l\'unico fermo è il box, non un builder)',
-    by['box-image']?.size === '1.3 GB' && by['box-files']?.size === '120 MB' && by.reclaimable?.size === '0 kB',
+    by['box-image']?.size === '1,3 GB' && by['box-files']?.size === '120 MB' && by.reclaimable?.size === '0 kB',
     `immagine=${by['box-image']?.size} file=${by['box-files']?.size} recuperabile=${by.reclaimable?.size}`)
   // lo 0 kB è la DECISIONE presa dall'elenco dei container (applePsArgv: «ls -a
   // --format json»), non un df non letto: la CLI finta deve aver ricevuto il

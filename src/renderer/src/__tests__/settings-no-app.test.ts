@@ -1,6 +1,6 @@
 // PP3 (fase plugin-pulita): «App e skill» esce dalle Impostazioni. La voce
 // diceva solo «stanno nella pagina Plugin › Apri»: una voce che manda
-// altrove è rumore. Ora la colonna ha sei sezioni; chi chiede ancora la
+// altrove è rumore. Ora la colonna ha solo sezioni vere; chi chiede ancora la
 // scheda 'app' (un chiamante di setSettingsTab, un rimando vecchio) arriva
 // alla pagina Plugin e le Impostazioni si chiudono. E nessun testo del
 // prodotto cita più «App e skill».
@@ -18,17 +18,17 @@ const SETTINGS_SRC = readFileSync(fileURLToPath(new URL('../components/Settings.
 const { Settings } = await import('../components/Settings')
 const { useStore } = await import('../store')
 
-const SEZIONI = ['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']
+const SEZIONI = ['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']
 const renderColumn = (): string[] => {
   setStoreStateForRender(useStore, { settingsOpen: true, settingsTab: null })
   const tree = parseHtml(renderHtml(createElement(Settings)))
-  return findAll(tree, (n) => n.tag === 'nav' && (n.attrs.class ?? '').includes('space-y-1')).flatMap((nav) =>
+  return findAll(tree, (n) => n.tag === 'nav').flatMap((nav) =>
     findAll(nav, (n) => n.tag === 'button').map((b) => textOf(b).trim())
   )
 }
 
 describe('PP3: la colonna delle Impostazioni non ha più «App e skill»', () => {
-  it('le sezioni sono sei: Generali · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', () => {
+  it('le sezioni sono sette: Generali · Dati e computer · Modelli · Approvazioni · Cassaforte · Routine · Uso e costi', () => {
     expect(renderColumn()).toEqual(SEZIONI)
   })
 

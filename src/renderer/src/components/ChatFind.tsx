@@ -18,7 +18,7 @@ type Props = {
 export function ChatFind({ view, composer, bar }: Props) {
   const { t } = useLingui()
   const blocked = useStore(s => s.openLibraryId !== null || s.openSubagentId !== null || s.openTaskId !== null ||
-    s.activityOpen || s.approvalsOpen || s.approvalsQueueOpen || s.memoryOpen || s.pluginOpen || s.settingsOpen || s.botSheetOpen)
+    s.activityOpen || s.approvalsOpen || s.approvalsQueueOpen || s.pluginOpen || s.settingsOpen || s.botSheetOpen)
   const [query, setQuery] = useState<string | null>(null)
   const origin = useRef(0)
   const offsets = useRef(new Map<HTMLElement, ScrollToOptions>())

@@ -3,8 +3,6 @@
 // e role="group" + aria-labelledby + role="presentation".
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { providerGroupLabel } from '../components/ui/ModelSelect'
 
 describe('R6: providerGroupLabel — nome leggibile del provider nei gruppi di ModelSelect', () => {
@@ -22,13 +20,5 @@ describe('R6: providerGroupLabel — nome leggibile del provider nei gruppi di M
   it('per openai-compatible senza nome usa il nome configurato o ricade sull\'host', () => {
     expect(providerGroupLabel({ id: 'gw', name: 'Gateway', kind: 'openai-compatible', baseUrl: 'https://api.together.xyz/v1' })).toBe('Gateway')
     expect(providerGroupLabel({ id: 'gw2', name: '', kind: 'openai-compatible', baseUrl: 'https://api.together.xyz/v1' })).toBe('api.together.xyz')
-  })
-
-  it('struttura accessibile e stile dei gruppi in ModelSelect.tsx', () => {
-    const src = readFileSync(fileURLToPath(new URL('../components/ui/ModelSelect.tsx', import.meta.url)), 'utf8')
-    expect(src).toContain('role="group" aria-labelledby={headId}')
-    expect(src).toContain('role="presentation"')
-    expect(src).toContain('text-label text-muted-foreground')
-    expect(src).toContain("idx > 0 ? 'mt-3' : undefined")
   })
 })

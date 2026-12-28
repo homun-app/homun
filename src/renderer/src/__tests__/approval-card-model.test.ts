@@ -271,8 +271,7 @@ describe('P3 — l\'opzione di sito della card del browser e il grant nelle Impo
   })
 
   it('il consenso salvato si legge in Impostazioni › Approvazioni, in IT e EN', async () => {
-    const { grantDisplayName, grantKindOf } = await import('../lib/approval-app')
-    expect(grantKindOf('browser-site')).toBe('sito')
+    const { grantDisplayName } = await import('../lib/approval-app')
     expect(grantDisplayName({ tool: 'browser-site', target: 'site:lefrecce.it' }, 'it')).toBe('Browser su lefrecce.it (navigazione e clic non di conferma)')
     expect(grantDisplayName({ tool: 'browser-site', target: 'site:lefrecce.it' }, 'en')).toBe('Browser on lefrecce.it (navigation and non-commit clicks)')
   })

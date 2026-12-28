@@ -138,7 +138,8 @@ describe('M4a — ruoli.json sul repo vero', () => {
   const dati = JSON.parse(file)
 
   it('ruoli dell’elenco chiuso, certezza «alta» o «letta», a-mano col suo motivo', () => {
-    expect(dati.voci.length).toBeGreaterThan(300)
+    // the inventory is there and is not empty: it was 430 at the start and goes down as pages move to the catalogue
+    expect(dati.voci.length).toBeGreaterThan(200)
     for (const x of dati.voci) {
       expect(TUTTI.has(x.ruolo), `${x.file}:${x.riga}`).toBe(true)
       expect(['alta', 'letta'], `${x.file}:${x.riga}`).toContain(x.certezza)
@@ -152,9 +153,9 @@ describe('M4a — ruoli.json sul repo vero', () => {
   it('i 14 casi di controllo letti dal revisore', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:149', 'icona'], ['App.tsx:83', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
-      ['GuideView.tsx:163', 'scelta'], ['settings/SettingsRow.tsx:210', 'scelta'], ['components/PluginCard.tsx:347', 'riga'],
-      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:942', 'sospesa'],
-      ['DocumentMarkdown.tsx:161', 'codice'], ['components/LibraryPanel.tsx:274', 'indicatore'], ['components/RightPanel.tsx:531', 'interruttore'],
+      ['GuideView.tsx:163', 'scelta'], ['components/RightPanel.tsx:1749', 'scelta'], ['components/PluginCard.tsx:347', 'riga'],
+      ['GuideView.tsx:147', 'tessera'], ['BotDialogs.tsx:67', 'a-mano/colore-bot'], ['Chat.tsx:938', 'sospesa'],
+      ['DocumentMarkdown.tsx:161', 'codice'], ['components/LibraryPanel.tsx:274', 'indicatore'], ['components/RightPanel.tsx:528', 'interruttore'],
       ['MemoryEngineNotice.tsx:40', 'avviso'], ['BotDialogs.tsx:236', 'interruttore']
     ]
     for (const [dove, ruolo] of casi) {

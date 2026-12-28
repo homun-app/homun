@@ -11,7 +11,7 @@
 //   I1  il popover del ModelSelect aperto (chiaro e scuro), la ricerca e i
 //       provider da collegare con «Collega»;
 //   I2  la pagina Modelli a tre gruppi: riserva aggiunta e SPOSTATA, provider
-//       aperto SUL POSTO, «+ Aggiungi provider» con elenco e collegamento
+//       aperto SUL POSTO, «Aggiungi una fonte» e collegamento
 //       RIUSCITO al server finto;
 //   I4  i tre modi delle Approvazioni: Automatico con regole, la CONFERMA di
 //       «Non chiedere», le regole per strumento sotto Avanzate;
@@ -367,7 +367,6 @@ const scrollIntoView = (pageEval, selectorExpr) => pageEval(`
  *  29ee13fc2), non <button>: cercando il tag la riga del provider non si trovava. Il
  *  combobox di una riserva (anche lui porta il nome del provider) resta fuori. Mai per tag
  *  né per classe di stile. */
-const RIGHE_CLICCABILI = `[...document.querySelectorAll('[role="dialog"] [role="button"], [role="dialog"] button')].filter((b) => b.getAttribute('role') !== 'combobox')`
 
 /** La TONALITÀ (gradi 0–360; −1 se non si legge) del colore CALCOLATO di un elemento, in
  *  oklch (come lo dà Tailwind 4), in rgb o in color(srgb …). Serve a dire se un testo è
@@ -424,6 +423,9 @@ const gotoSection = async (r, name) => {
       if (!(await ensureSettings(r))) throw new Error(`le Impostazioni non si riaprono per la sezione ${name}`)
       continue
     }
+    // below 1000 px the column is behind its button
+    await pageEval(`const nav = document.querySelector('[role="dialog"] nav'); const menu = document.querySelector('[role="dialog"] [aria-label="Apri il menu"]'); if (menu?.getClientRects().length && menu.getAttribute('aria-expanded') !== 'true') menu.click(); return !!nav`)
+    await sleep(300)
     await clickText(pageEval, want, '[role="dialog"] nav button')
     await pageEval(`document.activeElement?.blur?.(); return 'blur'`)
     await sleep(500)
@@ -495,15 +497,15 @@ try {
     await openSettings(r)
     await r.waitDom(`!!document.querySelector('[role="dialog"]')`)
     await sleep(600)
-    // two trusted Tabs: from the title to the search field, then to the first button of the column
+    // two trusted Tabs: they reach the buttons of the column, wherever the focus starts
     for (let i = 0; i < 2; i++) {
       await r.page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
       await r.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 })
     }
     await sleep(500)
     const ringKb = await r.pageEval(`return (() => {
-      const first = document.querySelector('[role="dialog"] nav button')
-      return { active: first && document.activeElement === first, focusVisible: first?.matches(':focus-visible') }
+      const now = document.activeElement
+      return { active: !!now?.matches('[role="dialog"] nav button'), focusVisible: now?.matches(':focus-visible') }
     })()`)
     check('I5b navigazione da tastiera: anello VISIBILE sul bottone della colonna',
       ringKb?.active === true && ringKb?.focusVisible === true, JSON.stringify(ringKb))
@@ -514,7 +516,7 @@ try {
     // pannello del bot passa da docked a overlay e i layer si sistemano): si
     // riapre dopo ogni resize, prima delle catture di quel giro
     // PP3 (fase plugin-pulita): «App e skill» non c'è più — sta nella pagina Plugin
-    const SEZIONI = ['Generali', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']
+    const SEZIONI = ['Generali', 'Dati e computer', 'Modelli', 'Approvazioni', 'Cassaforte', 'Routine', 'Uso e costi']
     for (const width of [1440, 900]) {
       for (const dark of [false, true]) {
         await setDark(r.pageEval, dark)
@@ -535,7 +537,7 @@ try {
     // il controllo chiuso mostra il modello e il provider, senza dimensioni
     const closed = await r.pageEval(`return (() => {
       const combo = document.querySelector('[role="dialog"] button[role="combobox"]')
-      return combo ? combo.textContent.trim() : null
+      return combo ? combo.textContent.trim() + ' | ' + combo.title : null
     })()`)
     check('I1a la riga chiusa mostra modello e provider (niente dimensioni né «vede · ragiona»)',
       !!closed && closed.includes('kimi-f3-finto') && closed.includes('Ollama') && !closed.includes('vede') && !closed.includes('ragiona') && !/\(\d/.test(closed),
@@ -543,7 +545,7 @@ try {
     // apertura popover: ricerca in cima col fuoco
     await r.pageEval(`document.querySelector('[role="dialog"] button[role="combobox"]')?.click()`)
     check('I1b il popover si apre con la ricerca (fuoco automatico)',
-      await r.waitDom(`!![...document.querySelectorAll('[role="dialog"] input')].find((i) => i.placeholder.includes('Cerca un modello'))`, 6000))
+      await r.waitDom(`!![...document.querySelectorAll('[role="dialog"] input')].find((i) => i.placeholder.includes('Cerca in tutte le fonti'))`, 6000))
     // Il popover si trova per RUOLO, mai per classe di stile — fase barra-ritocchi
     // (chiusura): la sonda cercava il contenitore con «div[class*="rounded-2xl"]», ma
     // «rounded-2xl» è uscita dal catalogo ui/ il 23/11 (a221e8d7f, DS4: i raggi dai token;
@@ -551,28 +553,27 @@ try {
     // (input[role="combobox"]) comanda con aria-controls la lista [role="listbox"], e il
     // popover è l'elemento che tiene entrambe. Le misure sono quelle di sempre.
     const popover = await r.pageEval(`return (() => {
-      const input = [...document.querySelectorAll('input')].find((i) => i.placeholder.includes('Cerca un modello'))
+      const input = [...document.querySelectorAll('input')].find((i) => i.placeholder.includes('Cerca in tutte le fonti'))
       const listbox = input?.getAttribute('aria-controls') ? document.getElementById(input.getAttribute('aria-controls')) : null
       const list = listbox && input && listbox.parentElement?.contains(input) ? listbox.parentElement : null
       if (!list || listbox.getAttribute('role') !== 'listbox') return null
       return {
         focus: document.activeElement === input,
         gruppi: [...list.querySelectorAll('[role="listbox"] p')].map((p) => p.textContent.trim()).filter(Boolean),
-        voci: [...list.querySelectorAll('[role="option"]')].length,
-        collega: [...list.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Collega').length
+        fonti: [...list.querySelectorAll('[data-testid="model-source"]')].map((b) => b.textContent.trim()),
+        collega: !!list.querySelector('[data-testid="connect-source"]')
       }
     })()`)
-    check('I1c i modelli sono raggruppati per provider (titoletti = nome del provider)',
-      popover?.gruppi?.includes('Ollama (finto)') && popover?.voci >= 3, JSON.stringify(popover?.gruppi))
-    check('I1d sotto il separatore i provider da collegare con «Collega»',
-      (popover?.collega ?? 0) >= 5, `voci Collega: ${popover?.collega}`)
+    check('I1c la prima vista: i modelli già in uso e tutte le fonti, col loro posto',
+      popover?.gruppi?.includes('Li usi già') && popover?.gruppi?.includes('Tutte le fonti') && popover?.fonti?.some((f) => f.includes('Ollama (finto)') && f.includes('Sul tuo Mac')), JSON.stringify(popover))
+    check('I1d in fondo «Collega un’altra fonte»', popover?.collega === true)
     await r.shot('i1-popover-chiaro.png')
     // la ricerca filtra
-    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca un modello"]', 'gemma')
+    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca in tutte le fonti"]', 'gemma')
     await sleep(300)
     const filtered = await r.pageEval(`return [...document.querySelectorAll('[role="dialog"] [role="option"]')].map((o) => o.textContent.trim())`)
     check('I1e la ricerca filtra (gemma → solo gemma3-finta)', filtered.length === 1 && filtered[0]?.includes('gemma3-finta'), JSON.stringify(filtered))
-    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca un modello"]', '')
+    await setInput(r.pageEval, '[role="dialog"] input[placeholder*="Cerca in tutte le fonti"]', '')
     await sleep(300)
     await setDark(r.pageEval, true)
     await r.shot('i1-popover-scuro.png')
@@ -597,6 +598,7 @@ try {
       await sleep(400)
     }
     const chooseOption = async (name) => {
+      await setInput(r.pageEval, '[data-slot="model-select-popover"] input[role="combobox"]', name)
       check(`I2 scelta ${name}`, await r.waitDom(
         `[...document.querySelectorAll('[role="dialog"] [role="option"]')].some((o) => o.textContent.includes(${JSON.stringify(name)}))`, 6000))
       await clickText(r.pageEval, name, '[role="dialog"] [role="option"]')
@@ -618,13 +620,10 @@ try {
     await r.shot('i2-riserve.png')
 
     // il provider si apre SUL POSTO (riga → dettaglio con nome, chiave, prova, modelli).
-    // la riga è un bottone che NON è il combobox di una riserva (anche lei porta il nome).
-    // Fase barra-ritocchi (chiusura): la si cerca per RUOLO (RIGHE_CLICCABILI), non per tag
     await r.pageEval(`
-      const row = ${RIGHE_CLICCABILI}
-        .find((b) => b.textContent.includes('OpenAI (finto)') && b.offsetParent !== null)
-      if (!row) throw new Error('riga del provider non trovata')
-      row.click()
+      const apri = document.querySelector('[role="dialog"] [data-testid="source-row"] [aria-label="Apri OpenAI (finto)"]')
+      if (!apri) throw new Error('riga della fonte non trovata')
+      apri.click()
       return 'aperto'
     `)
     check('I2c il provider si apre sul posto (nome, chiave ••••, prova automatica)',
@@ -637,55 +636,49 @@ try {
     await clickText(r.pageEval, 'Salva', '[role="dialog"] button', true)
     await sleep(600)
 
-    // «+ Aggiungi provider»: elenco con ricerca, poi collegamento RIUSCITO
-    await clickText(r.pageEval, 'Aggiungi provider', 'button', true)
-    // i tipi sono righe del catalogo ui/ (role="button"): per RUOLO, non per tag —
-    // fase barra-ritocchi (chiusura)
-    check('I2e il foglio di collegamento apre l\'elenco dei tipi (con ricerca)',
-      await r.waitDom(`!!document.querySelector('input[placeholder*="Cerca (Ollama"]') && ${RIGHE_CLICCABILI}.some((b) => b.textContent.includes('Anthropic'))`, 8000))
+    // «Aggiungi una fonte»: la scheda in cima alla pagina, poi collegamento RIUSCITO
+    await clickText(r.pageEval, 'Aggiungi una fonte', 'button', true)
+    check('I2e «Aggiungi una fonte» apre la scheda in cima, coi servizi e gli altri due modi',
+      await r.waitDom(`(() => { const s = document.querySelector('[data-testid="add-source"]'); return !!s && [...s.querySelectorAll('option')].some((o) => o.value === 'mistral') && s.querySelectorAll('[role="radio"]').length === 3 })()`, 8000))
     await r.shot('i2-aggiungi-provider.png')
-    // la cattura di fondo prova che l'elenco arriva fino a «Un altro server»
     await r.pageEval(`
-      const group = [...document.querySelectorAll('p')].find((x) => x.textContent.trim() === 'Un altro server')
-      group?.scrollIntoView({ block: 'center' })
-      return group ? 'fondo' : 'niente'
+      const s = document.querySelector('[data-testid="add-source"] select')
+      s.value = 'mistral'
+      s.dispatchEvent(new Event('change', { bubbles: true }))
+      return s.value
     `)
-    await sleep(300)
-    await r.shot('i2-aggiungi-provider-fondo.png')
-    // la riga del tipo è un FlatRow del catalogo ui/ (role="button"): per RUOLO, non per tag
-    await clickText(r.pageEval, 'Mistral', '[role="dialog"] [role="button"]')
     await sleep(400)
-    // Avanzate → baseUrl del server finto; chiave finta; la prova parte da sola
-    await clickText(r.pageEval, 'Avanzate', 'button')
+    // Avanzate → l'indirizzo del server finto; chiave finta; la prova parte da sola
+    await clickText(r.pageEval, 'Avanzate', '[data-testid="add-source"] button', true)
     await sleep(300)
-    await setInput(r.pageEval, 'input[placeholder="Base URL"]', OPENAI_BASE)
+    await setInput(r.pageEval, 'input#add-source-address', OPENAI_BASE)
     await sleep(250)
     await setInput(r.pageEval, 'input#sandbot-addprovider-key', 'chiave-finta-di-prova')
     check('I2f la prova della chiave contro il server finto passa',
-      await r.waitDom(`[...document.querySelectorAll('p')].some((p) => p.textContent.includes('2 modelli disponibili'))`, 15_000))
+      await r.waitDom(`document.querySelector('[data-testid="add-source"]')?.textContent.includes('2 modelli disponibili')`, 15_000))
     await r.shot('i2-collega-mistral.png')
-    await clickText(r.pageEval, 'Collega Mistral', 'button')
+    await clickText(r.pageEval, 'Collega', '[data-testid="add-source"] button', true)
     await sleep(900)
     const providersNow = await r.rpc('listProviders()')
     check('I2g Mistral (finto) collegato: il conteggio dei provider cresce di uno',
       Array.isArray(providersNow) && providersNow.length === 4 && providersNow.some((p) => p.kind === 'mistral'),
       `provider: ${providersNow?.map((p) => p.kind).join(', ')}`)
-    await scrollIntoView(r.pageEval, `${RIGHE_CLICCABILI}.find((b) => b.textContent.includes('Mistral'))`)
+    await scrollIntoView(r.pageEval, `[...document.querySelectorAll('[data-testid="source-row"]')].find((b) => b.textContent.includes('Mistral'))`)
     await sleep(400)
     await r.shot('i2-collegato.png')
 
     // ============================ I4 · i tre modi ============================
     await gotoSection(r, 'Approvazioni')
     await sleep(500)
-    check('I4a la pagina ha il titolo e le tre pillole (Chiedi · Automatico · Non chiedere)',
+    check('I4a la pagina ha il titolo e le tre schede (Chiede prima · Approva per me · Accesso completo)',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"] h2')].some((h) => h.textContent.trim() === 'Approvazioni') &&
         [...document.querySelectorAll('[role="radiogroup"] button')].length === 3`, 8000))
     await r.shot('i4-modalita-chiedi.png')
     // Automatico: riga del modello + liste di regole
     await clickText(r.pageEval, 'Approva per me', '[role="radiogroup"] button')
     await sleep(500)
-    await setInput(r.pageEval, 'input[placeholder*="es. comandi ls"]', 'le letture della home del bot')
-    await clickText(r.pageEval, 'Aggiungi', '[role="dialog"] button')
+    await setInput(r.pageEval, 'textarea[placeholder*="legge pagine"]', 'le letture della home del bot')
+    await clickText(r.pageEval, 'Salva', '[role="dialog"] button')
     await sleep(400)
     check('I4b Automatico mostra la riga del modello delle approvazioni e le regole',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Modello delle approvazioni')) &&
@@ -711,8 +704,8 @@ try {
     await sleep(400)
     const modeAfterCancel = await r.rpc(`settingsGet(${JSON.stringify('approvals.mode')}, ${JSON.stringify('ask')})`)
     check('I4d Annulla NON cambia il modo', modeAfterCancel === 'ask' || modeAfterCancel === 'auto', JSON.stringify(modeAfterCancel))
-    // le regole per strumento sotto «Avanzate», con i nomi umani
-    await clickText(r.pageEval, 'Regole per strumento', 'button')
+    // le regole per strumento, con i nomi umani
+    await clickText(r.pageEval, 'Mostra tutte le regole', 'button')
     await sleep(500)
     check('I4e le regole per strumento mostrano il nome UMANO (Comandi) e il tecnico piccolo sotto (run-command)',
       await r.waitDom(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent.includes('Comandi') && d.textContent.includes('run-command'))`, 8000))
@@ -750,6 +743,8 @@ try {
     // un modello di un ALTRO provider
     await r.pageEval(`[...document.querySelectorAll('button[role="combobox"]')].find((b) => b.textContent.includes('Come gli altri'))?.click()`)
     await sleep(400)
+    await setInput(r.pageEval, '[data-slot="model-select-popover"] input[role="combobox"]', 'GPT Finto')
+    await sleep(300)
     await clickText(r.pageEval, 'GPT Finto', '[role="option"]')
     await sleep(500)
     const agentOwn = (await r.rpc('listAgents()'))[0]

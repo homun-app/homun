@@ -602,7 +602,7 @@ try {
   }
 
   // =========================================================================
-  // R2 — Orari della «Finestra di consegna» non tagliati (tutti e 4 i campi con «23:59»)
+  // R2 — Orari della «Quando consegnare» non tagliati (tutti e 4 i campi con «23:59»)
   // =========================================================================
   s.scena('R2-orari')
   try {
@@ -610,9 +610,9 @@ try {
     const misuraOrari = async (mode) => {
       await s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
         const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
-        if (!row) throw new Error('riga Finestra di consegna non trovata')
+        if (!row) throw new Error('riga Quando consegnare non trovata')
         const sel = row.querySelector('select')
         Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(mode)})
         sel.dispatchEvent(new Event('change', { bubbles: true }))
@@ -621,7 +621,7 @@ try {
       await sleep(150)
       return s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
         const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
         const inputs = [...row.querySelectorAll('input')]
         const out = []
@@ -662,7 +662,7 @@ try {
     // ripristina morning
     await s.eval(`
       const dlg = ${SETTINGS_ROOT}
-      const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Finestra di consegna'))
+      const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
       const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
       const sel = row?.querySelector('select')
       if (sel) {
@@ -673,13 +673,13 @@ try {
     `)
     const all4 = [...rMorning, ...rWorking]
     const ok = all4.length === 4 && all4.every((x) => x.ok)
-    check('R2 orari Finestra di consegna (4 campi con «23:59»)', ok, JSON.stringify(all4))
+    check('R2 orari Quando consegnare (4 campi con «23:59»)', ok, JSON.stringify(all4))
   } catch (e) {
-    check('R2 orari Finestra di consegna (4 campi con «23:59»)', false, e.message)
+    check('R2 orari Quando consegnare (4 campi con «23:59»)', false, e.message)
   }
 
   // =========================================================================
-  // R6 — Gruppi del selettore del modello (almeno 3 gruppi: Ollama, DeepSeek, Z.ai)
+  // R6 — Gruppi del selettore del modello: «Li usi già» e «Tutte le fonti» (mockup del 27 dicembre 2026)
   // =========================================================================
   s.scena('R6-gruppi-modelli')
   try {
@@ -697,8 +697,8 @@ try {
       const lb = dlg?.querySelector('[role="listbox"]')
       if (!lb) return false
       const opts = lb.querySelectorAll('[role="option"]')
-      return opts.length >= 6
-    })()`, { entro: 12_000, motivo: 'ModelSelect aperto con 3 gruppi di modelli caricati' })
+      return opts.length >= 4 && lb.querySelectorAll('[role="group"]').length >= 2
+    })()`, { entro: 12_000, motivo: 'ModelSelect aperto con i modelli in uso e le fonti' })
     await sleep(150)
 
     const geom = await s.eval(`
@@ -753,15 +753,15 @@ try {
     await premiTasto(s, 'Escape', 'Escape', 27)
     await sleep(150)
 
-    // the group titles use the label level of the catalogue: 14 px, weight 400, no capitals
-    const groupsOk = geom.length >= 3
+    // i titoli di gruppo sono 13 px, grigi, senza maiuscole; 4 px sopra il titolo del gruppo dopo
+    const groupsOk = geom.length >= 2
       && geom.every((g) => g.headRole !== 'option' && g.headText && g.groupRole === 'group' && g.ariaLabelledBy && g.ariaLabelledBy === g.headId)
-      && geom.every((g) => g.fontSize !== null && g.fontSize === 14 && g.fontWeight === 400 && !g.mono && !g.uppercase)
-      && geom.slice(1).every((g) => g.gap !== null && g.gap >= 12)
+      && geom.every((g) => g.fontSize !== null && Math.abs(g.fontSize - 13) <= 0.5 && g.fontWeight === 400 && !g.mono && !g.uppercase)
+      && geom.slice(1).every((g) => g.gap !== null && g.gap >= 4)
       && !arrowCheck.hitHeader
-    check('R6 gruppi ModelSelect (spazio >=12px, stile label 14px/400, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
+    check('R6 gruppi ModelSelect (spazio >=4px, stile label 13px/400, aria-labelledby, frecce)', groupsOk, JSON.stringify({ geom, arrowCheck }))
   } catch (e) {
-    check('R6 gruppi ModelSelect (spazio >=12px, stile label 14px/400, aria-labelledby, frecce)', false, e.message)
+    check('R6 gruppi ModelSelect (spazio >=4px, stile label 13px/400, aria-labelledby, frecce)', false, e.message)
   }
 
   await chiudiImpostazioni(s)
@@ -998,7 +998,7 @@ try {
     await s.attendi(`(() => {
       const dlg = ${SETTINGS_ROOT}
       const txt = dlg?.textContent ?? ''
-      return txt.includes('ollama:prova:cloud') && txt.includes('ollama:prova:7b')
+      return txt.includes('prova:cloud') && txt.includes('prova:7b')
     })()`, { entro: 10_000, motivo: 'righe uso per prova:cloud e prova:7b presenti' })
 
     const usage1 = await s.eval(`
@@ -1014,16 +1014,16 @@ try {
       const priceEditorSection = [...dlg.querySelectorAll('section, div')].find((el) => el.querySelector('h2, h3, p')?.textContent?.includes('Prezzi personalizzati'))
       const editorText = priceEditorSection?.textContent ?? ''
       return {
-        cloudCost: cellOf('ollama:prova:cloud'),
-        localCost: cellOf('ollama:prova:7b'),
+        cloudCost: cellOf('prova:cloud'),
+        localCost: cellOf('prova:7b'),
         cloudInEditor: editorText.includes('prova:cloud'),
         localInEditor: editorText.includes('prova:7b')
       }
     `)
-    const okUsage1 = usage1.cloudCost !== 'locale' && usage1.cloudCost === '—'
-      && usage1.localCost === 'locale'
+    const okUsage1 = usage1.cloudCost === '—'
+      && usage1.localCost === 'gratis'
       && usage1.cloudInEditor === true && usage1.localInEditor === false
-    check('R7a Uso e costi: prova:cloud non è «locale» ed è nell\'editor, prova:7b è «locale» e non c\'è', okUsage1, JSON.stringify(usage1))
+    check('R7a Uso e costi: prova:cloud non è «gratis» ed è nell\'editor, prova:7b è «gratis» e non c\'è', okUsage1, JSON.stringify(usage1))
 
     // 3) Imposta prezzo personalizzato (1 $ input, 2 $ output per M) e fa una nuova chiamata
     await s.rpc(`settingsSet('providers.modelPrices', ${JSON.stringify({ ollama: { 'prova:cloud': { input: 1, output: 2 } } })})`)
@@ -1054,7 +1054,7 @@ try {
     await s.attendi(`(() => {
       const dlg = ${SETTINGS_ROOT}
       if (!dlg) return false
-      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rows = [...dlg.querySelectorAll('[data-testid="source-row"]')]
       const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
       const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
       return !!rCloud && !!rLocal && (rCloud.textContent ?? '').includes('Collegato') && (rLocal.textContent ?? '').includes('Collegato')
@@ -1062,7 +1062,7 @@ try {
 
     const lines = await s.eval(`
       const dlg = ${SETTINGS_ROOT}
-      const rows = [...dlg.querySelectorAll('[role="button"]')]
+      const rows = [...dlg.querySelectorAll('[data-testid="source-row"]')]
       const rCloud = rows.find((b) => b.querySelector('[title="Ollama"]'))
       const rLocal = rows.find((b) => b.querySelector('[title="Ollama Locale"]'))
       return {
@@ -1070,11 +1070,11 @@ try {
         localRow: (rLocal?.textContent ?? '').replace(/\\s+/g, ' ').trim()
       }
     `)
-    const okR12 = lines.cloudRow.includes('Sul tuo Mac · 2 modelli · alcuni nel cloud di Ollama, a consumo')
-      && !lines.cloudRow.includes('gratis e privato')
-      && lines.localRow.includes('Sul tuo Mac · 1 modello · gratis e privato')
-      && !lines.localRow.includes('alcuni nel cloud di Ollama')
-    check('R12 ModelsPage: Ollama con :cloud mostra riga cloud a consumo, solo :7b resta gratis e privato', okR12, JSON.stringify(lines))
+    const okR12 = lines.cloudRow.includes('Sul tuo Mac, 2 modelli. Uno è nel cloud di Ollama, a consumo')
+      && !lines.localRow.includes('a consumo')
+      && lines.localRow.includes('Sul tuo Mac, 1 modello')
+      && !lines.localRow.includes('nel cloud di Ollama')
+    check('R12 ModelsPage: Ollama con :cloud mostra riga cloud a consumo, solo :7b no', okR12, JSON.stringify(lines))
     await chiudiImpostazioni(s)
     await s.rpc(`deleteProvider('ollama_local_only')`).catch(() => undefined)
   } catch (e) {

@@ -60,6 +60,8 @@ import { Field } from '../components/ui/field'
 import { Textarea } from '../components/ui/textarea'
 import { Switch } from '../components/ui/switch'
 import { Segmented } from '../components/ui/segmented'
+import { ChoiceCards } from '../components/ui/choice-cards'
+import { Identity } from '../components/ui/identity'
 import { FaceFrame, TeamBoard, TeamViews, SegmentBar } from '../components/ui/team-board'
 import { Checkbox } from '../components/ui/checkbox'
 import { FloatingSearch } from '../components/ui/floating-search'
@@ -192,7 +194,7 @@ export const SEZIONI = [
   { id: 'controlli-locali', titolo: 'Impostazioni, immagini e ricerca in chat', componenti: ['checkbox', 'settings-block', 'inline-image', 'floating-search'] },
   { id: 'revisione', titolo: 'Revisione del bot', componenti: ['review', 'checkbox'] },
   { id: 'revisione-file', titolo: 'Revisione dei file', componenti: ['review'] },
-  { id: 'modulo', titolo: 'field, textarea, switch e segmented', componenti: ['field', 'textarea', 'switch', 'segmented'] },
+  { id: 'modulo', titolo: 'field, textarea, switch, segmented, choice-cards e identity', componenti: ['field', 'textarea', 'switch', 'segmented', 'choice-cards', 'identity'] },
   { id: 'avvisi', titolo: 'notice', componenti: ['notice'] },
   { id: 'tabella', titolo: 'data-table', componenti: ['data-table'] },
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
@@ -395,6 +397,20 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 setting — due campioni nella stessa riga non ripetono i nomi
                 delle voci (il controllo dei duplicati li prenderebbe) */}
             <Segmented options={[{ value: 'auto', label: 'Automatico' }, { value: 'manuale', label: 'Manuale' }]} value={null} onChange={() => undefined} label="Modalità" disabled />
+          </Riga>
+          <Riga label="choice cards — una scelta fra poche, ognuna con la sua frase">
+            <div className="w-full">
+              <ChoiceCards label="Quanto fa da sola" value="libera" onChange={() => undefined} options={[
+                { value: 'tutto', label: 'Chiede tutto', description: 'Ogni azione con effetti passa da te.' },
+                { value: 'libera', label: 'Libera nel computer', description: 'Fa da sola ciò che resta nel computer isolato.' }
+              ]} />
+            </div>
+          </Riga>
+          <Riga label="chi è, in testa alla pagina di un bot e di una squadra">
+            <div className="flex w-full flex-col gap-group">
+              <Identity mark={<Avatar family="h-creature" color="c1" size="xl" />} name="Ricerche" detail="Coordina Ufficio acquisti" action={<Button variant="secondary" size="sm">Cambia aspetto</Button>} />
+              <Identity compact mark={<TeamMark icon="shopping-cart" color="blue" boxed large />} name="Ufficio acquisti" detail="Quattro bot, coordina Bot" />
+            </div>
           </Riga>
         </Section>
       )}
@@ -602,6 +618,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                 <Text size="small" tone="muted">Il contenuto decide il ritmo: il catalogo decide la forma.</Text>
               </Stack>
             </Card>
+            <Card soft className="w-40"><Text size="small">soft</Text></Card>
             <Card padding="none" className="w-40">
               <div className="flex h-16 items-center justify-center text-small text-muted-foreground">senza respiro</div>
             </Card>

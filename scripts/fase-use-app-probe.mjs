@@ -606,9 +606,9 @@ async function oneRun(runNo) {
       10_000)
     check(`10b corsa${runNo}: «Consensi salvati» mostra «Usare Safari»`, grantShown)
     const expiryShown = await waitDom(pageEval,
-      `[...document.querySelectorAll('[role="dialog"] span')].some((d) => d.offsetParent !== null && /Scade:/.test(d.textContent))`,
+      `[...document.querySelectorAll('[role="dialog"] span')].some((d) => d.offsetParent !== null && /, scade alle /.test(d.textContent))`,
       6000)
-    check(`10c corsa${runNo}: il consenso mostra la SCADENZA («Scade: …»)`, expiryShown)
+    check(`10c corsa${runNo}: il consenso mostra la SCADENZA («scade alle …»)`, expiryShown)
     await shot(`corsa${runNo}-10-approvazioni.png`)
     // chiusura dialog e menu con Escape (regola della fase)
     await pageEval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return 'chiuso'`)

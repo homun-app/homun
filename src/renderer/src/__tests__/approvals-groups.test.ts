@@ -1,14 +1,10 @@
-// U7 (fase prima-release): la pagina Approvazioni raggruppa i consensi per
-// BOT (nome e mascotte) col gruppo «Tutti i bot» per le righe NULL; la parola
-// dei comandi in monospazio e il tipo in chiaro. Il raggruppamento e il tipo
-// sono PURI (lib/approval-app); la pagina li usa (guardie sul sorgente).
+// U7: the saved consents are ordered by bot, «Tutti i bot» last (lib/approval-app, pure).
 import './render-helper-install'
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { groupGrantsByBot, grantKindOf, type GrantLike } from '../lib/approval-app'
+import { groupGrantsByBot, type GrantLike } from '../lib/approval-app'
 
-const PAGE = readFileSync(fileURLToPath(new URL('../components/settings/ApprovalsPage.tsx', import.meta.url)), 'utf8')
 const CARD = readFileSync(fileURLToPath(new URL('../components/ApprovalCard.tsx', import.meta.url)), 'utf8')
 
 const g = (id: number, tool: string, target: string, agentId: string | null): GrantLike =>
@@ -34,27 +30,7 @@ describe('U7: groupGrantsByBot (pura)', () => {
   })
 })
 
-describe('U7: grantKindOf (pura) — il tipo in chiaro', () => {
-  it('comando, app, strumento', () => {
-    expect(grantKindOf('run-command')).toBe('comando')
-    expect(grantKindOf('use-app')).toBe('app')
-    expect(grantKindOf('write-file')).toBe('strumento')
-    expect(grantKindOf('mcp__gmail__send')).toBe('strumento')
-  })
-})
-
-describe('U7: la pagina e la card (guarda sul sorgente)', () => {
-  it('la pagina raggruppa con groupGrantsByBot, col gruppo «Tutti i bot» e la mascotte', () => {
-    expect(PAGE).toContain('groupGrantsByBot')
-    expect(PAGE).toContain('Tutti i bot')
-    expect(PAGE).toContain('<Bot ')
-    expect(PAGE).toContain('grantKindLabelOf')
-  })
-
-  it('per i comandi la PAROLA in monospazio (non tool · target)', () => {
-    expect(PAGE).toMatch(/tool === 'run-command'[\s\S]{0,120}<code[^>]*>\{g\.target\}<\/code>/)
-  })
-
+describe('U7: la card (guarda sul sorgente)', () => {
   it("la card dice «Consenti sempre a <bot>» (per un aiutante: il bot che l'ha lanciato)", () => {
     // A1 (fase approvazioni-chiare): l'etichetta vive nel t`…` del modello unico
     expect(CARD).toMatch(/Consenti sempre a \$\{agentName\}/)

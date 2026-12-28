@@ -46,8 +46,7 @@ describe('E3: l’avviso di un’azione sulla memoria', () => {
   it('salva, conferma, scarta, elimina, ripristina e dimentica per sempre passano tutte da run( — il rifiuto si mostra, mai una promessa senza voce', () => {
     const src = readFileSync(join(import.meta.dirname, '..', 'components', 'MemoryPanel.tsx'), 'utf8')
     const calls = [...src.matchAll(/api\.memory(Save|Confirm|Discard|Delete|Restore|Purge)\(/g)]
-    // sette chiamate: il ripristino sta nell'elenco (lapidi) e nel dettaglio
-    expect(calls.map((c) => c[1]).sort()).toEqual(['Confirm', 'Delete', 'Discard', 'Purge', 'Restore', 'Restore', 'Save'])
+    expect(calls.map((c) => c[1]).sort()).toEqual(['Confirm', 'Delete', 'Discard', 'Purge', 'Restore', 'Save'])
     for (const c of calls) {
       // subito prima della chiamata c'è run( — l'unico modo di agire sulla memoria
       expect(src.slice(c.index! - 4, c.index!)).toBe('run(')

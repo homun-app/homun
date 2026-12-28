@@ -1,6 +1,6 @@
 // PP2 (fase plugin-pulita): la Cassaforte ha il gruppo «Dei plugin» (sola
 // lettura): per ogni server con un segreto, logo + nome + tipo («token»,
-// «intestazioni: 2», «variabili segrete: 3») e «Apri nella scheda ›», che
+// «Intestazioni: 2», «Variabili segrete: 3») e «Apri la scheda», che
 // chiude le Impostazioni e apre la pagina Plugin con la scheda di quel
 // server sulla tab «Account e bot» — la credenziale si gestisce dove vive
 // l'integrazione, il portachiavi centrale la elenca e rimanda lì. E mai
@@ -68,26 +68,26 @@ describe("PP2: la Cassaforte ha il gruppo «Dei plugin»", () => {
     for (const voce of ['Login', 'Segreti', 'Contatti', 'Concessioni', 'Dei plugin']) expect(texts).toContain(voce)
   })
 
-  it('elenca OGNI server con un segreto: nome e tipo — «token», «intestazioni: 2», «variabili segrete: 3» — e chi non ne ha non compare', () => {
+  it('elenca OGNI server con un segreto: nome e tipo — «Chiave di accesso», «Intestazioni: 2», «Variabili segrete: 3» — e chi non ne ha non compare', () => {
     const root = parseHtml(renderHtml(createElement(VaultTab, { initial: { tab: 'plugins', plugins: PLUGINS } } as never)))
     const panel = byId(root, 'vault-plugins')[0]
     expect(panel).toBeTruthy()
     const texts = findAll(panel!, () => true).map((n) => textOf(n)).join('\n')
     expect(texts).toContain('ufficio')
-    expect(texts).toContain('token')
+    expect(texts).toContain('Chiave di accesso')
     expect(texts).toContain('registro')
-    expect(texts).toContain('intestazioni: 2')
+    expect(texts).toContain('Intestazioni: 2')
     expect(texts).toContain('variabili')
-    expect(texts).toContain('variabili segrete: 3')
+    expect(texts).toContain('Variabili segrete: 3')
     expect(texts).not.toContain('senza segreti')
     // i nomi dei segreti e i valori non compaiono: solo il tipo e quanti sono
     for (const nome of ['X-Api-Key', 'X-Tenant', 'TOKEN', 'API', 'PIANO']) expect(texts).not.toContain(nome)
-    // ogni riga ha il suo «Apri nella scheda ›»
+    // ogni riga ha il suo «Apri la scheda»
     expect(byId(root, 'vault-plugin-open-srv-token')).toHaveLength(1)
     expect(byId(root, 'vault-plugin-open-srv-h')).toHaveLength(1)
     expect(byId(root, 'vault-plugin-open-srv-env')).toHaveLength(1)
     expect(byId(root, 'vault-plugin-open-srv-zero')).toHaveLength(0)
-    expect(textOf(byId(root, 'vault-plugin-open-srv-token')[0]!)).toBe('Apri nella scheda ›')
+    expect(textOf(byId(root, 'vault-plugin-open-srv-token')[0]!)).toBe('Apri la scheda')
   })
 
   it("è sola lettura: nella scheda non c'è nessun campo e nessun «Salva»", () => {
@@ -98,7 +98,7 @@ describe("PP2: la Cassaforte ha il gruppo «Dei plugin»", () => {
     expect(textOf(panel!)).not.toContain('elimina')
   })
 
-  it('«Apri nella scheda ›» chiude le Impostazioni e apre la pagina Plugin su QUEL server, sulla tab «Account e bot»', () => {
+  it('«Apri la scheda» chiude le Impostazioni e apre la pagina Plugin su QUEL server, sulla tab «Account e bot»', () => {
     setStoreStateForRender(useStore, { settingsOpen: true, pluginOpen: false, pluginAt: null })
     renderHtml(createElement(VaultTab, { initial: { tab: 'plugins', plugins: PLUGINS } } as never))
     ;(el('vault-plugin-open-srv-h')!.props.onClick as () => void)()
@@ -157,19 +157,12 @@ describe('PP2: il punto della pagina Plugin porta la scheda interna', () => {
   })
 })
 
-describe("PP2: mai emoji nella Cassaforte — nella scheda «Segreti» 🔐 diventa l'icona KeyRound", () => {
-  it('il sorgente di VaultSettings non ha più 🔐', () => {
+describe('PP2: mai emoji nella Cassaforte', () => {
+  it('un segreto è una riga col suo nome, senza emoji e senza valore', () => {
     expect(VAULT_SRC).not.toContain('🔐')
-    expect(VAULT_SRC).toMatch(/import \{[^}]*KeyRound[^}]*\} from 'lucide-react'/)
-  })
-
-  it("la riga di un secret mostra l'icona lucide KeyRound (il nome resta)", () => {
     const root = parseHtml(renderHtml(createElement(VaultTab, {
-      initial: { tab: 'segreti', secrets: [{ kind: 'secret', key: 'API_KEY', label: 'API_KEY', createdAt: 1 }] }
+      initial: { tab: 'segreti', items: [{ kind: 'secret', key: 'API_KEY', label: 'API_KEY', createdAt: 1 }] }
     } as never)))
-    const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('API_KEY')
-    expect(texts).not.toContain('🔐')
-    expect(findAll(root, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('key-round')).length).toBeGreaterThanOrEqual(1)
+    expect(textOf(byId(root, 'vault-item-API_KEY')[0]!)).toBe('API_KEYSalvataSostituisciElimina')
   })
 })

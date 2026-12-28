@@ -319,14 +319,14 @@ const scartaTraduzioni = (s) => s.eval('return window.__sandbotTraduzioniMancant
 const RIGA_OLLAMA = `(() => {
   const nome = [...document.querySelectorAll('span[title="Ollama (locale)"]')].find((s) => s.getClientRects().length)
   if (!nome) return 'la riga «Ollama (locale)» non c\\'è'
-  const riga = nome.closest('[role="button"]')
+  const riga = nome.closest('[data-testid="source-row"]')
   if (!riga) return 'la riga «Ollama (locale)» non è una riga di provider'
   // il sottotitolo è la riga che inizia con «Sul tuo Mac»: si cerca nella riga, non per posizione
   const sotto = [...riga.querySelectorAll('span')].map((s) => (s.textContent ?? '').replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('Sul tuo Mac')) ?? '(senza sottotitolo)'
-  const stato = riga.lastElementChild ? (riga.lastElementChild.textContent ?? '').replace(/\\s+/g, ' ').trim() : '(senza stato)'
-  return sotto === 'Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato' && stato === 'Collegato'
+  const stato = ['Collegato', 'Non risponde'].find((t) => [...riga.querySelectorAll('span')].some((s) => (s.textContent ?? '').trim() === t)) ?? '(senza stato)'
+  return sotto === 'Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli' && stato === 'Collegato'
     ? null
-    : 'sottotitolo «' + sotto + '», stato «' + stato + '» (atteso: «Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato» e «Collegato», dal servizio finto)'
+    : 'sottotitolo «' + sotto + '», stato «' + stato + '» (atteso: «Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli» e «Collegato», dal servizio finto)'
 })()`
 
 /**
@@ -555,20 +555,20 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       return dialog?.innerText.includes('Museo Egizio') && dialog.innerText.includes('https://spa.example')
     })()`, { entro: 10_000, motivo: 'synthetic login visible in Vault settings' })
   }
-  // le sezioni ASINCRONE delle Impostazioni › Generali (Spazio su disco, il
+  // le sezioni ASINCRONE di Impostazioni › Dati e computer (Spazio su disco, il
   // motore del computer dei bot) si riempiono da RPC che NON passano dalla
   // rete del renderer: la cattura poteva cadere a metà (righe e filetta
   // assenti, e la colonna che da corta diventava lunga faceva apparire e
   // sparire la barra di scorrimento — il rettangolo 6×17 che differiva tra
   // due corse). Si aspetta la CONDIZIONE, non un tempo
-  if (page.id === 'impostazioni-generali') {
+  if (page.id === 'impostazioni-dati') {
     await s.attendi(`(() => {
       const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
       if (!d) return false
       const t = d.textContent ?? ''
       if (t.includes('Sto guardando')) return false
       return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
-    })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali (spazio su disco, motore) siano caricate' })
+    })()`, { entro: 10_000, motivo: 'le sezioni asincrone di «Dati e computer» (spazio su disco, motore) siano caricate' })
   }
   // la scheda del plugin › Autorizzazioni: gli strumenti del server arrivano
   // da una RPC (mcpTools) che NON passa dalla rete del renderer. Sotto carico

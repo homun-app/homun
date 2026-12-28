@@ -1,17 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { screenKey, validScreenRoutes } from '../../../../shared/screen-model'
 import type { FallbackRoute } from '../../../../shared/types'
 import { api } from '../../store'
 import { ModelSelect } from '../ui/ModelSelect'
 import { Button } from '../ui/button'
-import { SettingsBlock } from '../ui/settings-block'
+import { SettingsNote, SettingsRow } from './SettingsRow'
 import { Text } from '../ui/text'
 
-export function ScreenModels() {
+export function ScreenModels({ initial }: { initial?: FallbackRoute[] }) {
   const { t } = useLingui()
-  const [routes, setRoutes] = useState<FallbackRoute[]>()
-  const [state, set] = useState<'loading' | 'error' | 'saving' | 'failed' | 'duplicate' | 'ready'>('loading')
+  const [routes, setRoutes] = useState(initial)
+  const [state, set] = useState<'loading' | 'error' | 'saving' | 'failed' | 'duplicate' | 'ready'>(initial ? 'ready' : 'loading')
   const [attempt, retry] = useState(0)
   useEffect(() => {
     let current = true
@@ -24,10 +24,14 @@ export function ScreenModels() {
     }).catch(() => { if (current) set('error') })
     return () => { current = false }
   }, [attempt])
-  if (state === 'error') return <Button variant="secondary" onClick={() => retry(attempt + 1)}>
+  const row = (control: ReactNode): ReactNode => <SettingsRow
+    title={<Trans id="screen.primary">Per guardare lo schermo</Trans>}
+    description={<Trans id="screen.help">Con un modello dedicato, Homun chiede conferma per ogni incarico. Il Mac personale e le routine non cambiano.</Trans>}
+    control={control} />
+  if (state === 'error') return row(<Button variant="secondary" onClick={() => retry(attempt + 1)}>
     <Trans id="screen.retry">Impossibile leggere la scelta. Riprova</Trans>
-  </Button>
-  if (!routes) return <Text role="status">…</Text>
+  </Button>)
+  if (!routes) return row(<Text role="status">…</Text>)
   async function save(next: FallbackRoute[]) {
     if (!validScreenRoutes(next)) return set('duplicate')
     set('saving')
@@ -37,21 +41,18 @@ export function ScreenModels() {
       set('ready')
     } catch { set('failed') }
   }
-  return <SettingsBlock testId="screen-models">
-    <Text size="small" tone="muted"><Trans id="screen.help">Per le chat dirette di tutti i bot. Con un modello visivo dedicato, Homun chiede conferma per ogni incarico. La riserva si sceglie prima della conferma. Con Nessuno resta il modello del bot. Mac personale e routine restano invariati.</Trans></Text>
-    <fieldset disabled={state === 'saving'} className="flex min-w-0 flex-col gap-2">
-      <Text size="small"><Trans id="screen.primary">Modello visivo</Trans></Text>
-      <ModelSelect visionOnly allowNone value={routes[0] ?? null}
-        ariaLabel={t({ id: 'screen.primary', message: 'Modello visivo' })}
-        onChange={r => void save(r ? [r, ...routes.slice(1)] : [])} />
-      {routes[0] && <>
-        <Text size="small"><Trans id="screen.backup">Riserva per lo schermo</Trans></Text>
-        <ModelSelect visionOnly allowNone value={routes[1] ?? null}
-          ariaLabel={t({ id: 'screen.backup', message: 'Riserva per lo schermo' })}
-          onChange={r => void save(r ? [routes[0]!, r] : [routes[0]!])} />
-      </>}
-    </fieldset>
-    {state === 'duplicate' && <Text tone="destructive" role="alert"><Trans id="screen.screenInvalid">Scegli due modelli diversi.</Trans></Text>}
-    {state === 'failed' && <Text tone="destructive" role="alert"><Trans id="screen.failed">Scelta non salvata. Riprova.</Trans></Text>}
-  </SettingsBlock>
+  return <fieldset disabled={state === 'saving'} data-testid="screen-models" className="min-w-0">
+    {row(<ModelSelect visionOnly allowNone className="w-55" popoverClassName="left-auto right-0" value={routes[0] ?? null}
+      noneLabel={t({ id: 'screen.none', message: 'Quello del bot' })}
+      ariaLabel={t({ id: 'screen.primary', message: 'Per guardare lo schermo' })}
+      onChange={r => void save(r ? [r, ...routes.slice(1)] : [])} />)}
+    {routes[0] && <SettingsRow
+      title={<Trans id="screen.backup">Riserva per lo schermo</Trans>}
+      description={<Trans id="screen.backupHelp">Si sceglie prima della conferma.</Trans>}
+      control={<ModelSelect visionOnly allowNone className="w-55" popoverClassName="left-auto right-0" value={routes[1] ?? null}
+        ariaLabel={t({ id: 'screen.backup', message: 'Riserva per lo schermo' })}
+        onChange={r => void save(r ? [routes[0]!, r] : [routes[0]!])} />} />}
+    {state === 'duplicate' && <SettingsNote tone="destructive"><span role="alert"><Trans id="screen.screenInvalid">Scegli due modelli diversi.</Trans></span></SettingsNote>}
+    {state === 'failed' && <SettingsNote tone="destructive"><span role="alert"><Trans id="screen.failed">Scelta non salvata. Riprova.</Trans></span></SettingsNote>}
+  </fieldset>
 }

@@ -83,7 +83,7 @@ const tones = {
 }
 
 const options = [
-  ['ask', msg`Richiedi approvazione`, msg`Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.`],
+  ['ask', msg`Chiede prima`, msg`Chiede prima delle azioni con effetti esterni, salvo i consensi già dati.`],
   ['auto', msg`Approva per me`, msg`Procede quando può verificare la richiesta. Se ha dubbi, chiede.`],
   ['never', msg`Accesso completo`, msg`Il bot può agire senza conferma, anche modificando dati. Restano i blocchi e le protezioni obbligatorie.`]
 ] as const

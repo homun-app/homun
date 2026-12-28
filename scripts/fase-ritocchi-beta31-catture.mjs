@@ -378,10 +378,10 @@ try {
   for (const tema of TEMI) {
     await s.tema(tema)
     await vaiScheda(s, 'Generali')
-    // dopo-orari: Finestra di consegna in vista
+    // dopo-orari: Quando consegnare in vista
     await s.eval(`
       const dlg = ${SETTINGS_ROOT}
-      const el = [...dlg.querySelectorAll('*')].find((x) => x.children.length === 0 && (x.textContent ?? '').trim() === 'Finestra di consegna')
+      const el = [...dlg.querySelectorAll('*')].find((x) => x.children.length === 0 && (x.textContent ?? '').trim() === 'Quando consegnare')
       el?.scrollIntoView({ block: 'center' })
       return !!el
     `)
@@ -414,7 +414,7 @@ try {
   for (const tema of TEMI) {
     await s.tema(tema)
     await vaiScheda(s, 'Uso e costi')
-    await s.attendi(`((${SETTINGS_ROOT})?.textContent ?? '').includes('ollama:prova:cloud')`, { entro: 8_000, motivo: 'Uso e costi caricato' })
+    await s.attendi(`((${SETTINGS_ROOT})?.textContent ?? '').includes('prova:cloud')`, { entro: 8_000, motivo: 'Uso e costi caricato' })
     await scatto(s, 'dopo-costi', tema)
   }
 

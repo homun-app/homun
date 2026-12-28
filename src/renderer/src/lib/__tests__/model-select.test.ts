@@ -1,7 +1,7 @@
 // Fase impostazioni (I1): le funzioni PURE del ModelSelect — raggruppamento,
-// filtro della ricerca, i tipi ancora da collegare, il primo modello adatto.
+// filtro della ricerca, i modelli già in uso, che cosa costa e dove gira, il primo modello adatto.
 import { describe, expect, it } from 'vitest'
-import { modelEntries, filterModelEntries, connectableKinds, CONNECTABLE_KINDS, firstSuitableModel } from '../model-select'
+import { modelEntries, filterModelEntries, firstSuitableModel, modelCostSpec, shownEntries, usedRoutes } from '../model-select'
 import type { ModelInfo, ProviderPublic } from '../../../../shared/types'
 
 const model = (id: string, over: Partial<ModelInfo> = {}): ModelInfo => ({
@@ -50,26 +50,38 @@ describe('filterModelEntries: la ricerca del popover', () => {
   })
 })
 
-describe('connectableKinds (I1.2): una riga per tipo NON ancora collegato', () => {
-  it('senza provider: tutti i tipi, nell\'ordine del foglio (mac, chiavi, server)', () => {
-    const kinds = connectableKinds([]).map((c) => c.kind)
-    expect(kinds).toEqual(CONNECTABLE_KINDS.map((c) => c.kind))
+describe('modelCostSpec: only what the data tells', () => {
+  const cost = { input: 3, output: 15, cacheRead: 0, cacheWrite: 0 }
+  it('«gratis, resta sul Mac» only for Ollama and LM Studio on this Mac', () => {
+    expect(modelCostSpec(pub('o', 'ollama'), model('qwen'))).toEqual({ kind: 'free-local' })
+    expect(modelCostSpec(pub('l', 'lmstudio'), model('qwen'))).toEqual({ kind: 'free-local' })
+    // another server on this Mac may pass the text on, and bill it
+    expect(modelCostSpec(pub('g', 'openai-compatible'), model('qwen'))).toEqual({ kind: 'mac' })
+    expect(modelCostSpec({ ...pub('o', 'ollama'), baseUrl: 'http://192.168.1.9:41134' }, model('qwen'))).toEqual({ kind: 'network' })
   })
+  it('a cloud model of Ollama is never free, wherever Ollama runs', () => {
+    expect(modelCostSpec(pub('o', 'ollama'), model('kimi:cloud'))).toEqual({ kind: 'ollama-cloud' })
+    expect(modelCostSpec({ ...pub('o', 'ollama'), baseUrl: 'http://192.168.1.9:41134' }, model('kimi-cloud'))).toEqual({ kind: 'ollama-cloud' })
+  })
+  it('the price when there is one, otherwise «non noto»', () => {
+    const online = { ...pub('a', 'anthropic'), baseUrl: 'https://api.anthropic.com' }
+    expect(modelCostSpec(online, model('sonnet', { cost }))).toEqual({ kind: 'price', input: 3, output: 15 })
+    expect(modelCostSpec(online, model('sonnet'))).toEqual({ kind: 'unknown' })
+  })
+})
 
-  it('i tipi collegati spariscono; due server custom contano UN tipo', () => {
-    const connected: Array<{ kind: ProviderPublic['kind'] }> = [
-      pub('ollama', 'ollama'),
-      pub('custom_1', 'openai-compatible', 'Gateway'),
-      pub('custom_2', 'openai-compatible', 'Altro gateway')
-    ]
-    const kinds = connectableKinds(connected).map((c) => c.kind)
-    expect(kinds).not.toContain('ollama')
-    expect(kinds).not.toContain('openai-compatible')
-    expect(kinds).toContain('lmstudio')
-    expect(kinds).toContain('anthropic')
-    // un provider DISABILITATO resta collegato: il tipo non si propone due volte
-    const paused: Array<{ kind: ProviderPublic['kind'] }> = [pub('ollama', 'ollama')]
-    expect(connectableKinds(paused).map((c) => c.kind)).not.toContain('ollama')
+describe('usedRoutes and shownEntries', () => {
+  it('the chosen model, the main one, then those of the bots, once each', () => {
+    const r = (providerId: string, m: string) => ({ providerId, model: m })
+    expect(usedRoutes(r('a', '1'), r('a', '2'), [r('a', '1'), { providerId: null, model: null }, r('b', '1')]))
+      .toEqual([r('a', '1'), r('a', '2'), r('b', '1')])
+    expect(usedRoutes(null, null, [])).toEqual([])
+  })
+  it('a long list keeps the chosen model in sight', () => {
+    const all = modelEntries([pub('p', 'openrouter')], { p: Array.from({ length: 60 }, (_, i) => model(`m${i}`)) })
+    expect(shownEntries(all, null)).toHaveLength(50)
+    expect(shownEntries(all, 'p::m55').map((e) => e.model.id).slice(0, 2)).toEqual(['m55', 'm0'])
+    expect(shownEntries(all, 'p::m55')).toHaveLength(50)
   })
 })
 

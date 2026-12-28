@@ -1,36 +1,37 @@
-// Fase impostazioni (I1): UN solo selettore di modello, per i quattro posti
-// che ne avevano uno ciascuno (cervello dei bot, revisore, riserve, pannello
-// del bot). La riga chiusa mostra il nome del modello e, piccolo e grigio, il
-// provider — niente dimensioni né «vede · ragiona». Il popover ha la ricerca
-// in cima (fuoco automatico), i modelli pronti raggruppati per provider con
-// le capacità come icone (occhio = vede, lampadina = ragiona), e sotto un
-// separatore i provider da COLLEGARE: «Collega» apre il foglio di I2 già sul
-// tipo giusto; a collegamento riuscito il popover si riapre sui modelli
-// nuovi, col primo adatto evidenziato. Il ragionamento non è un secondo menu
-// accanto: sta nel «⋯» della riga chiusa (I1.4), solo quando il modello ha
-// livelli. Combobox: aria-expanded, frecce, Invio, Esc.
-// G7.1 (fase gerarchia pannello): `trigger` — un trigger ESTERNO al posto della
-// riga chiusa (la pillola del modello sulla testata del pannello del bot) apre
-// lo STESSO popover, ancorato alla radice: bordo sinistro su quello del
-// trigger, 4 sotto. `open`/`onOpenChange`: lo lasciano aprire anche da fuori
-// («Cambia modello» del menu «⋯», «Scegli un modello» in chat). Un elenco di
-// modelli in un posto solo: questo.
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+// One selector of a model for every place that needs one: the bots' model, the backups, the
+// special tasks, the panel of a bot (mockups approved on 27 December 2026). The closed row looks
+// like a select: the mark of the source and the name of the model. The menu has three views:
+// the first one (what «no model» means here, the models already in use, the sources), one source
+// with its models on two lines, and the results of a search across all the sources. Arrows, Enter
+// and the highlight work on ONE list of rows, whatever the view. How much the model reasons is at
+// the foot of the menu, only for a model that has levels.
+// G7.1: `trigger` — an outside button in place of the closed row (the model pill in the head of the
+// bot panel) opens the SAME menu. `open`/`onOpenChange` let it open from elsewhere too.
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
-import { Check, ChevronDown, Eye, Lightbulb, MoreHorizontal, Search } from 'lucide-react'
+import { plural } from '@lingui/core/macro'
 import { api, useStore } from '../../store'
 import type { FallbackRoute, ModelInfo, ProviderKind, ProviderPublic, ThinkingSetting } from '../../../../shared/types'
 import { hostOfBaseUrl } from '../../../../shared/network-host'
-import { modelEntries, filterModelEntries, connectableKinds, firstSuitableModel, type ModelEntry } from '../../lib/model-select'
+import {
+  modelEntries, filterModelEntries, firstSuitableModel, modelCostSpec, providerPlaceLineSpec, shownEntries, usedRoutes, type ModelEntry
+} from '../../lib/model-select'
 import { MODEL_DEFAULTS_BY_KIND } from '../../../../main/agent/model-defaults'
+import { fmtPrice } from '../../lib/fmt'
 import { THINKING_LABELS } from './ModelPicker'
 import { AddProviderSheet, KIND_LABELS, ProviderMark } from '../settings/AddProviderSheet'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './dropdown-menu'
+import { Button } from './button'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from './glyphs'
+import { Icon } from './icon'
+import { Segmented } from './segmented'
+import { Select } from './select'
 import { cn } from '../../lib/utils'
 
 /** Lo stato dei modelli di un provider: in carico, guasto o pronto. */
 type ProviderModels = { state: 'loading' } | { state: 'error' } | { state: 'ok'; models: ModelInfo[] }
+
+/** A source with this many models or fewer is read at a glance: no search inside it. */
+const SEARCH_FROM = 9
 
 /**
  * R6 (fase ritocchi-beta31): il nome leggibile del gruppo del provider — usa
@@ -53,15 +54,17 @@ export interface ModelSelectProps {
   /** revisore (I1.3): prima voce «Nessuno» — salva null */
   visionOnly?: boolean
   allowNone?: boolean
-  /** pannello del bot (I1.3): prima voce «Come gli altri · <modello principale>» */
+  /** what «no model» means here, when it is not «Nessuno» */
+  noneLabel?: string
+  /** pannello del bot (I1.3): prima voce «Come gli altri bot, <modello principale>» */
   allowFollowMain?: boolean
   /** il livello di ragionamento di oggi (I1.4) */
   thinking?: ThinkingSetting | null
   onThinking?(level: ThinkingSetting): void
   /**
    * I1.4/I6: da dove vengono i livelli di ragionamento quando value è vuoto —
-   * per «Come gli altri» è il modello PRINCIPALE risolto (il ⋯ resta offerto
-   * anche seguendo gli altri, come faceva la select di prima)
+   * per «Come gli altri» è il modello PRINCIPALE risolto (la scelta
+   * resta offerta anche seguendo gli altri, come faceva la select di prima)
    */
   followModel?: FallbackRoute | null
   placeholder?: string
@@ -75,15 +78,16 @@ export interface ModelSelectProps {
   /**
    * G7.1: un trigger ESTERNO al posto della riga chiusa. Riceve il clic che
    * apre e chiude e lo stato per gli aid; il popover resta ancorato alla
-   * radice (bordo sinistro su quello del trigger, 4 sotto). Il «⋯» del
-   * ragionamento, che sta accanto alla riga chiusa, va in fondo al popover.
+   * radice (bordo sinistro su quello del trigger, 4 sotto).
    */
   trigger?: (props: ModelSelectTriggerProps) => ReactNode
   /** aperto da fuori (lo stato del pannello del bot): con `open` decide chi chiama */
   open?: boolean
   onOpenChange?(open: boolean): void
-  /** classi in più sul popover: la larghezza, quando il posto è stretto (di sotto: fino a 26rem) */
+  /** classi in più sul popover: la larghezza, quando il posto è stretto (di sotto: 380 px) */
   popoverClassName?: string
+  /** where the menu starts, for scenes and tests: null models = the source does not answer */
+  initial?: { models?: Record<string, ModelInfo[] | null>; source?: string; query?: string }
 }
 
 /** Ciò che ModelSelect dà al trigger esterno: vanno tutti sul bottone che si apre. */
@@ -95,29 +99,74 @@ export interface ModelSelectTriggerProps {
   'aria-controls'?: string
 }
 
-/** I1.4: i livelli del ragionamento — lo stesso elenco accanto alla riga chiusa e in fondo al popover con un trigger esterno. */
-function ThinkingLevels({ levels, thinking, onThinking }: { levels: ThinkingSetting[]; thinking?: ThinkingSetting | null; onThinking(level: ThinkingSetting): void }) {
-  const { i18n } = useLingui()
-  return (
-    <DropdownMenuRadioGroup
-      value={levels.includes((thinking ?? 'default') as ThinkingSetting) ? (thinking ?? 'default') : 'default'}
-      onValueChange={(v) => onThinking(v as ThinkingSetting)}
-    >
-      {(['default', ...levels] as ThinkingSetting[]).map((l) => (
-        <DropdownMenuRadioItem key={l} value={l}>
-          {l === 'default' ? i18n.t(msg`Ragionamento: Predefinito`) : i18n.t(THINKING_LABELS[l] ?? msg`${l}`)}
-        </DropdownMenuRadioItem>
-      ))}
-    </DropdownMenuRadioGroup>
-  )
+/** One row the arrows can reach. */
+type Item =
+  | { kind: 'empty'; label: string }
+  | { kind: 'model'; route: FallbackRoute; entry?: ModelEntry }
+  | { kind: 'source'; provider: ProviderPublic }
+  | { kind: 'connect' }
+
+const ROW = 'flex min-h-9 w-full shrink-0 cursor-pointer items-center gap-nav-inset rounded-control px-nav-inset text-left text-body'
+const HEAD = 'flex h-7 shrink-0 items-center px-nav-inset pt-label-gap text-small text-muted-foreground'
+
+/** What a source and a model say about themselves, in words. */
+function useModelWords(): {
+  place(p: ProviderPublic, models?: ModelInfo[]): string
+  where(p: ProviderPublic, models?: ModelInfo[]): string
+  facts(p: ProviderPublic, m: ModelInfo): string
+} {
+  const { t, i18n } = useLingui()
+  const known = (p: ProviderPublic): boolean => p.kind === 'ollama' || p.kind === 'lmstudio'
+  const cost = (p: ProviderPublic, m: ModelInfo): string => {
+    const spec = modelCostSpec(p, m)
+    switch (spec.kind) {
+      case 'free-local': return t`Gratis, resta sul Mac`
+      case 'ollama-cloud': return t`Nel cloud di Ollama, a consumo`
+      case 'price': return t`${fmtPrice(spec.input, i18n.locale)} e ${fmtPrice(spec.output, i18n.locale)} per milione`
+      case 'mac': return t`Sul tuo Mac`
+      case 'network': return t`Sulla tua rete`
+      case 'unknown': return t`Prezzo non noto`
+    }
+  }
+  return {
+    place: (p, models) => {
+      const spec = providerPlaceLineSpec(p, models)
+      switch (spec.kind) {
+        case 'mac-ollama-cloud': return t`Sul tuo Mac e nel cloud`
+        // free is said only once the models are known, and only of what runs here for sure
+        case 'mac-local': return known(p) && models ? t`Sul tuo Mac, gratis` : t`Sul tuo Mac`
+        case 'network': return t`Sulla tua rete`
+        case 'api-key': return t`Online, a consumo`
+        case 'external': return t`Online`
+      }
+    },
+    where: (p, models) => {
+      const spec = providerPlaceLineSpec(p, models)
+      switch (spec.kind) {
+        case 'mac-ollama-cloud': return t`I dati restano qui, tranne con i modelli nel cloud.`
+        case 'mac-local': return known(p) ? t`I dati restano qui.` : t`Il testo che invii va a questo server.`
+        case 'network': return t`Il testo che invii va a questo server.`
+        default: return t`Il testo che invii esce dal Mac.`
+      }
+    },
+    facts: (p, m) => {
+      const thinks = m.thinkingLevels.length > 0
+      const can = m.vision === true ? (thinks ? t`Vede le immagini, ragiona` : t`Vede le immagini`)
+        : m.vision === null ? (thinks ? t`Immagini: non noto, ragiona` : t`Immagini: non noto`)
+          : thinks ? t`Ragiona` : null
+      return [cost(p, m), can, m.tools === false ? t`Non usa strumenti: può solo rispondere` : null].filter(Boolean).join('. ')
+    }
+  }
 }
 
 export function ModelSelect({
-  value, onChange, visionOnly, allowNone, allowFollowMain, thinking, onThinking, followModel,
-  placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName
+  value, onChange, visionOnly, allowNone, noneLabel, allowFollowMain, thinking, onThinking, followModel,
+  placeholder, ariaLabel, className, defaultOpen, trigger, open: openProp, onOpenChange, popoverClassName, initial
 }: ModelSelectProps) {
-  const { t } = useLingui()
+  const { t, i18n } = useLingui()
+  const words = useModelWords()
   const providers = useStore((s) => s.providers)
+  const agents = useStore((s) => s.agents)
   const mainModel = useStore((s) => s.mainModel)
   const [openLocal, setOpenLocal] = useState(defaultOpen ?? false)
   // controllabile: con `open` comanda chi chiama (e la chiusura gli torna con
@@ -127,23 +176,26 @@ export function ModelSelect({
     setOpenLocal(next)
     onOpenChange?.(next)
   }
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initial?.query ?? '')
+  /** the source entered, or null on the first view */
+  const [source, setSource] = useState<string | null>(initial?.source ?? null)
   const [hi, setHi] = useState(0)
-  const [modelsBy, setModelsBy] = useState<Record<string, ProviderModels>>({})
-  // «Collega» (I1.2): il foglio di collegamento, col tipo già scelto
-  const [connectKind, setConnectKind] = useState<ProviderKind | null>(null)
-  // dopo un collegamento riuscito: il popover si riapre e il PRIMO ADEGUATO
-  // del provider nuovo resta evidenziato
+  const [modelsBy, setModelsBy] = useState<Record<string, ProviderModels>>(() =>
+    Object.fromEntries(Object.entries(initial?.models ?? {}).map(([id, m]) => [id, m ? { state: 'ok', models: m } : { state: 'error' }])))
+  const [connecting, setConnecting] = useState(false)
+  // dopo un collegamento riuscito: il menu si apre sulla fonte nuova, col primo adatto evidenziato
   const [highlightProvider, setHighlightProvider] = useState<string | null>(null)
+  /** the entry to keep in sight and highlighted when the menu opens on a new source */
+  const [wanted, setWanted] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
 
   const active = providers.filter((p) => p.enabled)
 
-  /** scarica i modelli di un provider (una volta per stato noto) */
-  const load = (providerId: string): void => {
-    setModelsBy((prev) => (prev[providerId] ? prev : { ...prev, [providerId]: { state: 'loading' } }))
+  const load = (providerId: string, again = false): void => {
+    setModelsBy((prev) => (prev[providerId] && !again ? prev : { ...prev, [providerId]: { state: 'loading' } }))
     void api.listModels(providerId)
       .then((ms) => setModelsBy((prev) => ({ ...prev, [providerId]: { state: 'ok', models: ms } })))
       .catch(() => setModelsBy((prev) => ({ ...prev, [providerId]: { state: 'error' } })))
@@ -170,146 +222,281 @@ export function ModelSelect({
   // (defaultPrevented): non si chiude due volte
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent): void => {
+    const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false)
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
+  const modelsOf = (id: string): ModelInfo[] | undefined => {
+    const st = modelsBy[id]
+    return st?.state === 'ok' ? st.models : undefined
+  }
   const entries = useMemo(
     () => modelEntries(active, Object.fromEntries(
-      active.map((p) => {
-        const st = modelsBy[p.id]
-        const list = st && st.state === 'ok' ? st.models : []
-        return [p.id, visionOnly ? list.filter(m => m.vision === true) : list]
-      })
-    ) as Record<string, ModelInfo[]>),
+      active.map((p) => [p.id, (modelsOf(p.id) ?? []).filter((m) => !visionOnly || m.vision === true)])
+    )),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [providers, modelsBy, visionOnly]
   )
-  const filtered = useMemo(() => filterModelEntries(entries, query), [entries, query])
+  const entryOf = (r: FallbackRoute | null | undefined): ModelEntry | undefined =>
+    r ? entries.find((e) => e.providerId === r.providerId && e.model.id === r.model) : undefined
+  const isChosen = (r: FallbackRoute): boolean => !!value && value.providerId === r.providerId && value.model === r.model
 
   // il modello da cui vengono i livelli del ragionamento: quello scelto, o
   // il principale risolto quando si segue «Come gli altri»
-  const levelSource = value && value.model ? value : (followModel && followModel.model ? followModel : null)
-  const chosen = levelSource
-    ? entries.find((e) => e.providerId === levelSource.providerId && e.model.id === levelSource.model)
-    : undefined
-  const chosenLabel = value
-    ? (chosen?.model.label ?? chosen?.model.id ?? value.model)
-    : null
-  const chosenProvider = value ? providers.find((p) => p.id === value.providerId) : undefined
-  const chosenProviderName = value ? (chosenProvider ? providerGroupLabel(chosenProvider) : value.providerId) : null
+  const chosen = entryOf(value && value.model ? value : followModel)
   const levels = chosen?.model.thinkingLevels ?? []
+  const nameOf = (r: FallbackRoute): string => entryOf(r)?.model.label ?? r.model
+  const sourceName = (id: string): string => {
+    const p = providers.find((x) => x.id === id)
+    return p ? providerGroupLabel(p) : id
+  }
+  const followLabel = mainModel?.model ? t`Come gli altri bot, ${nameOf(mainModel)}` : t`Come gli altri bot`
 
-  // il popover si apre con il fuoco sulla ricerca e la scelta già evidenziata
+  // — the rows of the view —
+  const searching = query.trim() !== ''
+  const entered = source ? active.find((p) => p.id === source) : undefined
+  const pool = entered ? entries.filter((e) => e.providerId === entered.id) : entries
+  const found = filterModelEntries(pool, query)
+  const shown = shownEntries(found, searching ? null : wanted ?? (value ? `${value.providerId}::${value.model}` : null))
+  const home = !entered && !searching
+  const used = home
+    ? usedRoutes(value, mainModel, agents.filter((a) => !a.archivedAt))
+        .filter((r) => active.some((p) => p.id === r.providerId) && (!visionOnly || isChosen(r) || entryOf(r)))
+    : []
+  const items: Item[] = home
+    ? [
+        // le opzioni d'uso stanno in cima anche con un modello già scelto: servono per TORNARE indietro
+        ...(allowFollowMain ? [{ kind: 'empty' as const, label: followLabel }] : []),
+        ...(allowNone ? [{ kind: 'empty' as const, label: noneLabel ?? t`Nessuno` }] : []),
+        ...used.map((route) => ({ kind: 'model' as const, route, entry: entryOf(route) })),
+        ...active.map((provider) => ({ kind: 'source' as const, provider })),
+        { kind: 'connect' as const }
+      ]
+    : shown.map((entry) => ({ kind: 'model' as const, route: { providerId: entry.providerId, model: entry.model.id }, entry }))
+  const chosenAt = (list: Item[]): number =>
+    Math.max(0, list.findIndex((x) => x.kind !== 'model' ? x.kind === 'empty' && !value?.model
+      : wanted ? x.entry?.key === wanted : isChosen(x.route)))
+
+  // il menu si apre sulla prima vista, con la scelta già evidenziata e il fuoco sulla ricerca
   useEffect(() => {
-    if (!open) return
+    if (!open) { setWanted(null); return }
+    if (initial || wanted) return
     setQuery('')
-    const at = filtered.findIndex((e) => value && e.providerId === value.providerId && e.model.id === value.model)
-    setHi(at >= 0 ? at : 0)
-    requestAnimationFrame(() => searchRef.current?.focus())
+    setSource(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+  useEffect(() => {
+    if (!open) return
+    highlight(chosenAt(items))
+    requestAnimationFrame(() => (searchRef.current ?? listRef.current)?.focus())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, source, wanted])
 
-  // dopo un collegamento riuscito (I1.2): appena i modelli del provider nuovo
-  // arrivano, il popover si riapre col primo adatto evidenziato
+  // dopo un collegamento riuscito: appena i modelli della fonte nuova arrivano, il menu si apre lì
   useEffect(() => {
     if (!highlightProvider) return
     const st = modelsBy[highlightProvider]
-    if (st?.state !== 'ok') return
-    const at = filtered.findIndex((e) => e.providerId === highlightProvider)
-    if (at >= 0) {
-      // il «primo adatto»: il predefinito del tipo quando c'è, altrimenti il
-      // primo che dichiara di usare i tool
-      const p = providers.find((x) => x.id === highlightProvider)
-      const preferred = p ? MODEL_DEFAULTS_BY_KIND[p.kind]?.defaultModel : undefined
-      const within = firstSuitableModel(st.models, preferred ?? null)
-      const absolute = at + Math.max(0, within)
+    if (!st || st.state === 'loading') return
+    if (st.state === 'ok') {
+      // il «primo adatto»: il predefinito del tipo quando c'è, altrimenti il primo che usa gli strumenti
+      const list = st.models.filter((m) => !visionOnly || m.vision === true)
+      const preferred = MODEL_DEFAULTS_BY_KIND[providers.find((x) => x.id === highlightProvider)?.kind as ProviderKind]?.defaultModel
       setOpen(true)
-      setHi(Math.min(absolute, filtered.length - 1))
-      // scorre la voce evidenziata in vista
-      requestAnimationFrame(() => {
-        document.getElementById(`${listId}-${Math.min(absolute, filtered.length - 1)}`)?.scrollIntoView({ block: 'nearest' })
-      })
+      setQuery('')
+      setSource(highlightProvider)
+      const first = list[firstSuitableModel(list, preferred ?? null)]
+      if (first) setWanted(`${highlightProvider}::${first.id}`)
     }
     setHighlightProvider(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightProvider, modelsBy, filtered])
+  }, [highlightProvider, modelsBy])
 
-  const commit = (e: ModelEntry): void => {
-    onChange({ providerId: e.providerId, model: e.model.id })
-    setOpen(false)
+  const highlight = (to: number): void => {
+    const next = Math.max(0, Math.min(to, items.length - 1))
+    setHi(next)
+    requestAnimationFrame(() => document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: 'nearest' }))
+  }
+  const enter = (id: string): void => { setQuery(''); setSource(id) }
+  const back = (): void => { setQuery(''); setSource(null) }
+  const pick = (r: FallbackRoute | null): void => { onChange(r); setOpen(false) }
+  const act = (item: Item | undefined): void => {
+    if (!item) return
+    if (item.kind === 'empty') pick(null)
+    else if (item.kind === 'model') pick({ providerId: item.route.providerId, model: item.route.model })
+    else if (item.kind === 'connect') setConnecting(true)
+    else if (modelsBy[item.provider.id]?.state === 'error') load(item.provider.id, true)
+    else enter(item.provider.id)
   }
 
-  const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'ArrowDown') {
+  const onKey = (e: KeyboardEvent<HTMLElement>): void => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
-      setHi((i) => Math.min(i + 1, filtered.length - 1))
-      document.getElementById(`${listId}-${Math.min(hi + 1, filtered.length - 1)}`)?.scrollIntoView({ block: 'nearest' })
-    } else if (e.key === 'ArrowUp') {
+      highlight(hi + (e.key === 'ArrowDown' ? 1 : -1))
+    } else if (e.key === 'ArrowRight' && !query && items[hi]?.kind === 'source') {
       e.preventDefault()
-      setHi((i) => Math.max(i - 1, 0))
-      document.getElementById(`${listId}-${Math.max(hi - 1, 0)}`)?.scrollIntoView({ block: 'nearest' })
+      act(items[hi])
+    } else if (e.key === 'ArrowLeft' && !query && entered) {
+      e.preventDefault()
+      back()
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      const target = filtered[hi]
-      if (target) commit(target)
+      if (!e.nativeEvent.isComposing) act(items[hi])
     } else if (e.key === 'Escape') {
       e.preventDefault()
       setOpen(false)
     }
   }
 
-  const toConnect = connectableKinds(providers)
-  const closedLabel = chosenLabel
-    ?? (allowFollowMain && (!value || !value.model)
-      ? (mainModel?.model ? t`Come gli altri (${mainModel.model})` : t`Come gli altri`)
-      : undefined)
-    ?? (allowNone && !value ? t`Nessuno` : undefined)
+  const closedLabel = (value?.model ? nameOf(value) : undefined)
+    ?? (allowFollowMain ? followLabel : undefined)
+    ?? (allowNone ? noneLabel ?? t`Nessuno` : undefined)
     ?? placeholder
     ?? t`— modello —`
+  const mark = (providerId: string): ReactNode => {
+    const p = providers.find((x) => x.id === providerId)
+    return p ? <span aria-hidden="true" className="shrink-0"><ProviderMark kind={p.kind} name={providerGroupLabel(p)} size="xs" tile /></span> : null
+  }
+
+  const row = (at: number, children: ReactNode, opts: { selected?: boolean; tall?: boolean; title?: string; testId?: string } = {}): ReactNode => (
+    <button
+      type="button"
+      key={at}
+      id={`${listId}-${at}`}
+      role="option"
+      aria-selected={opts.selected ?? false}
+      title={opts.title}
+      {...(opts.testId ? { 'data-testid': opts.testId } : {})}
+      className={cn(ROW, opts.tall && 'min-h-13 py-label-gap', opts.selected ? 'bg-secondary' : at === hi && 'bg-accent')}
+      onMouseEnter={() => setHi(at)}
+      // the focus stays where the arrows work
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => act(items[at])}
+    >
+      {children}
+    </button>
+  )
+  const check = <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
+  const at = (test: (x: Item) => boolean): number => items.findIndex(test)
+
+  /** a model on two lines: its name, then what it costs and what it can do */
+  const longRow = (e: ModelEntry, index: number, withSource: boolean): ReactNode => {
+    const p = providers.find((x) => x.id === e.providerId)!
+    const selected = isChosen({ providerId: e.providerId, model: e.model.id })
+    const name = e.model.label ?? e.model.id
+    return row(index, <>
+      {withSource && mark(e.providerId)}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{withSource ? `${name}, ${providerGroupLabel(p)}` : name}</span>
+        <span className="block text-small text-muted-foreground">{words.facts(p, e.model)}</span>
+      </span>
+      {selected && check}
+    </>, { selected, tall: true, title: e.model.id })
+  }
+  const rest = found.length - shown.length
+  const more = rest > 0 && (
+    <p className="shrink-0 px-nav-inset py-label-gap text-small text-muted-foreground">
+      <Trans>Altri {rest}. Cerca per nome.</Trans>
+    </p>
+  )
+  const quiet = (children: ReactNode): ReactNode => <p role="status" className="shrink-0 px-nav-inset py-label-gap text-small text-muted-foreground">{children}</p>
+
+  const searchable = !entered || pool.length >= SEARCH_FROM || searching
+  const search = searchable && (
+    <label className="flex h-row-side shrink-0 items-center gap-2 rounded-field border border-input bg-popover px-nav-inset transition-colors focus-within:border-ring">
+      <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <input
+        ref={searchRef}
+        type="text"
+        role="combobox"
+        aria-expanded
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={items[hi] ? `${listId}-${hi}` : undefined}
+        aria-label={entered ? t`Cerca in ${providerGroupLabel(entered)}` : t`Cerca in tutte le fonti`}
+        className="min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
+        placeholder={entered ? t`Cerca in ${providerGroupLabel(entered)}` : t`Cerca in tutte le fonti`}
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setHi(0) }}
+        onKeyDown={onKey}
+      />
+    </label>
+  )
+
+  const homeRows = home && <>
+    {items.map((x, i) => x.kind === 'empty' && row(i, <>
+      <span className="min-w-0 flex-1 truncate">{x.label}</span>
+      {!value?.model && check}
+    </>, { selected: !value?.model }))}
+    {used.length > 0 && (
+      <div role="group" aria-labelledby={`${listId}-used`} className="flex shrink-0 flex-col gap-1">
+        <p id={`${listId}-used`} role="presentation" className={HEAD}><Trans>Li usi già</Trans></p>
+        {items.map((x, i) => x.kind === 'model' && row(i, <>
+          {mark(x.route.providerId)}
+          <span className="min-w-0 flex-1 truncate">{nameOf(x.route)}</span>
+          <span className="max-w-[45%] shrink-0 truncate text-small text-muted-foreground">{sourceName(x.route.providerId)}</span>
+          {isChosen(x.route) && check}
+        </>, { selected: isChosen(x.route), title: x.route.model }))}
+      </div>
+    )}
+    <div role="group" aria-labelledby={`${listId}-sources`} className="flex shrink-0 flex-col gap-1">
+      {active.length > 0 && <p id={`${listId}-sources`} role="presentation" className={HEAD}><Trans>Tutte le fonti</Trans></p>}
+      {active.map((p) => {
+        const i = at((x) => x.kind === 'source' && x.provider.id === p.id)
+        const st = modelsBy[p.id]
+        const name = <>{mark(p.id)}<span className="max-w-[70%] shrink-0 truncate">{providerGroupLabel(p)}</span></>
+        if (st?.state === 'error') {
+          return (
+            <div key={p.id} id={`${listId}-${i}`} data-testid="model-source" className={cn(ROW, 'cursor-default gap-2', i === hi && 'bg-accent')} onMouseEnter={() => setHi(i)}>
+              {name}
+              <span className="-ml-label-gap min-w-0 flex-1 truncate text-right text-small text-destructive"><Trans>Non risponde</Trans></span>
+              <Button variant="secondary" size="sm" onClick={() => load(p.id, true)}><Trans>Riprova</Trans></Button>
+            </div>
+          )
+        }
+        return row(i, <>
+          {name}
+          {/* in a narrow panel the name stays whole: the place shortens first */}
+          <span className="-ml-label-gap min-w-0 flex-1 truncate text-right text-small text-muted-foreground">{words.place(p, modelsOf(p.id))}</span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </>, { testId: 'model-source' })
+      })}
+      {row(items.length - 1, <>
+        <span className="grid size-5 shrink-0 place-items-center"><Plus className="size-4" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1 truncate">{active.length > 0 ? <Trans>Collega un’altra fonte</Trans> : <Trans>Collega una fonte</Trans>}</span>
+      </>, { testId: 'connect-source' })}
+    </div>
+  </>
+
+  const state = entered ? modelsBy[entered.id]?.state : undefined
+  const sources = new Set(found.map((e) => e.providerId)).size
+  const foundLine = `${plural(found.length, { one: '# risultato', other: '# risultati' })}, ${plural(sources, { one: 'da # fonte', other: 'da # fonti' })}`
+
+  const choices: ThinkingSetting[] = ['default', ...levels]
+  const level: ThinkingSetting = thinking && choices.includes(thinking) ? thinking : 'default'
+  const levelName = (l: ThinkingSetting): string => l === 'default' ? t`Auto` : THINKING_LABELS[l] ? i18n._(THINKING_LABELS[l]) : l
 
   return (
     <div ref={rootRef} className={cn('relative flex min-w-0 items-center gap-2', className)}>
       {trigger ? (
         trigger({ open, onClick: () => setOpen(!open), 'aria-haspopup': 'listbox', 'aria-expanded': open, 'aria-controls': open ? listId : undefined })
       ) : (
-        <>
-      <button
-        type="button"
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-label={ariaLabel ?? t`Provider e modello`}
-        className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-muted px-3 text-body outline-none transition hover:bg-muted/70 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onClick={() => setOpen(!open)}
-      >
-        <span className="min-w-0 flex-1 truncate text-left">
-          {closedLabel}
-          {chosenProviderName && (
-            <span className="ml-2 text-caption text-muted-foreground">{chosenProviderName}</span>
-          )}
-        </span>
-        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      {/* I1.4: il ragionamento nel «⋯» della riga chiusa, solo se il modello ha livelli */}
-      {levels.length > 0 && onThinking && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition hover:bg-muted/70 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            aria-label={t`Ragionamento`}
-          >
-            <MoreHorizontal className="size-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <ThinkingLevels levels={levels} thinking={thinking} onThinking={onThinking} />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-        </>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-label={ariaLabel ?? t`Provider e modello`}
+          title={value?.model ? `${nameOf(value)}, ${sourceName(value.providerId)}` : undefined}
+          className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-button border border-input bg-popover px-nav-inset text-body transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={() => setOpen(!open)}
+        >
+          {value?.model && mark(value.providerId)}
+          <span className="min-w-0 flex-1 truncate text-left">{closedLabel}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
       )}
 
       {open && (
@@ -317,186 +504,67 @@ export function ModelSelect({
         <div
           data-slot="model-select-popover"
           className={cn(
-            'no-drag absolute left-0 z-30 flex max-h-80 w-[min(26rem,calc(100vw-96px))] flex-col overflow-hidden rounded-surface border border-border bg-card p-2 shadow-soft',
-            // 4 sotto la riga che lo apre: la riga chiusa (36) o il trigger esterno (la sua altezza)
+            'no-drag absolute left-0 z-30 flex max-h-[min(600px,calc(100vh-96px))] w-95 flex-col gap-label-gap overflow-hidden rounded-menu border border-input bg-popover p-2 text-popover-foreground shadow-menu',
+            // 4 sotto un trigger esterno, 8 sotto la riga chiusa (32)
             trigger ? 'top-full mt-1' : 'top-10',
             popoverClassName
           )}
         >
-          {/* la ricerca, in cima, col fuoco automatico */}
-          <div className="mb-1 flex h-9 shrink-0 items-center gap-2 rounded-full bg-muted px-3">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              ref={searchRef}
-              type="text"
-              role="combobox"
-              aria-expanded
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={filtered[hi] ? `${listId}-${hi}` : undefined}
-              className="w-full bg-transparent text-body outline-none"
-              placeholder={t`Cerca un modello o un provider`}
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setHi(0) }}
-              onKeyDown={onSearchKey}
-            />
-          </div>
+          {entered && <>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button variant="ghost" icon size="sm" aria-label={t`Torna alle fonti`} onClick={back}><Icon icon={ChevronLeft} /></Button>
+              {mark(entered.id)}
+              <span className="min-w-0 flex-1 truncate pl-label-gap text-body font-medium">{providerGroupLabel(entered)}</span>
+              {state === 'ok' && <span className="shrink-0 pr-nav-inset text-small text-muted-foreground">{plural(pool.length, { one: '# modello', other: '# modelli' })}</span>}
+            </div>
+            <p className="shrink-0 px-nav-inset pb-1 text-small text-muted-foreground">{words.place(entered, modelsOf(entered.id))}. {words.where(entered, modelsOf(entered.id))}</p>
+          </>}
+          {search}
 
-          <div className="min-h-0 flex-1 overflow-y-auto scroll-thin" role="listbox" id={listId} aria-label={t`Modelli`}>
-            {/* I1.3: le opzioni d'uso stanno SEMPRE in cima (anche con un
-                modello già scelto: servono per TORNARE indietro) */}
-            {allowFollowMain && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={!value || !value.model}
-                className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
-                onClick={() => { onChange(null); setOpen(false) }}
-              >
-                <span className="min-w-0 flex-1 truncate">
-                  {mainModel?.model ? t`Come gli altri (${mainModel.model})` : t`Come gli altri`}
-                </span>
-                {(!value || !value.model) && <Check className="size-4 shrink-0" />}
-              </button>
-            )}
-            {allowNone && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={!value}
-                className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body hover:bg-accent"
-                onClick={() => { onChange(null); setOpen(false) }}
-              >
-                <span className="min-w-0 flex-1 truncate">{t`Nessuno`}</span>
-                {!value && <Check className="size-4 shrink-0" />}
-              </button>
-            )}
-
-            {/* i modelli pronti, raggruppati per provider */}
-            {(() => {
-              let renderedGroupIdx = 0
-              return active.map((p) => {
-                const st = modelsBy[p.id]
-                const groupEntries = filtered.filter((e) => e.providerId === p.id)
-                const groupLabel = providerGroupLabel(p)
-                if (st?.state === 'error' && groupEntries.length === 0) {
-                  const idx = renderedGroupIdx++
-                  return (
-                    <div key={p.id} className={idx > 0 ? 'mt-3' : undefined}>
-                      <p role="presentation" className="flex h-6 items-center px-row-inset text-label text-muted-foreground">{groupLabel}</p>
-                      <p className="flex h-row-side items-center gap-2 px-row-inset text-small">
-                        <span className="text-destructive">{t`Non risponde`}</span>
-                        <button
-                          type="button"
-                          className="rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
-                          onClick={() => { setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'loading' } })); void api.listModels(p.id).then((ms) => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'ok', models: ms } }))).catch(() => setModelsBy((prev) => ({ ...prev, [p.id]: { state: 'error' } }))) }}
-                        >
-                          <Trans>Riprova</Trans>
-                        </button>
-                      </p>
-                    </div>
-                  )
-                }
-                if (st?.state === 'loading' && groupEntries.length === 0) {
-                  const idx = renderedGroupIdx++
-                  return (
-                    <div key={p.id} className={idx > 0 ? 'mt-3 flex h-6 items-center gap-1 px-row-inset' : 'flex h-6 items-center gap-1 px-row-inset'}>
-                      <span className="text-label text-muted-foreground">{groupLabel}</span>
-                      <span className="text-small text-muted-foreground">…</span>
-                    </div>
-                  )
-                }
-                if (groupEntries.length === 0) return null
-                const idx = renderedGroupIdx++
-                const headId = `${listId}-group-${p.id}`
-                return (
-                  <div key={p.id} role="group" aria-labelledby={headId} className={idx > 0 ? 'mt-3' : undefined}>
-                    <p
-                      id={headId}
-                      role="presentation"
-                      className="flex h-6 items-center px-row-inset text-label text-muted-foreground"
-                    >
-                      {groupLabel}
-                    </p>
-                    {groupEntries.map((e) => {
-                      // l'indice globale dentro `filtered` per aria-activedescendant
-                      const abs = filtered.indexOf(e)
-                      const selected = !!value && value.providerId === e.providerId && value.model === e.model.id
-                      return (
-                        <button
-                          type="button"
-                          key={e.key}
-                          id={`${listId}-${abs}`}
-                          role="option"
-                          aria-selected={selected}
-                          className={`flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body ${abs === hi ? 'bg-accent' : ''} ${selected ? 'font-medium' : ''}`}
-                          onMouseEnter={() => setHi(abs)}
-                          onMouseDown={(ev) => { ev.preventDefault(); commit(e) }}
-                          onClick={() => commit(e)}
-                        >
-                          <span className="min-w-0 flex-1 truncate">{e.model.label ?? e.model.id}</span>
-                          {/* I1.2: le capacità come icone col title */}
-                          {e.model.vision === true && (
-                            <span title={t`vede (immagini)`} className="shrink-0 text-muted-foreground"><Eye className="size-4" /></span>
-                          )}
-                          {e.model.thinkingLevels.length > 0 && (
-                            <span title={t`ragiona`} className="shrink-0 text-muted-foreground"><Lightbulb className="size-4" /></span>
-                          )}
-                          {selected && <Check className="size-4 shrink-0" />}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )
-              })
-            })()}
-            {filtered.length === 0 && active.length > 0 && (
-              <p className="px-2 py-2 text-small text-muted-foreground"><Trans>Nessun modello trovato.</Trans></p>
-            )}
-
-            {/* separatore, poi i provider da collegare (I1.2) */}
-            {toConnect.length > 0 && (
-              <div className="mt-1 border-t border-border/40 pt-1">
-                {toConnect.map(({ kind }) => (
-                  <div key={kind} data-testid={`connect-row-${kind}`} className="flex items-center gap-2 rounded-control px-2 py-1">
-                    <ProviderMark kind={kind} name={KIND_LABELS[kind] ?? kind} size="sm" />
-                    <span className="min-w-0 flex-1 truncate text-body">{KIND_LABELS[kind] ?? kind}</span>
-                    <button
-                      type="button"
-                      className="shrink-0 rounded-full bg-muted px-3 py-1 text-caption transition hover:bg-accent"
-                      onClick={() => setConnectKind(kind)}
-                    >
-                      <Trans>Collega</Trans>
-                    </button>
-                  </div>
-                ))}
-              </div>
+          <div
+            ref={listRef}
+            className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto scroll-thin outline-none"
+            role="listbox"
+            id={listId}
+            aria-label={t`Modelli`}
+            {...(searchable ? {} : { tabIndex: 0, onKeyDown: (e: KeyboardEvent<HTMLElement>) => { if (e.target === e.currentTarget) onKey(e) }, 'aria-activedescendant': items[hi] ? `${listId}-${hi}` : undefined })}
+          >
+            {homeRows}
+            {!home && !entered && found.length > 0 && <p role="status" className={HEAD}>{foundLine}</p>}
+            {!home && shown.map((e, i) => longRow(e, i, !entered))}
+            {!home && more}
+            {!home && found.length === 0 && quiet(
+              state === 'loading' ? <Trans>Carico i modelli…</Trans>
+                : state === 'error' ? <Trans>Non risponde</Trans>
+                  : visionOnly && !searching ? <Trans>Nessun modello che vede le immagini.</Trans>
+                    : <Trans>Nessun modello trovato.</Trans>
             )}
           </div>
 
-          {/* con un trigger esterno il «⋯» del ragionamento non sta accanto alla pillola (G2: una riga, un ⋯): sta in fondo al popover */}
-          {trigger && levels.length > 0 && onThinking && (
-            <div className="mt-1 shrink-0 border-t border-border/40 pt-1">
-              <DropdownMenu>
-                <DropdownMenuTrigger className="flex h-row-side w-full cursor-pointer items-center gap-2 rounded-control px-row-inset text-left text-body outline-none transition hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                  <span className="min-w-0 flex-1 truncate">{t`Ragionamento`}</span>
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <ThinkingLevels levels={levels} thinking={thinking} onThinking={onThinking} />
-                </DropdownMenuContent>
-              </DropdownMenu>
+          {onThinking && (chosen || allowFollowMain) && (
+            <div className="flex shrink-0 flex-col items-start gap-2 border-t px-nav-inset pt-nav-inset pb-1 text-small">
+              {chosen && (levels.length > 0
+                ? <>
+                    <span className="text-muted-foreground"><Trans>Quanto ragiona</Trans></span>
+                    {/* four words fit side by side; a model with more levels gets a list */}
+                    {choices.length <= 4
+                      ? <Segmented label={t`Quanto ragiona`} value={level} onChange={onThinking} options={choices.map((l) => ({ value: l, label: levelName(l) }))} />
+                      : <Select aria-label={t`Quanto ragiona`} className="w-auto" value={level} onChange={(e) => onThinking(e.target.value as ThinkingSetting)}>
+                          {choices.map((l) => <option key={l} value={l}>{levelName(l)}</option>)}
+                        </Select>}
+                  </>
+                : <span className="text-muted-foreground"><Trans>Questo modello non ha livelli di ragionamento.</Trans></span>)}
+              {allowFollowMain && <span className="text-muted-foreground"><Trans>Vale per questo bot, in tutte le sue chat.</Trans></span>}
             </div>
           )}
         </div>
       )}
 
-      {connectKind !== null && (
+      {connecting && (
         <AddProviderSheet
-          initialKind={connectKind}
-          onClose={() => setConnectKind(null)}
+          onClose={() => setConnecting(false)}
           onSaved={(providerId) => {
-            setConnectKind(null)
+            setConnecting(false)
             setHighlightProvider(providerId)
           }}
         />

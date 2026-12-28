@@ -466,6 +466,20 @@ it('climbs to an approved model only after the local one fails, and records why 
   } finally { close() }
 })
 
+it.each([[0.35, [model]], [0.75, [model, 'strong']]])('with a limit of %s dollars written by the person, it goes on or stops and asks', async (cap, expected) => {
+  // 8192 tokens at 50 dollars per million: about 0.41
+  const { info, run, used, close } = ladder(cap, 50)
+  try {
+    reply.mockRejectedValueOnce(Error('x'))
+      .mockResolvedValueOnce({ text: 'Cloud finding', finishReason: 'stop', toolCalls: [], usage: { input: 5, output: 1, costUsd: 0.01 } })
+    await run()
+    expect(used()).toEqual(expected)
+    expect(info().escalations).toMatchObject([{ ...strong, status: expected.length > 1 ? 'used' : 'asked' }])
+    // the assignment waits for the answer, it is not given up
+    expect(info().delegations).toMatchObject([{ status: expected.length > 1 ? 'delivered' : 'pending' }])
+  } finally { reply.mockReset(); close() }
+})
+
 it('asks before a remote model listed as free: the text still leaves the Mac', async () => {
   const { info, run, used, close } = ladder(0, 0)
   try {

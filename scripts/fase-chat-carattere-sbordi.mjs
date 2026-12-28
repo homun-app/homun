@@ -148,11 +148,11 @@ const LETTURA = `return (() => {
 const RIGA_OLLAMA = `(() => {
   const nome = [...document.querySelectorAll('span[title="Ollama (locale)"]')].find((s) => s.getClientRects().length)
   if (!nome) return 'la riga non c\\'è'
-  const riga = nome.closest('[role="button"]')
+  const riga = nome.closest('[data-testid="source-row"]')
   if (!riga) return 'non è una riga di provider'
   const sotto = [...riga.querySelectorAll('span')].map((s) => (s.textContent ?? '').replace(/\\s+/g, ' ').trim()).find((t) => t.startsWith('Sul tuo Mac')) ?? ''
-  const stato = riga.lastElementChild ? (riga.lastElementChild.textContent ?? '').replace(/\\s+/g, ' ').trim() : ''
-  return sotto === 'Sul tuo Mac · ${MODELLI_OLLAMA_FINTO.length} modelli · gratis e privato' && stato === 'Collegato' ? null : 'sottotitolo «' + sotto + '», stato «' + stato + '»'
+  const stato = ['Collegato', 'Non risponde'].find((t) => [...riga.querySelectorAll('span')].some((s) => (s.textContent ?? '').trim() === t)) ?? ''
+  return sotto === 'Sul tuo Mac, ${MODELLI_OLLAMA_FINTO.length} modelli' && stato === 'Collegato' ? null : 'sottotitolo «' + sotto + '», stato «' + stato + '»'
 })()`
 
 /**
@@ -196,14 +196,14 @@ const leggiScena = async (s, page, ctx, tema, errori) => {
       await s.eval('await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); return true')
     }
   }
-  if (page.id === 'impostazioni-generali') {
+  if (page.id === 'impostazioni-dati') {
     await s.attendi(`(() => {
       const d = [...document.querySelectorAll('[role="dialog"]')].find((x) => x.querySelector('nav'))
       if (!d) return false
       const t = d.textContent ?? ''
       if (t.includes('Sto guardando')) return false
       return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
-    })()`, { entro: 10_000, motivo: 'le sezioni asincrone delle Impostazioni Generali siano caricate' }).catch(() => undefined)
+    })()`, { entro: 10_000, motivo: 'le sezioni asincrone di «Dati e computer» siano caricate' }).catch(() => undefined)
   }
   if (page.id === 'plugin-autorizzazioni') {
     await s.attendi(`!!document.querySelector('[data-testid="plugin-permissions"] [data-testid^="plugin-group-"]')`, { entro: 15_000, motivo: 'gli strumenti del plugin siano arrivati' }).catch(() => undefined)

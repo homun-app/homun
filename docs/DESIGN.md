@@ -29,6 +29,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-title--line-height` | 28px | the line height that goes with text-title |
 | `--text-page` | 24px | the large title of the guide and of an open document |
 | `--text-page--line-height` | 32px | the line height that goes with text-page |
+| `--text-figure` | 30px | the one large number of a page: the cost of the period |
+| `--text-figure--line-height` | 38px | the line height that goes with text-figure |
 
 **Weights and fonts**
 
@@ -48,6 +50,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-page-margin` | 28px | the page side margin |
 | `--spacing-page-margin-narrow` | 28px | the same margin below 900 px of area |
 | `--spacing-section` | 32px | between sections |
+| `--spacing-group` | 30px | between the groups of a settings page |
+| `--spacing-choice-pad` | 11px | above and below the text of a choice card |
 | `--spacing-section-head` | 12px | older sections that still ask for it; `Section` and `ListGroup` put 4 px (`gap-1`) between the title and the content |
 | `--spacing-block` | 16px | between blocks |
 | `--spacing-row` | 52px | the list row in pages (with a logo) |
@@ -90,7 +94,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--radius-surface` | 14px | cards |
 | `--radius-dialog` | 16px | dialogs |
 
-**Content widths** — four, one per kind of page (approved mockups, 27 December 2026). They are the target: Settings, Activity, To approve and Plugins still ask for `wide` and move to their own width when their screens are redrawn. Below that width the content takes the area minus the margins.
+**Content widths** — four, one per kind of page (approved mockups, 27 December 2026). They are the target: Activity, To approve and Plugins still ask for `wide` and move to their own width when their screens are redrawn. Below that width the content takes the area minus the margins.
 
 | Token | Value | When to use |
 |---|---|---|
@@ -98,10 +102,14 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--w-wide` | 924px | the Library (980 with its margins) |
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
+| `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
 | `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 | `--container-page` | var(--w-page) | the same measure as a container (max-w-page) |
 | `--container-settings` | var(--w-settings) | the same measure as a container (max-w-settings) |
+| `--container-usage` | var(--w-usage) | the same measure as a container (max-w-usage) |
+| `--container-sentence` | 62ch | the sentence under the name of a settings row |
+| `--container-foot` | 68ch | the sentence under a settings group |
 
 **Shadow**
 
@@ -319,7 +327,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: seven of the nine token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: seven of the ten token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo
@@ -343,11 +351,11 @@ The layout grid: children in equal columns (2 by default, or 3 · 4 · 6) at the
 Gallery: impaginazione.
 
 ### ModelPicker
-The combobox with search for picking a model by hand: each row shows id, context window, the vision/reasoning/no-tools labels and the $/M price; you can type a free id and confirm with Enter; `pillTrigger` reduces it to a pill that opens the list. Do not use it where models come from providers still to connect (that is ModelSelect, which offers “Connect”), nor as a generic text field.
+The combobox with search for picking a model by hand: each row shows id, context window, the vision/reasoning/no-tools labels and the $/M price; you can type a free id and confirm with Enter; `pillTrigger` reduces it to a pill that opens the list. Do not use it where models come from providers still to connect (that is ModelSelect, which offers “Connect another source”), nor as a generic text field.
 Gallery: impostazioni-routine.
 
 ### ModelSelect
-The model selector per provider: a closed row with the name and the grey provider, a popover with search on top (`px-row-inset` 8 px inner horizontal padding), models grouped by provider (`text-label` 24 px group titles aligned to the item text edge, 12 px space between groups, 0 above the first group and from title to first item, 34 px `--spacing-row-side` items) with capabilities as icons and, below, the providers still to connect; the reasoning level lives in the “⋯” of the closed row. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
+The model selector: a closed row that looks like a Select (32 px, the 20 px mark of the source and the name of the model) and a menu 380 px wide with ONE list of rows, 36 px each. The first view has what “no model” means there, “Already in use”, “All sources” with where each one is, and “Connect another source”; a source opens its models on two lines (name, then price, images, reasoning, tools, each only as far as the data tells); the search on top looks in every source and says where each model comes from. Arrows and Enter move and choose, → enters a source, ← goes back, Esc closes. At the foot “How much it reasons”: a Segmented up to four words, a Select beyond. In a narrow place pass `popoverClassName` with the width: names stay whole and the place shortens first. `noneLabel` names the empty choice. Do not use it for lists outside connected providers (ModelPicker there), nor as a generic select (ui/select).
 Gallery: impostazioni-modelli, chat-pannello.
 
 ### button
@@ -371,7 +379,7 @@ The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px hig
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
 ### card
-The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
+The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). `soft` is a grey ground without a border, for what explains a choice (what a team does alone). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
 Gallery: superfici.
 
 ### filter-chips
@@ -435,6 +443,14 @@ Gallery: finestra-ricerca.
 ### segmented
 The EXCLUSIVE choice in a thin frame, 34 high (h-row-side), radius 11 outside and 8 inside: choosing a setting (“System · Light · Dark”), NOT a filter (those are FilterChips). Radiogroup with the accessible name, the active item on the background of the selected row, each reachable with Tab; `fill` divides the width. It brings to the catalog the piece Settings used to call SettingsSegments.
 Gallery: campi.
+
+### identity
+Who a page is about, at the top of it: `Identity` with `mark` (a 64 px portrait), `name` in 20/28 semibold, one grey sentence of 15 and, on the right, the button that changes its look. `compact` is for a team: its icon, a medium name and a sentence of 13. Do not use it for a row in a list.
+Gallery: modulo.
+
+### choice-cards
+One choice among a few that need a sentence each: how much the bots do alone, the autonomy of a team. Cards 8 px apart, radius `rounded-choice`, 16 px at the sides and 11 above and below, the name in `text-chat` 500 and its sentence in `text-small` grey. The chosen one has the green border, 2 px drawn inside, so nothing moves. A radiogroup with a name. Without a sentence it is a Segmented.
+Gallery: modulo.
 
 ### switch
 The switch, ONLY for on/off (exclusive choices are Segmented): role switch with the accessible name, 36 × 22 track with a 16 px white knob 3 px from the edges, green when on; the target is 40 × 34, with an invisible area around it. In a row it is the right-hand action together with Button secondary sm.
@@ -569,7 +585,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 **ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
-**SettingsDialog**: navigation on the left, section title, body with `ListGroup` — the same rows and the same actions as pages, no grey boxes. A dialog that does not scroll as a whole: the navigation is fixed, below the column scrolls with the margin inside; content at `settings` width; Vault in `UnderlineTabs`, “Usage and costs” in `DataTable`.
+**Settings** (approved mockups of 27 December 2026): the whole window (`DialogContent full`), still a dialog: Esc closes and the keyboard stays inside. On the left 240 px in the colour of the sidebar: “Back to Homun”, the search, the sections as 34 px rows, then the bots. On the right the 46 px head with the name of the section and the ✕, and below it the only part that scrolls, at `settings` width. Under 1000 px the left column hides behind a button in the head. A page is `SettingsPage` (30 px between groups) with `SettingsGroup` and `SettingsRow`: name, one sentence in `text-small` grey, the control on the right, a hairline between rows, no grey boxes. Buttons in rows are `secondary`; one that deletes is `destructive`, a red word. A choice among a few is a `Segmented`, among many a `Select`, and `ChoiceCards` when each needs a sentence. A connected source has its logo on a 32 px tile (`SettingsRow leading`), its state in words and “Open”; adding one is a card at the top of the page, with a `Segmented wide`.
 **Sidebar** (approved mockups of 27 December 2026): one row for everything, 34 px (`h-row-side`), `px-nav-inset` and `gap-nav-inset` 10, portrait 18 or `TeamMark`, name in `text-body` 400, 4 px between rows. New, Search, To approve, Library, Plugins and Activity stay put; only the chats below scroll. The open row has `--sidebar-accent` and nothing else, the row under the pointer `--sidebar-hover`. To the right of a name only a sign, never a time or a count: a green 7 px dot when it waits for you, a still grey 8 px ring while it works, and a semibold name with no sign when it has finished and you have not looked. Nothing moves in the sidebar. On hover and from the keyboard the ⋯ takes the place of the sign, and on a team the arrow that opens its members takes the place of its icon; the row never shifts. Section titles are grey `text-small` rows that close and reopen, 14 px (`pt-side-group`) below what comes before; closed, they say how many wait for you. Past five rows the rest sits behind one grey “N more” row. At the bottom, under a hairline, your name and Settings.
 
 **ChatColumn** and the chat cards: today's measures — left sidebar (see above) · `reading` 744 centered reading column (`text-chat` messages, 15/22 — documents stay at `text-reading` 16/26; user bubble `--bubble-user` — mint with the normal text color, cards as wide as the column), rows 24 px apart (`gap-6`, one-to-one and team) and the blocks of a message 16 px apart (`BotMarkdown`, `gap-4`; documents stay at 12 px — RC2) · team · right panel. Every column has its own `data-col-head` row at 46 (the right panel is still at 48), fixed with the `.col-head-velo` veil (R2): the transcript scrolls BELOW. Converting the chat is a later phase.

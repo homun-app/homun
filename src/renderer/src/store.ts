@@ -489,7 +489,7 @@ interface Store {
   nowTick: number
   /** fase 16 (U4): anteprima dell'ultimo messaggio visibile per agente */
   previews: Record<string, SidebarPreview>
-  /** fase 16 (U5): pannelli Memoria e Skill della vista dell'agente (anche dal pannello destro) */
+  /** always false since the memory is a page of Settings: the bot sheet still reads it when it closes */
   memoryOpen: boolean
   /** fase chat-limiti (CL7): la nota su cui aprire il pannello Memoria (riga di sistema della quarantena) */
   memoryFocusId: string | null
@@ -743,7 +743,7 @@ interface Store {
   setComputerPanel(open: boolean, tab?: ComputerTab, mode?: 'view' | 'control'): void
   /** fase 16 (U3): il composer di questo bot ha del testo (o no) */
   setTyping(agentId: string | null): void
-  /** fase 16 (U5): apre/chiude i pannelli Memoria e Skill */
+  /** opens the memory of the bot in view, a page of Settings */
   setMemoryOpen(v: boolean): void
   /** fase chat-limiti (CL7): apre la sezione Memoria su UNA nota (quella in quarantena) */
   openMemoryNote(id: string): void
@@ -796,6 +796,10 @@ interface Store {
 let messageRead = 0
 /** The last reading of a team that reached the screen: behind messageRead while one is on its way, or failed. */
 let messageShown = 0
+
+/** The memory of a bot in Settings, over whatever was open. */
+const memoryPage = (agentId: string | null): Partial<Store> =>
+  agentId ? { settingsOpen: true, settingsTab: 'memoria:' + agentId, botSheetOpen: false, botSheetFocus: null, sidebarDrawerOpen: false } : {}
 
 export const useStore = create<Store>((set, get) => ({
   agents: [],
@@ -1787,7 +1791,7 @@ export const useStore = create<Store>((set, get) => ({
     if (r) set({ boxSetup: r })
   },
   setSettingsOpen(v) {
-    set(v ? { settingsOpen: true, sidebarDrawerOpen: false } : { settingsOpen: false })
+    set(v ? { settingsOpen: true, sidebarDrawerOpen: false } : { settingsOpen: false, memoryFocusId: null })
   },
 
   setSettingsTab(v) {
@@ -1906,15 +1910,14 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase pagine (G4): la finestra App sul dettaglio di quell'app
   setMemoryOpen(v) {
-    set(v ? { memoryOpen: true, botSheetOpen: false, botSheetFocus: null } : { memoryOpen: false })
-    // fase chat-limiti (CL7): il pannello si apre senza focus se si chiude
-    if (!v) set({ memoryFocusId: null })
+    set({ memoryFocusId: null })
+    if (v) set(memoryPage(get().activeId))
   },
 
   // fase chat-limiti (CL7): apre la sezione Memoria su UNA voce (quella in
   // quarantena della riga di sistema sotto il turno)
   openMemoryNote(id) {
-    set({ memoryOpen: true, memoryFocusId: id })
+    set({ memoryFocusId: id, ...memoryPage(get().activeId) })
   },
 
   // fase skill: il filtro bot della finestra «Skill»

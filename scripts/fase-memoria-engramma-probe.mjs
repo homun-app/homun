@@ -324,23 +324,31 @@ try {
   // ---- la sezione Memoria: catture + Perché lo so? ----
   log('catturo la sezione Memoria (Impostazioni del bot → Memoria «N note ›»)')
   await sleep(800)
-  // il foglio «Impostazioni del bot» si apre dal pannello del bot (il link
-  // «Tutte >» delle routine lo apre sulla sezione Routine, col Profilo sopra)
-  await clickByText('Tutte').catch(async () => { await clickByText(bot.name) })
-  const opened = await waitDom(`[...document.querySelectorAll('button')].some((b) => /\\d+ note/.test(b.textContent ?? ''))`, 20_000)
+  // Settings (⌘,), the page of the bot, then «Apri» beside its memory
+  for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
+  await waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 10_000)
+  await pageEval(`[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(bot.name)})?.click(); return 'ok'`)
+  const opened = await waitDom(`!!document.querySelector('[data-testid="bot-memory"]')`, 20_000)
   if (opened) {
     await pageEval(`
-      const b = [...document.querySelectorAll('button')].find((x) => /\\d+ note/.test(x.textContent ?? ''))
+      const b = document.querySelector('[data-testid="bot-memory"]')
       b.click()
       return 'ok'
     `)
     await sleep(600)
-    // chiude il foglio (Esc): sotto c'è la sezione Memoria della chat
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
-    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+    // the memory is a page of Settings, which opens in place of the sheet
     await sleep(1200)
     await shot('memoria-elenco.png')
-    await clickByText('Perché lo so?').catch(() => undefined)
+    await pageEval(`
+      document.querySelector('[data-memory-id] [aria-label="Altre azioni"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      return 'ok'
+    `)
+    await sleep(300)
+    await pageEval(`
+      [...document.querySelectorAll('[role=menuitem]')].find((x) => (x.textContent ?? '').trim() === 'Perché lo so?')?.click()
+      return 'ok'
+    `)
+    check('«Perché lo so?» apre da dove viene la nota', await waitDom(`!!document.querySelector('[data-testid="memory-why"]')`, 5_000))
     await sleep(900)
     await shot('memoria-perche.png')
   } else {
@@ -354,12 +362,14 @@ try {
   let pid = daemonPid()
   const ramBefore = rssOf(pid)
   log(`demone pid ${pid}: RSS ${ramBefore} kB (${Math.round(ramBefore / 1024)} MB) prima del modello`)
+  await clickByText('Avanzate').catch(() => undefined)
+  await sleep(400)
   const clicked = await pageEval(`
-    const b = [...document.querySelectorAll('button')].find((x) => (x.textContent ?? '').includes('scarica il modello'))
+    const b = [...document.querySelectorAll('[role="dialog"] button')].find((x) => (x.textContent ?? '').trim() === 'Scarica')
     if (b) { b.click(); return true }
     return false
   `).catch(() => false)
-  check('modello: il bottone «Migliora la ricerca» è nella sezione', clicked === true, clicked ? 'cliccato' : 'bottone non trovato')
+  check('modello: «Scarica» è nella pagina della memoria, sotto «Avanzate»', clicked === true, clicked ? 'cliccato' : 'bottone non trovato')
   if (!clicked) await rpc('memoryModelPull()')
   let present = false
   let progressShot = false
