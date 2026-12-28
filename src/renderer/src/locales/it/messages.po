@@ -2119,6 +2119,10 @@ msgstr "Arrivano al comando come variabili d’ambiente. Quelle segrete si salva
 msgid "Artefatti"
 msgstr "Artefatti"
 
+#: src/renderer/src/lib/activity.ts
+msgid "aspetta la pagina…"
+msgstr "aspetta la pagina…"
+
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Aspetta la tua risposta"
 msgstr "Aspetta la tua risposta"
@@ -2725,6 +2729,10 @@ msgstr "Carica immagine da {host}"
 msgid "Carica qui"
 msgstr "Carica qui"
 
+#: src/renderer/src/lib/activity.ts
+msgid "carica un file…"
+msgstr "carica un file…"
+
 #: src/renderer/src/components/ActivityPanel.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
@@ -3195,6 +3203,10 @@ msgstr "Chiedi un piano"
 msgid "Chiedimi prima"
 msgstr "Chiedimi prima"
 
+#: src/renderer/src/lib/activity.ts
+msgid "chiude il browser…"
+msgstr "chiude il browser…"
+
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/PipView.tsx
 msgid "Chiude il controllo e torna alla vista"
@@ -3357,6 +3369,14 @@ msgstr "Claude. Il più affidabile nei lavori."
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Clic sui siti approvati dal revisore"
 msgstr "Clic sui siti approvati dal revisore"
+
+#: src/renderer/src/lib/activity.ts
+msgid "clicca «{name}»…"
+msgstr "clicca «{name}»…"
+
+#: src/renderer/src/lib/activity.ts
+msgid "clicca nella pagina…"
+msgstr "clicca nella pagina…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -3591,6 +3611,10 @@ msgstr "Come si risolve"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "compatibilità sconosciuta"
 msgstr "compatibilità sconosciuta"
+
+#: src/renderer/src/lib/activity.ts
+msgid "compila «{name}»…"
+msgstr "compila «{name}»…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -4270,6 +4294,10 @@ msgstr "controlla la connessione e lo spazio su disco, poi riprova"
 #: src/renderer/src/lib/activity.ts
 msgid "controlla le app collegate…"
 msgstr "controlla le app collegate…"
+
+#: src/renderer/src/lib/activity.ts
+msgid "controlla le schede del browser…"
+msgstr "controlla le schede del browser…"
 
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/galleria/componenti.tsx
@@ -5191,6 +5219,10 @@ msgstr "Durata"
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
 msgstr "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
+
+#: src/renderer/src/lib/activity.ts
+msgid "È tornato alla pagina precedente"
+msgstr "È tornato alla pagina precedente"
 
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "E-mail, messaggi e post verso fuori"
@@ -6172,6 +6204,10 @@ msgstr "guarda i file…"
 msgid "Guarda il registro"
 msgstr "Guarda il registro"
 
+#: src/renderer/src/lib/activity.ts
+msgid "guarda la pagina…"
+msgstr "guarda la pagina…"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Guida iniziale"
 msgstr "Guida iniziale"
@@ -6189,9 +6225,17 @@ msgstr "Ha aperto {host}"
 msgid "Ha aperto una pagina"
 msgstr "Ha aperto una pagina"
 
+#: src/renderer/src/lib/activity.ts
+msgid "Ha aspettato la pagina"
+msgstr "Ha aspettato la pagina"
+
 #: src/renderer/src/lib/activity-rows.ts
 msgid "Ha bisogno di te"
 msgstr "Ha bisogno di te"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha caricato un file"
+msgstr "Ha caricato un file"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha cercato lo strumento giusto"
@@ -6215,8 +6259,24 @@ msgid "Ha chiesto il tuo intervento"
 msgstr "Ha chiesto il tuo intervento"
 
 #: src/renderer/src/lib/activity.ts
+msgid "Ha chiuso il browser"
+msgstr "Ha chiuso il browser"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha cliccato «{name}»"
+msgstr "Ha cliccato «{name}»"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha cliccato nella pagina"
+msgstr "Ha cliccato nella pagina"
+
+#: src/renderer/src/lib/activity.ts
 msgid "Ha collegato {app}"
 msgstr "Ha collegato {app}"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha compilato «{name}»"
+msgstr "Ha compilato «{name}»"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha compilato l'accesso"
@@ -6225,6 +6285,10 @@ msgstr "Ha compilato l'accesso"
 #: src/renderer/src/lib/activity.ts
 msgid "Ha controllato le app collegate"
 msgstr "Ha controllato le app collegate"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha controllato le schede del browser"
+msgstr "Ha controllato le schede del browser"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha eseguito un comando"
@@ -6243,6 +6307,10 @@ msgid "Ha guardato i file"
 msgstr "Ha guardato i file"
 
 #: src/renderer/src/lib/activity.ts
+msgid "Ha guardato la pagina"
+msgstr "Ha guardato la pagina"
+
+#: src/renderer/src/lib/activity.ts
 msgid "Ha lavorato"
 msgstr "Ha lavorato"
 
@@ -6253,6 +6321,10 @@ msgstr "Ha letto {file}"
 #: src/renderer/src/lib/activity.ts
 msgid "Ha letto {host}"
 msgstr "Ha letto {host}"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha letto la pagina"
+msgstr "Ha letto la pagina"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha letto un documento"
@@ -6283,6 +6355,14 @@ msgid "Ha salvato nella Libreria"
 msgstr "Ha salvato nella Libreria"
 
 #: src/renderer/src/lib/activity.ts
+msgid "Ha scelto in «{name}»"
+msgstr "Ha scelto in «{name}»"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha scelto una voce"
+msgstr "Ha scelto una voce"
+
+#: src/renderer/src/lib/activity.ts
 msgid "Ha scritto {file}"
 msgstr "Ha scritto {file}"
 
@@ -6293,6 +6373,10 @@ msgstr "Ha scritto {name}"
 #: src/renderer/src/lib/activity-row.ts
 msgid "Ha scritto file"
 msgstr "Ha scritto file"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha scritto nella pagina"
+msgstr "Ha scritto nella pagina"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha scritto un documento"
@@ -6317,6 +6401,10 @@ msgstr "Ha usato {label}"
 #: src/renderer/src/lib/activity.ts
 msgid "Ha usato il computer"
 msgstr "Ha usato il computer"
+
+#: src/renderer/src/lib/activity.ts
+msgid "Ha usato la tastiera"
+msgstr "Ha usato la tastiera"
 
 #: src/renderer/src/lib/activity.ts
 msgid "Ha usato un’app"
@@ -8358,6 +8446,10 @@ msgstr "legge {host}…"
 #: src/shared/ui-messages.ts
 msgid "approval.readsOutsideBox"
 msgstr "legge fuori dal box condiviso"
+
+#: src/renderer/src/lib/activity.ts
+msgid "legge la pagina…"
+msgstr "legge la pagina…"
 
 #: src/renderer/src/lib/activity.ts
 msgid "legge un documento…"
@@ -12655,6 +12747,14 @@ msgstr "Scegli una lettura"
 msgid "Scegli una posizione esterna al profilo."
 msgstr "Scegli una posizione esterna al profilo."
 
+#: src/renderer/src/lib/activity.ts
+msgid "sceglie in «{name}»…"
+msgstr "sceglie in «{name}»…"
+
+#: src/renderer/src/lib/activity.ts
+msgid "sceglie una voce…"
+msgstr "sceglie una voce…"
+
 #: src/renderer/src/lib/ui-text.ts
 msgid "scelta"
 msgstr "scelta"
@@ -12786,6 +12886,10 @@ msgstr "Scrivania"
 #: src/renderer/src/lib/activity.ts
 msgid "scrive {file}…"
 msgstr "scrive {file}…"
+
+#: src/renderer/src/lib/activity.ts
+msgid "scrive nella pagina…"
+msgstr "scrive nella pagina…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -14064,6 +14168,10 @@ msgstr "Torna alla libreria"
 msgid "Torna alla lista"
 msgstr "Torna alla lista"
 
+#: src/renderer/src/lib/activity.ts
+msgid "torna alla pagina precedente…"
+msgstr "torna alla pagina precedente…"
+
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Torna alla squadra"
 msgstr "Torna alla squadra"
@@ -14558,6 +14666,10 @@ msgstr "Usa la cartella originale"
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Usa la chiave di progetto"
 msgstr "Usa la chiave di progetto"
+
+#: src/renderer/src/lib/activity.ts
+msgid "usa la tastiera…"
+msgstr "usa la tastiera…"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

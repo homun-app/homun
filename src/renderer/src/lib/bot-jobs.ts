@@ -3,6 +3,7 @@
 import { modelEnvelopeDisplay } from '../../../shared/agent-message'
 import type { GlobalActivityData, MemberWork, MemberWorkStep, SubagentInfo, TaskInfo, TranscriptEntry } from '../../../shared/types'
 import { activityRows, type ActivityRow } from './activity-rows'
+import { refInfo } from '../../../shared/browser-ref'
 import { composioArgsOf, targetOfArguments } from './activity'
 import { chatRowHidden } from './chat-rows'
 import { openingRowFor, routineTitleOf } from './opening-rows'
@@ -125,21 +126,38 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
   ]
 }
 
+const LABEL_MAX = 40
+
+function labelOf(tool: string, input: string | undefined, page: string | null): string {
+  if (!input || !page || !tool.startsWith('browser_')) return ''
+  try {
+    const ref = (JSON.parse(input) as { ref?: unknown }).ref
+    const name = typeof ref === 'string' ? refInfo(page, ref)?.name.trim() ?? '' : ''
+    return name.length > LABEL_MAX ? `${name.slice(0, LABEL_MAX - 1).trimEnd()}…` : name
+  } catch {
+    return ''
+  }
+}
+
 /** The steps really taken, in the shape the column already draws. */
 export function jobWork(key: string, entries: readonly TranscriptEntry[], running: boolean): MemberWork {
   const calls = new Map<unknown, MemberWorkStep>()
   const steps: MemberWorkStep[] = []
+  // the last page it read: an action names an element by its mark there
+  let page: string | null = null
   for (const e of entries) {
     const meta = e.meta ?? {}
     if (e.kind === 'tool-call' && !NOT_STEPS.has(e.content)) {
       const input = typeof meta.arguments === 'string' ? meta.arguments : undefined
       const args = composioArgsOf(e.content, input)
+      const label = labelOf(e.content, input, page)
       const step: MemberWorkStep = { tool: e.content, target: e.content.startsWith('mcp__') ? e.content.split('__')[1] ?? '' : targetOfArguments(input), at: e.createdAt, doneAt: null, failed: false,
-        ...(typeof meta.mcpApp === 'string' ? { app: meta.mcpApp } : {}), ...(args ? { args } : {}) }
+        ...(typeof meta.mcpApp === 'string' ? { app: meta.mcpApp } : {}), ...(args ? { args } : {}), ...(label ? { label } : {}) }
       steps.push(step)
       if (meta.id !== undefined) calls.set(meta.id, step)
     } else if (e.kind === 'tool-result') {
       const step = calls.get(meta.callId)
+      if (step?.tool.startsWith('browser_') && e.content.includes('[ref=')) page = e.content
       if (step) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
     }
   }

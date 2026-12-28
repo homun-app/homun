@@ -76,6 +76,15 @@ describe('inside a job', () => {
     expect(work.steps.map((s) => [s.tool, s.doneAt !== null, s.failed])).toEqual([['web_fetch', true, false], ['run-command', true, true], ['browser_open', false, false]])
     expect([work.startedAt, work.endedAt, work.running]).toEqual([10_000, null, true])
   })
+  it('names what it acts on from the page it read, never what it typed', () => {
+    id = 0
+    const call = (n: string, tool: string, args: object, result = 'ok'): TranscriptEntry[] => [entry('tool-call', 'assistant', tool, { id: n, arguments: JSON.stringify(args) }), entry('tool-result', 'tool', result, { callId: n })]
+    const page = '- textbox "Partenza" [ref=e31]\n- button "Cerca" [ref=e40]\n- button [ref=e41]'
+    const steps = jobWork('k', [you('Vai'), ...call('a', 'browser_click', { ref: 'e40' }), ...call('b', 'browser_snapshot', {}, page), ...call('c', 'browser_type', { ref: 'e31', text: 'segreto' }),
+      ...call('d', 'browser_click', { ref: 'e40' }), ...call('e', 'browser_click', { ref: 'e41' })], false).steps
+    expect(steps.map((s) => s.label)).toEqual([undefined, undefined, 'Partenza', 'Cerca', undefined])
+    expect(JSON.stringify(steps)).not.toContain('segreto')
+  })
   it('keeps what was said and leaves the steps out', () => {
     id = 0
     expect(jobTalk([you('Vai'), entry('tool-call', 'assistant', 'web_fetch', { id: 'a' }), says('Fatto')]).map((e) => e.content)).toEqual(['Vai', 'Fatto'])

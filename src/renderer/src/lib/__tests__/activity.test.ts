@@ -23,7 +23,9 @@ describe('fase 16b (S3.3): activityPhrase', () => {
     ['it', 'cerca sul web…', { tool: 'web_search', target: 'normativa smart working' }],
     ['it', 'usa il computer…', { tool: 'use-app', target: 'calcolatrice' }],
     ['it', 'scrive un documento…', { tool: 'write_document', target: 'riepilogo' }],
-    ['it', 'naviga…', { tool: 'browser_click', target: 'ref=e5' }],
+    ['it', 'clicca nella pagina…', { tool: 'browser_click', target: 'ref=e5' }],
+    ['it', 'clicca «Cerca»…', { tool: 'browser_click', target: '', label: 'Cerca' }],
+    ['it', 'naviga…', { tool: 'browser_nuovo', target: '' }],
     ['it', 'lavora…', { tool: 'tool_sconosciuto', target: 'x' }],
     ['it', 'lavora…', null]
   ])('%s: %s', (lang, expected, activity) => {

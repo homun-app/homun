@@ -22,6 +22,8 @@ export interface BotActivity {
   target: string
   /** V5: il nome umano del server MCP (il daemon lo risolve); assente nei passaggi vecchi */
   app?: string
+  /** what a browser action was done on, by the name the page gives it */
+  label?: string
   /**
    * V5: gli argomenti COMPATTI (solo nomi, mai i valori) degli strumenti
    * meta di Composio — il blocco (tools[].tool_slug) e MANAGE_CONNECTIONS
@@ -237,6 +239,24 @@ function manageEntriesOf(argsJson: string | undefined): Array<{ name: string; ac
 }
 
 /** La famiglia di tool: verbo presente e passato (descriptor Lingui). */
+/** What the bot does on the open page. Never what it typed. */
+function browserPhrase(tool: string, name: string, past: boolean): MessageDescriptor | null {
+  switch (tool) {
+    case 'browser_snapshot': return past ? msg`Ha letto la pagina` : msg`legge la pagina…`
+    case 'browser_click': return name ? (past ? msg`Ha cliccato «${name}»` : msg`clicca «${name}»…`) : past ? msg`Ha cliccato nella pagina` : msg`clicca nella pagina…`
+    case 'browser_type': return name ? (past ? msg`Ha compilato «${name}»` : msg`compila «${name}»…`) : past ? msg`Ha scritto nella pagina` : msg`scrive nella pagina…`
+    case 'browser_select': return name ? (past ? msg`Ha scelto in «${name}»` : msg`sceglie in «${name}»…`) : past ? msg`Ha scelto una voce` : msg`sceglie una voce…`
+    case 'browser_press_key': return past ? msg`Ha usato la tastiera` : msg`usa la tastiera…`
+    case 'browser_back': return past ? msg`È tornato alla pagina precedente` : msg`torna alla pagina precedente…`
+    case 'browser_wait': return past ? msg`Ha aspettato la pagina` : msg`aspetta la pagina…`
+    case 'browser_tabs': return past ? msg`Ha controllato le schede del browser` : msg`controlla le schede del browser…`
+    case 'browser_screenshot': return past ? msg`Ha guardato la pagina` : msg`guarda la pagina…`
+    case 'browser_upload': return past ? msg`Ha caricato un file` : msg`carica un file…`
+    case 'browser_close': return past ? msg`Ha chiuso il browser` : msg`chiude il browser…`
+    default: return null
+  }
+}
+
 function familyPhrase(
   tool: string,
   target: string,
@@ -251,6 +271,8 @@ function familyPhrase(
   }
   // il resto del browser, azioni sulla pagina aperta (prefisso browser_)
   if (tool.startsWith('browser_')) {
+    const known = browserPhrase(tool, activity.label ?? '', past)
+    if (known) return known
     return past ? msg`Ha navigato` : msg`naviga…`
   }
   // il computer del bot (use-app e i tool di computer use)

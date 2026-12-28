@@ -288,6 +288,8 @@ export interface MemberWorkStep {
   target: string
   app?: string
   args?: string
+  /** what a browser action was done on, by the name the page gives it */
+  label?: string
   at: number
   /** null while it is going on, or when the job stopped before its result */
   doneAt: number | null
