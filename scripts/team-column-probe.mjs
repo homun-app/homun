@@ -48,10 +48,11 @@ const model = createServer((req, res) => {
     const messages = JSON.parse(body).messages
     const last = JSON.stringify(messages.at(-1)?.content ?? '')
     const asked = JSON.stringify(messages.filter((m) => m.role === 'user').at(-1)?.content ?? '')
+    // in a team a bot is heard only through post_to_group; `pass` closes its turn
     // a tool that was only made available is called again, as the app asks
     const again = last.includes('Call it again') && called.get(who)
     const at = again ? -1 : script.findIndex((x) => x.who === who && asked.includes(x.when))
-    const next = again || (at < 0 ? { text: 'Va bene.' } : script.splice(at, 1)[0])
+    const next = again || (at < 0 ? { tool: 'pass', args: {} } : script.splice(at, 1)[0])
     if (next.tool) called.set(who, next)
     trace.push(`${who} · ${asked.slice(-160)} · ${last.slice(0, 160)} -> ${next.tool ?? next.text}`)
     await next.wait
@@ -105,7 +106,7 @@ try {
   const job = gate()
   const ask = { agentId: bot.id, text: 'orari-musei: controlla gli orari di sabato del Museo Egizio e della GAM.' }
   script.push({ who: LEAD, when: 'prepara-sabato', tool: 'send_to_agent', args: ask })
-  script.push({ who: LEAD, when: 'risposta=', text: 'Sabato mattina Museo Egizio dalle 9, nel pomeriggio la GAM.' })
+  script.push({ who: LEAD, when: 'risposta=', tool: 'post_to_group', args: { text: 'Sabato mattina Museo Egizio dalle 9, nel pomeriggio la GAM.' } })
   script.push({ who: BOT, when: 'orari-musei', text: 'Il Museo Egizio apre alle 9 e chiude alle 18:30. La GAM apre alle 10.', wait: job.wait })
 
   await check('centre: only who coordinates answers', async () => {
@@ -143,7 +144,7 @@ try {
   })
   await check('inside: a message to one bot stays in its column', async () => {
     await has(column, `Può leggerlo anche ${LEAD}`)
-    script.push({ who: BOT, when: 'solo-a-te', text: 'Biglietto ridotto: 11 euro.' })
+    script.push({ who: BOT, when: 'solo-a-te', tool: 'post_to_group', args: { text: 'Biglietto ridotto: 11 euro.' } })
     await send(besides, 'solo-a-te: quanto costa il ridotto?')
     await has(column, 'Biglietto ridotto: 11 euro.')
     await has(column, 'solo-a-te')
@@ -153,7 +154,7 @@ try {
     await shot('3-inside-private')
   })
   await check('the coordinator can read it, another bot cannot', async () => {
-    script.push({ who: LEAD, when: 'poi-tu', text: 'Ne tengo conto.' }, { who: OTHER, when: 'poi-tu', text: 'Scrivo io.' })
+    script.push({ who: LEAD, when: 'poi-tu', tool: 'post_to_group', args: { text: 'Ne tengo conto.' } }, { who: OTHER, when: 'poi-tu', tool: 'post_to_group', args: { text: 'Scrivo io.' } })
     await send('main form textarea', 'poi-tu: riassumi')
     await has(`document.querySelector('main')`, 'Ne tengo conto.')
     assert.ok(requests(LEAD, 'poi-tu').some((r) => r.body.includes('solo-a-te')), 'the coordinator did not get it')
@@ -167,7 +168,7 @@ try {
   })
   await check('stop: only that bot stops', async () => {
     const long = gate()
-    script.push({ who: OTHER, when: 'lungo', text: 'non deve arrivare', wait: long.wait })
+    script.push({ who: OTHER, when: 'lungo', tool: 'post_to_group', args: { text: 'non deve arrivare' }, wait: long.wait })
     await send(besides, 'lungo: scrivi tutto')
     await s.attendi(`!!${column}.querySelector('button[aria-label="Interrompi"], button[aria-label="Ferma"]')`, { entro: 20_000, motivo: 'the stop button' })
     await s.eval(`${column}.querySelector('button[aria-label="Interrompi"], button[aria-label="Ferma"]').click(); return true`)
@@ -187,7 +188,7 @@ try {
   // last: in the closed bench a second window may never open
   await check('live screen: it leaves for its own window and comes back', async () => {
     const job = gate()
-    script.push({ who: BOT, when: 'ancora-uno', text: 'Finito.', wait: job.wait })
+    script.push({ who: BOT, when: 'ancora-uno', tool: 'post_to_group', args: { text: 'Finito.' }, wait: job.wait })
     await enter(BOT)
     await send(besides, 'ancora-uno: controlla')
     await s.eval(`${column}.querySelector('button[aria-label="Torna indietro"]').click(); return true`)
