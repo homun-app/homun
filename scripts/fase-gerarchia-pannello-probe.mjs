@@ -498,9 +498,14 @@ try {
         return !!b
       `)
       if (subLabel === 'File') {
-        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' }).catch(async (e) => {
-          throw new Error(`${e.message} — nel pannello: ${await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)} — elenco ${await s.eval(`const t = Date.now(); const a = (await window.sandbot.listAgents())[0]; const r = await window.sandbot.filesList(a.id, '').then((v) => JSON.stringify(v).slice(0, 300), (e) => String(e)); return r + ' in ' + (Date.now() - t) + ' ms'`)}\n${readFileSync(fakeCliLog, 'utf8').slice(-1500)}`)
+        const rows = `document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`
+        const since = Date.now()
+        await s.attendi(rows, { entro: 6_000, motivo: 'righe File' }).catch(async (e) => {
+          const panel = await s.eval(`return document.querySelector('[data-testid="computer-panel"]')?.innerText ?? 'assente'`)
+          const later = await s.attendi(rows, { entro: 60_000, motivo: 'righe File, in ritardo' }).then(() => `arrivate dopo ${Date.now() - since} ms`, () => 'mai arrivate in 66 s')
+          throw new Error(`${e.message} — nel pannello: ${panel} — ${later}\n${readFileSync(fakeCliLog, 'utf8').slice(-3000)}`)
         })
+        log(`File ${tag}: righe dopo ${Date.now() - since} ms`)
       } else if (subLabel === 'Comandi') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
       }

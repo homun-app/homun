@@ -44,6 +44,8 @@ export interface FakeComposioSpec {
   tools?: Record<string, FakeToolSpec[]>
   /** dopo quanti ms il login nel browser «finto» completa (modalità redirect) */
   autoLoginMs?: number
+  /** the page of the «login», a loopback address when the browser is fake too */
+  loginUrl?: string
 }
 
 export interface FakeToolSpec {
@@ -231,7 +233,7 @@ export class FakeComposioClient implements ComposioClientLike {
     const state = {
       id,
       status: 'INITIATED' as const,
-      redirectUrl: `https://composio-finta.test/authorize?request=${id}`
+      redirectUrl: `${this.spec.loginUrl ?? 'https://composio-finta.test/authorize'}?request=${id}`
     }
     return {
       ...state,

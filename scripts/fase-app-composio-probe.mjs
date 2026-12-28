@@ -138,10 +138,13 @@ const providerServer = createServer((req, res) => {
     })
     return
   }
+  // the page of the fake sign-in: the fake browser stops here
+  if (url.pathname === '/login') return void res.writeHead(200).end('ok')
   res.writeHead(404).end()
 })
 await new Promise((r) => providerServer.listen(0, '127.0.0.1', r))
 providerPort = providerServer.address().port
+writeFileSync(FAKE_COMPOSIO, JSON.stringify({ ...JSON.parse(readFileSync(FAKE_COMPOSIO, 'utf8')), loginUrl: `http://127.0.0.1:${providerPort}/login` }))
 
 // ---- l'app Electron (build di sviluppo) con dati temporanei ----
 // Vincoli: env -i HOME/PATH + SANDBOT_TEST_USER_DATA/FAKE_KEYCHAIN/
@@ -164,6 +167,7 @@ const launchApp = (extraEnv = {}) => {
       SANDBOT_TEST_FAKE_KEYCHAIN: join(DATA, 'keychain-finta.json'),
       SANDBOT_TEST_FAKE_SAFESTORAGE: join(DATA, 'safestorage-finta.json'),
       SANDBOT_TEST_FAKE_COMPOSIO: FAKE_COMPOSIO,
+      SANDBOT_TEST_FAKE_BROWSER: '1',
       ...extraEnv
     },
     stdio: ['ignore', 'pipe', 'pipe']
