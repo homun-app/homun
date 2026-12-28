@@ -403,8 +403,9 @@ try {
   check('Q2: «Rivedi tutte» apre la coda', queueOpened)
   await shot('2-da-approvare.png')
   // «Consenti per questa missione» NON c'è per i dati tuoi
-  const missionButtons = await sonda.eval(`return document.querySelectorAll('[data-testid="approval-mission"]').length`)
-  check('Q2: «Consenti per questa missione» NON c\'è per i dati tuoi', missionButtons === 0, `${missionButtons} bottoni missione`)
+  // the mission is in «Altre scelte», with the other lasting choices: for the person's data the menu is not there at all
+  const missionButtons = await sonda.eval(`return document.querySelectorAll('[data-testid="approvals-queue"] [data-testid="approval-altre-scelte"], [data-testid="approval-choice-mission"]').length`)
+  check('Q2: «Consenti per questa missione» NON c\'è per i dati tuoi', missionButtons === 0, `${missionButtons} menu con scelte durature`)
   // si decide DALLA CODA: «Consenti una volta»
   check('Q2: si decide dalla coda con «Consenti una volta»', await clickTesto('Consenti una volta', { exact: true }))
   // il turno di Turismo si sblocca e finisce

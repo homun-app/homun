@@ -160,7 +160,7 @@ describe('A2: il segmento Registro nel centro', () => {
     const text = textOf(tree)
     // where it came from is read over «Chi ha deciso»
     const over = findAll(tree, (n) => n.tag === 'span' && !!n.attrs.title).map((n) => n.attrs.title)
-    expect(text).toContain('write-file')
+    expect(text).toContain('Scrittura di file')
     expect(over).toContain('grant 12')
   })
 
@@ -176,11 +176,11 @@ describe('A2: il segmento Registro nel centro', () => {
     log.push(logRow({ kind: 'revocation', key: 'revoked', decision: 'revoked', via: null, agentId: '', tool: 'read', at: at - 4 }))
     const tree = renderCenter({ approvalsView: 'registro' }, { log, grants: [] })
     const rows = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-registro-row').map((r) => r.children.map(textOf))
-    expect(rows[0]).toEqual(['10:00Tentativo', 'Solleciti', 'Bozza #20 · Richiesta #8', 'TuConsenso manuale · 09:59', 'Esito incerto'])
+    expect(rows[0]).toEqual(['10:00Tentativo', 'Solleciti', 'Bozza #20 · Richiesta #8Solleciti · Tu · Consenso manuale · 09:59', 'TuConsenso manuale · 09:59', 'Esito incerto'])
     expect(rows[1]!.slice(3)).toEqual(['Automatica da regola', 'Confermato dal servizio10:01'])
     expect(rows[2]!.slice(3)).toEqual(['Automatica da richiesta', 'Rifiutato dal servizio'])
     expect(rows[3]!.slice(3)).toEqual(['Origine del consenso ignota', 'Esito incerto'])
-    expect(rows[4]!.slice(1)).toEqual(['Tutti i bot', 'Sola lettura', 'Non registrato', 'Consenso revocato'])
+    expect(rows[4]!.slice(1)).toEqual(['Tutti i bot', 'Sola letturaTutti i bot · Non registrato', 'Non registrato', 'Consenso revocato'])
   })
 
   it('senza richieste in attesa permette ancora di riprendere le scadute recenti', () => {

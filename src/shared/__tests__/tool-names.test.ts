@@ -77,7 +77,7 @@ describe('toolDisplayName — azioni Composio e server MCP (P2)', () => {
 
   it('le famiglie di prefisso restano per i nomi incompleti (regola mcp__*)', () => {
     expect(toolDisplayName('mcp__*', { lang: 'it' })).toBe('Strumenti delle app collegate')
-    expect(toolDisplayName('browser_click', { lang: 'en' })).toBe('Bot browser actions')
+    expect(toolDisplayName('browser_wait', { lang: 'en' })).toBe('Bot browser actions')
     expect(toolDisplayName('computer_click', { lang: 'it' })).toBe('Azioni al computer del bot')
   })
 })
@@ -186,7 +186,7 @@ describe('U1 — toolActionPhrase: la frase verbale per «{name} vuole {azione}�
 
   it('«*» e le famiglie di prefisso → null (non sono strumenti concreti)', () => {
     expect(toolActionPhrase('*', 'it')).toBeNull()
-    expect(toolActionPhrase('browser_click', 'it')).toBeNull()
+    expect(toolActionPhrase('browser_wait', 'it')).toBeNull()
     expect(toolActionPhrase('computer_click', 'en')).toBeNull()
   })
 })

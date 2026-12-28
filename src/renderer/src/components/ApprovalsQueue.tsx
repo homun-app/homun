@@ -1,67 +1,18 @@
-// Q2 (fase squadra): la tavola 2 del disegno — «Da approvare», una coda per
-// tutta la squadra. Testi e struttura dalla tela E1UivWqEiuZqVjkkR9K5hx:
-// «Solo tu puoi decidere» (le card coi chip di categoria, il perché e i tre
-// bottoni — «Consenti per questa missione» solo per sito-interattivo e
-// squadra), «Fatto da soli, senza chiederti» (i contatori) e «Lasciato
-// passare dal revisore». Si decide con la resolveApproval di oggi: la card
-// nella chat del singolo bot si chiude da sola.
-//
-// Fase design (DS4): la coda è fatta coi PEZZI di DS2, non più con classi
-// scritte a mano. Il guscio è PageShell (una pagina: 880), la testata è
-// PageHeader (indietro «Torna alla squadra», l'icona, il titolo, sotto la
-// descrizione); le tre parti del disegno sono Section; le richieste sono
-// schede come le card del centro; i contatori e ciò che il revisore ha
-// lasciato passare sono righe a filo (FlatList / FlatRow); i bottoni sono
-// Button. Testid e testi restano quelli di oggi: li cercano la sonda della
-// fase squadra e i test (approvals-queue, ds4-approvazioni).
-//
-// K3 (fase conversione-chat): la coda non si disegna più. Il guscio è
-// PageShell e la testata PageHeader (com'era); le tre parti del disegno sono
-// ListGroup (il titolo di sezione e le righe a filo); una richiesta è
-// ProposalCard — lo stesso guscio delle card in chat (ChatCard, tone attesa):
-// il nome del bot, l'etichetta della categoria (Tag), la riga grigia del
-// quando e del perché, la frase e i tre bottoni; i contatori e ciò che il
-// revisore ha lasciato passare sono ListRow; i bottoni sono Button. Stesse
-// sezioni, stesse azioni (compreso «Consenti per questa missione»), stessi
-// testi e testid: li cercano la sonda della fase squadra e i test
-// (approvals-queue, ds4-approvazioni).
-import { Code } from './ui/code'
-import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import { useLingui, Trans, Plural } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
-import type { MessageDescriptor } from '@lingui/core'
-import { ShieldCheck } from 'lucide-react'
+// The requests of one team, opened from «Rivedi tutte» and from an agent that waits. A request is the card of
+// «Da approvare», with the same words and the same choices: here only those of this team. Below, what the team
+// did by itself and what the reviewer let through.
+import { Trans, Plural, useLingui } from '@lingui/react/macro'
+import { toolDisplayName } from '../../../shared/tool-names'
+import type { ApprovalsCenterRow, SquadPendingApprovalInfo } from '../../../shared/types'
 import { api, useStore } from '../store'
-import type { SquadPendingApprovalInfo } from '../../../shared/types'
-import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
+import { CENTER_WIDTH, CenterCard } from './ApprovalsCenter'
 import { Button } from './ui/button'
 import { ListGroup } from './ui/list-group'
 import { ListRow } from './ui/list-row'
 import { PageHeader } from './ui/page-header'
 import { PageShell } from './ui/page-shell'
-import { ProposalCard } from './ui/proposal-card'
 import { Stack } from './ui/stack'
-import { Tag } from './ui/tag'
 import { Text } from './ui/text'
-
-/** Le etichette dei chip di categoria (tavola 2: «i tuoi dati», «azione su un sito»…). */
-const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescriptor> = {
-  'dati-tuoi': msg`i tuoi dati`,
-  pagamento: msg`pagamento`,
-  invio: msg`invio verso fuori`,
-  'sito-interattivo': msg`azione su un sito`,
-  mac: msg`il tuo Mac`,
-  squadra: msg`squadra`,
-  altro: msg`altro`
-}
-
-/** «Consenti per questa missione» esiste solo per sito-interattivo e squadra.
- *  S3 (fase squadra-sicurezza-2): mai per create_agent/create_group — quei
- *  turni li protegge l'origine (forcedOriginAsk), la card vale «una volta». */
-export function missionOffered(category: SquadPendingApprovalInfo['category'], tool: string): boolean {
-  if (tool === 'create_agent' || tool === 'create_group') return false
-  return category === 'sito-interattivo' || category === 'squadra'
-}
 
 /**
  * K3, difetto (d): il conteggio di «Fatto da soli, senza chiederti» col
@@ -78,21 +29,10 @@ function Conteggio({ id, count }: { id: 'files' | 'commands' | 'pages' | 'bot-me
   }
 }
 
-const WHY_LABEL: Record<string, MessageDescriptor> = {
-  contaminato: msg`contenuti non fidati nel turno`,
-  revisore: msg`il revisore non è sicuro`,
-  fisso: msg`sempre a te`
-}
-
-/** «2 min fa»: il tempo relativo breve della coda. */
-function timeAgo(when: number, now: number): string {
-  const s = Math.max(0, Math.round((now - when) / 1000))
-  if (s < 60) return `${s} s`
-  const m = Math.round(s / 60)
-  if (m < 60) return `${m} min`
-  const h = Math.round(m / 60)
-  if (h < 24) return `${h} h`
-  return `${Math.round(h / 24)} g`
+/** Before the details of a request arrive: what the team already knows of it, to be decided one time only. */
+function plainRow(r: SquadPendingApprovalInfo, squad: { id: number; name: string }): ApprovalsCenterRow {
+  const input = r.memberModel ? { target: 'member_model' } : r.delegatedRoutine ? { action: 'delegate' } : r.command === undefined ? {} : { command: r.command }
+  return { ...r, parentId: null, parentName: null, botId: r.agentId, botName: r.agentName, squad, entryId: 0, isDraft: false, preview: null, meta: { input, squadAlwaysAsk: true } }
 }
 
 export function ApprovalsQueue() {
@@ -103,83 +43,35 @@ export function ApprovalsQueue() {
   const approvalsAll = useStore((s) => s.approvalsAll)
   const groupActivity = useStore((s) => s.groupActivity)
   const groupReviewerPassed = useStore((s) => s.groupReviewerPassed)
-  const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
   const setApprovalsQueueOpen = useStore((s) => s.setApprovalsQueueOpen)
   const refreshSquadData = useStore((s) => s.refreshSquadData)
   const group = groups.find((g) => g.id === openGroupId)
   if (openGroupId === null || !group) return null
   const now = Date.now()
   return (
-    // la regione «Da approvare» (il nome accessibile di oggi) avvolge il guscio
-    <section aria-label={i18n.t(msg`Da approvare`)}>
+    <section aria-label={t`Da approvare`}>
       <PageShell
-        width="wide"
+        width={CENTER_WIDTH}
         z={20}
         testId="approvals-queue"
         header={
           <PageHeader
-            title={i18n.t(msg`Da approvare`)}
-            icon={<ShieldCheck className="size-5" />}
+            title={t`Da approvare, ${group.name}`}
             back={{ onClick: () => setApprovalsQueueOpen(false), label: t`Torna alla squadra`, testId: 'approvals-back' }}
-            description={<Trans>{group.name} · tutte le richieste della squadra, in un posto</Trans>}
           />
         }
-        contentClassName="flex flex-col gap-section pt-4 pb-6"
+        contentClassName="flex flex-col gap-section"
       >
-        {/* ——— Solo tu puoi decidere ——— */}
-        <ListGroup titolo={<Trans>Solo tu puoi decidere</Trans>}>
-          {/* le card in una colonna sola: il filetto del gruppo divide le RIGHE, non le card */}
-          <Stack>
-            {groupPending.length === 0 && (
-              <Text size="small" tone="muted"><Trans>Nessuna richiesta in attesa.</Trans></Text>
-            )}
-            {groupPending.map((r) => {
-              const row = approvalsAll.find((x) => x.approvalId === r.approvalId)
-              const own = row && isOwnRequest(row.meta) ? row : null
-              // la riga grigia sotto il nome: quando, da chi (un aiutante) e perché arriva a te
-              const note = [timeAgo(r.when, now), r.fromSubagent ? i18n.t(msg`aiutante`) : null, r.why ? i18n.t(WHY_LABEL[r.why]) : null].filter((x): x is string => x !== null)
-              return (
-                <ProposalCard
-                  key={`${r.agentId}:${r.approvalId}`}
-                  tone="waiting"
-                  className="max-w-full"
-                  testId="approval-row"
-                  titolo={own ? <OwnRequestTitle meta={own.meta} bot={r.agentName} /> : r.agentName}
-                  nota={<Tag>{i18n.t(CATEGORY_LABEL[r.category])}</Tag>}
-                  righe={<Text size="small" tone="muted">{note.join(' · ')}</Text>}
-                  perché={own ? <OwnRequestBody meta={own.meta} phrase={r.phrase} /> : r.command === undefined ? markHiddenCharacters(r.phrase) : <>{markHiddenCharacters(r.phrase)}<Code tone="muted" className="mt-2 max-h-40" testId="request-command">{markHiddenCharacters(r.command)}</Code></>}
-                  azioni={own ? <OwnRequestActions meta={own.meta} agentId={r.agentId} botId={own.botId} approvalId={r.approvalId} via="chat" /> :
-                    <>
-                      <Button
-                        onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'allow', 'once')}
-                      >
-                        {r.memberModel ? <Trans id="team.changeModel">Cambia modello</Trans> : r.delegatedRoutine ? <Trans id="routine.activateForMember">Crea e attiva</Trans> : <Trans>Consenti una volta</Trans>}
-                      </Button>
-                      {missionOffered(r.category, r.tool) && (
-                        <Button
-                          variant="secondary"
-                          data-testid="approval-mission"
-                          title={i18n.t(msg`Un consenso di 8 ore per tutta la squadra, solo per questo`)}
-                          onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'allow', 'mission')}
-                        >
-                          <Trans>Consenti per questa missione</Trans>
-                        </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'deny', 'once')}
-                      >
-                        <Trans>Rifiuta</Trans>
-                      </Button>
-                    </>
-                  }
-                />
-              )
-            })}
-          </Stack>
-        </ListGroup>
+        <Stack gap="none" className="gap-btn-inset">
+          {groupPending.length === 0 && <Text tone="muted"><Trans>Nessuna richiesta in attesa.</Trans></Text>}
+          {groupPending.map((r) => (
+            <div key={`${r.agentId}:${r.approvalId}`} data-testid="approval-row">
+              <CenterCard team now={now} r={approvalsAll.find((x) => x.approvalId === r.approvalId) ?? plainRow(r, group)} />
+            </div>
+          ))}
+          <Text size="small" tone="muted"><Trans>Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.</Trans></Text>
+        </Stack>
 
-        {/* ——— Fatto da soli, senza chiederti ——— */}
         <ListGroup titolo={<Trans>Fatto da soli, senza chiederti</Trans>}>
           {groupActivity.map((a) => (
             // il conteggio è il titolo; chi l'ha fatto è la riga grigia (i nomi possono essere molti: si tronca)
@@ -191,13 +83,12 @@ export function ApprovalsQueue() {
           ))}
         </ListGroup>
 
-        {/* ——— Lasciato passare dal revisore ——— */}
         {groupReviewerPassed.length > 0 && (
           <ListGroup titolo={<Trans>Lasciato passare dal revisore</Trans>}>
             {groupReviewerPassed.map((r, i) => (
               <ListRow
                 key={i}
-                titolo={<Trans>{r.agentName} · {r.reason ?? r.tool}</Trans>}
+                titolo={<Trans>{r.agentName} · {r.reason ?? toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}</Trans>}
                 azione={r.grantId !== null ? (
                   <Button variant="secondary" size="sm" onClick={() => { void api.grantRevoke(r.grantId!).then(() => refreshSquadData({ forceBadges: true })) }}>
                     <Trans>Annulla la concessione</Trans>

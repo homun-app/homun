@@ -4,7 +4,7 @@ import { useLingui, Plural, Trans } from '@lingui/react/macro'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { defaultAvatar } from '../../../shared/avatar'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import { toolDisplayName } from '../../../shared/tool-names'
+import { toolActionPhrase, toolDisplayName } from '../../../shared/tool-names'
 import type { SendMessagePayload, ApprovalsCenterRow, SquadPendingApprovalInfo, ApprovalLogRow } from '../../../shared/types'
 import { useBotInfo } from '../bot/use-bot'
 import {
@@ -16,10 +16,12 @@ import {
   registroModel, registroWhen, registroGrant, matchesRegistroFilter, REGISTRO_FILTERS, expiredToResume,
   type ApprovalType, type ApprovalsGroup, type RegistroFilter, type RegistroRow
 } from '../lib/approvals-center'
+import { phraseInWords, requestText } from '../lib/ui-text'
 import { useAnswer } from '../lib/use-answer'
 import { useDraftActions } from '../lib/use-draft-actions'
 import { api, useStore } from '../store'
 import { ResumeRequest } from './ApprovalCard'
+import { capital } from './TeamColumn'
 import { FileRequest, fileFacts } from './FileRequest'
 import { DraftConnection } from './DraftConnection'
 import { isOwnRequest, OwnRequestActions, OwnRequestBody, OwnRequestTitle } from './OwnRequest'
@@ -30,7 +32,7 @@ import { Button, buttonVariants } from './ui/button'
 import { Card } from './ui/card'
 import { CardBlock } from './ui/chat-card'
 import { Code } from './ui/code'
-import { DataTable, type DataTableColumn } from './ui/data-table'
+import { DataTable, Folded, type DataTableColumn } from './ui/data-table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { EmptyState } from './ui/empty-state'
 import { ListGroup } from './ui/list-group'
@@ -44,16 +46,16 @@ import { Text } from './ui/text'
 import { Textarea } from './ui/textarea'
 import { UnderlineTabs } from './ui/underline-tabs'
 
-const CENTER_WIDTH: PageWidth = 'page'
+export const CENTER_WIDTH: PageWidth = 'page'
 
 const CATEGORY_LABEL: Record<SquadPendingApprovalInfo['category'], MessageDescriptor> = {
-  'dati-tuoi': msg`i tuoi dati`,
-  pagamento: msg`pagamento`,
-  invio: msg`invio verso fuori`,
-  'sito-interattivo': msg`azione su un sito`,
-  mac: msg`il tuo Mac`,
-  squadra: msg`squadra`,
-  altro: msg`altro`
+  'dati-tuoi': msg`I tuoi dati`,
+  pagamento: msg`Pagamento`,
+  invio: msg`Invio verso fuori`,
+  'sito-interattivo': msg`Azione su un sito`,
+  mac: msg`Il tuo Mac`,
+  squadra: msg`Squadra`,
+  altro: msg`Altro`
 }
 
 const WHY_LABEL: Record<string, MessageDescriptor> = {
@@ -74,8 +76,16 @@ function timeAgo(when: number, now: number): MessageDescriptor {
 
 type ApprovalsView = 'richieste' | 'registro'
 
-function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; count: string }) {
+export function CenterCard({ r, now, count, team = false }: {
+  r: ApprovalsCenterRow
+  now: number
+  count?: string
+  /** in the page of one team: nothing to put off, and the row leaves that page at once */
+  team?: boolean
+}) {
   const { i18n, t } = useLingui()
+  const lang = i18n.locale === 'en' ? 'en' : 'it'
+  const phrase = requestText(r, lang)
   const elapsed = i18n.t(timeAgo(r.when, now))
   const avatar = useBotInfo(r.botId)?.avatar ?? defaultAvatar(r.botId, false)
   const openGroup = useStore((s) => s.openGroup)
@@ -96,11 +106,19 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
     : change?.target === 'delivery_zone' ? t`${r.botName} propone un cambio del fuso di consegna`
     : change?.target === 'member_model' ? t`${r.botName} propone un cambio di modello`
     : change?.action === 'delegate' ? t`${r.botName} propone di creare e attivare una routine`
-    : i18n.t(approvalAskTitle(r.tool, r.meta, r.botName, i18n.locale === 'en' ? 'en' : 'it'))
+    : i18n.t(approvalAskTitle(r.tool, r.meta, r.botName, lang))
   // «on your Mac», «send an email»: the title already says what is at stake.
-  const categoryInTitle = (r.tool === 'scrivi_file' && r.category === 'mac') || (!!draft && r.category === 'invio')
+  const categoryInTitle = r.category === 'altro' || (!!draft && r.category === 'invio')
+    || (r.category === 'mac' && (r.tool === 'scrivi_file' || r.tool === 'comando_mac'))
+    || (r.category === 'sito-interattivo' && toolActionPhrase(r.tool, lang) !== null)
+  const why = [categoryInTitle ? null : i18n.t(CATEGORY_LABEL[r.category]), r.why && i18n.t(WHY_LABEL[r.why]!), r.fromSubagent && t`tramite un sottoagente`].filter(Boolean).join(' · ')
+  // Compared as values, never searched in the sentence: «banca.it» is also inside «banca.it.example».
+  const asked = r.isDraft ? undefined : r.meta?.ui as { id?: string; values?: Record<string, unknown> } | undefined
+  const saidAddress = (address: string): boolean => asked?.id === 'card.browserAsk' ? asked.values?.url === address
+    : (asked?.id === 'card.fill' || asked?.id === 'card.fillAsk') && asked.values?.origin === address
+  const [url, origin] = [r.preview?.url, r.preview?.origin].map((address) => address && !saidAddress(address) ? address : null)
   // Draft entries usually repeat the subject or the recipient.
-  const showPhrase = r.phrase && r.phrase !== title && r.phrase !== r.preview?.subject && r.phrase !== r.preview?.to
+  const showPhrase = phrase && phrase !== title && phrase !== r.preview?.subject && phrase !== r.preview?.to
   const choices = approvalChoicesOf(
     r.tool,
     { ...(r.meta ?? {}), ...(r.why === 'fisso' ? { squadAlwaysAsk: true } : {}) },
@@ -133,6 +151,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
   const resolve = (decision: 'allow' | 'deny', mode: 'once' | 'turn' | 'minutes10' | 'always' | 'site' | 'mission' | 'server-reads', scope?: import('../../../shared/types').GrantScope): void => {
     if (notificationFocus === r.approvalId) clearNotificationFocus()
     resolveApproval(r.agentId, r.approvalId, decision, mode, via, scope)
+    if (team) useStore.setState((s) => ({ groupPending: s.groupPending.filter((x) => x.approvalId !== r.approvalId) }))
     refreshSquadData({ forceBadges: true })
   }
   const { busy: saving, error, answer } = useAnswer()
@@ -155,28 +174,23 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
           <Avatar family={avatar.family} color={avatar.color} size="sm" />
           <Text as="h2" weight="semibold" className="flex-1 text-chat" title={count}>{own ? <OwnRequestTitle meta={r.meta} bot={r.botName} /> : markHiddenCharacters(title)}</Text>
           <Text as="span" size="small" tone="muted" className="max-w-1/2 text-right">
-            {r.squad ? (
+            {team ? null : r.squad ? (
               <Button variant="link" title={t`Apri la squadra`} aria-label={t`Apri la squadra ${r.squad.name}`}
                 onClick={() => { openGroup(r.squad!.id); setApprovalsOpen(false) }}>
                 {r.squad.name}
               </Button>
             ) : <Text as="span" size="inherit"><Trans>La tua chat</Trans></Text>}
-            <Text as="span" size="inherit"><Trans>, da {elapsed}</Trans></Text>
+            <Text as="span" size="inherit">{team ? <Trans>da {elapsed}</Trans> : <Trans>, da {elapsed}</Trans>}</Text>
           </Text>
         </Row>
-        {(!categoryInTitle || r.why || r.fromSubagent) && <Row gap="tight" wrap>
-          {!categoryInTitle && <Text as="span" size="small">{i18n.t(CATEGORY_LABEL[r.category])}</Text>}
-          {r.why && <Text as="span" size="small" tone="waiting">{i18n.t(WHY_LABEL[r.why]!)}</Text>}
-          {r.fromSubagent && <Text as="span" size="small" tone="muted"><Trans>tramite un sottoagente</Trans></Text>}
-        </Row>}
-        {own ? <OwnRequestBody meta={r.meta} phrase={r.phrase} /> : fileFacts(r.meta) ? <FileRequest meta={r.meta} phrase={(r.meta?.ui as { id?: string } | undefined)?.id === 'card.fileWrite' ? undefined : r.phrase} /> : showPhrase && <Text>{markHiddenCharacters(r.phrase)}</Text>}
+        {own ? <OwnRequestBody meta={r.meta} phrase={phrase} /> : fileFacts(r.meta) ? <FileRequest meta={r.meta} phrase={(r.meta?.ui as { id?: string } | undefined)?.id === 'card.fileWrite' ? undefined : phrase} /> : showPhrase && <Text>{markHiddenCharacters(phrase)}</Text>}
         {!own && typeof input?.command === 'string' && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(input.command)}</Code>}
-        {r.preview && (
+        {r.preview && (r.preview.to || r.preview.subject || url || origin) && (
           <div>
             {r.preview.to && <Text><Text as="span" tone="muted"><Trans>A</Trans></Text><Text as="span">{' '}{markHiddenCharacters(r.preview.to)}</Text></Text>}
             {r.preview.subject && <Text><Text as="span" tone="muted"><Trans>Oggetto</Trans></Text><Text as="span">{' '}{markHiddenCharacters(r.preview.subject)}</Text></Text>}
-            {r.preview.url && <Text>{markHiddenCharacters(r.preview.url.replace(/^https?:\/\//, ''))}</Text>}
-            {r.preview.origin && <Text>{markHiddenCharacters(r.preview.origin.replace(/^https?:\/\//, ''))}</Text>}
+            {url && <Text>{markHiddenCharacters(url.replace(/^https?:\/\//, ''))}</Text>}
+            {origin && <Text>{markHiddenCharacters(origin.replace(/^https?:\/\//, ''))}</Text>}
           </div>
         )}
         {draft && !editing && !draft.bodyLocked && (
@@ -195,6 +209,7 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
             ))}
           </CardBlock>
         ) : null}
+        {why && <Text size="small" tone={r.why && r.why !== 'fisso' ? 'waiting' : 'muted'} testId="approval-why">{capital(why)}</Text>}
         {r.meta?.readExternal === true && <Text tone="waiting" testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
         {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
         {error !== null && <Text role="alert" tone="destructive">{error}</Text>}
@@ -295,14 +310,14 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
                 </Button>
               </>
             )}
-            <Button
+            {!team && <Button
               variant="ghost"
               data-testid="approval-snooze"
               title={t`Sparisce da qui per un’ora e resta in attesa nel bot`}
               onClick={() => snooze(r.approvalId)}
             >
               <Trans>Rimanda</Trans>
-            </Button>
+            </Button>}
           </Row>
         )}
       </Card>
@@ -329,6 +344,10 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
       shown.push(...rows)
     }
   }
+  const firstWords = (r: ApprovalsCenterRow): string => {
+    const text = markHiddenCharacters(requestText(r, i18n.locale === 'en' ? 'en' : 'it')).replace(/\.$/, '')
+    return text.length > 60 ? `${text.slice(0, 60)}…` : text
+  }
   const count = g.kind === 'squad' ? i18n.t(msg`squadra · ${g.rows.length}`) : i18n.t(msg`bot · ${g.rows.length}`)
   return (
     <Stack
@@ -343,7 +362,7 @@ function GroupSection({ g, now }: { g: ApprovalsGroup; now: number }) {
       {hidden.map((h) => (
         <Row key={h.category} className="justify-between">
           <Text as="span" tone="muted" truncate className="flex-1">
-            +{h.rows.length} {h.rows[0]!.phrase.replace(/\.$/, '').slice(0, 60)}{h.rows[0]!.phrase.length > 60 ? '…' : ''}, <Trans>di {h.rows[0]!.botName}</Trans>
+            +{h.rows.length} {firstWords(h.rows[0]!)}, <Trans>di {h.rows[0]!.botName}</Trans>
           </Text>
           <Button variant="ghost" size="sm" onClick={() => setExpanded((v) => ({ ...v, [h.category]: true }))}>
             <Trans>Vedi</Trans>
@@ -490,7 +509,7 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
                 {expired.map((r) => (
                   <ListRow
                     key={r.key}
-                    titolo={r.resume!.what ? t`${toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}: ${markHiddenCharacters(r.resume!.what)}` : markHiddenCharacters(r.phrase)}
+                    titolo={r.resume!.what ? t`${toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')}: ${markHiddenCharacters(r.resume!.what)}` : markHiddenCharacters(phraseInWords(r.phrase, { lang: i18n.locale === 'en' ? 'en' : 'it' }, r.tool))}
                     sottotitolo={<Trans>{r.botName} · non eseguita, scaduta da {i18n.t(timeAgo(r.at, now))}</Trans>}
                     azione={<ResumeRequest agentId={r.agentId} entryId={r.resume!.entryId} onDone={reloadRegistro} />}
                   />
@@ -548,33 +567,42 @@ function RegistroView({ log, grants, filter, reload }: {
   }
   const rows = registroModel(log ?? [], filter)
   const now = Date.now()
-  const decider = (r: RegistroRow): ReactNode => {
+  const decider = (r: RegistroRow): Parameters<typeof RegistroCell>[0] => {
     // A revocation can also follow a credential change. Its author isn't logged.
-    if (r.legacy || r.kind === 'revocation') return <RegistroCell primary={t`Non registrato`} />
+    if (r.legacy || r.kind === 'revocation') return { primary: t`Non registrato` }
     if (r.kind === 'draft') {
       const d = r.draft
       switch (d?.basis) {
-        case 'manual': return <RegistroCell primary={t`Tu`} secondary={d.confirmedAt == null
+        case 'manual': return { primary: t`Tu`, secondary: d.confirmedAt == null
           ? t`Consenso manuale`
-          : t`Consenso manuale · ${draftTime(d.confirmedAt, r.at)}`} />
-        case 'rule': return <RegistroCell primary={t`Automatica da regola`} />
-        case 'request': return <RegistroCell primary={t`Automatica da richiesta`} />
-        default: return <RegistroCell primary={t`Origine del consenso ignota`} />
+          : t`Consenso manuale · ${draftTime(d.confirmedAt, r.at)}` }
+        case 'rule': return { primary: t`Automatica da regola` }
+        case 'request': return { primary: t`Automatica da richiesta` }
+        default: return { primary: t`Origine del consenso ignota` }
       }
     }
     if (r.kind === 'auto') {
       const source = r.allowedBy?.startsWith('rule ') ? t`Regola`
         : r.allowedBy?.startsWith('grant ') ? t`Consenso` : t`Automatica`
-      return <RegistroCell primary={source} title={r.allowedBy ?? undefined} />
+      return { primary: source, title: r.allowedBy ?? undefined }
     }
     const via = r.viaLabel ? i18n.t(r.viaLabel) : undefined
-    if (r.decision === 'expired') return <RegistroCell primary={t`Nessuno`} title={via} />
-    return <RegistroCell primary={via ? t`Tu` : t`Non registrato`} title={via} />
+    if (r.decision === 'expired') return { primary: t`Nessuno`, title: via }
+    return { primary: via ? t`Tu` : t`Non registrato`, title: via }
+  }
+
+  const who = (r: RegistroRow): string => r.kind === 'revocation' && !r.agentId ? t`Tutti i bot` : r.botName
+  const what = (r: RegistroRow): ReactNode => {
+    if (r.kind === 'revocation') return <RegistroCell primary={category(r.tool)} />
+    if (r.kind !== 'draft') return <RegistroCell primary={markHiddenCharacters(phraseInWords(r.phrase || r.tool, { lang }, r.tool))} title={markHiddenCharacters(r.phrase || r.tool)} />
+    const d = r.draft
+    if (!d) return <RegistroCell primary={t`Bozza`} />
+    return <RegistroCell primary={d.requestRoot == null ? t`Bozza #${d.entryId}` : t`Bozza #${d.entryId} · Richiesta #${d.requestRoot}`} />
   }
 
   const columns: ReadonlyArray<DataTableColumn<RegistroRow>> = [
     {
-      id: 'quando', width: 96, header: <Trans>Quando</Trans>,
+      id: 'quando', width: 88, header: <Trans>Quando</Trans>,
       cell: (r) => {
         const when = registroWhen(r, now, lang)
         const label = typeof when === 'string' ? when : i18n.t(when)
@@ -584,22 +612,16 @@ function RegistroView({ log, grants, filter, reload }: {
       }
     },
     {
-      id: 'bot', width: 112, header: <Trans>Bot</Trans>,
-      cell: (r) => <RegistroCell primary={r.kind === 'revocation' && !r.agentId ? t`Tutti i bot` : r.botName} />
+      id: 'bot', width: 96, folds: true, header: <Trans>Bot</Trans>,
+      cell: (r) => <RegistroCell primary={who(r)} />
     },
     {
       id: 'cosa', header: <Trans>Cosa</Trans>, grow: true,
-      cell: (r) => {
-        if (r.kind === 'revocation') return <RegistroCell primary={category(r.tool)} />
-        if (r.kind !== 'draft') return <RegistroCell primary={markHiddenCharacters(r.phrase || r.tool)} />
-        const d = r.draft
-        if (!d) return <RegistroCell primary={t`Bozza`} />
-        return <RegistroCell primary={d.requestRoot == null ? t`Bozza #${d.entryId}` : t`Bozza #${d.entryId} · Richiesta #${d.requestRoot}`} />
-      }
+      cell: (r) => <>{what(r)}<Folded>{[who(r), decider(r).primary, decider(r).secondary].filter(Boolean).join(' · ')}</Folded></>
     },
-    { id: 'chi', width: 144, header: <Trans>Chi ha deciso</Trans>, cell: decider },
+    { id: 'chi', width: 104, folds: true, header: <Trans>Chi ha deciso</Trans>, cell: (r) => <RegistroCell {...decider(r)} /> },
     {
-      id: 'esito', header: <Trans>Esito</Trans>, grow: true,
+      id: 'esito', header: <Trans>Esito</Trans>, width: 148,
       cell: (r) => {
         if (r.kind === 'draft') {
           const d = r.draft
