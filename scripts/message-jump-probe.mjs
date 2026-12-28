@@ -100,7 +100,7 @@ try {
     await wait("!!document.querySelector('[data-testid=message-jump-error]')",'missing message')
     assert.ok(await s.eval(`return !document.activeElement?.id?.startsWith('post-') && document.querySelector('main form textarea').value==='Bozza intatta'`))
     const notice = '[data-testid=message-jump-error]'
-    assert.equal(await s.eval(`return document.querySelector('${notice}').firstChild.textContent.trim()`),'Messaggio non più disponibile in questa chat.')
+    assert.equal(await s.eval(`return document.querySelector('${notice}').textContent.trim()`),'Messaggio non più disponibile in questa chat.Chiudi')
     await shot(all?'empty':'missing')
     await s.eval(`document.querySelector('${notice} button').click();return true`)
     await wait(`!document.querySelector('${notice}')`,'dismiss notice')
