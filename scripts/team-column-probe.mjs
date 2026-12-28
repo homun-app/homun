@@ -36,6 +36,8 @@ mkdirSync(shots, { recursive: true })
 const LEAD = 'Homun', BOT = 'Ricerche', OTHER = 'Scrittura'
 const seen = []
 const script = []
+const called = new Map()
+const trace = []
 const model = createServer((req, res) => {
   let body = ''
   req.on('data', (c) => { body += c })
@@ -43,8 +45,15 @@ const model = createServer((req, res) => {
     if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'finto' }] })); return }
     const who = [LEAD, BOT, OTHER].find((n) => body.includes(`You are ${n}`)) ?? '?'
     seen.push({ who, body })
-    const at = script.findIndex((x) => x.who === who && body.includes(x.when))
-    const next = at < 0 ? { text: 'Va bene.' } : script.splice(at, 1)[0]
+    const messages = JSON.parse(body).messages
+    const last = JSON.stringify(messages.at(-1)?.content ?? '')
+    const asked = JSON.stringify(messages.filter((m) => m.role === 'user').at(-1)?.content ?? '')
+    // a tool that was only made available is called again, as the app asks
+    const again = last.includes('Call it again') && called.get(who)
+    const at = again ? -1 : script.findIndex((x) => x.who === who && asked.includes(x.when))
+    const next = again || (at < 0 ? { text: 'Va bene.' } : script.splice(at, 1)[0])
+    if (next.tool) called.set(who, next)
+    trace.push(`${who} · ${asked.slice(-160)} · ${last.slice(0, 160)} -> ${next.tool ?? next.text}`)
     await next.wait
     const part = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'finto', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
     res.writeHead(200, { 'content-type': 'text/event-stream' })
@@ -95,8 +104,7 @@ try {
 
   const job = gate()
   const ask = { agentId: bot.id, text: 'orari-musei: controlla gli orari di sabato del Museo Egizio e della GAM.' }
-  // the relay of an unloaded tool is asked twice: the second time it runs
-  for (let i = 0; i < 2; i++) script.push({ who: LEAD, when: 'prepara-sabato', tool: 'send_to_agent', args: ask })
+  script.push({ who: LEAD, when: 'prepara-sabato', tool: 'send_to_agent', args: ask })
   script.push({ who: LEAD, when: 'risposta=', text: 'Sabato mattina Museo Egizio dalle 9, nel pomeriggio la GAM.' })
   script.push({ who: BOT, when: 'orari-musei', text: 'Il Museo Egizio apre alle 9 e chiude alle 18:30. La GAM apre alle 10.', wait: job.wait })
 
@@ -195,6 +203,11 @@ try {
   failures += 1
   console.log('ERROR', e?.stack ?? e, '\n', s.appLog().slice(-2000))
 } finally {
+  if (failures) {
+    console.log('ASKED\n' + trace.join('\n'))
+    for (const g of await s.rpc('groupsList()').catch(() => [])) console.log('SAID', JSON.stringify(await s.rpc(`groupMessages(${g.id})`).catch((e) => String(e)), null, 1).slice(0, 9000))
+    console.log('BOTS', JSON.stringify(await s.rpc('listAgents()').then((l) => l.map((a) => [a.name, a.status])).catch((e) => String(e))))
+  }
   await s.fine({ porta })
   model.close(); view.stop(); control.stop()
   rmSync(sockets, { recursive: true, force: true })
