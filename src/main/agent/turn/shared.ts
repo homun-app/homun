@@ -2,6 +2,7 @@
 // (apertura, preparazione, passi, chiusura). Stavano tutte in loop.ts: vivono
 // qui perché ogni fase le usa SENZA importare loop.ts (niente cicli).
 import { bindDraft, readDraftServers } from '../../mcp/draft-route'
+import { serverOfToolName } from '../../mcp/slug'
 import {
   getAgent, getEntries, updateAgent, appendEntry, updateEntryMeta, getSetting,
   type AppendEntry
@@ -299,6 +300,12 @@ export function endTurn(
  * Fase 6: ritorna l'entry (serve all'outbox per trattenere i messaggi non
  * urgenti dei turni automatici, meta.held).
  */
+/** The name a person gave the connection: its tools may carry another prefix (composio-2). */
+function draftApp(tool: string): { mcpApp?: string } {
+  const name = serverOfToolName(readDraftServers(), tool)?.name
+  return name ? { mcpApp: name } : {}
+}
+
 export function appendSend(
   agentId: string,
   call: { id: string; name: string; arguments: string },
@@ -339,7 +346,7 @@ export function appendSend(
       ...(cardUi ? { ui: cardUi } : {}),
       ...extra, ...(taskId !== undefined ? { taskId } : {}),
       ...(message.type === 'draft' && message.via?.tool.startsWith('mcp__')
-        ? bindDraft(readDraftServers(), message.via.tool, agentId) : {})
+        ? { ...draftApp(message.via.tool), ...bindDraft(readDraftServers(), message.via.tool, agentId) } : {})
     }
   })
   // A1 (fase centro-autorizzazioni): anche la BOZZA d'invio in attesa entra

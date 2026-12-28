@@ -31,8 +31,9 @@ async function sendAppName(tool: string): Promise<string> {
     }
     if (tool.startsWith('mcp__')) {
       const { listServers } = await import('../../main/mcp')
-      const id = tool.split('__')[1] ?? ''
-      return listServers().find((s) => s.id === id)?.name ?? ''
+      const { serverOfToolName } = await import('../../main/mcp/slug')
+      const servers = listServers()
+      return (serverOfToolName(servers, tool) ?? servers.find((s) => s.id === tool.split('__')[1]))?.name ?? ''
     }
   } catch {
     // elenco non disponibile: il messaggio resta generico

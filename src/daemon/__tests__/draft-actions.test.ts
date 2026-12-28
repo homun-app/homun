@@ -545,3 +545,13 @@ it('rejects a stale client or changed sealed record on an HTTP connector', async
     expect(JSON.stringify(bindDraft([server],tool,AGENT))).not.toContain('sealed fixture')
   } finally { setSetting('connectors.secrets',{}) }
 })
+
+it('a draft names the connection as the person does, whatever prefix its tools carry', async () => {
+  const { appendSend } = await import('../../main/agent/turn/shared')
+  setSetting('mcp.servers', [{ id: 'composio', name: 'Composio', toolSlug: 'composio-2', transport: 'stdio', enabled: true, draftRevision: 'initial' }])
+  const tool = 'mcp__composio-2__COMPOSIO_MULTI_EXECUTE_TOOL'
+  const message: SendMessagePayload = { type: 'draft', channel: 'email', to: 'x@esempio.it', body: 'ciao', via: { tool, args: {} } }
+  const entry = appendSend(AGENT, { id: 'c1', name: tool, arguments: '{}' }, message, emit, { status: 'pending' })
+  expect(entry.meta?.mcpApp).toBe('Composio')
+  expect(entry.meta?.draftBinding).toMatchObject({ server: 'composio' })
+})

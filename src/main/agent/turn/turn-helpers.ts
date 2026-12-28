@@ -163,7 +163,8 @@ export async function mcpAppMetaOf(toolName: string): Promise<Record<string, unk
   let name = serverId
   try {
     const { listServers } = await import('../../mcp')
-    name = listServers().find((s) => s.id === serverId)?.name ?? serverId
+    const { serverOfToolName } = await import('../../mcp/slug')
+    name = serverOfToolName(listServers(), toolName)?.name ?? serverId
   } catch { /* elenco non disponibile: resta l'id del server */ }
   return { mcpApp: name, ...(permissions.mcpAnnotationsOf(toolName)?.destructiveHint ? { mcpDestructive: true } : {}) }
 }
