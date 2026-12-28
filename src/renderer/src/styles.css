@@ -232,6 +232,10 @@
 .no-drag {
   -webkit-app-region: no-drag;
 }
+/* whatever you press inside a strip answers to the mouse, also when it was not told so */
+.drag-region :is(button, a, input, select, textarea, [role='button'], [role='tab'], [role='radio'], [role='switch']) {
+  -webkit-app-region: no-drag;
+}
 
 
 /*
@@ -268,6 +272,7 @@
  */
 [data-slot='dialog-overlay'],
 [data-slot='dialog-content'],
+[aria-modal='true'],
 [data-radix-popper-content-wrapper] {
   -webkit-app-region: no-drag;
 }

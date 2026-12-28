@@ -1258,6 +1258,11 @@ msgstr "Agents"
 msgid "Aggiorna"
 msgstr "Refresh"
 
+#. placeholder {0}: humanize(entry.id)
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Aggiorna {0}"
+msgstr "Refresh {0}"
+
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Aggiorna da GitHub"
 msgstr "Update from GitHub"
@@ -1309,6 +1314,11 @@ msgstr "add"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Aggiungi"
 msgstr "Add"
+
+#. placeholder {0}: humanize(entry.id)
+#: src/renderer/src/components/PluginPanel.tsx
+msgid "Aggiungi {0}"
+msgstr "Add {0}"
 
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Aggiungi al bot"
@@ -1608,6 +1618,7 @@ msgstr "Other services"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/PluginCard.tsx
+#: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
@@ -3908,6 +3919,11 @@ msgstr "Connecting to the terminal…"
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Connetti"
 msgstr "Connect"
+
+#. placeholder {0}: row.app.name
+#: src/renderer/src/components/plugin/app-row.tsx
+msgid "Connetti {0}"
+msgstr "Connect {0}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Connettore"
@@ -11714,6 +11730,11 @@ msgstr "Requests, {0}"
 msgid "Ricollega"
 msgstr "Reconnect"
 
+#. placeholder {0}: row.app.name
+#: src/renderer/src/components/plugin/app-row.tsx
+msgid "Ricollega {0}"
+msgstr "Reconnect {0}"
+
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Ricomincia"
 msgstr "Restart"
@@ -11970,6 +11991,11 @@ msgstr "try again"
 #: src/renderer/src/galleria/componenti.tsx
 msgid "Riprova"
 msgstr "Retry"
+
+#. placeholder {0}: row.app.name
+#: src/renderer/src/components/plugin/app-row.tsx
+msgid "Riprova {0}"
+msgstr "Retry {0}"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/MarkdownImage.tsx

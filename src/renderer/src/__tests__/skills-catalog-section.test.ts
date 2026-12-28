@@ -65,8 +65,8 @@ describe('K2 → PL5: la sezione «Sfoglia» sta nella pagina Plugin (segmento S
     expect(src).toMatch(/testId=\{`plugin-catalog-\$\{entry\.id\}`\}/)
     expect(src).toMatch(/state === 'installed'[\s\S]{0,200}<Trans>Aggiunta<\/Trans>/)
     expect(src).toMatch(/state === 'update'[\s\S]{0,400}<Trans>Aggiornamento disponibile<\/Trans>/)
-    expect(src).toMatch(/<Button variant="secondary" size="sm"><Trans>Aggiorna<\/Trans><\/Button>/)
-    expect(src).toMatch(/<Button variant="secondary" size="sm"><Trans>Aggiungi<\/Trans><\/Button>/)
+    expect(src).toMatch(/<Button variant="secondary" size="sm" aria-label=\{t`Aggiorna \$\{humanize\(entry\.id\)\}`\}><Trans>Aggiorna<\/Trans><\/Button>/)
+    expect(src).toMatch(/<Button variant="secondary" size="sm" aria-label=\{t`Aggiungi \$\{humanize\(entry\.id\)\}`\}><Trans>Aggiungi<\/Trans><\/Button>/)
   })
 
   it('la ricerca in alto filtra ANCHE il catalogo, con la funzione condivisa del catalogo', () => {
