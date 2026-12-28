@@ -303,7 +303,7 @@ try {
   const ledger = `${last}.querySelector('[data-testid="mission-ledger"]')`
   await s.eval(`${ledger}.click();return true`)
   await s.attendi(`${ledger}.getAttribute('aria-expanded') === 'true'`)
-  assert.equal(await s.eval(`return new Set([...${last}.querySelectorAll('[data-attempt]')].map(e => e.dataset.attempt)).size`), 2)
+  assert.equal(await s.eval(`return new Set([...${last}.querySelector('[data-testid="mission-costs"]').innerText.matchAll(/^#(\\d+) ·/gm)].map(m => m[1])).size`), 2)
   await s.eval(`${ledger}.scrollIntoView({block:'center'});return true`)
   assert.ok(await s.eval(`return ${last}.innerText.includes('Chiamate senza prezzo: 4')`))
   await shot('ledger')

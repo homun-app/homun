@@ -104,7 +104,8 @@ try {
     await s.attendi(`!${covers}`, { entro: 3_000, motivo: 'back' }).catch(() => nav(ctx.mainName))
     await s.attendi(`!${covers}`, { entro: 8_000, motivo: 'the chat free again' })
     assert.equal(await s.eval(`return document.querySelector(${JSON.stringify(FIELD)}).value`), 'Bozza a metà')
-    await s.attendi(`document.querySelector('[data-testid="chat-area"]').innerText.includes('Il nome è nel modulo.')`, { entro: 30_000, motivo: 'the end of the job' })
+    // the scripted model never proves the booking: the chat may say so instead of its words
+    await s.attendi(`(await window.sandbot.listAgents()).every((a) => a.status === 'idle') && /Il nome è nel modulo|Non ho potuto verificare/.test(document.querySelector('[data-testid="chat-area"]').innerText)`, { entro: 30_000, motivo: 'the end of the job' })
     assert.ok(await s.eval(`return ${lit}`) <= 1, 'two rows lit')
   })
   await s.cattura(join(shots, '3-back.png'))
