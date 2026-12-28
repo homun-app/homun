@@ -42,6 +42,8 @@ try {
   for (const type of ['rawKeyDown', 'keyUp']) await s.tasto({ type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
   await s.attendi("!!document.querySelector('[role=dialog] nav button')")
   await s.clicTesto(member.name, "document.querySelector('[role=dialog] nav')", { esatto: false })
+  // off until the saved choice is read: a click before that does nothing
+  await s.attendi("document.querySelector('[data-testid=bot-team-choose]')?.disabled === false")
   await s.clic('bot-team-choose')
   await s.attendiTestid('bot-team-add')
   await shot('empty', '[data-testid=bot-team-models]')
