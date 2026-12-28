@@ -242,7 +242,7 @@ const squad = squadGroupRow
   // di recupero quando la consegna è finita nel testo libero; fase eval-deboli
   // (D2): le chiamate di recupero sono al massimo 2 (groupRecoveryAttemptsLeft)
   // e la seconda parte solo se la prima ha risposto vuota e senza tool
-  let groupPosted = false
+  let groupPosted = args.opts.groupTurn?.posted === true
 
 let passedSilence = false
 

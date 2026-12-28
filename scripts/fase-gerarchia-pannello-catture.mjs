@@ -186,11 +186,11 @@ try {
     await s.clic('bot-tab-computer')
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] header button').length >= 4`, { entro: 6_000, motivo: 'Computer' })
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'Comandi'); b?.click(); return !!b`)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'Comandi' })
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'Comandi' })
     await scatto('computer-comandi', tema, { conLinee: true })
 
     // 3. voce-aperta (prima voce dei Comandi espansa)
-    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) pre')`, { entro: 6_000, motivo: 'voce aperta' })
     await scatto('voce-aperta', tema, { conLinee: true })
 

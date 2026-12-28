@@ -50,7 +50,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { RightPanel } = await import('../components/RightPanel')
 const { ComputerPrepRow } = await import('../components/ComputerPrepRow')
 const { ComputerActivity } = await import('../components/ComputerActivity')
-const { ComputerFiles } = await import('../components/ComputerFiles')
+const { ComputerFiles, ComputerFileRow } = await import('../components/ComputerFiles')
 const { useStore } = await import('../store')
 
 const classes = (node: HtmlNode): string[] => (node.attrs.class ?? '').split(/\s+/).filter(Boolean)
@@ -81,11 +81,6 @@ const STORE = {
   memoryProgress: null, memoryFocusId: null
 }
 /** Una squadra aperta: due bot, il primo coordina. */
-const GROUP = {
-  id: 1, name: 'Weekend', description: '', createdBy: 'me', coordinatorId: 'bot-1', createdAt: 1, lastMessageAt: null, autonomy: 'ask',
-  members: [{ agentId: 'bot-1', name: 'Trello', coordinator: true }, { agentId: 'bot-2', name: 'Capo', coordinator: false }]
-}
-const WITH_GROUP = { openGroupId: 1, groups: [GROUP], agents: [agent(), agent({ id: 'bot-2', name: 'Capo' })], groupOverview: { members: [], produced: [] } }
 
 /** Il pannello a destra (del bot, o dei Membri con una squadra aperta) con lo store del caso. */
 const panel = (over: Record<string, unknown> = {}, layout: Record<string, unknown> = LAYOUT): HtmlNode => {
@@ -110,8 +105,8 @@ const documentIndex = (root: HtmlNode): (n: HtmlNode) => number => {
 
 describe('DS4/CD1 · il pannello del bot: la testata di una riga (DS3)', () => {
   it('la riga interna della testata è larga quanto la testata (w-full) e porta i controlli no-drag inclusa la ✕', () => {
-    const roots = [panel(), panel({}, OVERLAY), panel(WITH_GROUP)]
-    expect(roots.map((r) => findAll(r, (n) => n.attrs['data-col-head'] === 'pannello').length)).toEqual([1, 1, 1])
+    const roots = [panel(), panel({}, OVERLAY)]
+    expect(roots.map((r) => findAll(r, (n) => n.attrs['data-col-head'] === 'pannello').length)).toEqual([1, 1])
     for (const root of roots) {
       const head = first(root, (n) => n.attrs['data-col-head'] === 'pannello')
       expect(head.children).toHaveLength(1)
@@ -177,24 +172,6 @@ describe('DS4 · il pannello del bot: una colonna larga quanto il pannello, col 
     expect(byTestid(aside, 'bot-tab-library')).toHaveLength(1)
   })
 
-  it('anche il pannello dei Membri (CD4) è la stessa colonna: testata 1 riga col nome del team, scorrimento largo quanto il pannello, 12 px di margine DENTRO (A3.3)', () => {
-    const root = panel(WITH_GROUP)
-    const aside = byTestid(root, 'members-panel')[0]!
-    expect(has(aside, '@container')).toBe(true)
-    const head = first(aside, (n) => n.attrs['data-col-head'] === 'pannello')
-    const title = byTestid(head, 'team-panel-name')[0]!
-    expect(textOf(title)).toBe('Weekend')
-    expect(byTestid(head, 'team-panel-menu')).toHaveLength(1)
-    const scroller = aside.children[aside.children.length - 1]!
-    expect(has(scroller, '[scrollbar-gutter:stable]')).toBe(true)
-    expect(has(scroller, 'overflow-y-auto')).toBe(true)
-    expect(guttersOf(scroller)).toHaveLength(0)
-    // il corpo: panel-edge-scroll (L/R = 20 px), sotto la testata sospesa da 48 px (pt-12), senza gap
-    expect(scroller.children).toHaveLength(1)
-    const body = scroller.children[0]!
-    for (const cls of ['flex', 'flex-col', 'panel-edge-scroll', 'pt-12', 'pb-6']) expect(has(body, cls), cls).toBe(true)
-    expect(classes(body).some((c) => c.startsWith('gap-'))).toBe(false)
-  })
 })
 
 describe('DS4/CD1–CD4 · il pannello del bot: i pezzi del sistema', () => {
@@ -443,53 +420,21 @@ it('A3.4: il riquadro di stato è SENZA bordo, in due righe — «In pausa — n
     expect(hasAncestor(filters, (n) => n.attrs['data-testid'] === 'bot-library')).toBe(true)
   })
 
-  it('L3: le righe cliccabili del pannello (RowButton in Membri/Libreria, Comandi e File) hanno hover rientrato di 8 px (px-row-inset) e angoli rounded-control', () => {
-    const membersRoot = panel({
-      ...WITH_GROUP,
-      groupOverview: {
-        members: [],
-        produced: [{ kind: 'document', id: 'doc-1', title: 'Piano Torino', authorName: 'Bot' }]
-      }
-    })
-    const prod = byTestid(membersRoot, 'team-produced')[0]!
-    const prodBtn = first(prod, (n) => n.tag === 'button')
-    for (const cls of ['rounded-control', 'px-row-inset', 'my-px']) expect(has(prodBtn, cls), `RowButton: ${cls}`).toBe(true)
-    // il bottone sta in un contenitore proprio così divide-y resta fuori dall'hover
-    expect(prodBtn.parent!.tag).toBe('div')
-    expect(prodBtn.parent!.parent).toBe(prod)
-    // FlatRow dentro RowButton non raddoppia px-row-inset
-    expect(has(prodBtn.children[0]!, 'px-row-inset')).toBe(false)
-
-    // ComputerActivity e ComputerFiles: FlatList bleed (-mx-row-inset) e FlatRow inset (rounded-control px-row-inset)
+  it('L3: le righe dei comandi hanno hover rientrato di 8 px', () => {
     const activitySrc = readFileSync(join(SRC, 'components/ComputerActivity.tsx'), 'utf8')
-    const filesSrc = readFileSync(join(SRC, 'components/ComputerFiles.tsx'), 'utf8')
-    for (const [name, src] of [['ComputerActivity', activitySrc], ['ComputerFiles', filesSrc]] as const) {
-      expect(src, name).toContain('<FlatList bleed>')
-      expect(src, name).toContain('inset')
-    }
+    expect(activitySrc).toContain('<FlatList bleed>')
+    expect(activitySrc).toMatch(/<FlatRow\s+testId="activity-row"\s+inset/)
   })
 
-  it('Membri: le righe sono FlatRow, «Togli» è un <button> col solo testo, e i testid che la sonda di fase squadra clicca restano sui bottoni', () => {
-    const root = panel(WITH_GROUP)
-    // la vista del team sta in una sezione del pannello (A3.5: figlia diretta della sezione, che si dice «aperta» al titolo che segue)
-    const overview = byTestid(root, 'team-overview')
-    expect(overview).toHaveLength(1)
-    expect(overview[0]!.parent!.tag).toBe('section')
-    expect(overview[0]!.parent!.attrs['data-side-block']).toBe('open')
-    // il principale coordina: nessun «Togli»; l'altro sì
-    const togli = findAll(root, (n) => n.tag === 'button' && textOf(n) === 'Togli')
-    expect(togli).toHaveLength(1)
-    // il bottone sta nello slot di destra della riga; la riga è quella a filo del sistema
-    const row = togli[0]!.parent!.parent!
-    for (const cls of ['flex', 'w-full', 'items-center', 'h-row-nav', 'gap-2', 'px-row-inset', 'rounded-control']) expect(has(row, cls), cls).toBe(true)
-    expect(row.attrs['data-flat-row']).toBe('compact')
-    expect(textOf(row)).toBe('CapoTogli')
-    // i testid che la sonda di fase squadra clicca: «button», così il clic della sonda (el.click()) li prende
-    for (const testid of ['team-autonomy-open', 'team-archive']) {
-      const el = byTestid(root, testid)
-      expect(el).toHaveLength(1)
-      expect(el[0]!.tag, testid).toBe('button')
-    }
+  it('File mostra icona, nome e dimensione con il rientro e il raggio delle righe di elenco', () => {
+    const row = render(createElement(ComputerFileRow, {
+      entry: { name: 'prezzi.csv', kind: 'file', mtime: 1, size: 4096 }, selected: true, onClick: () => undefined
+    })).children[0]!
+    expect(row.attrs.role).toBe('button')
+    for (const token of ['rounded-field', 'py-item-pad', 'px-3', 'hover:bg-accent', 'bg-muted']) expect(has(row, token)).toBe(true)
+    expect(textOf(row)).toBe('prezzi.csv4 KB')
+    expect(first(row, (n) => n.tag === 'svg').attrs.class).toContain('lucide-file-text')
+    expect(first(row, (n) => Boolean(n.attrs.title)).attrs.title).toBe(new Date(1).toLocaleString('it'))
   })
 })
 
@@ -560,8 +505,9 @@ describe('DS4 · il computer del bot', () => {
 describe('DS4 · le classi dei file del pannello, nel CSS vero compilato da Tailwind', () => {
   // i file con dell'interfaccia (screen-thumb.ts, bot-suggestions.ts e ipc-error.ts sono logica pura)
   const FILES = [
-    'components/RightPanel.tsx', 'components/MemoryPanel.tsx', 'components/ComputerPanel.tsx', 'components/ComputerActivity.tsx',
+    'components/RightPanel.tsx', 'components/TeamColumn.tsx', 'components/ui/side-panel.tsx', 'components/MemoryPanel.tsx', 'components/ComputerPanel.tsx', 'components/ComputerActivity.tsx',
     'components/ComputerFiles.tsx', 'components/ComputerTerminal.tsx', 'components/ComputerPrepRow.tsx', 'components/ScreenThumb.tsx',
+    'components/BotScreen.tsx', 'components/PipView.tsx', 'components/ui/screen.tsx',
     'lib/computer-card.ts'
   ]
 
@@ -588,23 +534,5 @@ describe('DS4 · le classi dei file del pannello, nel CSS vero compilato da Tail
     expect(deadClasses(css, all)).toEqual([])
     // e il controllo vede davvero: un nome sbagliato è morto
     expect(deadClasses(css, [...all, 'h-controlsm', 'gap-row-gapp'])).toEqual(['h-controlsm', 'gap-row-gapp'])
-  })
-})
-
-describe('who answers in a team', () => {
-  const choices = (coordinatorId: string): string[] => {
-    const member = (agentId: string, name: string) => ({ agentId, name, coordinator: agentId === coordinatorId })
-    const group = { id: 7, name: 'Ufficio', description: '', createdBy: 'user', coordinatorId, members: [member('a', 'Anna'), member('b', 'Bruno'), member('c', 'Carla')], createdAt: 1, lastMessageAt: null, autonomy: 'box' }
-    setStoreStateForRender(useStore, {
-      ...STORE, openGroupId: 7, groups: [group], groupOverview: { members: [], produced: [] },
-      agents: [agent({ id: 'a', name: 'Anna' }), agent({ id: 'b', name: 'Bruno', archivedAt: 5 }), agent({ id: 'c', name: 'Carla' })]
-    } as never)
-    return findAll(render(createElement(RightPanel, { layout: LAYOUT })), (n) => n.tag === 'option').map(textOf)
-  }
-  it('offers only the bots that can, without the archived ones', () => {
-    expect(choices('a')).toEqual(['Anna', 'Carla'])
-  })
-  it('does not show another bot as chosen when the one in charge is archived', () => {
-    expect(choices('b')).toEqual(['Scegli un bot', 'Anna', 'Carla'])
   })
 })

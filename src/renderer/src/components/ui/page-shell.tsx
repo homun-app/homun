@@ -89,8 +89,10 @@ export function PageColumn({ width, inset = 'page', children, className, testId,
    * G1 (fase gerarchia-pannello): margine laterale della colonna —
    * `page` (32/24 px, default), `panel` (L/R = --spacing-panel-edge 20 px),
    * `panel-scroll` (20 px sinistra, 20 − 6 px destra dentro scrollbar-gutter: stable).
+   * `chat`, i messaggi di una chat (708, margine 44), `composer`, il campo che li sporge (744, margine 26):
+   * tutti e due contano i 6 px della barra di scorrimento che stanno già fuori dalla colonna.
    */
-  inset?: 'page' | 'panel' | 'panel-scroll'
+  inset?: 'page' | 'panel' | 'panel-scroll' | 'chat' | 'composer'
   children: ReactNode
   /**
    * classi in più per l'ELEMENTO DEL CONTENUTO — il ritmo della pagina:
@@ -113,7 +115,8 @@ export function PageColumn({ width, inset = 'page', children, className, testId,
       ? 'panel-edge'
       : inset === 'panel-scroll'
         ? 'panel-edge-scroll'
-        : 'px-page-margin @max-[900px]:px-page-margin-narrow'
+        : inset === 'chat' ? 'px-chat-edge' : inset === 'composer' ? 'px-5' : 'px-page-margin @max-[900px]:px-page-margin-narrow'
+  const centred = inset === 'page' || inset === 'chat' || inset === 'composer'
   return (
     <div
       className={cn('w-full min-w-0', gutterCls)}
@@ -125,9 +128,9 @@ export function PageColumn({ width, inset = 'page', children, className, testId,
           (max-w-${…}) non verrebbe mai generata — Tailwind cerca i nomi interi
           nei sorgenti. Le variabili --w-* escono sempre nel CSS (@theme static) */}
       <div
-        className={cn(inset === 'page' && 'mx-auto', 'w-full', sottoTestata && 'pt-16', className)}
+        className={cn(centred && 'mx-auto', 'w-full', sottoTestata && 'pt-16', className)}
         data-page-content
-        style={inset === 'page' ? { maxWidth: `var(--w-${width ?? shellWidth})` } : undefined}
+        style={centred ? { maxWidth: `var(--w-${inset === 'page' ? width ?? shellWidth : inset})` } : undefined}
       >
         {children}
       </div>

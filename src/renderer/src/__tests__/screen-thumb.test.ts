@@ -9,7 +9,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { createElement } from 'react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { renderHtml, setStoreStateForRender, parseHtml, findAll } from './render-helper'
+import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf } from './render-helper'
 import { dialogPassThroughMock } from './render-helper'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
@@ -450,7 +450,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 
 describe('SV2: ScreenThumb nel render statico della card', () => {
   beforeEach(() => {
-    setStoreStateForRender(useStore, { panelTab: 'activity', pipAgentId: null })
+    setStoreStateForRender(useStore, { panelTab: 'activity', pipAgentId: null, activeId: 'bot-1' })
   })
 
   const renderThumb = (props: Record<string, unknown> = {}) => {
@@ -459,12 +459,30 @@ describe('SV2: ScreenThumb nel render statico della card', () => {
     return parseHtml(html)
   }
 
-  it('browser spento: il riquadro di OGGI (h-24) e NESSUN 16:10', () => {
+  it('browser spento: il messaggio di attesa senza canvas', () => {
     const tree = renderThumb()
     const zone = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-thumb')[0]!
     expect(zone).toBeTruthy()
     expect(zone.attrs['style']).toBeUndefined() // niente aspect-ratio da spenti
-    expect(zone.attrs['class']).toContain('bg-black/85')
+    expect(textOf(zone)).toBe('Il bot non ha uno schermo apertoApri lo schermo')
+    expect(findAll(zone, (n) => n.tag === 'canvas')).toHaveLength(0)
+    expect(findAll(zone, (n) => n.attrs.class?.includes('border-dashed') ?? false)).toHaveLength(1)
+  })
+
+  it('Apri lo schermo seleziona la vista in sola lettura anche dopo un controllo', () => {
+    setStoreStateForRender(useStore, { computerPanel: { open: false, tab: 'activity', mode: 'control' } })
+    renderThumb()
+    const open = capture.els.find((e) => e.props['data-testid'] === 'bot-computer-thumb-open')!
+    ;(open.props.onClick as () => void)()
+    expect(useStore.getState().computerPanel).toEqual({ open: true, tab: 'screen', mode: 'view' })
+    expect(useStore.getState().botPanelTabRequest).toBe('computer')
+  })
+
+  it('con la finestra staccata l’anteprima offre soltanto Riporta qui', () => {
+    setStoreStateForRender(useStore, { pipAgentId: 'bot-1' })
+    const tree = renderThumb()
+    expect(findAll(tree, (n) => n.tag === 'button').map(textOf)).toEqual(['Riporta qui'])
+    expect(textOf(tree)).toContain('Lo schermo è in una finestra a parte')
   })
 
   it('il contenitore del canvas NON riceve il puntatore (nessun input al box)', () => {
@@ -479,11 +497,12 @@ describe('SV2: ScreenThumb nel render statico della card', () => {
     const tree = renderThumb()
     const btn = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-thumb-detach')[0]!
     expect(btn).toBeTruthy()
-    expect(btn.attrs['aria-label']).toBe('Stacca')
+    expect(btn.attrs['aria-label']).toBe('Stacca in una finestra')
     expect(btn.attrs['title']).toBe('Stacca in una finestra')
-    // il bottone è raggiungibile da tastiera (focus visibile) e compare al passaggio
-    expect(btn.attrs['class']).toContain('focus-visible:opacity-100')
-    expect(btn.attrs['class']).toContain('group-hover:opacity-100')
+    expect(btn.tag).toBe('button')
+    expect(btn.attrs.class).not.toContain('opacity-0')
+    expect(btn.attrs.class).toContain('focus-visible:outline-ring')
+    expect(btn.attrs.class).toContain('hover:bg-accent')
   })
 
   it('il clic sul bottone «Stacca» NON apre la scheda Computer: ferma la propagazione e chiama solo onDetach', () => {

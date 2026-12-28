@@ -38,6 +38,7 @@ export type PluginPoint =
 import type { UiTheme } from './theme'
 import { applyTheme, publishTheme, watchSystemTheme } from './theme'
 import { previewOf, type SidebarPreview } from './sidebar-utils'
+import { contextKey } from '../../shared/contextUsage'
 import { collectDelegationJobs } from './lib/delegation-status'
 import { activateUiLanguage } from './lib/i18n'
 import { resolveUiLanguage, type UiLanguageSetting, type UiLanguage } from '../../shared/ui-language'
@@ -314,6 +315,10 @@ async function loadEntries(set: (change: (s: Store) => Partial<Store>) => void, 
 const copiesOf = (s: Lists, agentId: string, entryId: number): Set<TranscriptEntry> => new Set(
   [agentId === s.activeId ? s.entries : [], agentId === s.openSubagentId ? s.subEntries : [], s.conversations[agentId] ?? []].flatMap((rows) => rows.filter((e) => e.id === entryId)))
 
+/** The right column of a team: a tab, and inside «Agenti» one bot, or its computer. */
+export interface TeamView { tab: 'agents' | 'artifacts' | 'computer'; tabs: Array<'artifacts' | 'computer'>; agent: string | null; computer: boolean }
+const TEAM_VIEW: TeamView = { tab: 'agents', tabs: [], agent: null, computer: false }
+
 interface Store {
   agents: Agent[]
   /**
@@ -343,6 +348,7 @@ interface Store {
   conversations: Record<string, TranscriptEntry[]>
   openConversation(agentId: string): Promise<void>
   closeConversation(agentId: string): void
+  /** by `contextKey`: the private chat of a bot and its teams never share a count */
   promptContexts: Record<string, Extract<SandbotEvent, { type: 'prompt-context' }>>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate — jobId →
    * queued/delivered/gone — per la riga di stato in chat (una chiamata per
@@ -390,7 +396,16 @@ interface Store {
   /** fase 10: gruppi (sidebar) */
   groups: GroupInfo[]
   /** fase 10: gruppo aperto nella vista gruppo */
-  fileIntent?: {file:import('../../shared/attachments').ChatFile; action:import('./components/ui/chat-files').FileAction}
+  fileIntent?: { action: import('./components/ui/chat-files').FileAction } & ({ file: import('../../shared/attachments').ChatFile } | { row: import('./lib/chat-files').FileRow; group: number })
+  /** what the right column of the open team shows; it is still there after a document opened over it */
+  teamView: TeamView
+  /** what is being written to one bot beside its team, by «team:bot»: it lives as long as the window */
+  besideDrafts: Record<string, string>
+  showInTeam(view: Partial<TeamView>): void
+  /** the map of the open team, instead of its chat */
+  teamMap: boolean
+  /** the right column takes the place of the chat */
+  panelWide: boolean
   openGroupId: number | null
   /** C3 (fase squadra-correzioni): l'ultimo giro dei badge delle ALTRE squadre */
   _badgeRefreshAt: number
@@ -456,7 +471,8 @@ interface Store {
    * Fase 19b (T1): il pannello «Computer» del bot — quattro schede (Schermo,
    * Terminale, File, Attività) e, per lo Schermo, il modo (vista/controllo).
    */
-  computerPanel: { open: boolean; tab: ComputerTab; mode: 'view' | 'control' }
+  /** `controlFor`: the only bot whose screen may open under your control; it is used once */
+  computerPanel: { open: boolean; tab: ComputerTab; mode: 'view' | 'control'; controlFor?: string }
   /** fase 19b (T1): l'ultima scheda usata PER BOT (si riparte da lì) */
   computerTabByAgent: Record<string, ComputerTab>
   /** fase 19a (V3.4): ultimo stato dello schermo per bot (evento screen) */
@@ -841,6 +857,11 @@ export const useStore = create<Store>((set, get) => ({
   groupPending: [],
   groupCards: [],
   /** Q5 (fase squadra): la vista del team del pannello destro */
+  teamView: TEAM_VIEW,
+  besideDrafts: {},
+  showInTeam: (view) => set((s) => ({ teamView: { ...s.teamView, ...view } })),
+  teamMap: false,
+  panelWide: false,
   groupOverview: { members: [], produced: [] } as {
     members: Array<{ agentId: string; name: string; state: 'lavora' | 'aspetta-te' | 'altrove' | 'fermo' | 'finito' | 'coordina'; role: string; coordinator: boolean; pagesRead: number; filesWritten: number; subagents: number }>
     produced: Array<{ kind: 'document' | 'file'; id?: string; title: string; path?: string; authorName: string; when: number }>
@@ -930,8 +951,7 @@ export const useStore = create<Store>((set, get) => ({
       windowWidth: w,
       sidebarCollapsedByUser: s.sidebarCollapsed,
       sidebarWidthPref: s.sidebarWidth,
-      panelOpen: s.rightPanel,
-      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+      panelOpen: s.rightPanel
     })
     set({ windowWidth: w, ...(lay.sidebar === 'full' ? { sidebarDrawerOpen: false } : {}) })
   },
@@ -956,8 +976,7 @@ export const useStore = create<Store>((set, get) => ({
       windowWidth: s.windowWidth,
       sidebarCollapsedByUser: s.sidebarCollapsed,
       sidebarWidthPref: s.sidebarWidth,
-      panelOpen: s.rightPanel,
-      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+      panelOpen: s.rightPanel
     })
     if (s.rightPanel && lay.panel === 'overlay') {
       set({ sidebarDrawerOpen: true, rightPanel: false })
@@ -1132,7 +1151,7 @@ export const useStore = create<Store>((set, get) => ({
           break
         }
         case 'prompt-context':
-          set({ promptContexts: { ...s.promptContexts, [e.agentId]: e } })
+          set({ promptContexts: { ...s.promptContexts, [contextKey(e)]: e } })
           break
         case 'entries': {
           // fase 16 (U4/U3): anteprima, turnEnd e happy della sidebar valgono
@@ -1606,8 +1625,7 @@ export const useStore = create<Store>((set, get) => ({
         windowWidth: s.windowWidth,
         sidebarCollapsedByUser: s.sidebarCollapsed,
         sidebarWidthPref: s.sidebarWidth,
-        panelOpen: true,
-        panelTab: s.panelTab
+        panelOpen: true
       }).panel === 'overlay') s.setRightPanel(false)
     }
     set({ openTaskId: id })
@@ -1647,7 +1665,7 @@ export const useStore = create<Store>((set, get) => ({
     // verifica impostazioni (navigazione): aprire una squadra riporta alla
     // chat; chiuderla (null) non tocca Attività né Libreria
     if (get().openGroupId !== id) set({ groupPending: [], groupCards: [], groupOverview: { members: [], produced: [] },
-      groupActivity: [], groupReviewerPassed: [] })
+      groupActivity: [], groupReviewerPassed: [], teamView: TEAM_VIEW, teamMap: false })
     set(id !== null ? { openGroupId: id, entryJump: undefined,
       fileIntent: undefined, messageJump: post == null ? undefined : { group: id, post, state: 'loading' },
       groupMessages: id === get().openGroupId ? get().groupMessages : [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
@@ -1833,8 +1851,7 @@ export const useStore = create<Store>((set, get) => ({
       windowWidth: s.windowWidth,
       sidebarCollapsedByUser: s.sidebarCollapsed,
       sidebarWidthPref: s.sidebarWidth,
-      panelOpen: true,
-      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+      panelOpen: true
     }).panel === 'overlay'
     set(closeDrawer ? { rightPanel: v, sidebarDrawerOpen: false } : { rightPanel: v })
     void api.settingsSet('ui.rightPanel', v).catch(() => undefined)
@@ -1856,7 +1873,8 @@ export const useStore = create<Store>((set, get) => ({
       computerPanel: {
         open,
         tab: next ?? s.computerPanel.tab,
-        mode: mode ?? s.computerPanel.mode
+        mode: mode ?? s.computerPanel.mode,
+        controlFor: mode === undefined ? s.computerPanel.controlFor : mode === 'control' ? agentId : undefined
       },
       ...(open && next && agentId ? { computerTabByAgent: { ...s.computerTabByAgent, [agentId]: next } } : {})
     })

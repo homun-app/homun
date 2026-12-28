@@ -35,7 +35,7 @@ const SIDEBAR = fileURLToPath(new URL('../components/Sidebar.tsx', import.meta.u
 const agent = { id: 'bot-1', name: 'Trello', description: '', providerId: null, model: null, status: 'offline', unread: 0, createdAt: 1 }
 
 const layoutOf = (over: Partial<Parameters<typeof layoutFor>[0]> = {}) =>
-  layoutFor({ windowWidth: 1280, sidebarCollapsedByUser: false, sidebarWidthPref: 264, panelOpen: false, panelTab: null, ...over })
+  layoutFor({ windowWidth: 1280, sidebarCollapsedByUser: false, sidebarWidthPref: 264, panelOpen: false, ...over })
 
 function toggleButton(label: string): El {
   const btn = capture.els.find(

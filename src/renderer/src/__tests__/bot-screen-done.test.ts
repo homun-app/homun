@@ -1,16 +1,14 @@
-// U9 (fase prima-release): «Ho finito» sempre visibile — in controllo sta
-// nella TESTATA al posto di «Prendi il controllo», col colore del bot; il
-// piede tiene solo la nota facoltativa, che viaggia con «Ho finito». Il
-// canvas non spinge fuori niente (min-h-0: lo scaleViewport adatta) e la
-// sezione scorre se proprio non ci sta.
 import './render-helper-install'
 import { describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, textOf, dialogPassThroughMock } from './render-helper'
 import { callsOf } from './render-helper-install'
 
+const note = vi.hoisted(() => ({ value: '' }))
+vi.mock('react', async (orig) => {
+  const react = await orig<typeof import('react')>()
+  return { ...react, useState: (v: unknown) => react.useState(v === 'idle' ? 'connected' : v === '' ? note.value : v) }
+})
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: () => null }))
 vi.mock('@novnc/novnc', () => ({ default: class FakeRfb {} }))
@@ -30,18 +28,16 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { BotScreen } = await import('../components/BotScreen')
 const { useStore } = await import('../store')
 
-const SRC = readFileSync(fileURLToPath(new URL('../components/BotScreen.tsx', import.meta.url)), 'utf8')
-
 const agent = () => ({
   id: 'bot-1', name: 'Trello', description: '', providerId: null, model: null, status: 'offline', unread: 0, createdAt: 1
 })
 
-function renderScreen(mode: 'view' | 'control'): ReturnType<typeof parseHtml> {
+function renderScreen(mode: 'view' | 'control', controlFor = 'bot-1'): ReturnType<typeof parseHtml> {
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     agents: [agent()],
     activeId: 'bot-1',
-    computerPanel: { open: false, tab: 'screen', mode },
+    computerPanel: { open: false, tab: 'screen', mode, controlFor },
     pipAgentId: null
   })
   const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true }))
@@ -50,52 +46,80 @@ function renderScreen(mode: 'view' | 'control'): ReturnType<typeof parseHtml> {
 
 const captured = (testId: string) => capture.els.find((e) => e.props['data-testid'] === testId)
 
-describe('U9: in controllo «Ho finito» sta nella testata, al posto di «Prendi il controllo»', () => {
-  it("in CONTROLLO: «Ho finito» c'è nella testata (colore del bot) e «Prendi il controllo» no", () => {
+describe('Controllo a tutta finestra', () => {
+  it('control asked for another bot opens this one only to look at', () => {
+    renderScreen('control', 'bot-2')
+    expect(captured('bot-screen-done')).toBeUndefined()
+  })
+
+  it('nella testata restano Stacca e Ho finito, in fondo solo la nota', () => {
     const tree = renderScreen('control')
-    const done = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-done')[0]
-    expect(done).toBeTruthy()
-    expect(textOf(done)).toBe('Ho finito')
+    const head = findAll(tree, (n) => n.tag === 'header')[0]!
+    expect(textOf(head)).toContain('Stai usando tu il computer di Trello')
+    expect(textOf(head)).toContain('Il bot è fermo. Ciò che scrivi sullo schermo non passa da lui.')
+    const done = findAll(head, (n) => n.attrs['data-testid'] === 'bot-screen-done')[0]!
+    expect(done.attrs.class).toContain('bg-primary')
+    expect(textOf(head)).toMatch(/StaccaHo finito$/)
     expect(textOf(tree)).not.toContain('Prendi il controllo')
-    // il colore del bot (primario)
-    const el = captured('bot-screen-done')!
-    expect(String((el.props.style as Record<string, unknown>)?.background ?? '')).toContain('var(--bot-')
+    expect(head.attrs.class).toContain('shrink-0')
+    const footer = findAll(tree, (n) => n.tag === 'footer')[0]!
+    expect(findAll(footer, (n) => n.attrs['aria-label'] === 'Nota per il bot')).toHaveLength(1)
+    expect(textOf(footer)).not.toContain('Ho finito')
+    const view = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-view')[0]!
+    expect(view.parent!.attrs.class).toContain('max-w-275')
+    expect(view.parent!.parent!.attrs.class).toContain('min-h-0')
+    expect(view.attrs.style).toContain('pointer-events:auto')
   })
 
-  it("in VISTA: nessun «Ho finito» in testata, e «Prendi il controllo» resta al suo posto (sorgente: il blocco è gated su view)", () => {
+  it('in vista lascia prendere il controllo senza mostrare la nota o Ho finito', () => {
     const tree = renderScreen('view')
-    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-done').length).toBe(0)
-    // il bottone di oggi vive nel blocco {phase === 'connected' && mode === 'view'} —
-    // nel render statico phase è idle: lo si verifica sul sorgente
-    const start = SRC.indexOf("phase === 'connected' && mode === 'view'")
-    const block = SRC.slice(start, start + 900)
-    expect(block).toContain('Prendi il controllo')
+    expect(textOf(tree)).toContain('Prendi il controllo')
+    expect(findAll(tree, (n) => n.tag === 'input' || n.attrs['data-testid'] === 'bot-screen-done')).toHaveLength(0)
   })
 
-  it("il clic su «Ho finito» chiama screenRelease (la nota viaggia con lui)", () => {
+  it('Ho finito restituisce il controllo anche senza nota e non lo riprende alla prossima apertura', async () => {
     renderScreen('control')
-    const el = captured('bot-screen-done')!
-    ;(el.props.onClick as () => void)()
+    ;(captured('bot-screen-done')!.props.onClick as () => void)()
     expect(callsOf('screenRelease').map((c) => c.args)).toEqual([['bot-1', undefined]])
-  })
-})
-
-describe('U9: lo schermo non spinge fuori niente (guarda sul codice)', () => {
-  it("il canvas ha min-h-0 (lo scaleViewport adatta l\\'immagine), NON min-h-[320px]", () => {
-    expect(SRC).toContain('className="min-h-0 flex-1 bg-black/90"')
-    expect(SRC).not.toContain('min-h-[320px] flex-1 bg-black/90')
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(useStore.getState().computerPanel.mode).toBe('view')
   })
 
-  it('la sezione nel pannello scorre (overflow-y-auto) se proprio non ci sta', () => {
-    expect(SRC).toMatch(/inPanel \? '[^']*overflow-y-auto/)
+  it('Ho finito invia solo il testo della nota senza gli spazi esterni', () => {
+    note.value = '  Ho fatto accesso.  '
+    const tree = renderScreen('control')
+    note.value = ''
+    expect(findAll(tree, (n) => n.tag === 'input')[0]!.attrs.value).toBe('  Ho fatto accesso.  ')
+    const releases = callsOf('screenRelease').length
+    ;(captured('bot-screen-done')!.props.onClick as () => void)()
+    expect(callsOf('screenRelease').slice(releases).map((c) => c.args)).toEqual([['bot-1', 'Ho fatto accesso.']])
   })
 
-  it('il piede tiene SOLO la nota: «Ho finito» non è più laggiù', () => {
-    // nel footer resta l'input della nota, il bottone no
-    const footer = SRC.slice(SRC.indexOf('<footer'), SRC.indexOf('</footer>'))
-    expect(footer).toContain('Nota per il bot')
-    expect(footer).not.toContain('Ho finito')
-    // release() manda la nota: esiste ancora e passa a screenRelease
-    expect(SRC).toContain('api.screenRelease(agentId, note.trim() || undefined)')
+  it('Esc porta il fuoco dal desktop a Ho finito prima che noVNC riceva il tasto', () => {
+    renderScreen('control')
+    const focus = vi.fn()
+    const ref = captured('bot-screen-done')!.props.ref as { current: unknown }
+    ref.current = { focus }
+    const keydown = captured('bot-screen-view')!.props.onKeyDownCapture as (event: unknown) => void
+    const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() }
+    keydown({ ...event, key: 'Tab' })
+    expect(focus).not.toHaveBeenCalled()
+    keydown({ ...event, key: 'Escape' })
+    expect(focus).toHaveBeenCalledOnce()
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(event.stopPropagation).toHaveBeenCalledOnce()
+  })
+
+  it('staccare in controllo rilascia prima di aprire la finestra', async () => {
+    renderScreen('control')
+    const releases = callsOf('screenRelease').length
+    const opens = callsOf('pipOpen').length
+    ;(captured('bot-screen-detach')!.props.onClick as () => void)()
+    expect(callsOf('screenRelease').slice(releases).map((c) => c.args)).toEqual([['bot-1']])
+    expect(callsOf('pipOpen')).toHaveLength(opens)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(callsOf('pipOpen').slice(opens).map((c) => c.args)).toEqual([['bot-1']])
   })
 })

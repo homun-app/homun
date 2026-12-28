@@ -13,7 +13,7 @@ describe('Q4: la timeline della squadra nel renderer (guardie sul sorgente)', ()
     expect(SRC).toContain("m.authorKind === 'relay'")
     expect(SRC).toContain("m.authorKind === 'artifact'")
     expect(SRC).toContain('data-testid="relay-row"')
-    expect(SRC).toContain('data-testid="artifact-card"')
+    expect(SRC).toContain('artifact-card')
   })
 
   it('la timeline FONDE messaggi e card di approvazione per tempo (il punto in cui sono nate)', () => {

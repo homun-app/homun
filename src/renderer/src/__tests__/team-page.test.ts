@@ -41,7 +41,7 @@ describe('the page of a team', () => {
   })
 
   it('saves how much the team does alone at once, and says what it means', () => {
-    expect(show({ autonomy: 'ask' })).toContain('Niente che abbia effetti')
+    expect(show({ autonomy: 'ask' })).toMatch(/Niente che abbia effetti.*Chiede sempre a te.*Il coordinatore non approva al posto tuo/)
     expect(show({ autonomy: 'box_review' })).toContain('Clic sui siti approvati dal revisore')
     ;(capture.els.find((p) => p.value === 'box_review' && Array.isArray(p.options))!.onChange as (v: string) => void)('ask')
     expect(calls.groupUpdate).toHaveBeenCalledWith(1, { autonomy: 'ask' })

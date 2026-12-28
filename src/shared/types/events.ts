@@ -8,7 +8,8 @@ import type { BoxSetupState, ScreenStatus, BoxRuntime } from './box'
 
 // ---- Eventi main → renderer ----
 export type SandbotEvent =
-  | { type: 'prompt-context'; agentId: string; providerId: string; model: string; input: number | null; limit: number | null }
+  /** `groupId`: a turn in that team; `direct`: in the chat with this bot beside it */
+  | { type: 'prompt-context'; agentId: string; providerId: string; model: string; input: number | null; limit: number | null; groupId?: number; direct?: boolean }
   /** End a wait without implying delivery or adding an unread entry. */
   | { type: 'queue-closed'; agentId: string; jobId: number }
   | { type: 'entries'; agentId: string; entries: TranscriptEntry[] }

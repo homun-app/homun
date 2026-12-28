@@ -169,6 +169,10 @@
   --spacing-chip: 30px;
   --spacing-icon: 18px;
   --spacing-btn-inset: 14px;
+  --spacing-bubble-inset: 15px;
+  --spacing-chat-gap: 26px;
+  --spacing-chat-edge: 38px;
+  --spacing-chat-top: 68px;
   --spacing-btn-gap: 7px;
   --spacing-label-gap: 6px;
   --spacing-nav-inset: 10px;
@@ -186,6 +190,7 @@
   --spacing-side-section: 20px;
   --spacing-side-group: 14px;
   /* raggi */
+  --radius-badge: 6px;
   --radius-control: 8px;
   --radius-button: 9px;
   --radius-field: 10px;
@@ -197,6 +202,8 @@
   --radius-dialog: 16px;
   /* larghezze del contenuto */
   --w-reading: 744px;
+  --w-chat: 708px;
+  --w-composer: 744px;
   --w-wide: 924px;
   --w-page: 804px;
   --w-settings: 664px;
@@ -204,6 +211,8 @@
   /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the area, from 380 to 640 (not a content width: --w-* stay the page ones) */
   --panel-width: clamp(380px, 36cqw, 640px);
   --container-reading: var(--w-reading);
+  --container-chat: var(--w-chat);
+  --container-composer: var(--w-composer);
   --container-wide: var(--w-wide);
   --container-page: var(--w-page);
   --container-settings: var(--w-settings);
@@ -767,9 +776,19 @@
 .guide-todo { box-sizing: border-box; width: 13px; height: 13px; border: 1.5px dashed var(--muted-foreground); border-radius: 50% }
 .guide-bubble-pop { animation: guide-pop .32s cubic-bezier(.2,.7,.2,1) both }
 
+/* the right column: the strip fades under its arrow, a live screen hangs from its row, three dots breathe */
+.panel-strip-fade { mask: linear-gradient(90deg, #000 calc(100% - 72px), transparent calc(100% - 28px)) }
+.panel-branch::before { content: ''; position: absolute; left: -24px; top: -10px; width: 16px; height: 52px; border: solid var(--input); border-width: 0 0 1px 1px; border-bottom-left-radius: 9px }
+@keyframes working-dots { 0%, 60%, 100% { opacity: .35 } 30% { opacity: 1 } }
+.working-dots { display: inline-flex; flex: none; gap: 3px }
+.working-dots i { width: 4px; height: 4px; border-radius: 9px; background: var(--primary); animation: working-dots 1.4s infinite }
+.working-dots i:nth-child(2) { animation-delay: .2s }
+.working-dots i:nth-child(3) { animation-delay: .4s }
+
 /* con il movimento ridotto la scena della guida sta ferma */
 @media (prefers-reduced-motion: reduce) {
   .guide-stepin, .guide-bubble-pop, .guide-spin { animation: none }
+  .working-dots i { animation: none }
 }
 
 /*
@@ -799,7 +818,6 @@
   margin: 0;
 }
 
-[data-testid="chat-reply"] > .bot { flex-shrink: 0; margin-top: -2px; }
 
 .page-prose {
   display: flex;

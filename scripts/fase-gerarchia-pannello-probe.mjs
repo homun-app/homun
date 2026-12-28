@@ -416,7 +416,7 @@ try {
       if (subLabel === 'File') {
         await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'righe File' })
       } else if (subLabel === 'Comandi') {
-        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
+        await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]').length >= 1`, { entro: 6_000, motivo: 'righe Comandi' })
       }
       await sleep(250)
 
@@ -431,33 +431,30 @@ try {
         const tablist = p.querySelector('[role="tablist"]')
         const firstTab = tablist?.querySelector('[role="tab"]')
         const pills = [...p.querySelectorAll('[data-testid="computer-panel"] header button')]
-        const p0 = pills[0]
-        const activePill = pills.find((x) => x.getAttribute('aria-pressed') === 'true')
-        const inactivePill = pills.find((x) => x.getAttribute('aria-pressed') !== 'true')
+        const p0 = pills[0]?.closest('[role="radiogroup"]')
+        const activePill = pills.find((x) => x.getAttribute('aria-checked') === 'true')
+        const inactivePill = pills.find((x) => x.getAttribute('aria-checked') === 'false')
         const panelBody = p.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden])')
-        const rows = [...(panelBody?.querySelectorAll('[data-flat-row], [role="button"]') ?? [])].filter((el) => el.getBoundingClientRect().height > 0)
+        const rows = [...(panelBody?.querySelectorAll('[data-testid="activity-row"], [role="button"]') ?? [])].filter((el) => el.getBoundingClientRect().height > 0)
         const r0 = rows[0]
 
-        // G7.2 (controllo 10): Terminale e Schermo — il primo glifo su L, l'ultimo
-        // su R; il terminale (xterm) e l'immagine dello schermo sono CONTENUTI: il
-        // loro bordo sinistro su L e quello destro su R (±1)
         const subId = ${JSON.stringify(subLabel.toLowerCase())}
         const g72 = { first: null, last: null, box: null }
         if (subId === 'terminale' || subId === 'schermo') {
-          const root = panelBody?.firstElementChild ?? null
-          const statusRow = subId === 'terminale' ? (root?.firstElementChild ?? null) : null
-          const headScreen = subId === 'schermo' ? (panelBody?.querySelector('header') ?? null) : null
-          const firstEl = subId === 'terminale' ? statusRow : headScreen
-          const lastBtn = subId === 'terminale' ? (statusRow?.querySelector('button') ?? null) : ([...(headScreen?.querySelectorAll('button') ?? [])].at(-1) ?? null)
-          const box = subId === 'terminale'
-            ? (panelBody?.querySelector('.xterm') ?? null)
-            : (panelBody?.querySelector('[data-testid="bot-screen-view"]') ?? panelBody?.querySelector('section > div.flex-1') ?? null)
-          const fx = firstEl ? firstCharRect(firstEl)?.left ?? null : null
-          if (fx !== null) g72.first = { label: subId === 'terminale' ? 'stato' : 'titolo', x: r1(fx), fromEdge: r1(fx - innerLeft), dL: r1(fx - L) }
+          const terminal = subId === 'terminale'
+          const box = terminal ? panelBody.querySelector('[data-testid="computer-terminal"]') : panelBody.querySelector('section > div')
+          const firstEl = terminal ? panelBody.querySelector('.xterm') : box?.querySelector('[role="status"]')
+          const lastBtn = box?.querySelector('[data-testid="bot-screen-detach"]')
+          if (firstEl && box) {
+            const first = firstEl.getBoundingClientRect()
+            const x = first.left
+            const inset = terminal ? 16 : box.querySelector('.border-dashed') ? (R - L - first.width) / 2 : box.querySelector('.size-btn-gap') ? 30 : 15
+            g72.first = { label: terminal ? 'xterm' : 'stato', fromEdge: r1(x - innerLeft), dL: r1(x - L - inset) }
+          }
           if (lastBtn) {
-            const lr = lastCharRect(lastBtn)?.right ?? null
-            const t = (lastBtn.textContent ?? '').trim()
-            if (lr !== null) g72.last = { label: t, right: r1(lr), fromRight: r1(innerRight - lr), dR: r1(lr - R) }
+            const end = lastBtn.parentElement.getBoundingClientRect().right
+            const inset = box.querySelector('.border-dashed') ? 8 : 9
+            g72.last = { label: 'azioni', fromRight: r1(innerRight - end), dR: r1(end - R + inset) }
           }
           if (box) {
             const xr = box.getBoundingClientRect()
@@ -474,21 +471,19 @@ try {
 
         if (mascotSvg) pushL('computer-' + sub + ':mascotte', mascotSvg.getBoundingClientRect().left)
         if (firstTab) pushL('computer-' + sub + ':scheda-1', firstCharRect(firstTab)?.left ?? null)
-        if (p0) pushL('computer-' + sub + ':pillola-1', firstCharRect(p0)?.left ?? null)
+        if (p0) pushL('computer-' + sub + ':segmenti', p0.getBoundingClientRect().left)
         if (closeSvg) pushR('computer-' + sub + ':chiudi-x', closeSvg.getBoundingClientRect().right)
 
         if (sub === 'file' || sub === 'comandi') {
           if (r0) {
-            const leadSvg = r0.querySelector(':scope > span:first-child svg')
-            if (leadSvg) pushL('computer-' + sub + ':riga-icona', leadSvg.getBoundingClientRect().left)
-            else pushL('computer-' + sub + ':riga-testo', firstCharRect(r0)?.left ?? null)
-            const trail = r0.querySelector(':scope > span:last-child')
-            pushR('computer-' + sub + ':riga-dx', lastCharRect(trail)?.right ?? null)
+            if (sub === 'file') {
+              pushL('computer-file:riga', r0.getBoundingClientRect().left)
+              pushR('computer-file:riga', r0.getBoundingClientRect().right)
+            } else {
+              pushL('computer-comandi:titolo', firstCharRect(r0)?.left ?? null)
+              pushR('computer-comandi:ora', lastCharRect(r0.lastElementChild)?.right ?? null)
+            }
           }
-          // fase comandi leggibili (C8): l'interruttore «Errori · N» sta nella riga delle sotto-schede
-          // (header), allineato a destra: il suo BORDO destro va su R (±0,5). L si misura di nuovo
-          // sull'icona: 46584ef60 misurava lo slot da 32 della misura default, che metteva l'icona
-          // 8 px dentro L — allentamento annullato, le righe sono tornate compatte (icona 16 su L)
           if (sub === 'comandi') {
             const errs = pills.find((x) => /^Errori\\b/.test((x.textContent ?? '').trim())) ?? null
             if (errs) pushR('computer-comandi:interruttore-errori', errs.getBoundingClientRect().right)
@@ -502,16 +497,16 @@ try {
         const inactCs = inactivePill ? getComputedStyle(inactivePill) : null
         const actBg = actCs ? toRgba(actCs.backgroundColor) : null
         const inactBg = inactCs ? toRgba(inactCs.backgroundColor) : null
-        const r0Title = r0?.querySelector(':scope > span.flex-1 > span:first-child') ?? r0
-        const r0Trail = r0?.querySelector(':scope > span:last-child span:last-child') ?? r0?.querySelector(':scope > span:last-child')
-        const r0Icon = r0?.querySelector(':scope > span:first-child svg')
+        const r0Title = r0?.querySelector(':scope > span.flex-1 > span:first-child > span')
+        const r0Trail = panelBody?.querySelector('[role="button"] > span:last-child .tabular-nums')
+        const r0Icon = r0?.querySelector(':scope > span:first-child:not(.flex-1) svg')
         const tabsRect = tablist?.getBoundingClientRect()
         const p0Rect = p0?.getBoundingClientRect()
         const r0Rect = r0?.getBoundingClientRect()
         // fase comandi leggibili (C8): il primo contenuto della scheda — il titolo di giorno («Oggi»), o
-        // la prima riga se non ci sono gruppi: fra le pillole e lui valgono i 16 di G3
-        const firstContent = [...(panelBody?.querySelectorAll('[data-flat-row], p') ?? [])].find((el) =>
-          (el.matches('[data-flat-row]') || (!el.closest('[data-flat-row]') && !el.closest('button') && (el.textContent ?? '').trim().length > 0)) &&
+        // la prima riga se non ci sono gruppi: fra le pillole e lui valgono i 12 del mockup
+        const firstContent = [...(panelBody?.querySelectorAll('[data-testid="activity-row"], p') ?? [])].find((el) =>
+          (el.matches('[data-testid="activity-row"]') || (!el.closest('[data-testid="activity-row"]') && !el.closest('button') && (el.textContent ?? '').trim().length > 0)) &&
           el.getBoundingClientRect().height > 0
         ) ?? null
         const firstContentRect = firstContent?.getBoundingClientRect() ?? null
@@ -524,7 +519,7 @@ try {
             pillFw: actCs ? parseFloat(actCs.fontWeight) : null,
             pillActiveHasBg: Array.isArray(actBg) && actBg[3] > 0,
             pillInactiveTransparent: Array.isArray(inactBg) && inactBg[3] === 0,
-            pillInactiveMuted: inactCs ? sameRgba(toRgba(inactCs.color), muted.rgba) : false,
+            pillInactiveForeground: inactCs ? sameRgba(toRgba(inactCs.color), fg.rgba) : false,
             rowH: r1(r0Rect?.height),
             rowTitleFs: r0Title ? r1(parseFloat(getComputedStyle(r0Title).fontSize)) : null,
             rowTitleFw: r0Title ? parseFloat(getComputedStyle(r0Title).fontWeight) : null,
@@ -539,11 +534,11 @@ try {
           // contenuto, con lo stesso padding sopra e sotto
           twoLine: (() => {
             if (sub !== 'comandi') return null
-            const row = rows.find((el) => (el.querySelector(':scope > span.min-w-0.flex-1')?.children.length ?? 0) >= 2) ?? null
+            const row = rows.find((el) => el.querySelector('[data-testid="activity-author"]')) ?? null
             if (!row) return { assente: true, debug: rows.map((el) => (el.textContent ?? '').trim().slice(0, 44) + '|' + (el.querySelector(':scope > span.min-w-0.flex-1')?.children.length ?? -1)) }
             const rr = row.getBoundingClientRect()
             const col = row.querySelector(':scope > span.min-w-0.flex-1')
-            const title = col.children[0]
+            const title = col.children[0].firstElementChild
             const last = col.children[col.children.length - 1]
             return {
               h: r1(rr.height),
@@ -557,8 +552,6 @@ try {
           g3: {
             gapTabsPills: tabsRect && p0Rect ? r1(p0Rect.top - tabsRect.bottom) : null,
             pillsH: r1(p0Rect?.height),
-            // fase comandi leggibili (C8): 16 fra le pillole e il primo TITOLO DI GIORNO, o la prima riga
-            // se non ci sono gruppi (prima di 46584ef60: 16 fino alla prima riga, quando non c'erano i giorni)
             gapPillsFirstRow: p0Rect && firstContentRect ? r1(firstContentRect.top - p0Rect.bottom) : null
           },
           errs: errsInfo,
@@ -642,15 +635,23 @@ try {
     if (!vicino(rg2.tabsH, 36, 0.5)) g2Bad.push(`tabsH=${rg2.tabsH}(36)`)
     if (!vicino(rg2.tabActiveFs, 14, 0.5) || rg2.tabActiveFw !== 500 || !rg2.tabActivePrimary) g2Bad.push(`tabAct=${rg2.tabActiveFs}/${rg2.tabActiveFw}/pri=${rg2.tabActivePrimary}`)
     if (!vicino(rg2.tabInactiveFs, 14, 0.5) || rg2.tabInactiveFw !== 500 || !rg2.tabInactiveMuted) g2Bad.push(`tabInact=${rg2.tabInactiveFs}/${rg2.tabInactiveFw}/mut=${rg2.tabInactiveMuted}`)
-    for (const [lbl, pg] of [['lib', lg2], ['comp', cg2Cmd]]) {
+    if (!vicino(cg2Cmd.pillH, 34, 0.5) || !vicino(cg2Cmd.pillFs, 14, 0.5) || cg2Cmd.pillFw !== 400 ||
+        !cg2Cmd.pillActiveHasBg || !cg2Cmd.pillInactiveTransparent || !cg2Cmd.pillInactiveForeground) {
+      g2Bad.push('segmenti Computer ' + JSON.stringify(cg2Cmd))
+    }
+    for (const [lbl, pg] of [['lib', lg2]]) {
       if (!vicino(pg.pillH, 28, 0.5)) g2Bad.push(`${lbl}PillH=${pg.pillH}(28)`)
       if (!vicino(pg.pillFs, 13, 0.5) || pg.pillFw !== 500) g2Bad.push(`${lbl}Pill=${pg.pillFs}/${pg.pillFw}(13/500)`)
       if (!(pg.pillFs < rg2.tabActiveFs)) g2Bad.push(`${lbl}PillFs(${pg.pillFs})!<tabFs(${rg2.tabActiveFs})`)
       if (!pg.pillActiveHasBg || !pg.pillInactiveTransparent || !pg.pillInactiveMuted) g2Bad.push(`${lbl}PillStyle(actBg=${pg.pillActiveHasBg},inactTr=${pg.pillInactiveTransparent},mut=${pg.pillInactiveMuted})`)
     }
-    // fase comandi leggibili (C8): 46584ef60 misurava le righe Comandi a 56 e titolo 500 (la misura
-    // default di FlatRow, con aria vuota) — allentamento annullato: 36 e 400 come tutte le righe del pannello
-    for (const [lbl, rg] of [['riep', rg2], ['lib', lg2], ['cmd', cg2Cmd], ['file', cg2File]]) {
+    for (const [lbl, rg, height] of [['cmd', cg2Cmd, 68], ['file', cg2File, 40]]) {
+      if (!vicino(rg.rowH, height, 0.5)) g2Bad.push(lbl + ' altezza ' + rg.rowH)
+      if (!vicino(rg.rowTitleFs, 15, 0.5) || rg.rowTitleFw !== 400 || !rg.rowTitleFg) g2Bad.push(lbl + ' titolo')
+      if (!vicino(rg.rowMetaFs, 13, 0.5) || !rg.rowMetaTabular) g2Bad.push(lbl + ' ora o dimensione')
+    }
+    if (!vicino(cg2File.rowIconW, 18, 0.5) || !vicino(cg2File.rowIconH, 18, 0.5) || !cg2File.rowIconMuted || cg2Cmd.rowIconW) g2Bad.push('icone File e Comandi')
+    for (const [lbl, rg] of [['riep', rg2], ['lib', lg2]]) {
       if (!vicino(rg.rowH, 36, 0.5)) g2Bad.push(`${lbl}RowH=${rg.rowH}(36)`)
       if (!vicino(rg.rowTitleFs, 14, 0.5) || rg.rowTitleFw !== 400 || !rg.rowTitleFg) g2Bad.push(`${lbl}RowTitle=${rg.rowTitleFs}/${rg.rowTitleFw}/fg=${rg.rowTitleFg}`)
       if (!vicino(rg.rowMetaFs, 12, 0.5) || !rg.rowMetaTabular) g2Bad.push(`${lbl}RowMeta=${rg.rowMetaFs}/tab=${rg.rowMetaTabular}`)
@@ -662,7 +663,7 @@ try {
     // alta quanto il contenuto, con lo stesso padding sopra e sotto (±0,5) e il titolo a 400
     const tl = compSubData.Comandi?.twoLine ?? null
     const tlTxt = tl?.assente ? `assente ${JSON.stringify(tl.debug)}` : tl ? `${tl.h}=${tl.contentH}+${tl.padTop}+${tl.padBottom}` : 'assente'
-    if (!tl || tl.assente || tl.padTop < 4 || !vicino(tl.padTop, tl.padBottom, 0.5) || !vicino(tl.h, tl.contentH + tl.padTop + tl.padBottom, 0.5) || tl.titleFw !== 400) {
+    if (!tl || tl.assente || !vicino(tl.padTop, 13, 0.5) || !vicino(tl.padTop, tl.padBottom, 0.5) || !vicino(tl.h, tl.contentH + tl.padTop + tl.padBottom, 0.5) || tl.titleFw !== 400) {
       g2Bad.push(`cmdTwoLine=${tlTxt}/fw=${tl?.titleFw}(contenuto, padding uguale, 400)`)
     }
     check(
@@ -687,24 +688,22 @@ try {
     if (!vicino(lg3.pillsH, 28, 0.5)) g3Bad.push(`libPillsH=${lg3.pillsH}(28)`)
     if (!vicino(lg3.gapPillsFirstGroup, 16, 0.5)) g3Bad.push(`libPills→grp=${lg3.gapPillsFirstGroup}(16)`)
     if (!(lg3.dayGaps?.length >= 1) || !lg3.dayGaps.every((v) => vicino(v, 12, 0.5))) g3Bad.push(`libDayGaps=[${(lg3.dayGaps ?? []).join(',')}](12)`)
-    if (!vicino(cg3.gapTabsPills, 12, 0.5)) g3Bad.push(`compTabs→pills=${cg3.gapTabsPills}(12)`)
-    if (!vicino(cg3.pillsH, 28, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(28)`)
-    // fase comandi leggibili (C8): 16 fra le pillole e il primo titolo di giorno (o la prima riga) —
-    // 46584ef60 misurava 88 (88 = filtro 16·28·16 + giorno 16·12): la terza riga di pillole non c'è più
-    if (!vicino(cg3.gapPillsFirstRow, 16, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(16)`)
+    if (!vicino(cg3.gapTabsPills, 54, 0.5)) g3Bad.push(`compTabs→pills=${cg3.gapTabsPills}(54)`)
+    if (!vicino(cg3.pillsH, 34, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(34)`)
+    if (!vicino(cg3.gapPillsFirstRow, 12, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(12)`)
     check(
       `4. G3 spazi verticali (${tag})`,
       g3Bad.length === 0,
       g3Bad.length === 0
-        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:12→28→16`
+        ? `48→0→36 · riep:16/[${rg3.groupGaps.join(',')}] · lib:12→28→16/[${lg3.dayGaps.join(',')}] · comp:42→12→34→12`
         : g3Bad.join(' · ')
     )
 
     // =========================================================================
     // CONTROLLO 6 (G5): voce aperta nei Comandi (siamo già su Computer › Comandi)
     // =========================================================================
-    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row]')?.click(); return true`)
-    await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) pre')`, { entro: 6_000, motivo: 'dettaglio comando aperto' })
+    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')?.click(); return true`)
+    await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-flat-row-detail] pre')`, { entro: 6_000, motivo: 'dettaglio comando aperto' })
     await sleep(250)
     const g5 = await s.eval(`
       ${DOM_HELPERS}
@@ -712,10 +711,10 @@ try {
       if (!b) return { motivo: 'pannello mancante' }
       const { L, R } = b
       const pane = document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden])')
-      const rows = [...(pane?.querySelectorAll('[data-flat-row]') ?? [])]
+      const rows = [...(pane?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const row0 = rows[0]
       const row1 = rows[1]
-      const pre = pane?.querySelector('pre')
+      const pre = pane?.querySelector('[data-flat-row-detail] pre')
       const detail = pre?.closest('[data-flat-row-detail]') ?? pre?.parentElement
       if (!row0 || !row1 || !pre || !detail) return { motivo: 'elementi G5 mancanti' }
       const r0Rect = row0.getBoundingClientRect()

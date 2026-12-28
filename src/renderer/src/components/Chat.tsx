@@ -1,10 +1,10 @@
-import { ChatSurface } from './ui/chat-card'
+import { ChatSurface, ReplySurface } from './ui/chat-card'
 import { CodexQuestion } from './CodexQuick'
 import { ChatFind } from './ChatFind'
 import { taskTitle } from '../lib/task-list'
 import { splitDraft } from '../../../shared/chat-draft'
 import { SentDocuments, useDirectDraft, PromptAccess, PromptContext, type DirectDraft } from './ui/draft-sheets'
-import { Portrait, Reply, PromptModel } from './BotControls'
+import { Portrait, PromptModel } from './BotControls'
 // Chat (fase 16b, S3): niente testata. Al centro in alto un'etichetta sospesa
 // (mascotte 24 px + nome); in alto a destra il bottone tondo del pannello del
 // bot. I chip di oggi escono dalla testata: Memoria e Skill nel Profilo del
@@ -32,7 +32,7 @@ import { useLingui, Trans, Plural } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import {
-  Plus, PanelRight, ArrowUp, Square, Copy, Check, Brain, ScrollText,
+  Plus, ArrowUp, Square, Copy, Check, Brain, ScrollText,
   X, Circle, CircleAlert, TriangleAlert, Info, Wrench, History, Cpu, LayoutTemplate, FileText, ChevronRight,
   type LucideIcon
 } from 'lucide-react'
@@ -106,6 +106,9 @@ import { shortModelName } from './RightPanel'
 // del textarea e l'isteresi). Il suo raggio dinamico non c'è più: fra i tre
 // raggi di DS1 il campo di scrittura è una superficie, sempre (lib/composer.ts)
 import { Icon } from './ui/icon'
+import { ChatHead } from './ui/chat-head'
+import { PanelRight, Settings } from './ui/glyphs'
+import { openPreferences } from './TeamMap'
 import { ComposerBar, ComposerField, ComposerFrame, ComposerSend, ComposerStop } from './ui/composer'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 // fase design (DS4): i pezzi del sistema
@@ -327,7 +330,7 @@ function LiveReplyBubble({ agentId }: { agentId: string }) {
   const live = useStore((s) => s.liveReply[agentId])
   if (!live?.text) return null
   return (
-    <Reply id={agentId}><BotMarkdown text={live.text} /></Reply>
+    <ReplySurface><BotMarkdown text={live.text} /></ReplySurface>
   )
 }
 
@@ -665,67 +668,10 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
   return (
     <main ref={chatColumnRef} className="relative flex min-w-0 flex-1 flex-col">
       <ChatFind key={activeId} bar={findBarRef} view={scrollRef} composer={composerRef} />
-      {/* fase 16b correzioni 2 (Q3): la fascia alta — trascina la finestra —
-          con UNA riga di controlli: pillola del bot al centro e bottone del
-          pannello a destra. Fase design (DS3): alta 52 come la testata di
-          OGNI colonna (h-col-head, letta dalla sonda), i controlli da 32
-          (size-control-sm). La pillola tronca il nome quando la chat è al minimo (Q4).
-          G3 (fase 0.3.1001 grafica): la pillola è un BOTTONE che apre/chiude
-          il pannello destro (no-drag; lo spazio attorno resta fascia di
-          trascinamento). G2: a pannello APERTO il bottone PanelRight sparisce
-          — resta la ✕ del pannello — ma il posto resta occupato, così la
-          pillola al centro non salta di posizione.
-          Fase barra-ritocchi (BR5): la pillola torna al CENTRO della colonna.
-          Il commit acfa06559 del 30/11 («testata lineare») l'aveva messa a
-          sinistra (justify-between: pillola, poi il bottone in fondo), senza
-          una spec che lo decidesse — e a barra chiusa il bottone di riapertura
-          (U2, fisso accanto ai semafori, sopra le colonne) le finiva sopra.
-          Oggi la forma è quella che TeamChat non ha mai perso: a sinistra uno
-          spazio largo quanto il bottone di destra, in mezzo un contenitore
-          centrato (flex-1, justify-center) con la pillola, a destra il
-          bottone o il suo posto. La pillola non può mai arrivare sotto il
-          bottone di riapertura: sta tutta a destra dello spazio di sinistra. */}
-      {/* R2 (b20-ritocchi): la fascia porta il VELO (styles.css: .col-head-velo)
-          — sfondo della colonna velato, sfocatura e sfumatura sul bordo basso.
-          Il transcript le scorre SOTTO, come le barre di macOS; il primo
-          messaggio, a scorrimento zero, resta sotto la fascia (pt-16 più giù) */}
-      <div data-col-head="chat" className="col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head border-b border-border/70">
-        <div className="flex h-full w-full min-w-0 items-center gap-3 px-4">
-          {/* lo spazio a sinistra: largo quanto il bottone del pannello */}
-          <span className="w-control-sm shrink-0" aria-hidden="true" />
-          <span className="flex min-w-0 flex-1 justify-center">
-            <button
-              type="button"
-              className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-control px-2 text-left transition hover:bg-muted"
-              aria-expanded={rightPanel}
-              onClick={() => setRightPanel(!rightPanel)}
-            >
-              {/* A4 (fase aspetto): la mascotte del titolo è piccola (16 px) e ferma */}
-              <span ref={mascotRef} className="bot-ferma inline-flex">
-                <Bot {...info.avatar} state="idle" size={16} track={false} dimmed={info.dimmed} />
-              </span>
-              <Text as="span" weight="medium" truncate shrink={false}>{agent.name}</Text>
-            </button>
-          </span>
-          {rightPanel ? (
-            <span className="w-control-sm shrink-0" aria-hidden="true" />
-          ) : (
-            <Button
-              ref={panelBtnRef}
-              variant="ghost"
-              size="sm"
-              icon
-              className="no-drag"
-              aria-label={t`Mostra il pannello del bot`}
-              title={t`Mostra il pannello del bot`}
-              onClick={() => setRightPanel(true)}
-            >
-              <PanelRight className="size-4" />
-            </Button>
-          )}
-        </div>
-      </div>
-
+      <ChatHead mark={<span ref={mascotRef} className="bot-ferma"><Bot {...info.avatar} state="idle" size={20} track={false} dimmed={info.dimmed} /></span>} title={agent.name} testId="chat-title">
+        <Button variant="ghost" size="sm" icon aria-label={t`Impostazioni del bot`} title={t`Impostazioni del bot`} onClick={() => openPreferences(agent.id)}><Icon icon={Settings} /></Button>
+        {!rightPanel && <Button ref={panelBtnRef} variant="ghost" size="sm" icon aria-label={t`Mostra il pannello del bot`} title={t`Mostra il pannello del bot`} onClick={() => setRightPanel(true)}><Icon icon={PanelRight} /></Button>}
+      </ChatHead>
 
       {/* Chiedi al volo (⌘K): la finestra di oggi, sospesa sotto l'etichetta.
           Fase design (DS4): una superficie (rounded-surface), larga 576 e mai
@@ -814,12 +760,12 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
             }}
             className="chat-transcript scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
           >
-            {/* pt-16 = 64: la testata sospesa (52, col-head) + il respiro di 12
+            {/* pt-chat-top = 68: la testata sospesa (46, col-head) + il respiro di 22
                 (row-pad) fra lei e la prima riga; pb-4: 16 prima del campo.
                 gap-6 (RC2, fase chat-leggera): 24 px fra le righe, prima 12 —
                 più aria nella lettura; i blocchi di una risposta li separa
                 BotMarkdown (16 px) */}
-            <PageColumn width="reading" className="flex flex-col gap-6 pb-4 pt-16">
+            <PageColumn inset="chat" className="flex flex-col gap-chat-gap pb-chat-gap pt-chat-top">
               {entries.length === 0 && (
                 <p className="mt-16 text-center text-small text-muted-foreground">
                   <Trans>Manda un messaggio a {agent.name} per iniziare.</Trans>
@@ -858,7 +804,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
           per lato: le due colonne hanno la stessa larghezza utile. */}
       <footer className="@container shrink-0 pb-5" style={layout?.panel === 'overlay' ? { '--covered': layout.panelWidth + 'px' } as React.CSSProperties : undefined}>
         <div className="px-1.5">
-          <PageColumn width="reading" className="flex flex-col">
+          <PageColumn inset="composer" className="flex flex-col">
             {/* fase skill (S7.1): l'elenco delle skill quando il messaggio comincia con / */}
             {slashOpen && slashOptions.length > 0 && (
               <div className="mb-2 overflow-hidden rounded-surface bg-card p-2 shadow-soft" data-testid="slash-picker">
@@ -1147,7 +1093,7 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
         // fisso della chat, mai il colore del bot (che resta a mascotte,
         // pillola e avatar); si ritocca dai token --bubble-user in styles.css
         <div className="flex justify-end">
-          <div className="min-w-0 max-w-[85%] rounded-surface bg-[var(--bubble-user)] px-4 py-3 text-chat wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap" data-chat-text="" dir={readingDirection(entry.content)}>
+          <div className="min-w-0 max-w-[84%] rounded-menu bg-[var(--bubble-user)] px-bubble-inset py-nav-inset text-chat wrap-anywhere text-[var(--bubble-user-foreground)] whitespace-pre-wrap" data-chat-text="" dir={readingDirection(entry.content)}>
             {/* fase skill (S7.2): un messaggio che comincia con /nome mostra
                 l'etichetta compatta della skill, poi il resto del testo */}
             <UserBubbleBody entry={entry} />
@@ -1155,7 +1101,7 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
         </div>
       ) : (
         // messaggi assistant pre-fase 3 (transcript storici)
-        <Reply id={entry.agentId}><BotMarkdown text={entry.content || '…'} /></Reply>
+        <ReplySurface><BotMarkdown text={entry.content || '…'} /></ReplySurface>
       )
     }
     case 'thinking': {
@@ -1217,11 +1163,11 @@ function EntryRow({ entry, repeat = 1, showReasoning, debugSteps, modelOpenings 
       return (
         // la bolla del bot (DS4: BOLLA_BOT), azioni al passaggio (S3.2)
         <AnswerRow entry={entry}>
-          <Reply id={entry.agentId}>
+          <ReplySurface>
             <BotMarkdown text={entry.content} />
             {meta.fallback && <Text size="small" tone="muted" shrink={false} className="mt-2"><Trans>risposta di ripiego</Trans></Text>}
             {message?.type === 'text' && message.urgent && <Text size="small" tone="destructive" shrink={false} className="mt-2"><Trans>urgente</Trans></Text>}
-          </Reply>
+          </ReplySurface>
         </AnswerRow>
       )
     }
@@ -1623,7 +1569,7 @@ function PanelFrame({ label, title, actions, scrollRef, foot, children }: {
           col suo velo, il titolo comincia più giù di lei. px-1.5: la stessa
           larghezza utile del transcript (che riserva 6 px di barra per lato) */}
       <header className="shrink-0 px-1.5 pt-8 pb-3">
-        <PageColumn width="reading">
+        <PageColumn inset="chat">
           <div className="flex min-w-0 items-center justify-between gap-3">
             <div className="min-w-0">
               <Text size="small" tone="muted" shrink={false}>{label}</Text>
@@ -1636,7 +1582,7 @@ function PanelFrame({ label, title, actions, scrollRef, foot, children }: {
       <div className="@container flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]">
           {/* gap-6 come la colonna della chat (RC2, fase chat-leggera): le stesse righe, lo stesso ritmo */}
-          <PageColumn width="reading" className="flex flex-col gap-6 py-4">{children}</PageColumn>
+          <PageColumn inset="chat" className="flex flex-col gap-chat-gap py-4">{children}</PageColumn>
         </div>
       </div>
       {foot !== undefined && <div className="shrink-0 py-2">{foot}</div>}
@@ -1749,7 +1695,7 @@ function SubagentPanel() {
       actions={<><ReasoningToggle on={showReasoning} onToggle={() => setShowReasoning(!showReasoning)} /><PanelClose onClick={() => openSubagent(null)} /></>}
       foot={
         open ? (
-          <PageColumn width="reading">
+          <PageColumn inset="chat">
             <Notice icon={<StateSign state={waiting ? 'aspetta-te' : 'lavora'} />}>
               {waiting ? t`aspetta te: rispondi alle card qui sopra.` : t`Al lavoro: le card di approvazione del figlio compaiono qui.`}
             </Notice>

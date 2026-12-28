@@ -12,6 +12,7 @@ import { noteHumanText } from '../../main/agent/user-language'
 // fase 17c (C2/C3): testi del catalogo UI — errori RPC nella lingua
 // dell'interfaccia, meta.ui sui messaggi [sistema] (il testo per il modello
 // resta inglese) e sulle notice
+import { interrupt } from '../../main/agent/loop'
 import { uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
 import type { ApiContext } from './context'
@@ -51,11 +52,12 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         authorName: m.author_name, text: m.text, replyTo: m.reply_to, createdAt: m.created_at,
         // fase 16b (S1.2): il riepilogo di chiusura del coordinatore
         summary: m.summary === 1,
+        ...(m.direct ? { direct: m.direct } : {}),
         // A mission shows its own cost on its card.
         ...(m.author_kind === 'agent' && m.root_id && !missions.has(m.root_id) ? { work: teamWork(m.group_id, m.root_id) } : {})
       }))
     },
-    'groups:send-user': async ([groupId, text, submission]) => {
+    'groups:send-user': async ([groupId, text, submission, to]) => {
       // l'utente scrive nel gruppo: messaggio depth 0 (apre la catena) e
       // pianificazione dei turni per i membri
       const groups = await import('../../main/store/groups')
@@ -63,6 +65,13 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       if (!g) throw uiError(UI.rpcGroupNotFound)
       const t = String(text ?? '').trim()
       if (!t) throw uiError(UI.rpcTextMissing)
+      // who the user chose stays the only reader, also if it leads the team by now
+      const beside = typeof to === 'string' ? to : undefined
+      if (beside !== undefined) {
+        const bot = store.getAgent(beside)
+        if (submission != null || !bot || bot.archivedAt !== null || bot.deletedAt !== null ||
+            !groups.isGroupMember(g.id, beside)) throw uiError(UI.rpcAgentNotFound)
+      }
       if (submission != null) {
         const { sendAttachments } = await import('../../main/store/group-attachments')
         const id = sendAttachments(g.id,t,submission as import('../../shared/attachments').Submission)
@@ -70,7 +79,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
         worker.poke()
         return {ok:true,id}
       }
-      if (groups.groupMemberIds(g.id).length > GROUP_RECIPIENT_LIMIT) {
+      if (beside === undefined && groups.groupMemberIds(g.id).length > GROUP_RECIPIENT_LIMIT) {
         const members = groups.groupWithMembers(g).members.map(m => ({ id: m.agentId, name: m.name }))
         if (tooManyRecipients(members.length, g.coordinator_id, parseMentions(t, members))) throw uiError(UI.rpcGroupRecipients)
       }
@@ -79,11 +88,22 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const msg = groups.postGroupMessage({
         // fase 17c correzioni (D2): authorName inglese — il MODELLO lo legge
         // come "[user] user: …"; la UI non mostra il nome dell'utente (bolla a destra)
-        groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: t, depth: 0
+        groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: t, depth: 0,
+        ...(beside !== undefined ? { to: beside } : {})
       })
       emit({ type: 'groups' })
       worker.poke()
       return { ok: true, id: msg.id }
+    },
+
+    /** Stops one bot in one team. Its own chat, its routines and its other teams go on. */
+    'groups:stop-member': async ([groupId, agentId]) => {
+      const groups = await import('../../main/store/groups')
+      const gid = Number(groupId), id = String(agentId)
+      if (!groups.isGroupMember(gid, id)) throw uiError(UI.rpcAgentNotFound)
+      if (groups.stopMember(gid, id)) interrupt(id)
+      emit({ type: 'groups' })
+      worker.poke()
     },
 
     // ---- fase 16b (S1.3): squadre create e modificate dalla UI ----
@@ -205,6 +225,9 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const groups = await import('../../main/store/groups')
       return groups.squadOverviewForGroup(Number(groupId))
     },
+    /** What one member did for this team, step by step: read from its history, at no cost. */
+    'groups:member-work': async ([groupId, agentId]) =>
+      (await import('../../main/store/member-work')).memberWork(Number(groupId), String(agentId)),
 
     // Q4 (fase squadra): le card di approvazione nate nei turni della squadra,
     // da fondere nella timeline nel punto in cui sono nate

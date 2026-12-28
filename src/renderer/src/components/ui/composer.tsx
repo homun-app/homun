@@ -121,6 +121,32 @@ export function ComposerStop({ onClick }: { onClick(): void }): React.ReactNode 
   )
 }
 
+/** The writing field on one line, for the chat with one agent in the right column. `end` holds the ring and Stop. */
+export function ComposerLine({ onSend, end, send, ...field }: Omit<React.ComponentProps<'textarea'>, 'rows' | 'onKeyDown'> & {
+  onSend(): void
+  end?: React.ReactNode
+  send: { label: string; disabled: boolean }
+}): React.ReactNode {
+  return (
+    <ComposerFrame onSend={onSend}>
+      <div className="flex items-end gap-1 py-label-gap pr-btn-gap">
+        <textarea
+          rows={1}
+          {...field}
+          className="scroll-thin block max-h-49 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-1 pl-4 pr-1 text-chat outline-none field-sizing-content placeholder:text-muted-foreground"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            onSend()
+          }}
+        />
+        {end}
+        <ComposerSend aria-label={send.label} title={send.label} disabled={send.disabled} />
+      </div>
+    </ComposerFrame>
+  )
+}
+
 /** One attachment above the text: what it is, and the way to take it off. */
 export function ComposerAttachment({ name, detail, image, disabled, onRemove }: {
   name: string

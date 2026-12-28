@@ -14,7 +14,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { Chat } = await import('../components/Chat')
 const { TeamChat } = await import('../components/TeamChat')
 const { ContextDetails } = await import('../components/ui/draft-sheets')
-const { TeamAccess } = await import('../components/TeamAutonomySheet')
+const { TeamAccess } = await import('../components/TeamAccess')
 const { useStore } = await import('../store')
 
 const bot = (id: string, o: object = {}): object => ({ id, name: id, description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1, avatar: { family: 'h-creature', color: 'c1' }, ...o })
@@ -68,8 +68,8 @@ describe('the row under the text of a chat', () => {
 })
 
 describe('the row under the text of a team', () => {
-  const team = (members?: number): HtmlNode => {
-    setStoreStateForRender(useStore, { ...base, openGroupId: 1, groups: [group(members)], agents: [bot('Bot'), bot('M0'), bot('M1')] } as never)
+  const team = (members?: number, more: object = {}): HtmlNode => {
+    setStoreStateForRender(useStore, { ...base, openGroupId: 1, groups: [group(members)], agents: [bot('Bot'), bot('M0'), bot('M1')], ...more } as never)
     return parseHtml(renderHtml(h(TeamChat, { composer: written(newComposer(), 'Confronta'), onPreview: () => undefined })))
   }
   it('says who answers, how free the team is and with which model', () => {
@@ -78,6 +78,15 @@ describe('the row under the text of a team', () => {
     expect(textOf(byTestId(root, 'prompt-access')[0]!)).toContain('Libera nel computer')
     expect(byTestId(root, 'prompt-model')).toHaveLength(1)
     expect(label(root, 'Invia')).toHaveLength(1)
+  })
+
+  it('shows the space used in this team, never the one of the private chat nor its cost', () => {
+    const used = (key: string, input: number): object => ({ [key]: { type: 'prompt-context', agentId: 'Bot', providerId: 'a', model: 'opus', input, limit: 200_000 } })
+    const ring = (promptContexts: object): HtmlNode | undefined => byTestId(team(undefined, { promptContexts }), 'prompt-context')[0]
+    expect(ring(used('Bot', 100_000))).toBeUndefined()
+    expect(ring(used('beside:1:Bot', 100_000))).toBeUndefined()
+    expect(ring(used('team:2:Bot', 100_000))).toBeUndefined()
+    expect(ring({ ...used('Bot', 100_000), ...used('team:1:Bot', 76_000) })!.attrs['aria-label']).toBe('Spazio della conversazione, 38% usato')
   })
 
   it('saves the autonomy at the first press, and nothing when it is the same', async () => {

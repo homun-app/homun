@@ -79,8 +79,8 @@ import { modelCapabilities, outOfRoom } from '../llm-pi'
 import { requestInput } from '../../../shared/contextUsage'
 import { limitsKey, validLimits } from '../../../shared/model-limits'
 import { isLocalProvider } from '../../../shared/network-host'
-import { groupMessages, getGroup, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
-import { nextPostDepth, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
+import { groupMessages, getGroup, getGroupMessage, groupMemberIds, publicGroupMessage, isGroupMember, addGroupMessage, postGroupMessage, groupsOfMember } from '../../store/groups'
+import { nextPostDepth, parseMentions, reachedUser, needsGroupRecovery, groupRecoveryTools, groupRecoveryAttemptsLeft, GROUP_RECOVERY_NUDGE, GROUP_CLOSING_RECOVERY_NUDGE, GROUP_CALLED_RECOVERY_NUDGE, GROUP_CALLED_CLOSING_RECOVERY_NUDGE } from '../group-turns'
 import { connectorProposalOffered, CONNECTOR_PROPOSAL_DENIED, GROUP_EXCLUDED_TOOLS, isMcpId, offerConnectorMcpGuidance, offerConnectorMissingText, isBotIntroTurn } from '../connectors-policy'
 import { sanitizePluginReason } from '../../mcp/error-category'
 import { PROPOSAL_RESULT } from '../../connectors/install'
@@ -508,7 +508,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       model: turnPrep.activeRoute.model, source: opts.subagent ? 'subagent' : opts.groupTurn !== undefined ? 'group' : 'turn' })
     // Snapshot the route and effective window before a possible fallback.
     const requestModel = turnPrep.activeRoute.model
-    const measurePrompt = ctx.replyTurn && !ctx.automatic && !opts.taskId && !ctx.run.lookAround && !currentMission()
+    const measurePrompt = (ctx.replyTurn || opts.groupTurn !== undefined) && !ctx.automatic && !opts.taskId && !ctx.run.lookAround && !currentMission()
+    // which chat the numbers are of: the private one, the team's, or the one with this bot beside it
+    const measured = opts.groupTurn && { groupId: opts.groupTurn.groupId,
+      ...(measurePrompt && opts.groupTurn.rootId && getGroupMessage(opts.groupTurn.rootId)?.direct ? { direct: true } : {}) }
     const windowLimit = measurePrompt ? (() => {
       const caps = modelCapabilities(callProvider, requestModel)
       const limits = getSetting<unknown>(limitsKey(callProvider.id, requestModel), null)
@@ -588,7 +591,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         st.lastCallOutputTokens = finalUsage?.output
         if (measurePrompt && !ctx.controller.signal.aborted) {
           emit({ type: 'prompt-context', agentId, providerId: callProvider.id, model: requestModel,
-            input: requestInput(finalUsage), limit: windowLimit })
+            input: requestInput(finalUsage), limit: windowLimit, ...measured })
         }
         // fase 18b (H2.3): una chiamata riuscita toglie il raffreddamento
         markHealthy(turnPrep.activeRoute)
@@ -3933,19 +3936,22 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           result = 'You have already written in the group in this turn: at most one message per turn. Merge the content or wait for the next round.'
         } else {
           const replyTo = input.replyTo !== undefined && input.replyTo !== null ? Number(input.replyTo) : null
-          if (replyTo !== null && !publicGroupMessage(gid, replyTo)) {
+          const beside = opts.groupTurn?.rootId ? getGroupMessage(opts.groupTurn.rootId)?.direct ?? null : null
+          if (replyTo !== null && !publicGroupMessage(gid, replyTo, beside)) {
             result = `The message ${replyTo} you are replying to does not exist in this group.`
           } else {
             // catena causale: il post di un turno di gruppo ha depth = max(depth
             // dei messaggi letti) + 1; un post da fuori (es. il messaggio di
             // avvio) apre una catena NUOVA (depth 0, root = se stesso)
+            const calls = parseMentions(text, groupMemberIds(gid).map((id) => ({ id, name: getAgent(id)?.name ?? '' })))
+            const named = calls.all || calls.ids.some((id) => id !== agentId)
             const depth = opts.groupTurn ? nextPostDepth(opts.groupTurn.readMaxDepth) : 0
             const finalDraft = !!currentMission() && currentMission() === opts.groupTurn?.rootId &&
               g.coordinator_id === agentId && /^FINAL:\s*\S/.test(text)
             const bindPost = !finalDraft && currentMission() && currentMission() === opts.groupTurn?.rootId &&
               g.coordinator_id === agentId && typeof opts.extraMeta?.groupTurnNonce === 'string'
               ? { entryId: st.turnEntryId, nonce: opts.extraMeta.groupTurnNonce } : undefined
-            postGroupMessage({
+            const sent = postGroupMessage({
               groupId: g.id, authorKind: 'agent', authorId: agentId, authorName: agent.name,
               text: finalDraft ? text.replace(/^FINAL:\s*/, '') : text, replyTo, summary: finalDraft,
               rootId: depth === 0 ? null : opts.groupTurn?.rootId ?? null,
@@ -3954,7 +3960,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             }, bindPost)
             st.groupPosted = true
             emit({ type: 'groups' })
-            result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". The other members will receive it in their turn (those not called may stay silent).`
+            result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". ${
+              beside ? 'Only the user and the coordinator can read it: no member is called.'
+                : g.coordinator_id === agentId && !currentMission() && !named
+                ? 'It names nobody, so no member will work on it.'
+                : sent.wakes === false ? 'It called nobody: a limit of the team was reached.'
+                : 'The members it calls will receive it in their turn.'}`
           }
         }
         const postEntry = ctx.add({

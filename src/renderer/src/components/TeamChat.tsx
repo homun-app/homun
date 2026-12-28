@@ -1,12 +1,13 @@
 import { ChatFind } from './ChatFind'
 import { useStore as useComposer } from 'zustand'
 import { parseMentions, tooManyRecipients } from '../../../main/agent/group-turns'
-import { Reply, BotFace, PromptModel } from './BotControls'
+import { BotFace, Portrait, PromptModel } from './BotControls'
 import { TeamLook } from './TeamLook'
 import { TeamMap, openPreferences } from './TeamMap'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { addressedDraft, newComposer, type Composer } from '../lib/team-drafts'
 import { ChatFiles, type FileAction } from './ui/chat-files'
+import { relayOf, teamTimeline } from '../lib/team-timeline'
 import { conversationFiles, libraryFilesForChat, readable, privateRow, type FileRow } from '../lib/chat-files'
 // Fase 16b (S5): la squadra è una vista di prima classe — la selezioni nella
 // barra e occupa il posto della chat, col layout di S3 (pillola sospesa). I
@@ -27,8 +28,7 @@ import { conversationFiles, libraryFilesForChat, readable, privateRow, type File
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { TeamViews } from './ui/team-board'
-import { ChevronDown, Settings, Files, ArrowRight, ArrowUp, FileText, PanelRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { api } from '../store'
 import { useStore } from '../store'
 import { avatarOf } from '../../../shared/avatar'
@@ -43,7 +43,7 @@ import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { Code } from './ui/code'
 import { groupSystemText } from './Chat'
 // Q1 (fase squadra): la pillola dell'autonomia nella fascia alta (tavola 1)
-import { autonomyShortLabel, TeamAccess } from './TeamAutonomySheet'
+import { TeamAccess } from './TeamAccess'
 // Q2 (fase squadra): la barra delle azioni in attesa e la coda (tavole 1 e 2)
 import { CompactApprovalRow, useDocked } from './ApprovalCard'
 import { ComposerApproval } from './ComposerApproval'
@@ -55,13 +55,15 @@ import { PageView } from './PageView'
 // dieci (niente più il raggio dinamico di M1: i raggi sono tre); resta il
 // LAYOUT a più righe, con la MISURA del textarea
 import { ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend } from './ui/composer'
-import { ShieldCheck, Users } from './ui/glyphs'
+import { File as FileText, PanelRight, Settings, ShieldCheck, Users } from './ui/glyphs'
 import { Icon } from './ui/icon'
-import { ChatCard } from './ui/chat-card'
+import { ChatHead } from './ui/chat-head'
+import { ChatCard, ReplySurface } from './ui/chat-card'
+import { WorkChip } from './ui/side-panel'
 import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'; import { JobCost, JobCosts } from './JobCost'; import { teamSpots } from '../lib/work-spots'
-import { useDraftSheets } from './ui/draft-sheets'
+import { PromptContext, useDraftSheets } from './ui/draft-sheets'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -118,24 +120,21 @@ function TeamBotMessage({ m, group, links }: { m: GroupMessageInfo; group: Group
   const components = useMemo(() => proseWithText(pill), [pill])
   const agent = agents.find((a) => a.id === m.authorId)
   if (!agent) return null
-  const role = m.summary ? <Trans>riepilogo per te</Trans> : group.coordinatorId === m.authorId
-    ? <Trans>coordinatore</Trans> : <Trans>Specialista</Trans>
-  return <Reply id={agent.id} name={m.authorName} role={role}>
-    {m.summary || m.privateReply
+  return <div className="flex min-w-0 flex-col gap-2" data-testid="team-reply">
+    {group.coordinatorId !== m.authorId && <WorkedChip id={agent.id} name={m.authorName} />}
+    <ReplySurface>{m.summary || m.privateReply
       ? <Text size="inherit" className="whitespace-pre-wrap">{m.summary ? mapText(m.text, pill) : m.text}</Text>
-      : <BotMarkdown text={m.text} components={components} />}
-    {links}<JobCost id={m.id} className="mt-2 block tabular-nums" />
-  </Reply>
+      : <BotMarkdown text={m.text} components={components} />}</ReplySurface>
+    {links}<JobCost id={m.id} className="block tabular-nums" />
+  </div>
 }
 
 /** Q4: il payload JSON delle righe di sola visualizzazione (difensivo). */
-interface RelayPayload { to?: string; toName?: string; text?: string; reply?: boolean }
 interface ArtifactPayload { kind?: string; id?: string; title?: string; path?: string }
 
 /** Q4: la riga compatta dello scambio tra bot («Treni → Alloggio: …»). */
 function RelayRow({ m }: { m: GroupMessageInfo }) {
-  let p: RelayPayload = {}
-  try { p = JSON.parse(m.text) as RelayPayload } catch { p = { text: m.text } }
+  const p = relayOf(m)
   return (
     <Text size="small" tone="muted" shrink={false} className="flex items-center gap-row-gap" data-testid="relay-row">
       <span className="grid size-4 shrink-0 place-items-center" aria-hidden="true"><ArrowRight className="size-4" /></span>
@@ -153,29 +152,17 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
   const openPage = useStore((s) => s.openPage)
   const [preview, setPreview] = useState<string | null>(null)
   const isDoc = p.kind === 'document' && !!p.id
-  const info = useBotInfo(m.authorId ?? null)
   return (
-    <div className="flex max-w-[85%] items-center gap-3 rounded-surface bg-muted/60 px-4 py-2">
-      {info && <Bot {...info.avatar} state="idle" size={28} track={false} />}
-      <div className="min-w-0">
-        <button
-          className="flex min-w-0 items-center gap-2 text-left text-body font-medium underline-offset-2 transition hover:underline"
-          data-testid="artifact-card"
-          onClick={() => {
-            if (isDoc) openPage(p.id!, 'library')
-            else if (p.path) void api.filesRead(m.authorId ?? agents[0]?.id ?? '', p.path).then((r) => setPreview(r && r.kind === 'text' ? r.content : '(file binario)')).catch(() => setPreview(null))
-          }}
-        >
-          <FileText className="size-4 shrink-0" aria-hidden /> {p.title ?? 'file'}
-        </button>
-        <Text size="caption" tone="muted" shrink={false}>
-          {m.authorName} · {isDoc ? <Trans>apri a lato</Trans> : <Trans>si apre qui</Trans>}
-        </Text>
-      </div>
-      {preview !== null && (
-        <pre className="max-h-40 flex-1 overflow-auto scroll-thin whitespace-pre-wrap rounded-control bg-card px-3 py-2 text-caption">{preview}</pre>
-      )}
-    </div>
+    <>
+      <WorkChip testId="artifact-card" mark={<Icon icon={FileText} className="size-4" />}
+        onClick={() => {
+          if (isDoc) openPage(p.id!, 'library')
+          else if (p.path) void api.filesRead(m.authorId ?? agents[0]?.id ?? '', p.path).then((r) => setPreview(r && r.kind === 'text' ? r.content : '(file binario)')).catch(() => setPreview(null))
+        }}>
+        {p.title ?? 'file'}
+      </WorkChip>
+      {preview !== null && <Code className="mt-2 max-h-40">{preview}</Code>}
+    </>
   )
 }
 
@@ -203,23 +190,28 @@ function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: s
   )
 }
 
-/** La mascotte di un membro che lavora, con la mezza riga (S5 + S3.3). */
-function MemberActivity({ agentId }: { agentId: string }) {
+/** Opens the work of an agent in the right column. */
+function openAgent(agent: string): void {
+  const s = useStore.getState()
+  s.showInTeam({ tab: 'agents', agent, computer: false })
+  s.setRightPanel(true)
+}
+
+/** Who worked for this answer: a click opens what was asked and what came back. */
+function WorkedChip({ id, name }: { id: string; name: string }) {
+  const agent = useStore((s) => s.agents.find((a) => a.id === id))
+  return <WorkChip testId="worked-chip" mark={agent && <Portrait agent={agent} size={16} />} onClick={() => openAgent(id)}>{agent?.name ?? name}</WorkChip>
+}
+
+/** Who is at work for the team: a click opens it in the right column. */
+function MemberActivity({ agent }: { agent: Agent }) {
   const { i18n } = useLingui()
-  const info = useBotInfo(agentId)
-  const activity = useStore((s) => s.activity[agentId])
-  if (!info) return null
-  const d = info.state === 'thinking' && !activity ? msg`pensa…` : activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')
+  const activity = useStore((s) => s.activity[agent.id])
+  const doing = agent.status === 'thinking' && !activity ? msg`pensa…` : activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')
   return (
-    <div className="flex items-center gap-3">
-      <span className="flex flex-col items-center">
-        <Bot {...info.avatar} state={info.state === 'thinking' ? 'thinking' : 'speaking'} size={34} track={false} />
-        <span aria-hidden="true" className="mt-1 h-1.5 w-7 rounded-full bg-foreground/10" />
-      </span>
-      <Text as="span" tone="muted" shrink={false} aria-live="polite">
-        {info.agent.name}{' '}{i18n.t(d)}
-      </Text>
-    </div>
+    <WorkChip busy mark={<Portrait agent={agent} size={16} />} onClick={() => openAgent(agent.id)}>
+      {agent.name}{' '}{i18n.t(doing)}
+    </WorkChip>
   )
 }
 
@@ -249,8 +241,11 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const [fallback] = useState(newComposer)
   const root = composer ?? fallback
   const [target, setTarget] = useState<string | null>(null)
-  const [mapOpen, showMap] = useState(false)
+  const mapOpen = useStore((s) => s.teamMap)
+  const showMap = (teamMap: boolean): void => useStore.setState({ teamMap })
   const [mission, setMission] = useState(false)
+  // while you search the chat, or come to one of its messages, every word is there
+  const [finding, setFinding] = useState(false)
   const mapDraft = useComposer(root, s => s.mapText)
   const session = addressedDraft(root, target)
   const text = useComposer(session, state => state.text)
@@ -328,9 +323,10 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   useEffect(() => {
     if (!fileIntent) return
     if (mapOpen || target) { showMap(false); setTarget(null); return }
-    if (fileIntent.file.group === openGroupId) {
+    const own = 'row' in fileIntent
+    if ((own ? fileIntent.group : fileIntent.file.group) === openGroupId) {
       if (sheets.busy) return
-      act(privateRow(fileIntent.file), fileIntent.action)
+      act(own ? fileIntent.row : privateRow(fileIntent.file), fileIntent.action)
     }
     useStore.setState({ fileIntent: undefined })
   }, [fileIntent, openGroupId, groupMessages, sheets.busy, mapOpen, target])
@@ -343,11 +339,10 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     onPreview(previewGroup)
     return () => onPreview(null)
   }, [onPreview, previewGroup])
-  function toggleMembers(): void {
-    showMap(false)
+  function openMembers(): void {
     if (sheets.panel) sheets.close()
     sheets.browse(undefined)
-    setRightPanel(!rightPanel)
+    setRightPanel(true)
   }
 
   useLayoutEffect(() => {
@@ -358,6 +353,12 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     const frame = requestAnimationFrame(() => {
       const store = useStore.getState()
       if (store.messageJump !== jump || store.openGroupId !== jump.group) return
+      const beside = store.groupMessages.find(m => m.groupId === jump.group && m.id === jump.post)?.direct
+      if (beside) {
+        openAgent(beside)
+        useStore.setState({ messageJump: undefined })
+        return
+      }
       const row = scrollRef.current?.querySelector<HTMLElement>('#post-' + jump.post)
       if (!row || !store.groupMessages.some(m => m.groupId === jump.group && m.id === jump.post)) {
         useStore.setState({ messageJump: { ...jump, state: 'missing' } })
@@ -400,15 +401,13 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
     el?.focus()
   }
 
-  function chooseView(next: boolean) {
-    if (next) {
-      const view = scrollRef.current
-      if (view && view.scrollHeight - view.clientHeight - view.scrollTop > 8) readingPosition.current = view.scrollTop
-      if (browser || sheets.panel) showFiles(undefined)
-      setRightPanel(false)
-    }
-    showMap(next)
-  }
+  // the map opens from the column: the chat keeps its place
+  useLayoutEffect(() => {
+    if (!mapOpen) return
+    const view = scrollRef.current
+    if (view && view.scrollHeight - view.clientHeight - view.scrollTop > 8) readingPosition.current = view.scrollTop
+    if (browser || sheets.panel) showFiles(undefined)
+  }, [mapOpen])
   if (openGroupId === null) return null
   if (!group) {
     const openGroup = useStore.getState().openGroup
@@ -471,60 +470,11 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           aperta (dalla Libreria, dalle card della timeline e da «Prodotto
           dalla squadra») — lo stesso componente della chat uno-a-uno */}
       <PageView />
-      {/* The equal side columns keep Chat / Map centred with or without the members panel. */}
-      {/* R2 (b20-ritocchi): col-head-velo — il corpo della squadra scorre SOTTO la fascia */}
-      <div data-col-head="chat" className="@container col-head-velo drag-region absolute inset-x-0 top-0 z-10 flex h-col-head">
-        <div className="flex h-full w-full min-w-0 items-center gap-3 px-4">
-          <span className="flex min-w-0 flex-1 @max-[440px]:hidden">
-            <TeamLook key={group.id} group={group} />
-            <button
-              type="button"
-              title={[group.name, coordinator?.name, autonomyShortLabel(group.autonomy, i18n)].filter(Boolean).join(' · ')}
-              className="no-drag flex h-control-sm min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-full px-2 text-left transition hover:bg-card"
-              aria-expanded={rightPanel}
-              /* R2 (fase linguaggio-ritocchi): il nome accessibile della pillola
-                 è il NOME DELLA SQUADRA che mostra; «Mostra il pannello dei
-                 membri» è dell'ICONA accanto, e due controlli visibili con lo
-                 stesso nome li prende il controllo dei duplicati della galleria */
-              onClick={toggleMembers}
-            >
-              <Text as="span" weight="semibold" truncate shrink={false} className="max-w-full shrink-0">{group.name}</Text>
-              {coordinator && (
-                <Text as="span" size="small" tone="muted" truncate shrink={false} className="@max-[1280px]:hidden">· <Trans>Risponde {coordinator.name}</Trans></Text>
-              )}
-              {/* Q1 (fase squadra): l'autonomia della squadra, come nel disegno */}
-              <Text as="span" size="small" tone="muted" truncate shrink={false} className="@max-[1100px]:hidden">· <Trans>Autonomia:</Trans> {autonomyShortLabel(group.autonomy, i18n)}</Text>
-            </button>
-          </span>
-          <TeamViews map={mapOpen} disabled={sheets.busy} choose={chooseView} />
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
-            <Button ref={fileButton} variant="ghost" size="sm" className="no-drag"
-              aria-label={t`File della chat`} aria-expanded={!!browser}
-              onClick={() => { showMap(false); setTarget(null); showFiles(browser ? undefined : 'chat') }}>
-              <Files className="size-4"/><span className="@max-[650px]:hidden">{t`File`}{files.length>0&&' · '+files.length}</span>
-            </Button>
-            <Button size="sm" variant="ghost" icon className="no-drag" aria-label={t`Impostazioni`} onClick={() => openPreferences()}>
-              <Settings className="size-4" />
-            </Button>
-            {rightPanel ? (
-              <span className="w-8 shrink-0" aria-hidden="true" />
-            ) : (
-              <Button
-                ref={panelBtnRef}
-                variant="ghost"
-                size="sm"
-                icon
-                className="no-drag"
-                aria-label={t`Mostra il pannello dei membri`}
-                title={t`Mostra il pannello dei membri`}
-                onClick={toggleMembers}
-              >
-                <PanelRight className="size-4" />
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
+      <ChatHead mark={<TeamLook key={group.id} group={group} />} title={group.name} testId="team-title">
+        {mapOpen && <Button variant="ghost" size="sm" onClick={() => showMap(false)}><Trans>Torna alla chat</Trans></Button>}
+        <Button variant="ghost" size="sm" icon aria-label={t`Impostazioni della squadra`} title={t`Impostazioni della squadra`} onClick={() => openPreferences('squadra:' + group.id)}><Icon icon={Settings} /></Button>
+        {!rightPanel && <Button ref={panelBtnRef} variant="ghost" size="sm" icon aria-label={t`Mostra il pannello della squadra`} title={t`Mostra il pannello della squadra`} onClick={openMembers}><Icon icon={PanelRight} /></Button>}
+      </ChatHead>
 
       {/* A3 (fase centro-autorizzazioni): sopra resta il riquadro GLOBALE,
           ridotto («+N altrove»), solo per richieste di altre squadre o bot —
@@ -537,7 +487,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           </Notice>
         </div>
       )}
-      {!mapOpen && !browser && !sheets.panel && <ChatFind key={openGroupId} bar={findBarRef} view={scrollRef} composer={taRef} />}
+      {!mapOpen && !browser && !sheets.panel && <ChatFind key={openGroupId} bar={findBarRef} view={scrollRef} composer={taRef} onOpen={setFinding} />}
       {mapOpen ? <TeamMap group={group} write={write} back={() => { readingPosition.current = null; showMap(false) }} draft={mapDraft}
         change={value => root.setState({ mapText: value })}
         approval={request => <TimelineApprovalCard key={request.approvalId} beside
@@ -561,10 +511,10 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           }}
           className="chat-transcript scroll-thin min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]"
         >
-          {/* pt-16 = 64: la testata sospesa (52) + il respiro di 12; pb-4: 16 prima del campo.
+          {/* pt-chat-top = 68: la testata sospesa (46) + il respiro di 22.
               gap-6 (CC3, fase chat-carattere): 24 px fra le righe, come la chat uno-a-uno
               (RC2 di chat-leggera; prima 12 qui come lì) — la stessa colonna di lettura, lo stesso ritmo */}
-          <PageColumn width="reading" className="flex flex-col gap-6 pb-4 pt-16">
+          <PageColumn inset="chat" className="flex flex-col gap-chat-gap pb-chat-gap pt-chat-top">
             {groupMessages.length === 0 && (
               <Text className="mt-16 text-center" size="small" tone="muted"><Trans>Nessun messaggio nella squadra.</Trans></Text>
             )}
@@ -572,14 +522,20 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                 approvazione nate nei turni della squadra, nel punto in cui sono
                 nate (ordine per tempo) */}
             {(() => {
-              type Row = { key: string; at: number; node: ReactNode }
+              type Row = { key: string; at: number; node: ReactNode; chip?: boolean }
               const rows: Row[] = []
               const embedded = new Set(groupMessages.flatMap(({ mission }) => {
                 const id = mission?.candidate?.message ?? mission?.version
                 return id ? [id] : []
               }))
+              const folded = finding || linkedPost != null || jump?.group === group.id ? undefined
+                : teamTimeline(groupMessages.filter((m) => !m.direct), group.coordinatorId, new Set(working.map((a) => a.id)))
               for (const m of groupMessages) {
-                if (embedded.has(m.id)) continue
+                // what you and one agent say to each other is in its place, in the column
+                if (embedded.has(m.id) || m.direct) continue
+                const chip = folded?.get(m.id)
+                if (chip === null) continue
+                if (chip) { rows.push({ key: `m${m.id}`, at: m.createdAt, chip: true, node: <WorkedChip {...chip} /> }); continue }
                 const node =
                   m.authorKind === 'system' ? (
                     // le righe di sistema con Notice (il testo tradotto: groupSystemText di Chat)
@@ -592,7 +548,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                           token --bubble-user della chat uno-a-uno. Fase design
                           (DS4): la taglia della chat (text-chat, come i messaggi del bot), al massimo l'85% della colonna,
                           il raggio delle superfici (prima 75% e l'angolo stretto) */}
-                      <div data-chat-text="" dir={readingDirection(m.text)} className="min-w-0 max-w-[85%] rounded-surface wrap-anywhere bg-[var(--bubble-user)] px-4 py-3 text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
+                      <div data-chat-text="" dir={readingDirection(m.text)} className="min-w-0 max-w-[84%] rounded-menu wrap-anywhere bg-[var(--bubble-user)] px-bubble-inset py-nav-inset text-chat whitespace-pre-wrap text-[var(--bubble-user-foreground)]">
                         {m.text}
                       </div>
                       {m.packet && sheets.sent(m.id, m.packet)}
@@ -607,7 +563,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                       links={m.privateReply && sheets.links(groupMessages.find(post => post.id === m.replyTo))}
                     />
                   )
-                rows.push({ key: `m${m.id}`, at: m.createdAt, node })
+                rows.push({ key: `m${m.id}`, at: m.createdAt, node, chip: m.authorKind === 'artifact' })
               }
               for (const c of groupCards) {
                 rows.push({ key: `c${c.id}`, at: c.when, node: <TimelineApprovalCard c={c} /> })
@@ -618,15 +574,15 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
               // una sua voce (role="listitem"): per il controllo dei doppioni della
               // galleria (R2) è una riga — due approvazioni con gli stessi bottoni non
               // sono un difetto. `contents`: il ritmo resta quello della colonna (gap-6)
-              const lista = rows.map((r) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}
-                className={r.key === 'm' + linkedPost ? 'rounded-surface bg-primary/10' : undefined}
+              const lista = rows.map((r, i) => <div key={r.key} id={r.key.startsWith('m')?'post-'+r.key.slice(1):undefined} tabIndex={-1}
+                className={cn(r.key === 'm' + linkedPost && 'rounded-surface bg-primary/10', r.chip && i > 0 && '-mt-4')}
               >{r.node}</div>)
               return rows.length > 0 ? <JobCosts spots={spots}><div role="list" className="contents">{lista}</div></JobCosts> : null
             })()}
             {working.length > 0 && (
-              <div className="flex flex-col gap-2 pt-1">
+              <div className="-mt-3 flex flex-col gap-2">
                 {working.map((a) => (
-                  <MemberActivity key={a.id} agentId={a.id} />
+                  <MemberActivity key={a.id} agent={a} />
                 ))}
               </div>
             )}
@@ -644,7 +600,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
           di Button (Invia da 36, come il campo) */}
       <footer className="@container shrink-0 pb-5">
         <div className="px-1.5">
-          <PageColumn width="reading" className="flex flex-col">
+          <PageColumn inset="composer" className="flex flex-col">
             <div className="relative">
               {mentionOptions.length > 0 && (
                 <div className="absolute bottom-full left-4 z-10 mb-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-surface bg-card p-1 shadow-soft">
@@ -688,6 +644,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   }}
                 />
                 <ComposerBar end={<>
+                  {responding && <PromptContext agentId={responding.id} groupId={group.id} />}
                   {responding && <PromptModel key={'model-' + responding.id} agent={responding} />}
                   <ComposerSend aria-label={sheets.sendLabel} title={sheets.sendLabel} disabled={!text.trim() || !!conflict || sheets.disabled} />
                 </>}>

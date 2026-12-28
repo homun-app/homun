@@ -44,6 +44,10 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   chip: 30,
   icon: 18,
   'btn-inset': 14,
+  'bubble-inset': 15,
+  'chat-gap': 26,
+  'chat-edge': 38,
+  'chat-top': 68,
   'btn-gap': 7,
   'label-gap': 6,
   'nav-inset': 10,
@@ -56,9 +60,9 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'side-group': 14
 }
 /** I raggi (px), dal più piccolo; il cerchio è `full`. */
-export const RADII: Readonly<Record<string, number>> = { control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, composer: 18, dialog: 16 }
+export const RADII: Readonly<Record<string, number>> = { badge: 6, control: 8, button: 9, field: 10, segment: 11, menu: 12, choice: 13, surface: 14, composer: 18, dialog: 16 }
 /** Le larghezze del contenuto (px). */
-export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, settings: 664, usage: 704, page: 804, wide: 924 }
+export const WIDTHS: Readonly<Record<string, number>> = { reading: 744, chat: 708, composer: 744, settings: 664, usage: 704, page: 804, wide: 924 }
 
 /** Il valore di una variabile del tema nel CSS compilato (`--nome: valore;`). */
 const themeValue = (css: string, name: string): string | null => {

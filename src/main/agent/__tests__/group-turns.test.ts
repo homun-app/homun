@@ -34,7 +34,7 @@ const GROUP = { id: 3, coordinatorId: 'agent_coord' as string | null }
 function plan(over: Partial<Parameters<typeof planGroupTurns>[0]> = {}) {
   return planGroupTurns({
     group: GROUP,
-    message: { id: 10, authorKind: 'user', authorId: null, text: 'ragazzi, organizziamo la cena', depth: 0 },
+    message: { id: 10, authorKind: 'user', authorId: null, text: '@tutti organizziamo la cena', depth: 0 },
     members: MEMBERS,
     pendingNonces: [],
     existingNonces: [],
@@ -46,8 +46,8 @@ function plan(over: Partial<Parameters<typeof planGroupTurns>[0]> = {}) {
 describe('parseMentions (puro)', () => {
   it('routes large teams without implicit fan-out or partial broadcasts', () => {
     const members = [...MEMBERS, ...Array.from({ length: 6 }, (_, i) => ({ id: 'x'+i, name: 'X'+i }))]
-    expect(plan({ members }).turns.map(t => t.memberId)).toEqual(['agent_coord'])
     const send = (text: string) => plan({ members, message: { id: 11, authorKind: 'user', authorId: null, text, depth: 0 } })
+    expect(send('organizziamo la cena').turns.map(t => t.memberId)).toEqual(['agent_coord'])
     expect(send('@X0 @X1 @X2 @X3 @X4').turns).toHaveLength(6)
     for (const text of ['@tutti', '@X0 @X1 @X2 @X3 @X4 @X5']) {
       expect(send(text).turns).toEqual([])
@@ -101,14 +101,14 @@ describe('parseMentions (puro)', () => {
 })
 
 describe('planGroupTurns (puro, il cuore della fase)', () => {
-  it('senza menzioni il turno va a tutti i membri tranne l\'autore', () => {
-    const r = plan()
-    expect(r.turns.map((t) => t.memberId).sort()).toEqual(['agent_bot', 'agent_cerca', 'agent_coord', 'agent_piano'])
+  it('without mentions only the coordinator answers the user', () => {
+    const r = plan({ message: { id: 10, authorKind: 'user', authorId: null, text: 'organizziamo la cena', depth: 0 } })
+    expect(r.turns.map((t) => t.memberId)).toEqual(['agent_coord'])
     expect(r.systemNotice).toBeNull()
   })
 
   it('messaggio di un BOT: l\'autore è escluso', () => {
-    const r = plan({ message: { id: 11, authorKind: 'agent', authorId: 'agent_coord', text: 'io ho finito', depth: 1 } })
+    const r = plan({ message: { id: 11, authorKind: 'agent', authorId: 'agent_coord', text: '@tutti io ho finito', depth: 1 } })
     expect(r.turns.map((t) => t.memberId)).not.toContain('agent_coord')
     expect(r.turns).toHaveLength(3)
   })
@@ -197,11 +197,12 @@ describe('correzione C4: instradamento verso il coordinatore e tetto per catena'
     expect(r.turns.map((t) => t.memberId).sort()).toEqual(['agent_bot', 'agent_coord', 'agent_piano'])
   })
 
-  it('i messaggi dell\'utente e del COORDINATORE senza menzioni vanno a tutti come oggi', () => {
-    const u = plan({ message: { id: 33, authorKind: 'user', authorId: null, text: 'a che punto siamo?', depth: 0 } })
-    expect(u.turns).toHaveLength(4)
-    const c = plan({ message: { id: 34, authorKind: 'agent', authorId: 'agent_coord', text: 'bravi, proseguite', depth: 1 } })
-    expect(c.turns.map((t) => t.memberId).sort()).toEqual(['agent_bot', 'agent_cerca', 'agent_piano'])
+  it('what the coordinator writes without mentions wakes nobody, except the specialists of a mission', () => {
+    const message = { id: 34, authorKind: 'agent' as const, authorId: 'agent_coord', text: 'bravi, ho tutto', depth: 1 }
+    expect(plan({ message }).turns).toEqual([])
+    expect(plan({ message, mission: true }).turns.map((t) => t.memberId).sort()).toEqual(['agent_bot', 'agent_cerca', 'agent_piano'])
+    const asked = { id: 33, authorKind: 'user' as const, authorId: null, text: 'a che punto siamo?', depth: 0 }
+    expect(plan({ message: asked, mission: true }).turns.map((t) => t.memberId)).toEqual(['agent_coord'])
   })
 
   it('SENZA coordinatore il post di uno specialista senza menzioni va a tutti (comportamento di oggi)', () => {
@@ -216,7 +217,7 @@ describe('correzione C4: instradamento verso il coordinatore e tetto per catena'
 
   it(`tetto per catena: lo specialista con ${GROUP_MEMBER_CHAIN_POSTS_MAX} post nella catena è escluso (con motivo)`, () => {
     const r = plan({
-      message: { id: 36, authorKind: 'user', authorId: null, text: 'aggiornamenti?', depth: 1 },
+      message: { id: 36, authorKind: 'user', authorId: null, text: '@tutti aggiornamenti?', depth: 1 },
       memberChainPosts: { agent_cerca: GROUP_MEMBER_CHAIN_POSTS_MAX, agent_piano: 1 }
     })
     expect(r.turns.map((t) => t.memberId)).not.toContain('agent_cerca')
@@ -254,7 +255,7 @@ describe('correzione C4: instradamento verso il coordinatore e tetto per catena'
     expect(r.skipped).toHaveLength(0)
     // dal messaggio dell'utente (o di un altro membro) il tetto torna a valere
     const u = plan({
-      message: { id: 40, authorKind: 'user', authorId: null, text: 'e adesso?', depth: 2 },
+      message: { id: 40, authorKind: 'user', authorId: null, text: '@Cercatore Cena e adesso?', depth: 2 },
       memberChainPosts: { agent_cerca: GROUP_MEMBER_CHAIN_POSTS_MAX }
     })
     expect(u.turns.map((t) => t.memberId)).not.toContain('agent_cerca')

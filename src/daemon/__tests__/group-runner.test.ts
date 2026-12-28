@@ -17,7 +17,7 @@ import { setDataDir, db, createAgent, updateAgent, appendEntry, setSetting, getA
 import { enqueueJob, getJobById, listJobs } from '../../main/store/jobs'
 import {
   createGroup, addGroupMessage, groupMessages, getGroupCursor, groupTurnByNonce, setGroupCursor,
-  addGroupMember, scheduleTurnsForMessage
+  addGroupMember, scheduleTurnsForMessage, postGroupMessage
 } from '../../main/store/groups'
 import { runGroupTurnJob, GROUP_TURN_TIMEOUT_MS, type GroupRunnerDeps } from '../group-runner'
 import { closingTurnNonce, GROUP_RATE_LIMIT_TEXT, GROUP_CLOSING_LINE } from '../../main/agent/group-turns'
@@ -473,6 +473,16 @@ describe('correzione C5: errori del modello nei turni di gruppo', () => {
 })
 
 describe('correzione D1: la profondità conta SOLO la catena del turno', () => {
+  it('a user message that names nobody calls the coordinator, and only the coordinator is told so', async () => {
+    const { bot, coord, g, u1 } = fixture()
+    setGroupCursor(g.id, coord.id, u1.id)
+    setGroupCursor(g.id, bot.id, u1.id)
+    const asked = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text: 'a che punto siamo?', depth: 0 })
+    const seen: Seen[] = []
+    for (const id of [coord.id, bot.id]) await runGroupTurnJob(db(), scriptedDeps(seen, {}), jobFor(id, g, asked.id), emit)
+    expect(seen.map((s) => [s.opts.groupTurn?.called ?? false, s.text.includes('a user message without @name gives a turn only to you')])).toEqual([[true, true], [false, false]])
+  })
+
   it("il post del turno precedente non apre col windingDown: la risposta alla richiesta NUOVA esce a depth 1", async () => {
     const { coord, g, u1 } = fixture()
     // il post del TURNO PRECEDENTE del coordinatore resta oltre il suo cursore
@@ -683,5 +693,45 @@ describe('R3 — i bot null/null nel giro di squadra', () => {
     const seen: Seen[] = []
     await runGroupTurnJob(db(), deps(seen), jobFor(orfano2.id, g, u.id), emit)
     expect(seen).toHaveLength(1)
+  })
+})
+
+describe('a question that arrives while the coordinator is busy is never swallowed', () => {
+  const ask = (g: { id: number }, text: string) => postGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'user', text, depth: 0 })
+  const next = (g: { id: number }, coord: string, id: number) => listJobs(db()).find((j) => j.agent_id === coord && j.payload.groupId === g.id && j.payload.sourceMessageId === id && !j.payload.closing)!
+
+  it('a closing turn leaves it to the turn of its own', async () => {
+    const { bot, coord, g, u1 } = fixture()
+    await runGroupTurnJob(db(), scriptedDeps([], { post: 'CONSEGNA' }), jobFor(bot.id, g, u1.id), emit)
+    const closing = closingJob(g, coord.id, u1.id)!
+    const question = ask(g, 'E per il vino?')
+    const seen: Seen[] = []
+    await runGroupTurnJob(db(), scriptedDeps(seen, { send: 'RIEPILOGO' }), closing, emit)
+    expect(seen[0]!.text).toContain('CONSEGNA')
+    expect(seen[0]!.text).not.toContain('E per il vino?')
+    await runGroupTurnJob(db(), scriptedDeps(seen, { post: 'Un rosso' }), next(g, coord.id, question.id), emit)
+    expect(seen[1]!.text).toContain('E per il vino?')
+    expect(seen[1]!.opts.groupTurn?.called).toBe(true)
+  })
+
+  it('a turn taken up again after a restart does not mark as read what came later', async () => {
+    const { coord, g } = fixture()
+    const first = ask(g, 'Quanti siamo?')
+    const job = next(g, coord.id, first.id)
+    await expect(runGroupTurnJob(db(), { ...scriptedDeps([]), runTurn: async (_a, _t, _e, _i, opts = {}) => {
+      opts.onTurnEntry?.(appendEntry({ agentId: coord.id, kind: 'message', role: 'user', content: 'opening' }).id)
+      throw Error('crash')
+    } }, job, emit)).rejects.toThrow('crash')
+    const later = ask(g, 'E per il vino?')
+    // it had also answered before the cut
+    addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: coord.id, authorName: 'Coordinatore', text: 'In otto', depth: 1, rootId: first.id })
+    const again: Seen[] = []
+    await runGroupTurnJob(db(), deps(again), getJobById(db(), job.id)!, emit)
+    expect(again[0]!.opts.groupTurn).toMatchObject({ rootId: first.id, readMaxDepth: 0, posted: true })
+    expect(groupTurnByNonce(job.payload.nonce as string)!.outcome).toBe('SENT')
+    expect(getGroupCursor(g.id, coord.id)).toBe(first.id)
+    const seen: Seen[] = []
+    await runGroupTurnJob(db(), deps(seen), next(g, coord.id, later.id), emit)
+    expect(seen[0]!.text).toContain('E per il vino?')
   })
 })

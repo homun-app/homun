@@ -5,10 +5,6 @@
 //
 //   node scripts/fase-comandi-leggibili-probe.mjs
 //
-// Le righe della scheda Comandi si prendono con [data-testid="activity-row"]: dalla correzione C8
-// sono compatte (FlatRow compact: 36 px, icona 16 su L, titolo 400; con la seconda riga dell'aiutante
-// altezza del contenuto). Il Riepilogo è compatto: lì le righe si prendono con [data-flat-row].
-// C8.3: l'interruttore «Errori · N» sta nella riga delle sotto-schede (header), a destra su R.
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
@@ -174,7 +170,7 @@ try {
       (c1.sampleMono ? ` (es. «${c1.sampleMono.txt}» ${c1.sampleMono.ff.split(',')[0]})` : '')
     )
 
-    // ---- Controllo 2: niente spunta sulle riuscite; riga fallita mostra «errore» destructive ----
+    // ---- Controllo 2: niente spunta sulle riuscite; riga fallita mostra «Non riuscito» destructive ----
     const c2 = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const probe = document.createElement('span')
@@ -196,24 +192,20 @@ try {
 
       for (const row of rows) {
         const full = (row.textContent ?? '')
-        const trailing = row.lastElementChild
         const isFailed = failNeedles.some((k) => full.includes(k))
         const isRunning = runNeedles.some((k) => full.includes(k))
         if (isFailed) {
           failedFound = true
-          // testo nello slot trailing escluso l'orario HH:MM
-          const children = trailing ? [...trailing.children] : []
-          const nonTime = children.filter((el) => !/^\\d{1,2}:\\d{2}$/.test((el.textContent ?? '').trim()))
-          failedStatusText = nonTime.map((el) => (el.textContent ?? '').trim()).join(' ').trim()
-          const errEl = nonTime.find((el) => /\\berrore\\b/i.test((el.textContent ?? '').trim()))
+          const status = row.querySelector('.min-w-0.flex-1 > span:nth-child(2)')
+          const errEl = [...status.querySelectorAll('span')].find((el) => el.children.length === 0 && el.textContent.trim() === 'Non riuscito')
+          failedStatusText = status.textContent.trim()
           if (errEl) {
             failedHasErrore = true
             failedColor = getComputedStyle(errEl).color
             failedColorOk = failedColor === destructiveColor
           }
         } else if (!isRunning) {
-          // riga riuscita: nessuna icona di spunta nello slot trailing
-          const checkSvgs = trailing ? trailing.querySelectorAll('svg.lucide-check, svg') : []
+          const checkSvgs = row.querySelectorAll('svg')
           if (checkSvgs.length > 0) checkIconsInSucceeded++
         }
       }
@@ -234,7 +226,7 @@ try {
       c2.failedColorOk
     )
     check(
-      `2. niente spunta riuscite e «errore» destructive (${tema})`,
+      `2. niente spunta riuscite e «Non riuscito» destructive (${tema})`,
       c2Ok,
       `spunteRiuscite=${c2.checkIconsInSucceeded} · fallita=«${c2.failedStatusText || '(nessuno)'}» · errore=${c2.failedHasErrore} · colore=${c2.failedColor ?? 'n/a'} (atteso ${c2.destructiveColor})`
     )
@@ -258,17 +250,8 @@ try {
       const titleEl = textCol?.firstElementChild
       const titleRect = titleEl?.getBoundingClientRect()
 
-      // trova il nodo testuale che porta il nome dell'aiutante
-      let helperEl = null
-      const w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
-      let n
-      while ((n = w.nextNode())) {
-        if ((n.textContent ?? '').trim() === helperName) {
-          helperEl = n.parentElement
-          break
-        }
-      }
-      if (!helperEl) return { found: true, helperEl: false }
+      const helperEl = row.querySelector('[data-testid="activity-author"]')
+      if (helperEl?.textContent.trim() !== '· ' + helperName) return { found: true, helperEl: false }
       const hr = helperEl.getBoundingClientRect()
       const inTextCol = Boolean(textCol && textCol.contains(helperEl))
       const belowTitle = Boolean(titleRect && hr.top >= titleRect.bottom - 2)
@@ -405,58 +388,28 @@ try {
       `aperto=${c5.detailOpen} · comandoIntero=${c5.hasFullCmd} · mono=${c5.cmdMono} (${c5.cmdFont ?? 'n/a'}) · panel=${c5.panelScrollW}/${c5.panelClientW} · detail=${c5.detailScrollW}/${c5.detailClientW} · testo=«${c5.detailTextSample}»`
     )
 
-    // ---- Controllo 9 (C8): righe a una linea 36 · aiutante con padding sopra = sotto · titoli a 400 ----
     const c9 = await s.eval(`
-      const panel = document.querySelector('[data-testid="computer-panel"]')
-      const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
-      const helperName = ${JSON.stringify(D.helperName)}
-      const singleH = []
-      const twoLine = []
-      const badTitles = []
-      const r1 = (v) => Math.round(v * 10) / 10
-      for (const row of rows) {
+      const rows = [...document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]')]
+      return rows.map((row) => {
         const col = row.querySelector(':scope > span.min-w-0.flex-1')
-        const kids = [...(col?.children ?? [])]
-        const title = kids[0]
-        const cs = title ? getComputedStyle(title) : null
-        if (cs && (cs.fontWeight !== '400' || Math.abs(parseFloat(cs.fontSize) - 14) > 0.5)) {
-          badTitles.push({ fw: cs.fontWeight, fs: cs.fontSize })
+        const title = col.children[0].firstElementChild
+        const status = col.children[1]
+        const cs = getComputedStyle(title)
+        const rr = row.getBoundingClientRect()
+        return {
+          h: rr.height,
+          top: col.getBoundingClientRect().top - rr.top,
+          bottom: rr.bottom - col.getBoundingClientRect().bottom,
+          fw: cs.fontWeight, fs: parseFloat(cs.fontSize), sub: parseFloat(getComputedStyle(status).fontSize),
+          helper: status.textContent.includes(${JSON.stringify(D.helperName)})
         }
-        if (kids.length >= 2) {
-          const rr = row.getBoundingClientRect()
-          const last = kids[kids.length - 1]
-          twoLine.push({
-            helper: (row.textContent ?? '').includes(helperName),
-            h: r1(rr.height),
-            padTop: r1(title.getBoundingClientRect().top - rr.top),
-            padBottom: r1(rr.bottom - last.getBoundingClientRect().bottom),
-            contentH: r1(col.getBoundingClientRect().height),
-            subFs: getComputedStyle(last).fontSize
-          })
-        } else {
-          singleH.push(r1(row.getBoundingClientRect().height))
-        }
-      }
-      return { total: rows.length, singleCount: singleH.length, singleH: [...new Set(singleH)], twoLine, badCount: badTitles.length, badTitles: badTitles.slice(0, 3) }
+      })
     `)
-    const tl9 = c9.twoLine[0] ?? null
-    const c9Ok = Boolean(
-      c9.total >= 10 &&
-      c9.singleH.length === 1 && vicino(c9.singleH[0], 36, 0.5) &&
-      c9.twoLine.length === 1 && tl9.helper && tl9.padTop >= 4 &&
-      vicino(tl9.padTop, tl9.padBottom, 0.5) &&
-      vicino(tl9.h, tl9.contentH + tl9.padTop + tl9.padBottom, 0.5) &&
-      c9.badCount === 0
-    )
-    check(
-      `9. righe a una linea 36 · aiutante padding sopra = sotto · titoli 400 (${tema})`,
-      c9Ok,
-      `righe=${c9.total} · una linea=${c9.singleCount} altezze=[${c9.singleH.join(',')}](36) · due linee=${c9.twoLine.length}` +
-      (tl9 ? ` h=${tl9.h}(contenuto ${tl9.contentH}+${tl9.padTop}+${tl9.padBottom}, seconda riga ${tl9.subFs}) aiutante=${tl9.helper}` : '') +
-      ` · titoli fuori 14/400=${c9.badCount}${c9.badTitles.length ? ` (${c9.badTitles.map((b) => `${b.fs}/${b.fw}`).join(', ')})` : ''}`
-    )
+    const c9Ok = c9.length >= 10 && c9.filter((r) => r.helper).length === 1 && c9.every((r) =>
+      vicino(r.h, 68, 0.5) && vicino(r.top, 13, 0.5) && vicino(r.bottom, 13, 0.5) &&
+      r.fw === '400' && vicino(r.fs, 15, 0.5) && vicino(r.sub, 13, 0.5))
+    check(`9. Comandi, due righe con titolo 15/400 e stato 13 (${tema})`, c9Ok, JSON.stringify(c9))
 
-    // ---- Controllo 10 (C8): l'icona delle righe sta su L (±0,5), come in tutte le righe del pannello ----
     const c10 = await s.eval(`
       const botPanel = document.querySelector('[data-testid="bot-panel"]')
       const panel = document.querySelector('[data-testid="computer-panel"]')
@@ -483,9 +436,8 @@ try {
       const out = []
       let maxD = 0
       rows.forEach((row, i) => {
-        const svg = row.querySelector(':scope > span:first-child svg')
-        if (!svg) return
-        const x = svg.getBoundingClientRect().left
+        const title = row.querySelector(':scope > span.flex-1 > span:first-child')
+        const x = title.getBoundingClientRect().left
         const d = x - L
         maxD = Math.max(maxD, Math.abs(d))
         if (Math.abs(d) > 0.5 && out.length < 4) out.push({ i, x: Math.round(x * 10) / 10, d: Math.round(d * 10) / 10 })
@@ -494,7 +446,7 @@ try {
     `)
     const c10Ok = Boolean(c10.count >= 10 && c10.maxD <= 0.5 && (c10.refX === null || Math.abs(c10.refX - c10.L) <= 0.5))
     check(
-      `10. icona delle righe su L (${tema})`,
+      `10. titolo delle righe su L (${tema})`,
       c10Ok,
       `L=${c10.L} · titolo «Oggi» x=${c10.refX} · righe=${c10.count} · max |ΔL|=${c10.maxD}` +
       (c10.out.length ? ` · fuori: ${c10.out.map((o) => `#${o.i} x=${o.x}(Δ${o.d})`).join(', ')}` : '')
@@ -520,7 +472,7 @@ try {
       const innerRight = bpRect && bpCs ? bpRect.right - (parseFloat(bpCs.borderRightWidth) || 0) : null
       const R = innerRight !== null ? innerRight - 20 : null
       const eRect = errBtn?.getBoundingClientRect() ?? null
-      const cRect = comandiBtn?.getBoundingClientRect() ?? null
+      const cRect = comandiBtn?.closest('[role="radiogroup"]')?.getBoundingClientRect() ?? null
       const oggi = [...(tabpane?.querySelectorAll('p') ?? [])].find((el) => !el.closest('[data-testid="activity-row"]') && !el.closest('button') && (el.textContent ?? '').trim() === 'Oggi') ?? null
       const oRect = oggi?.getBoundingClientRect() ?? null
       const rd = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : null)
@@ -534,7 +486,7 @@ try {
         dBottom: rd(eRect && cRect ? eRect.bottom - cRect.bottom : null),
         // bordo destro su R
         dR: rd(eRect && R !== null ? eRect.right - R : null),
-        // dalle sotto-schede al primo titolo di giorno: 16 (G3)
+        // dalle sotto-schede al primo titolo di giorno: 12 (G3)
         gapPillsDay: rd(cRect && oRect ? oRect.top - cRect.bottom : null)
       }
       if (!errBtn) return { hasErrBtn: false, totalBefore, geom }
@@ -596,7 +548,7 @@ try {
       g11.dTop !== null && Math.abs(g11.dTop) <= 0.5 &&
       g11.dBottom !== null && Math.abs(g11.dBottom) <= 0.5 &&
       g11.dR !== null && Math.abs(g11.dR) <= 0.5 &&
-      vicino(g11.gapPillsDay, 16, 0.5) &&
+      vicino(g11.gapPillsDay, 12, 0.5) &&
       c6Filtered?.countAfterFilter === 1 &&
       c6Zero.rowCount >= 1 &&
       !c6Zero.errBtnPresentWhenZero
@@ -608,7 +560,7 @@ try {
       ` · header=[${(g11.headTexts ?? []).join(' · ')}] · interruttore=${g11.errBtn ?? 'assente'}` +
       ` · stessa riga di «Comandi»: Δcima=${g11.dTop} Δfondo=${g11.dBottom}(±0,5)` +
       ` · bordo destro−R=${g11.dR}(±0,5)` +
-      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(16)` +
+      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(12)` +
       ` · acceso: righe=${c6Filtered?.countAfterFilter}/${c6Main.totalBefore} (aria-pressed=${c6Filtered?.pressed})` +
       ` · 0 errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )

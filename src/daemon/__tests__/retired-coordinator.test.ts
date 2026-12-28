@@ -145,13 +145,13 @@ it('gives the lead to a bot that joins a team left with a retired one', async ()
 
 it('frees at startup the turns whose job is gone, and only those', () => {
   const t = team(2)
-  t.ask()
+  t.ask('@tutti hello')
   db().prepare('DELETE FROM jobs WHERE agent_id=?').run(t.bots[1]!)
   // stopped while it was answering, or before it began
   db().prepare('UPDATE group_turns SET started_at=1 WHERE member_id=?').run(t.bots[1]!)
   teams.migrateGroupCoordinators()
   expect(t.turns().map((r) => r.outcome)).toEqual([null, 'CANCELLED'])
-  expect(t.ask().to).toEqual([t.bots[1]])
+  expect(t.ask('@tutti hello').to).toEqual([t.bots[1]])
 })
 
 it.each(['archive', 'startup'])('shows as cancelled the long jobs of who led, and keeps a report already delivered (%s)', async (how) => {
@@ -178,7 +178,7 @@ it.each(['archive', 'startup'])('shows as cancelled the long jobs of who led, an
 
 it('ends the waiting turn of an archived bot: the team closes its work, and the bot works again once back', async () => {
   const t = team(3)
-  const { message } = t.ask()
+  const { message } = t.ask('@tutti hello')
   t.answered(t.bots[0]!, message.id)
   t.answered(t.bots[1]!, message.id)
   await call('agents:archive', t.bots[2])
@@ -186,13 +186,13 @@ it('ends the waiting turn of an archived bot: the team closes its work, and the 
   expect(t.jobs().map((j) => ({ bot: j.agent_id, closing: j.payload.closing, root: j.payload.rootId })))
     .toEqual([{ bot: t.bots[0], closing: true, root: message.id }])
   await call('agents:unarchive', t.bots[2])
-  expect(t.ask().to).toContain(t.bots[2])
+  expect(t.ask('@tutti hello').to).toContain(t.bots[2])
 })
 
 it('closes the work when the bot it waits for is deleted for good by the one that created it', async () => {
   const t = team(3)
   db().prepare('UPDATE agents SET created_by=? WHERE id=?').run(t.bots[0]!, t.bots[2]!)
-  const { message } = t.ask()
+  const { message } = t.ask('@tutti hello')
   t.answered(t.bots[0]!, message.id)
   t.answered(t.bots[1]!, message.id)
   const { deleteAgentTool } = await import('../../main/agent/tools/agents')
@@ -203,7 +203,7 @@ it('closes the work when the bot it waits for is deleted for good by the one tha
 
 it.each(['archived', 'deleted'])('closes the work when the last bot is %s while it is answering', async (how) => {
   const t = team(3)
-  const { message } = t.ask()
+  const { message } = t.ask('@tutti hello')
   t.answered(t.bots[0]!, message.id)
   t.answered(t.bots[1]!, message.id)
   const job = t.jobs()[0]!
@@ -219,7 +219,7 @@ it.each(['archived', 'deleted'])('closes the work when the last bot is %s while 
 
 it('lets the new coordinator close the work the old one was about to close', async () => {
   const t = team(3)
-  const { message } = t.ask()
+  const { message } = t.ask('@tutti hello')
   t.answered(t.bots[1]!, message.id)
   t.answered(t.bots[2]!, message.id)
   await call('agents:archive', t.bots[0])
@@ -228,7 +228,7 @@ it('lets the new coordinator close the work the old one was about to close', asy
 
 it('does not close twice a work the old coordinator had already summed up', async () => {
   const t = team(3)
-  const { message } = t.ask()
+  const { message } = t.ask('@tutti hello')
   t.answered(t.bots[1]!, message.id)
   t.answered(t.bots[2]!, message.id)
   teams.addGroupMessage({ groupId: t.id, rootId: message.id, authorKind: 'agent', authorId: t.bots[0]!, authorName: 'Bot0', text: 'Summary', summary: true, depth: 1 })
@@ -238,9 +238,27 @@ it('does not close twice a work the old coordinator had already summed up', asyn
 
 it('wakes every member of a team archived with turns waiting, once it is back', async () => {
   const t = team(3)
-  t.ask()
+  t.ask('@tutti hello')
   await call('groups:archive', t.id)
   expect(t.jobs()).toEqual([])
   await call('groups:unarchive', t.id)
-  expect(t.ask().to.sort()).toEqual([...t.bots].sort())
+  expect(t.ask('@tutti hello').to.sort()).toEqual([...t.bots].sort())
+})
+
+it.each(['agents:archive', 'agents:delete'])('%s: a question nobody had started goes to who leads now', async (method) => {
+  const t = team(3)
+  // the question joins a turn already waiting for the words of another member
+  const first = teams.postGroupMessage({ groupId: t.id, authorKind: 'agent', authorId: t.bots[2]!, authorName: 'Bot2', text: 'done', depth: 1 })
+  const { message } = t.ask()
+  expect(t.jobs().map((j) => j.payload.sourceMessageId)).toEqual([first.id])
+  await call(method, t.bots[0])
+  expect(t.jobs().map((j) => [j.agent_id, j.payload.sourceMessageId])).toEqual([[t.bots[1], message.id]])
+})
+
+it('a turn cut off by a restart does not keep the team busy once its bot is archived', async () => {
+  const t = team(3)
+  t.ask()
+  db().prepare('UPDATE group_turns SET started_at=1 WHERE group_id=?').run(t.id)
+  await call('agents:archive', t.bots[0])
+  expect(t.turns().find((x) => x.bot === t.bots[0])!.outcome).toBe('CANCELLED')
 })
