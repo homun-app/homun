@@ -77,8 +77,8 @@ try {
     await s.clicTesto('Approvazioni',"document.querySelector('[role=dialog] nav')")
   }
   await settings()
-  await wait("document.body.innerText.includes('nessun consenso salvato') || !!document.querySelector('[data-testid=grant-retry]')", 'read outcome')
-  assert.equal(await s.eval("return document.body.innerText.includes('nessun consenso salvato')"),false)
+  await wait("document.body.innerText.includes('Nessun consenso salvato') || !!document.querySelector('[data-testid=grant-retry]')", 'read outcome')
+  assert.equal(await s.eval("return document.body.innerText.includes('Nessun consenso salvato')"),false)
   await s.clic('grant-retry')
   await s.clic('settings-revoke')
   await wait("!!document.querySelector('[data-testid=revoke-error]')", 'failed deletion')
@@ -88,7 +88,7 @@ try {
   db.exec('DROP TRIGGER ignore_delete')
   db.close()
   await s.clic('settings-revoke')
-  await wait("document.body.innerText.includes('nessun consenso salvato')", 'revoked')
+  await wait("document.body.innerText.includes('Nessun consenso salvato')", 'revoked')
   assert.equal((await s.rpc('grantsList()')).length,0)
   const escape = async () => {
     for (const type of ['rawKeyDown','keyUp']) await s.tasto({ type, key:'Escape',code:'Escape',windowsVirtualKeyCode:27 })
@@ -96,7 +96,7 @@ try {
   }
   await escape()
   await settings()
-  await wait("document.body.innerText.includes('nessun consenso salvato')", 'empty after reopen')
+  await wait("document.body.innerText.includes('Nessun consenso salvato')", 'empty after reopen')
   await escape()
   const folders = async () => {
     await s.eval("const b=document.querySelector('main [data-testid=composer-add]');b.dispatchEvent(new PointerEvent('pointerdown',{button:0,bubbles:true,pointerType:'mouse'}));return true")

@@ -52,7 +52,7 @@ const model = createServer((req, res) => {
     // a tool that was only made available is called again, as the app asks
     const again = last.includes('Call it again') && called.get(who)
     const at = again ? -1 : script.findIndex((x) => x.who === who && asked.includes(x.when))
-    const next = again || (at < 0 ? { tool: 'pass', args: {} } : script.splice(at, 1)[0])
+    const next = again || (at < 0 ? last.includes('only valid inside group turns') ? { text: '' } : { tool: 'pass', args: {} } : script.splice(at, 1)[0])
     if (next.tool) called.set(who, next)
     trace.push(`${who} · ${asked.slice(-160)} · ${last.slice(0, 160)} -> ${next.tool ?? next.text}`)
     await next.wait
@@ -85,6 +85,9 @@ const send = async (selector, text) => {
   for (const type of ['rawKeyDown', 'keyUp']) await s.tasto({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 })
 }
 const enter = async (name) => {
+  // who is done sits in a closed group
+  await s.eval(`if (!${column}.innerText.includes(${JSON.stringify(name)})) document.querySelector('[data-testid="team-group-done"] button').click(); return true`)
+  await has(column, name)
   await s.eval(`[...document.querySelectorAll('[data-testid="team-member"] button')].find((b) => b.innerText.includes(${JSON.stringify(name)}))?.click(); return true`)
   await s.attendiTestid('team-agent')
 }
