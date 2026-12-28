@@ -13,6 +13,7 @@ import { activityOutcome } from '../lib/activity-rows'
 import { botJobs, jobTalk, jobWork, type BotJob, type JobGroup } from '../lib/bot-jobs'
 import { computerCardState } from '../lib/computer-card'
 import { previewLines } from '../lib/page-view'
+import { requestText } from '../lib/ui-text'
 import { api, useStore } from '../store'
 import { AgentSteps, useElapsed } from './AgentSteps'
 import { Portrait } from './BotControls'
@@ -159,8 +160,8 @@ function BotWork({ agentId, list, onBack, show, initial }: { agentId: string; li
   const detail = (j: BotJob): string => {
     const who = j.helper?.id ?? agentId
     if (j.group === 'waiting') {
-      const phrase = (j.now || j.helper) && approvals.find((r) => r.agentId === who)?.phrase
-      return phrase ? markHiddenCharacters(phrase) : t`Aspetta una tua risposta`
+      const asked = (j.now || j.helper) && approvals.find((r) => r.agentId === who)
+      return asked ? markHiddenCharacters(requestText(asked, lang)) : t`Aspetta una tua risposta`
     }
     if (j.group === 'working') return j.helper?.status === 'queued' ? t`In coda` : j.now ? capital(i18n.t(activityPhrase(activity[who] ?? null, 'present', lang))) : t`In attesa del suo turno`
     if (j.row.status !== 'done') return activityOutcome(j.row, (m) => i18n._(m)).text
@@ -273,7 +274,7 @@ function InsideJob({ job, agentId, show, initial }: { job: BotJob; agentId: stri
         {screen && <PanelBleed><BotScreen agentId={agentId} inPanel /></PanelBleed>}
         <PanelLink onClick={() => show('computer')}><Trans>File, comandi e terminale</Trans></PanelLink>
         {open && <AgentSteps work={work} waiting={job.group === 'waiting'} />}
-        {job.group === 'waiting' && (request ? <PanelNow waiting end={<Button variant="secondary" size="sm" onClick={() => useStore.getState().setApprovalsOpen(true, request.approvalId)}><Trans>Rivedi</Trans></Button>}>{markHiddenCharacters(request.phrase)}</PanelNow>
+        {job.group === 'waiting' && (request ? <PanelNow waiting end={<Button variant="secondary" size="sm" onClick={() => useStore.getState().setApprovalsOpen(true, request.approvalId)}><Trans>Rivedi</Trans></Button>}>{markHiddenCharacters(requestText(request, i18n.locale === 'en' ? 'en' : 'it'))}</PanelNow>
           : <PanelNow waiting end={inChat && <Button variant="secondary" size="sm" data-testid="bot-job-answer" onClick={inChat}><Trans>Rispondi</Trans></Button>}><Trans>Aspetta una tua risposta</Trans></PanelNow>)}
         {job.group === 'working' && <PanelNow working={job.now} end={job.now && <Text as="span" size="small" tone="muted" shrink={false}>{elapsed(work.startedAt ?? row.startedAt, now)}</Text>}>
           {helper?.status === 'queued' ? t`In coda` : job.now ? capital(i18n.t(activityPhrase(activity, 'present', lang))) : t`In attesa del suo turno`}

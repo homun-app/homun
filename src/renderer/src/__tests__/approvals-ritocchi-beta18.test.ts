@@ -158,7 +158,7 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     // mai la stringa grezza dello strumento, nemmeno nel caso vero del submit
     expect(textOf(box)).not.toContain('browser_type')
     // il titolo in parole, come la card di oggi
-    expect(textOf(box)).toContain('vuole usare Azioni nel browser del bot')
+    expect(textOf(box)).toContain('vuole scrivere in una pagina web')
     // e la STESSA frase della card: senza riquadro la card nei messaggi è
     // piena (_approvalsAll vuoto) — i due testi coincidono
     const treeCard = renderBotChat([browserEntry(), botMessage(2)], [])
@@ -210,7 +210,7 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     let box = findAll(tree, (n) => n.attrs['data-testid'] === 'composer-approval-card')[0]!
     let whole = findAll(tree, (n) => n.attrs['data-testid'] === 'composer-approval')[0]!
     expect(textOf(whole)).toContain('1 di 2')
-    expect(textOf(box)).toContain('vuole usare Azioni nel browser del bot')
+    expect(textOf(box)).toContain('vuole scrivere in una pagina web')
     // TUTTE le card pendenti del bot sono compatte nei messaggi
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approval-compact-row').length).toBe(2)
     // la freccia passa alla seconda

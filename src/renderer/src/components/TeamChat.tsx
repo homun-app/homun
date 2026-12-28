@@ -29,6 +29,7 @@ import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { ArrowRight } from 'lucide-react'
+import { phraseInWords } from '../lib/ui-text'
 import { api } from '../store'
 import { useStore } from '../store'
 import { avatarOf } from '../../../shared/avatar'
@@ -168,7 +169,8 @@ function ArtifactCard({ m, agents }: { m: GroupMessageInfo; agents: Agent[] }) {
 }
 
 /** A request born in a turn of the team, where it was born. `beside` the map there is no writing field: it is decided here. */
-function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: string; agentName: string; approvalId: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
+function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: string; agentName: string; approvalId: string; tool: string; phrase: string; command?: string; pending: boolean; fixed: boolean } }) {
+  const { i18n } = useLingui()
   const resolveGroupApproval = useStore((s) => s.resolveGroupApproval)
   const docked = useDocked(c.approvalId)
   return (
@@ -183,7 +185,7 @@ function TimelineApprovalCard({ c, beside }: { beside?: boolean; c: { agentId: s
           </> : undefined}
         >
           {c.fixed && <Text size="small" tone="waiting"><Trans>sempre a te</Trans></Text>}
-          <Text>{markHiddenCharacters(c.phrase)}</Text>
+          <Text>{markHiddenCharacters(phraseInWords(c.phrase, { lang: i18n.locale === 'en' ? 'en' : 'it' }, c.tool))}</Text>
           {c.command !== undefined && <Code className="max-h-40" testId="request-command">{markHiddenCharacters(c.command)}</Code>}
         </ChatCard>
       )}

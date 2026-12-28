@@ -9,6 +9,7 @@
 // componente, così il cambio lingua ri-renderizza e il testo si aggiorna.
 import { i18n } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import type { MessageDescriptor } from '@lingui/core'
 import { UI } from '../../../shared/ui-messages'
 import type { TranscriptEntry, UiText } from '../../../shared/types'
 import { toolDisplayName, type ToolDisplayCtx } from '../../../shared/tool-names'
@@ -134,9 +135,48 @@ export function uiTextOfMetaTools(meta: Record<string, unknown> | null | undefin
     .map((u) => {
       const tool = u.values?.tool
       if (tool === undefined || TOOL_VALUE_DATA_IDS.has(u.id)) return i18n._(u.id, u.values ?? {})
-      return i18n._(u.id, { ...u.values, tool: toolDisplayName(String(tool), ctx) })
+      const values = u.id === 'card.browserAsk' ? { ...u.values, ...inWords(u.values) } : u.values
+      return i18n._(u.id, { ...values, tool: toolDisplayName(String(tool), ctx) })
     })
     .join('; ')
+}
+
+/** The control of a page, as the browser names it: the ones a person meets in a request. */
+const ROLES: Record<string, MessageDescriptor> = {
+  textbox: msg`campo`, searchbox: msg`campo di ricerca`, combobox: msg`menu`, listbox: msg`elenco`, option: msg`voce`, button: msg`pulsante`,
+  link: msg`link`, checkbox: msg`casella`, radio: msg`scelta`, switch: msg`interruttore`, spinbutton: msg`campo numerico`, slider: msg`cursore`,
+  tab: msg`scheda`, menuitem: msg`voce di menu`, generic: msg`elemento`
+}
+const roleInWords = (role: string): string => Object.hasOwn(ROLES, role) ? i18n.t(ROLES[role]!) : role
+
+/** `textbox "Cerca"` → `campo "Cerca"`: only the role, never the name the page gave. */
+function elementInWords(element: string): string {
+  const role = /^[a-z]+(?= ")/.exec(element)?.[0]
+  return role ? roleInWords(role) + element.slice(role.length) : element
+}
+
+function inWords(values: Record<string, unknown> | undefined): Record<string, string> {
+  return {
+    ...(typeof values?.element === 'string' ? { element: elementInWords(values.element) } : {}),
+    ...(typeof values?.role === 'string' ? { role: roleInWords(values.role) } : {})
+  }
+}
+
+/** A sentence saved with the technical name of the tool in front of it, and no structured text beside it: the name in words. */
+export function phraseInWords(phrase: string, ctx: ToolDisplayCtx, tool: string): string {
+  const after = (text: string): string | null => tool && text.startsWith(tool) && !/^[\w-]/.test(text.slice(tool.length)) ? text.slice(tool.length) : null
+  let rest = after(phrase)
+  if (rest === null) return phrase
+  // «run-command: run-command …»: the name once
+  if (rest.startsWith(': ')) rest = after(rest.slice(2)) ?? rest
+  const on = tool.startsWith('browser_') ? /^ (?:su|on) /.exec(rest)?.[0] : undefined
+  return toolDisplayName(tool, ctx) + (on ? on + elementInWords(rest.slice(on.length)) : rest)
+}
+
+/** What a request asks, in the same words wherever it is shown. The text of a draft is the person's to read as it is. */
+export function requestText(r: { phrase: string; tool: string; meta?: Record<string, unknown> | null; isDraft?: boolean }, lang: UiLanguage): string {
+  if (r.isDraft) return r.phrase
+  return phraseInWords(uiTextOfMetaTools(r.meta, lang) ?? r.phrase, toolCtxOfMeta(r.meta, lang), r.tool)
 }
 
 /** Come uiTextOf, ma col nome dello strumento in parole (P2): vale il content senza meta.ui. */
