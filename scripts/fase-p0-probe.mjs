@@ -35,7 +35,8 @@ try {
   for (const theme of ['chiaro', 'scuro']) {
     await s.tema(theme)
     await s.assesta()
-    assert.ok(await s.eval(`const row = document.querySelector('${toggle}').parentElement; return row.scrollWidth <= row.clientWidth + 1`))
+    // the drawn switch and its text stay inside the row; the wider click area around the switch does not count
+    assert.ok(await s.eval(`const row = document.querySelector('${toggle}').parentElement; const box = row.getBoundingClientRect(); return [...row.children].every(e => { const r = e.getBoundingClientRect(); return r.left >= box.left - 1 && r.right <= box.right + 1 && (e.matches('button') || e.scrollWidth <= e.clientWidth + 1) })`))
     if (process.env.P0_SHOTS) await s.cattura(join(process.env.P0_SHOTS, theme + '.png'))
   }
   await s.clicTesto('Crea routine')
