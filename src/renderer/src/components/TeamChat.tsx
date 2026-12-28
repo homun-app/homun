@@ -247,6 +247,8 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
   const mapOpen = useStore((s) => s.teamMap)
   const showMap = (teamMap: boolean): void => useStore.setState({ teamMap })
   const [mission, setMission] = useState(false)
+  // a mission that started leaves an empty form: its plan and sources never enter the next one
+  const [started, setStarted] = useState(0)
   // while you search the chat, or come to one of its messages, every word is there
   const [finding, setFinding] = useState(false)
   const mapDraft = useComposer(root, s => s.mapText)
@@ -583,7 +585,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                 ))}
               </div>
             )}
-            {coordinator && <StartMission key={group.id} open={mission} setOpen={setMission} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => setText('')} />}
+            {coordinator && <StartMission key={`${group.id}-${started}`} open={mission} setOpen={setMission} hasSpecialists={group.members.length > 1} group={group.id} objective={text.trim()} done={() => { setText(''); setStarted((n) => n + 1) }} />}
           </PageColumn>
         </div>
       </div>
