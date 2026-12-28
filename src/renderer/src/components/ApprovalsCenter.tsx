@@ -181,9 +181,20 @@ function CenterCard({ r, now, count }: { r: ApprovalsCenterRow; now: number; cou
         )}
         {draft && !editing && !draft.bodyLocked && (
           <CardBlock>
-            <Text className="max-h-48 overflow-auto whitespace-pre-wrap">{draft.body}</Text>
+            <Text className="max-h-48 overflow-auto whitespace-pre-wrap">{markHiddenCharacters(draft.body ?? '')}</Text>
           </CardBlock>
         )}
+        {/* sent along with the text: a yes from here must show them too, as in the chat */}
+        {draft?.extraArgs?.length ? (
+          <CardBlock className="flex flex-col gap-1">
+            <Text size="small" tone="muted"><Trans>Altri parametri (verranno inviati così):</Trans></Text>
+            {draft.extraArgs.map((p) => (
+              <Text key={p.key} size="small">
+                <Code inline tone="muted">{markHiddenCharacters(p.key)}:</Code> <Code inline tone="card">{markHiddenCharacters(p.value)}</Code>
+              </Text>
+            ))}
+          </CardBlock>
+        ) : null}
         {r.meta?.readExternal === true && <Text tone="waiting" testId="approval-read-external"><Trans>Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi.</Trans></Text>}
         {actions.connection && <DraftConnection name={actions.connection} confirm={actions.confirm} keep={actions.keep} />}
         {error !== null && <Text role="alert" tone="destructive">{error}</Text>}

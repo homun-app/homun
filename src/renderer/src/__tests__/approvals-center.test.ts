@@ -162,6 +162,13 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(findAll(card, (n) => n.attrs['data-testid'] === 'approval-allow-once')).toHaveLength(0)
   })
 
+  it('says what else a draft sends, and the characters that do not show', () => {
+    const message = { type: 'draft', channel: 'email', to: 'ordini@example.org', body: 'Dodici\u200b sacchi', extraArgs: [{ key: 'bcc', value: 'altri@example.org' }] }
+    const card = renderCenter([row({ isDraft: true, tool: 'draft_external', category: 'invio', meta: { message } })])
+    expect(textOf(card)).toMatch(/bcc:\s*altri@example.org/)
+    expect(textOf(card)).toContain('\\u{200b}')
+  })
+
   it('NESSUN bottone «approva tutto» nel DOM', () => {
     const rows = [row(), row({ approvalId: 'ap-2' }), row({ approvalId: 'ap-3' })]
     const tree = renderCenter(rows)
