@@ -95,7 +95,7 @@ export function PanelStrip({ children, count }: { children: ReactNode; count: nu
   }
   return (
     <div className="relative">
-      <div ref={strip} className={cn('flex snap-x snap-proximity scroll-pl-row-gap gap-nav-inset overflow-x-auto pl-row-gap pr-12 [scrollbar-width:none]', count > 2 && 'panel-strip-fade')}>{children}</div>
+      <div ref={strip} data-strip className={cn('flex snap-x snap-proximity scroll-pl-row-gap gap-nav-inset overflow-x-auto pl-row-gap pr-12 [scrollbar-width:none]', count > 2 && 'panel-strip-fade')}>{children}</div>
       {count > 2 && <Button variant="ghost" size="sm" icon className="absolute right-0 top-1/2 -translate-y-1/2" aria-label={t`Altri artefatti`} onClick={next}><Icon icon={ChevronRight} /></Button>}
     </div>
   )
