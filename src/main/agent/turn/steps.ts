@@ -60,7 +60,7 @@ const routineAsShown = (id: unknown): string => {
 
 const PAGE_CHANGED_WHILE_WAITING = 'The page changed while the user was deciding, so the action did NOT run. Read the page again. If the action still makes sense, make the call again: the user will be asked again.'
 import { parseShowImagesInput, downloadShowImage, saveShowImage, imageUrlsInMarkdown, showImageFileOf, sniffImageMime } from '../show-images'
-import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { markHiddenCharacters, unseenCharacters } from '../../../shared/hidden-characters'
 import { noteSeenUrls, noteSeenUrl, seenUrlDecision } from '../seen-urls'
 import { resolveBoxPath, readBoxBytesRel } from '../computer-files'
 import { SHOW_IMAGE_MAX_BYTES } from '../../../shared/web-limits'
@@ -3534,6 +3534,15 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnPrep.messages.push({
             role: 'tool', toolCallId: call.id,
             content: 'Invalid proposal: kind ("allow" or "block") and the rule text in natural language are required.'
+          })
+          continue
+        }
+        // what is saved must be what the person reads: refused, never cleaned in silence
+        const unseen = unseenCharacters(`${text}\n${String(input.why ?? '')}`)
+        if (unseen.length > 0) {
+          turnPrep.messages.push({
+            role: 'tool', toolCallId: call.id,
+            content: `Proposal not shown: the text has characters the user cannot see (${unseen.slice(0, 5).join(', ')}). Write it again with visible characters only.`
           })
           continue
         }
