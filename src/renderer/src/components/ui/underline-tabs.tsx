@@ -250,7 +250,7 @@ export function UnderlineTabs<T extends string>({ tabs, value, onChange, label, 
               {...(tabTestId ? { 'data-testid': tabTestId(id) } : {})}
               // clsx e non cn: qui stanno insieme text-body/text-small e un colore (vedasi in testa)
               className={clsx(
-                'inline-flex h-control shrink-0 cursor-pointer items-center rounded-button border px-nav-inset text-body whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                'no-drag inline-flex h-control shrink-0 cursor-pointer items-center rounded-button border px-nav-inset text-body whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                 active ? 'border-input text-foreground' : 'border-transparent text-muted-foreground hover:bg-accent'
               )}
               onClick={() => onChange(id)}
