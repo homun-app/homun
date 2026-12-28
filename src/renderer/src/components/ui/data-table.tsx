@@ -50,7 +50,15 @@ export interface DataTableColumn<Row> {
   grow?: boolean
   /** l'allineamento della COLONNA: vale per l'intestazione e per le celle */
   align?: 'left' | 'right' | 'center'
+  /** in a narrow place the column goes away: what it says stands under the main one, in a `Folded` */
+  folds?: boolean
 }
+
+/** What the columns that fold say, shown only while they are away. */
+export function Folded({ children }: { children: ReactNode }): ReactNode {
+  return <span className="block text-small text-muted-foreground @min-[640px]/table:hidden">{children}</span>
+}
+const FOLDS = '@max-[640px]/table:hidden'
 
 /** La larghezza di una colonna che non la dice. */
 const DEFAULT_WIDTH = 128
@@ -83,13 +91,13 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
 }): ReactNode {
   if (rows.length === 0 && empty !== undefined) return <>{empty}</>
   const openable = onRowClick !== undefined
-  const minWidth = columns.reduce((sum, c) => sum + (c.grow ? GROW_MIN : c.width ?? DEFAULT_WIDTH), 0)
+  const minWidth = columns.reduce((sum, c) => sum + (c.folds ? 0 : c.grow ? GROW_MIN : c.width ?? DEFAULT_WIDTH), 0)
   return (
-    <div className={reading ? 'w-full' : 'overflow-x-auto scroll-thin'} {...(testId ? { 'data-testid': testId } : {})}>
+    <div className={reading ? 'w-full' : clsx('overflow-x-auto scroll-thin', columns.some((c) => c.folds) && '@container/table')} {...(testId ? { 'data-testid': testId } : {})}>
       <table className={reading ? 'w-full border-separate border-spacing-0 text-left text-body tabular-nums' : 'w-full table-fixed border-collapse text-left text-body tabular-nums'}
         style={reading ? undefined : { minWidth }}>
         {!reading && <colgroup>
-          {columns.map((c) => <col key={c.id} style={c.grow ? undefined : { width: c.width ?? DEFAULT_WIDTH }} />)}
+          {columns.map((c) => <col key={c.id} className={c.folds ? FOLDS : undefined} style={c.grow ? undefined : { width: c.width ?? DEFAULT_WIDTH }} />)}
         </colgroup>}
         <thead className={reading ? 'sticky top-0 bg-card' : undefined}>
           <tr className="border-b border-border">
@@ -98,7 +106,7 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
                 key={c.id}
                 scope="col"
                 // clsx e non cn: qui stanno insieme text-caption e un colore (vedasi in testa)
-                className={clsx('py-item-pad align-middle font-normal text-body text-muted-foreground whitespace-nowrap',
+                className={clsx(c.folds && FOLDS, 'py-item-pad align-middle font-normal text-body text-muted-foreground whitespace-nowrap',
                   c.align === 'right' ? 'pr-0' : 'pr-btn-inset', reading && 'border-b border-border', c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left')}
               >
                 {c.header}
@@ -125,6 +133,7 @@ export function DataTable<Row>({ columns, rows, rowKey, onRowClick, rowTestId, t
             >
               {columns.map((c) => (
                 <td key={c.id} className={clsx(
+                  c.folds && FOLDS,
                   reading ? 'py-item-pad align-top text-body border-b border-border break-words' : 'py-item-pad align-middle',
                   c.align === 'right' ? 'pr-0' : 'pr-btn-inset',
                   c.align === 'right' && 'text-right', c.align === 'center' && 'text-center'
