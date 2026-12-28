@@ -86,6 +86,7 @@ try {
   const [, bot] = ctx.others
   await s.rpc(`updateAgent(${JSON.stringify(ctx.mainBot.id)}, ${JSON.stringify({ name: LEAD })})`)
   await s.rpc(`settingsSet('sandbox.mode', 'box')`)
+  await s.rpc(`settingsSet('sandbox.engine', 'apple-container')`)
   await s.viewport(1440, 900)
   await s.eval(`[...document.querySelectorAll('aside [data-group] [data-testid="row-name"]')].find((x) => x.textContent.trim() === ${JSON.stringify(ctx.teamName)}).closest('button').click(); return true`)
   await s.attendi(`!!document.querySelector('main form textarea')`)
