@@ -10,6 +10,7 @@
 //   node scripts/fase-gerarchia-pannello-probe.mjs
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
 import {
   preparaDeterministica,
@@ -187,6 +188,15 @@ try {
   await s.rpc(`settingsSet('sandbox.mode', 'box')`)
   await s.rpc(`settingsSet('sandbox.network', 'bridge')`)
   await seminaGerarchiaPannello(s, ctx, { urlOllama })
+  // two finished jobs, here and not in the shared seed: the gallery keeps its empty column
+  {
+    const db = new DatabaseSync(s.db)
+    db.exec('PRAGMA busy_timeout=5000')
+    const task = db.prepare("INSERT INTO tasks (agent_id, title, status, created_at, updated_at, summary, untrusted, automatic) VALUES (?, ?, 'done', ?, ?, '', 0, 0)")
+    task.run(ctx.mainBot.id, 'Preventivo weekend Torino', ISTANTE_FERMO - 1_800_000, ISTANTE_FERMO - 900_000)
+    task.run(ctx.mainBot.id, 'Controllo meteo sabato', ISTANTE_FERMO - 3_600_000, ISTANTE_FERMO - 3_000_000)
+    db.close()
+  }
   await s.eval(`location.reload(); return true`)
   await s.attendi(`!!document.querySelector('aside nav')`, { entro: 12_000, motivo: 'app ricaricata' })
   await sleep(500)

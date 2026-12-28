@@ -293,12 +293,12 @@ try {
       }
     `)
     const pad = dlg?.padding ?? []
-    const paddingOk = pad.length === 4 && pad.every((p) => vicino(p, 24, 1))
+    const paddingOk = pad.length === 4 && [8, 24, 20, 24].every((v, i) => vicino(pad[i], v, 1)) // the thin head with the step takes the first 8
     check(
       `5. dialogo «Nuovo bot» (${tema})`,
       Boolean(dlg && paddingOk && vicino(dlg.dy, 0, 1)),
       dlg?.padding
-        ? `padding=[${pad.map(f1).join(',')}] (24±1) · titolo «${dlg.titolo}» alto ${dlg.titoloH} · ✕ ${dlg.chiudi} · Δcentro y (✕ − prima riga del titolo)=${f1(dlg.dy)} (±1)`
+        ? `padding=[${pad.map(f1).join(',')}] (8 24 20 24 ±1) · titolo «${dlg.titolo}» alto ${dlg.titoloH} · ✕ ${dlg.chiudi} · Δcentro y (✕ − prima riga del titolo)=${f1(dlg.dy)} (±1)`
         : `dialogo non misurato: ${dlg?.motivo ?? 'non aperto'}`
     )
     const titoloFontOk = Boolean(

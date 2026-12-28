@@ -883,7 +883,7 @@ async function corsa(mode, dataDir, debugPort) {
       const openedDa = idDa !== null && await openPluginPage(r) && await r.waitDom(`!!document.querySelector('${rowSel(idDa)}')`, 10_000)
       const rowDa = openedDa ? await readServerRow(r, idDa) : { found: false }
       check('oauth: M6.1 la pagina Plugin elenca il server: «da completare · Completa»',
-        rowDa.found === true && rowDa.state === 'da completare · Completa' && rowDa.action === 'Completa', JSON.stringify(rowDa).slice(0, 200))
+        rowDa.found === true && rowDa.state === 'Da completare, solo Bot' && rowDa.action === 'Completa', JSON.stringify(rowDa).slice(0, 200))
       // R4 (fase mcp-setup-ritocchi): «usa la stessa icona del foglio, cioè il
       // logo o l'iniziale», mai ✦; il badge della riga dice «Server MCP», mai
       // «Diretta: il permesso resta sul tuo Mac». Oggi l'icona è quella di

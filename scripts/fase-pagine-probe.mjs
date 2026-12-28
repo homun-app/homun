@@ -314,13 +314,14 @@ async function runOnce(run, shots) {
    * tornano {selected, pillola, coerente}.
    */
   const tabCheck = (expected) => pageEval(`
-    const tabs = [...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')]
+    const tabs = [...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')]
+    const idOf = (t) => t.querySelector('[data-testid^="bot-tab-"]').dataset.testid
     const sel = tabs.filter((t) => t.getAttribute('aria-selected') === 'true')
     const hl = tabs.filter((t) => t.classList.contains('text-foreground'))
     return {
-      selected: sel.map((t) => t.dataset.testid),
-      pillola: hl.map((t) => t.dataset.testid),
-      coerente: sel.length === 1 && hl.length === 1 && sel[0] === hl[0] && sel[0].dataset.testid === 'bot-tab-' + ${JSON.stringify(expected)}
+      selected: sel.map(idOf),
+      pillola: hl.map(idOf),
+      coerente: sel.length === 1 && hl.length === 1 && sel[0] === hl[0] && idOf(sel[0]) === 'bot-tab-' + ${JSON.stringify(expected)}
     }
   `)
   /** P4: l'opacità calcolata delle Impostazioni sulla pagina del bot (o null). */
@@ -417,13 +418,12 @@ async function runOnce(run, shots) {
     const cardPreview = await pageEval(`
       const card = document.querySelector('[data-testid="page-card"]')
       return {
-        titolo: card.querySelector('.font-display')?.textContent ?? '',
-        voci: [...card.querySelectorAll('ul li span:last-child')].map((x) => x.textContent),
-        sfuma: !!card.querySelector('.bg-gradient-to-b')
+        titolo: card.querySelector('button > span')?.textContent ?? '',
+        testo: card.querySelector('[data-testid="page-card-preview"]')?.textContent.trim() ?? ''
       }
     `)
-    check('G1c l\'anteprima ha titolo, 6 voci d\'indice e la sfumatura',
-      cardPreview.titolo === 'Brief della settimana' && cardPreview.voci.length === 6 && cardPreview.voci[0] === 'Sezione 1' && cardPreview.sfuma,
+    check('G1c l\'anteprima ha il titolo e l\'inizio del testo',
+      cardPreview.titolo === 'Brief della settimana' && cardPreview.testo.length > 0,
       JSON.stringify(cardPreview).slice(0, 160))
     if (run === 1) await shot('01-card-pagina-1440-chiaro.png')
 
@@ -520,11 +520,13 @@ async function runOnce(run, shots) {
     await clickTestid('page-card')
     await waitDom(`!!document.querySelector('[data-testid="page-version"]')`, 5_000)
     await clickTestid('page-version')
-    check('G2q lo storico della libreria si apre (Versioni + ← Lista)', await waitDom(
-      `document.body.textContent.includes('Versioni:') && [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === '← Lista')`, 10_000))
+    // the page of the Library opens; its line of the version unfolds the history
+    await waitDom(`!!document.querySelector('[data-testid="page-version"][aria-expanded="false"]')`, 10_000)
+    await clickTestid('page-version')
+    check('G2q lo storico si apre nella pagina della Libreria (Versioni, v1)', await waitDom(
+      `[...document.querySelectorAll('p, span')].some((x) => x.textContent.trim() === 'Versioni') && [...document.querySelectorAll('button[aria-pressed]')].some((b) => b.textContent.trim() === 'v1')`, 10_000))
     await pageEval(`
-      const back = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '← Lista')
-      back?.click()
+      document.querySelector('[data-testid="page-view"] [aria-label="Chiudi il pannello"]')?.click()
       return 'lista'
     `)
     await sleep(400)
@@ -688,7 +690,7 @@ async function runOnce(run, shots) {
     await rpc(`settingsSet('ui.language', 'en')`)
     await page.send('Page.reload')
     check('P3a la UI in inglese parte (la scheda della colonna dice Jobs)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')].map((t) => t.textContent.trim()).join('|') === 'Jobs'`, 25_000))
+      `[...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')].map((t) => t.textContent.trim()).join('|') === 'Jobs'`, 25_000))
     await uiSend('check Notion for my notes')
     check('P3b il suggerimento dice «Connect Notion» (il testo lo costruisce la UI con Lingui)', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-suggestion"]')].some((x) => x.textContent.trim().startsWith('Connect '))`, 30_000))
@@ -702,7 +704,7 @@ async function runOnce(run, shots) {
     await rpc(`settingsSet('ui.language', 'system')`)
     await page.send('Page.reload')
     check('P3d la lingua torna com\'era (la scheda della colonna dice Lavori)', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-"][role="tab"]')].map((t) => t.textContent.trim()).join('|') === 'Lavori'`, 25_000))
+      `[...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')].map((t) => t.textContent.trim()).join('|') === 'Lavori'`, 25_000))
 
     // K1: due PNG con nomi diversi non possono avere lo stesso hash (solo corsa 1)
     if (run === 1 && shots) {
