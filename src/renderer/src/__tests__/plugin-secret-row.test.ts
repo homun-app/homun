@@ -49,7 +49,7 @@ const NAMES = {
 beforeEach(() => {
   capture.els.length = 0
   stubApiMethod('getPermissions', () => ({ default: 'needs_approval', rules: [] }))
-  stubApiMethod('setPermissions', () => undefined)
+  stubApiMethod('changePermissions', () => ({ default: 'needs_approval', rules: [] }))
   stubApiMethod('connectorsSetEnabledFor', () => ({ ok: true }))
   stubApiMethod('mcpReplaceSecret', () => ({ ok: true, test: { ok: true, tools: ['mcp__ufficio__x'] } }))
   setStoreStateForRender(useStore, { agents: [] })

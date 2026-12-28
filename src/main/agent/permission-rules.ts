@@ -3,6 +3,7 @@
 import { join, resolve, sep } from 'node:path'
 import type { PermissionMode, PermissionRule, UiText } from '../../shared/types'
 import type { ShellAnalysis, ShellCommand } from './shell-ast'
+import { LAUNCHERS } from './launchers'
 // fase 17c (C2): l'UiText accanto a ogni motivo — la card di run-command
 // mostra i motivi nella lingua dell'interfaccia
 import { ui } from '../ui-language'
@@ -153,6 +154,34 @@ export function commandRuleMatches(pattern: string, key: string): boolean {
   return key === pattern || key.split(' ')[0] === pattern
 }
 
+const namesOf = (c: ShellCommand): string[] => [commandKey(c).toLowerCase(), ...(c.also ?? [])]
+
+/** A rule stops or asks for a command by name, and the line does not show what it starts: only the person can tell. */
+export const hidesRuledCommand = (rules: readonly PermissionRule[], commands: readonly ShellCommand[]): boolean =>
+  commands.some((c) => c.hidden) && rules.some((r) => r.tool === 'run-command' && r.pattern !== '*' && r.mode !== 'always_allow')
+
+/**
+ * A rule that blocks or asks also holds for the other names of a command: `/usr/bin/curl`, `env curl`,
+ * `sh -c 'curl …'`. The rule on every command is already read on the exact one.
+ */
+export function strictRuleMatches(pattern: string, c: ShellCommand): boolean {
+  return commandRuleMatches(pattern, commandKey(c)) ||
+    (pattern !== '*' && namesOf(c).some((name) => commandRuleMatches(pattern.toLowerCase(), name)))
+}
+
+/** Does this rule block the line? A line without a command name is stopped by a block on every command. */
+export function ruleBlocksLine(r: PermissionRule, a: ShellAnalysis): boolean {
+  return r.tool === 'run-command' && r.mode === 'blocked' &&
+    (a.commands.some((c) => strictRuleMatches(r.pattern, c)) || (r.pattern === '*' && !a.commands.length))
+}
+
+/** What the rules on single commands say about the other names of the commands with this key. */
+function otherNamesMode(key: string, commands: readonly ShellCommand[], rules: readonly PermissionRule[]): 'blocked' | 'needs_approval' | null {
+  const named = rules.filter((r) => r.pattern !== '*').map((r) => ({ ...r, pattern: r.pattern.toLowerCase() }))
+  const modes = commands.filter((c) => commandKey(c) === key).flatMap(namesOf).map((name) => bestRuleMode(name, named, 'run-command'))
+  return modes.includes('blocked') ? 'blocked' : modes.includes('needs_approval') ? 'needs_approval' : null
+}
+
 /** Regola più specifica che si applica alla chiave (stessa policy di scoring del resto dei tool). */
 function bestRuleMode(key: string, rules: readonly PermissionRule[], tool: string): PermissionMode | null {
   const score = (r: PermissionRule) =>
@@ -188,12 +217,11 @@ export interface RunCommandDecision {
  * su cosa verrà eseguito davvero.
  */
 export const NEVER_AUTO = new Set([
+  ...LAUNCHERS,
   // shell e builtin che eseguono stringhe/file come codice
   'sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'exec', 'source', '.',
   // wrapper che lanciano un altro comando o ne alterano ambiente/privilegi
-  'env', 'sudo', 'doas', 'su', 'xargs', 'nohup', 'nice', 'timeout', 'time',
-  'watch', 'command', 'builtin', 'parallel', 'ssh', 'script', 'chroot',
-  'stdbuf', 'unbuffer', 'tee',
+  'su', 'ssh', 'tee',
   // builtin che alterano lo stato della shell corrente
   'export', 'alias', 'declare', 'typeset', 'set', 'unset', 'trap',
   // interpreti di scripting
@@ -349,10 +377,14 @@ export function runCommandVerdict(
   fallback: PermissionMode
 ): RunCommandDecision {
   const keys = [...new Set(a.commands.map(commandKey))]
+  const denied: RunCommandDecision = { kind: 'deny', reasons: ['Command blocked by permissions configuration'], uis: [], keys, secretRefs: a.secretRefs }
+  // What holds for a command no rule names.
+  const general = bestRuleMode('', rules, 'run-command') ?? fallback
   // With everything blocked by default, only what a rule names may go on: a line that hides part of itself, or names nothing, does not.
-  if (fallback === 'blocked' && (a.parseError || a.hasSubstitution || !keys.length || keys.some((k) => (bestRuleMode(k, rules, 'run-command') ?? fallback) === 'blocked'))) {
-    return { kind: 'deny', reasons: ['Command blocked by permissions configuration'], uis: [], keys, secretRefs: a.secretRefs }
-  }
+  if ((general === 'blocked' || fallback === 'blocked') && (a.parseError || a.hasSubstitution || !keys.length)) return denied
+  // blocked vince su tutto: mai chiedere quello che una regola vieta, nemmeno in una riga che chiederebbe comunque
+  const others = new Map(keys.map((k) => [k, otherNamesMode(k, a.commands, rules)]))
+  if (keys.some((k) => others.get(k) === 'blocked' || (bestRuleMode(k, rules, 'run-command') ?? fallback) === 'blocked')) return denied
   if (a.parseError) {
     return { kind: 'ask', reasons: ['command cannot be parsed reliably'], uis: [ui(UI.approvalRcUnparsable)], keys, secretRefs: a.secretRefs }
   }
@@ -367,12 +399,6 @@ export function runCommandVerdict(
   }
   if (keys.length === 0) {
     return { kind: 'ask', reasons: ['no recognized command'], uis: [ui(UI.approvalRcNoCommand)], keys: [], secretRefs: a.secretRefs }
-  }
-  // blocked vince su tutto: mai chiedere quello che una regola vieta
-  for (const key of keys) {
-    if (bestRuleMode(key, rules, 'run-command') === 'blocked') {
-      return { kind: 'deny', reasons: ['Command blocked by permissions configuration'], uis: [], keys, secretRefs: a.secretRefs }
-    }
   }
   // §5.6: un comando che usa credenziali non viene MAI auto-approvato
   // (né grant né always_allow valgono): l'utente deve vederlo ogni volta
@@ -391,7 +417,14 @@ export function runCommandVerdict(
   let anyGrant = false
   const neverAuto = new Set(a.commands.filter(isNeverAuto).map(commandKey))
   const envPrefixKeys = new Set(a.commands.filter((c) => c.hasEnvPrefix).map(commandKey))
+  const hidden = hidesRuledCommand(rules, a.commands) ? new Set(a.commands.filter((c) => c.hidden).map(commandKey)) : null
   for (const key of keys) {
+    if (hidden?.has(key)) {
+      allCovered = false
+      reasons.push(`${key} does not show which command runs, and some commands have a rule`)
+      uis.push(ui(UI.approvalRcRequires, { key }))
+      continue
+    }
     if (neverAuto.has(key)) {
       allCovered = false
       reasons.push(`${key} runs other commands`)
@@ -409,7 +442,8 @@ export function runCommandVerdict(
       continue
     }
     const mode = bestRuleMode(key, rules, 'run-command') ?? fallback
-    if (mode === 'needs_approval') {
+    // only an explicit yes lets a command go: a saved value nobody recognizes asks
+    if (mode !== 'always_allow' || others.get(key) === 'needs_approval') {
       allCovered = false
       reasons.push(`${key} requires approval`)
       uis.push(ui(UI.approvalRcRequires, { key }))

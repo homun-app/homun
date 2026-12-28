@@ -22,16 +22,16 @@
 //    corpo che scorre; la loro sottolineatura corre per tutta la colonna.
 //  - I TITOLI DI GRUPPO («Account», «Bot che lo usano») sono sezioni: la
 //    stessa etichetta grigia che hanno altrove; le righe restano a filo.
-import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Lock, MoreHorizontal } from 'lucide-react'
 import { api, useStore, type PluginCardTab } from '../store'
 import { i18n } from '../lib/i18n'
-import type { McpServerInfo, McpServerSetupSpec, PermissionsConfig, ConnectorInfo } from '../../../shared/types'
+import type { McpServerInfo, McpServerSetupSpec, PermissionMode, PermissionsConfig, ConnectorInfo } from '../../../shared/types'
 import type { CatalogRowView } from '../lib/apps-view'
 import { stateLabelOf, stradaOfServer, stradaLabel, pluginStateOfServer, cardGrayLineOf } from '../lib/plugins-view'
 import { classifyPluginTool, type FixedAskKind, type ToolGroup } from '../../../shared/tool-classify'
-import { toolRuleOf, withToolRule } from '../../../shared/permissions-tools'
+import { changePermissions, toolModeInForce, type PermissionsChange } from '../../../shared/permissions-tools'
 import { serverCommandLine } from '../lib/mcp-row'
 // il prefisso STABILE degli strumenti (mcp__<toolSlug>__…): lo stesso punto che legge il sistema (modulo puro di main/mcp)
 import { toolSlugOf } from '../../../main/mcp/slug'
@@ -70,12 +70,15 @@ interface CardTool {
   description: string
   group: ToolGroup
   fixedAsk: FixedAskKind | null
+  declaredMode?: PermissionMode | null
 }
 
 /** I dati iniziali (per i test senza effect; nel prodotto si caricano dall'api). */
 export interface PluginCardInitial {
-  tools?: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>
+  tools?: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }; declaredMode?: PermissionMode | null }>
   permissions?: PermissionsConfig
+  /** the tools whose last choice was not written */
+  unsaved?: string[]
   /** PP2: i NOMI dei segreti dei server (mcp:secret-names), per id */
   secretNames?: Record<string, ServerSecretNames>
   /** PP2: lo stato di partenza dell'editor del segreto (per rendere il campo aperto nei test) */
@@ -116,6 +119,12 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   const [tab, setTab] = useState<PluginCardTab>(initialTab ?? initial?.tab ?? (server && pluginStateOfServer(server) === 'setup' ? 'accounts' : 'overview')) // PL7: «da completare» si apre dove si completa («Account e bot»)
   const [tools, setTools] = useState<CardTool[] | null>(initial?.tools ? toolsOf(initial.tools, server) : null)
   const [perms, setPerms] = useState<PermissionsConfig | null>(initial?.permissions ?? null)
+  /** the tools whose last choice was not written */
+  const [unsaved, setUnsaved] = useState<string[]>(initial?.unsaved ?? [])
+  const lastChange = useRef(0)
+  const lastOfTool = useRef(new Map<string, number>())
+  /** the rules as the engine last gave them */
+  const confirmed = useRef<PermissionsConfig | null>(initial?.permissions ?? null)
   const [confirmRemove, setConfirmRemove] = useState(initial?.confirmRemove ?? false)
   // PP2: l'editor del segreto (reducer puro: il valore non resta dopo il salvataggio) e i NOMI dei segreti salvati
   const [secretEdit, dispatchSecret] = useReducer(secretEditReducer, initial?.secretEdit ?? SECRET_EDIT_INITIAL)
@@ -138,7 +147,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   useEffect(() => {
     let alive = true
     if (initial?.tools || initial?.permissions) return
-    void api.getPermissions().then((p) => { if (alive) setPerms(p) }).catch(() => undefined)
+    void api.getPermissions().then((p) => { if (alive) { confirmed.current ??= p; setPerms((now) => now ?? p) } }).catch(() => undefined)
     if (isServer) {
       void api.mcpTools(server.id)
         .then((list) => { if (alive) setTools(toolsOf(list, server)) })
@@ -162,26 +171,35 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
 
   const groups = useMemo(() => groupTools(tools ?? []), [tools])
 
-  /** La scelta di un selettore: scrive la regola per strumento (senza
-   *  updater: il valore del render è quello che l'handler ha letto). */
-  const setRule = (full: string, mode: PermissionsConfig['default']): void => {
-    const cfg = perms ?? { default: 'needs_approval' as const, rules: [] }
-    const next = withToolRule(cfg, full, mode)
-    setPerms(next)
-    void api.setPermissions(next).then(() => onChanged()).catch(() => undefined)
+  /** Only the tools just chosen are sent: a rule written elsewhere meanwhile stays. The last answer is the one shown. */
+  const change = (rules: NonNullable<PermissionsChange['rules']>): void => {
+    if (!rules.length) return
+    const mine = ++lastChange.current
+    const names = rules.map((r) => r.tool)
+    for (const n of names) lastOfTool.current.set(n, mine)
+    setUnsaved((all) => all.filter((n) => !names.includes(n)))
+    setPerms((now) => now && changePermissions(now, { rules }))
+    void api.changePermissions({ rules }).then((next) => {
+      confirmed.current = next
+      if (mine === lastChange.current) setPerms(next)
+      onChanged()
+    }, async () => {
+      setUnsaved((all) => [...all, ...names.filter((n) => lastOfTool.current.get(n) === mine)])
+      const now = await api.getPermissions().catch(() => confirmed.current)
+      // an answer that arrives late says nothing about the choices made after it
+      if (mine !== lastChange.current) return
+      confirmed.current = now
+      setPerms(now)
+    })
   }
+  const setRule = (full: string, mode: PermissionsConfig['default']): void => change([{ tool: full, pattern: '*', mode }])
   /** La scelta del selettore di GRUPPO: vale per TUTTI gli strumenti del
    *  gruppo. A4 (fase approvazioni-chiare): «Consenti sempre» non si può per
    *  l'insieme fisso (il daemon la rifiuta) — quegli strumenti restano a
    *  «Chiedi»; «Chiedi» e «Blocca» valgono anche per loro. */
   const setGroupRule = (group: ToolGroup, mode: PermissionsConfig['default']): void => {
-    let cfg = perms ?? { default: 'needs_approval' as const, rules: [] }
-    for (const tool of (tools ?? []).filter((x) => x.group === group)) {
-      if (tool.fixedAsk && mode === 'always_allow') continue
-      cfg = withToolRule(cfg, tool.full, mode)
-    }
-    setPerms(cfg)
-    void api.setPermissions(cfg).then(() => onChanged()).catch(() => undefined)
+    change((tools ?? []).filter((x) => x.group === group && !(x.fixedAsk && mode === 'always_allow'))
+      .map((x) => ({ tool: x.full, pattern: '*', mode })))
   }
 
   const state = isServer
@@ -404,6 +422,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
         {tools !== null && tools.length === 0 && (
           <Text size="small" tone="muted"><Trans>Nessuno strumento elencato.</Trans></Text>
         )}
+        {unsaved.length > 0 && <Text role="alert" size="small" tone="destructive"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
         {(['read', 'write', 'other'] as const).map((g) => {
           const list = groups[g]
           if (list.length === 0) return null
@@ -441,7 +460,7 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
                       <GroupSelect
                         testid={`plugin-tool-select-${tool.name}`}
                         fixed={tool.fixedAsk !== null}
-                        value={perms ? toolRuleOf(perms, tool.full) : 'needs_approval'}
+                        value={perms ? toolModeInForce(perms, tool.full, tool.declaredMode) : 'needs_approval'}
                         onChange={(mode) => setRule(tool.full, mode)}
                       />
                     )}
@@ -595,14 +614,14 @@ function GroupSelect({ testid, fixed, value, onChange }: {
 
 /** Gli strumenti di un server/lista → le righe della scheda (nome completo
  *  mcp__<toolSlug>__<tool>, lo stesso prefisso del sistema). */
-function toolsOf(list: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>, server?: McpServerInfo): CardTool[] {
+function toolsOf(list: Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }; declaredMode?: PermissionMode | null }>, server?: McpServerInfo): CardTool[] {
   return list.map((tool) => {
     const full = server && !tool.name.startsWith('mcp__') ? `mcp__${toolSlugOf(server)}__${tool.name}` : tool.name
     const { group, fixedAsk } = classifyPluginTool(full, tool.annotations)
     // A4: nome e descrizione come li vede l'UTENTE (mcpToolPresentation) —
     // senza prefisso mcp__<slug>__ e senza il tag [MCP:<nome>]: restano al modello
     const shown = mcpToolPresentation(full, tool.description)
-    return { full, name: shown.name, description: shown.description, group, fixedAsk }
+    return { full, name: shown.name, description: shown.description, group, fixedAsk, declaredMode: tool.declaredMode }
   })
 }
 
@@ -619,7 +638,7 @@ export const GROUP_VALUE_MIXED = 'mixed'
 /** Il valore del selettore di gruppo: la regola comune, o «Misto» se differiscono. */
 function groupValueOf(perms: PermissionsConfig | null, list: CardTool[]): PermissionsConfig['default'] | typeof GROUP_VALUE_MIXED {
   if (!perms || list.length === 0) return 'needs_approval'
-  const modes = new Set(list.filter((x) => !x.fixedAsk).map((x) => toolRuleOf(perms, x.full)))
+  const modes = new Set(list.filter((x) => !x.fixedAsk).map((x) => toolModeInForce(perms, x.full, x.declaredMode)))
   if (modes.size === 1) return [...modes][0]!
   return GROUP_VALUE_MIXED
 }

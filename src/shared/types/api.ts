@@ -5,9 +5,9 @@ import type { TemplateInfo } from './templates'
 import type { TranscriptEntry, TurnRetryResult } from './messages'
 import type { ReadingPageRef, ScreenStatus, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, DiskSpaceInfo, BoxRuntime, EngineStatusInfo, BoxSetupState } from './box'
 import type { ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow } from './groups'
-import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow } from './models'
+import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow, UsageWorkCount } from './models'
 import type { WebSearchStatusRpc, GlobalActivityData, AppsRegistryResult, ConnectorInfo, ComposioStatusInfo, ComposioGatewayStatusInfo, AppsConnectResult } from './connectors'
-import type { PermissionsConfig } from './permissions'
+import type { PermissionMode, PermissionsConfig } from './permissions'
 import type { OnboardingStatus, OnboardingStepId } from './onboarding'
 import type { RoutineInfo, RoutineModelPatch, RoutineTrigger, RoutineSuggestion } from './routines'
 import type { TaskInfo, SubagentInfo } from './tasks'
@@ -128,6 +128,7 @@ export interface SandbotApi {
    */
   /** What the given works cost, one row for each bot involved. */
   workCosts(works: string[]): Promise<import('../work-cost').WorkCosts>
+  usageWorkCount(fromMs?: number, toMs?: number): Promise<UsageWorkCount>
   usageSummary(fromMs?: number, toMs?: number, groupBy?: 'model' | 'agent' | 'source'): Promise<ModelUsageRow[]>
   /** fase 11: chiave per la ricerca web del provider Ollama — SOLO nel vault sigillato */
   setWebSearchKey(providerId: string, key: string | null): Promise<void>
@@ -137,6 +138,8 @@ export interface SandbotApi {
   // permessi
   getPermissions(): Promise<PermissionsConfig>
   setPermissions(cfg: PermissionsConfig): Promise<void>
+  /** One change on the rules in force now; returns them all as they are after it. */
+  changePermissions(change: import('../permissions-tools').PermissionsChange): Promise<PermissionsConfig>
   /** M4 (fase 0.3.1001): le standing grant salvate («Consenti sempre» delle card) */
   grantsList(): Promise<Array<{ id: number; tool: string; target: string; createdAt: number; scope?: 'readOnly' | null; expiresAt?: number | null; agentId?: string | null; routines?: 0 | 1 | null }>>
   /** M4: revoca una standing grant da Impostazioni → Approvazioni */
@@ -433,7 +436,7 @@ export interface SandbotApi {
    */
   mcpSecretNames(): Promise<Array<{ id: string; bearer: boolean; headers: string[]; env: string[] }>>
   /** PL2 (fase plugin): gli strumenti di un server MCP per la scheda Autorizzazioni */
-  mcpTools(id: string): Promise<Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean } }>>
+  mcpTools(id: string): Promise<Array<{ name: string; description: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; openWorldHint?: boolean }; declaredMode?: PermissionMode | null }>>
   /** PL3 (fase plugin): l'uso degli strumenti per la tabella «Collegati» (indice, non transcript) */
   pluginsUsage(): Promise<Array<{ tool: string; last: number; week: number }>>
   /** PL6 (fase plugin): «Importa skill» — la scansione delle altre app (solo al clic) */
