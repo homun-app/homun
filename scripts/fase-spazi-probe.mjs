@@ -150,7 +150,7 @@ try {
   // S1, parte statica: NESSUN menu dell'app usa oggi DropdownMenuLabel (grep: solo la definizione in ui/dropdown-menu.tsx) — lo stile si legge dal componente
   const dmSrc = readFileSync(join(RENDERER, 'components/ui/dropdown-menu.tsx'), 'utf8')
   const etichetta = /<DropdownMenuPrimitive\.Label[\s\S]*?className=\{cn\('([^']*)'/.exec(dmSrc)?.[1] ?? ''
-  const etichettaLabel = /\btext-label\b/.test(etichetta) && /\btext-muted-foreground\b/.test(etichetta) && !/\btext-caption\b/.test(etichetta)
+  const etichettaLabel = /\btext-small\b/.test(etichetta) && /\btext-muted-foreground\b/.test(etichetta) && !/\btext-caption\b/.test(etichetta)
   const chiUsaEtichetta = (() => {
     const usi = []
     const cammina = (dir) => {
@@ -187,7 +187,7 @@ try {
       `3. menu a discesa «+» della colonna del bot (${tema})`,
       vociOk && insetOk && etichettaLabel,
       menu
-        ? `vociH=[${menu.voci.map((v) => f1(v.h)).join(',')}] (34) · inset=${f1(menu.padSx)}/${f1(menu.padDx)} (8±1) · titolo di gruppo nel menu: ${menu.etichette.length} · DropdownMenuLabel=${etichettaLabel ? 'livello label' : 'caption'}`
+        ? `vociH=[${menu.voci.map((v) => f1(v.h)).join(',')}] (34) · inset=${f1(menu.padSx)}/${f1(menu.padDx)} (5) · titolo di gruppo nel menu: ${menu.etichette.length} · DropdownMenuLabel=${etichettaLabel ? 'text-small' : 'altro'}`
         : 'menu non aperto'
     )
     await closeOverlays(s)
