@@ -269,6 +269,8 @@ try {
   await sonda.rpc(`saveProvider(${JSON.stringify({ id: 'finto', name: 'Finto locale', kind: 'openai-compatible', baseUrl: `http://127.0.0.1:${providerPort}/v1`, enabled: true })})`)
   await sonda.rpc(`settingsSet(${JSON.stringify('models.main')}, ${JSON.stringify({ providerId: 'finto', model: 'finto', thinking: null })})`)
   await sonda.rpc(`settingsSet(${JSON.stringify('sandbox.mode')}, ${JSON.stringify('host')})`).catch(() => undefined)
+  // always the fake computer: with «auto» the answer depends on Docker and on how fast the fake one replies
+  await sonda.rpc(`settingsSet('sandbox.engine', 'apple-container')`)
   for (let round = 0; round < 5; round++) {
     for (const step of ['welcome', 'model', 'computer', 'approvals']) {
       await sonda.rpc(`onboardingAdvance(${JSON.stringify(step)}, 'skipped')`).catch(() => undefined)
