@@ -175,7 +175,7 @@ const selectBot = async (name) => {
       row.click()
       return true
     `).catch(() => false)
-    if (ok && await sonda.attendi(`document.querySelector('form textarea') && (document.querySelector('form textarea').placeholder ?? '').includes(${JSON.stringify(name)})`, { entro: 5_000, motivo: 'il compositore privato di ' + name }).catch(() => false)) return true
+    if (ok && await sonda.attendi(`document.querySelector('form textarea') && (document.querySelector('main')?.innerText ?? '').trim().startsWith(${JSON.stringify(name)})`, { entro: 5_000, motivo: 'il compositore privato di ' + name }).catch(() => false)) return true
     if (Date.now() > fine) return false
     await new Promise((r) => setTimeout(r, 300))
   }
@@ -208,40 +208,6 @@ const shot2 = async (name) => { await sonda.cattura(join(SHOTS2, name)); log('ca
 const shot3 = async (name) => { await sonda.cattura(join(SHOTS3, name)); log('cattura (fase ritocchi-beta18)', name) }
 /** aprire un menu Radix (si apre col POINTERDOWN, non col solo click —
  *  lezione di fase uso-permessi) e aspettare le voci */
-const openMenu = async (testid, entro = 5_000) => {
-  const opened = await sonda.eval(`
-    const b = document.querySelector('[data-testid=${JSON.stringify(testid)}]')
-    if (!b) return false
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, button: 0 }))
-    b.click()
-    return true
-  `).catch(() => false)
-  if (!opened) return false
-  return sonda.attendi(`document.querySelectorAll('[role="menuitem"]').length > 0`, { entro, motivo: 'le voci del menu' }).catch(() => false)
-}
-/** aprire il menu Radix della CARD che contiene il testo cercato */
-const openMenuInCard = async (cardText, testid, entro = 5_000) => {
-  const opened = await sonda.eval(`
-    const cards = [...document.querySelectorAll('[data-testid="approvals-center-card"]')]
-    const card = cards.find((c) => c.textContent.includes(${JSON.stringify(cardText)}))
-    const b = card?.querySelector('[data-testid=${JSON.stringify(testid)}]')
-    if (!b) return false
-    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true, button: 0 }))
-    b.click()
-    return true
-  `).catch(() => false)
-  if (!opened) return false
-  return sonda.attendi(`document.querySelectorAll('[role="menuitem"]').length > 0`, { entro, motivo: 'le voci del menu della card' }).catch(() => false)
-}
-
-/** cliccare la voce del menu aperto col testid cercato */
-const clickMenuItem = (testid) => sonda.eval(`
-  const b = document.querySelector('[data-testid=${JSON.stringify(testid)}]')
-  if (!b) return false
-  b.click()
-  return true
-`).catch(() => false)
-
 /** click su un bottone dentro la CARD che contiene il testo cercato (per decidere LA richiesta giusta) — si RIPETE: la lista si remonta a ogni decisione */
 const clickInCard = async (cardText, testid, entro = 5_000) => {
   const fine = Date.now() + entro
@@ -534,20 +500,9 @@ try {
     await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 5`, { entro: 5_000, motivo: 'tutte le 5 card' }).catch(() => false))
 
   // =========== A1: il menu «Altre scelte ▾» del centro — le scelte del modello unico ===========
-  const menuAperto = await openMenuInCard('Alloggio', 'approval-altre-scelte')
-  const menuItems = menuAperto
-    ? await sonda.eval(`return [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim())`)
-    : []
-  // il submit del modulo NON offre il grant di sito (copre navigazione e clic
-  // non di conferma, mai le conferme) né «sempre»: in squadra resta la
-  // missione, la STESSA scelta della chat (modello unico A1)
-  check('A1: «Altre scelte ▾» nel centro: per un modulo da inviare solo la missione, mai «sempre»',
-    menuAperto && menuItems.length === 1 && menuItems[0].includes('Consenti per questa missione'),
-    JSON.stringify(menuItems))
-  // si chiude senza decidere (il tasto Esc)
-  await sonda.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
-  // (era sleep(400)) si aspetta che il menu sia DAVVERO chiuso
-  await sonda.attendi(`document.querySelectorAll('[role="menuitem"]').length === 0`, { entro: 3_000, motivo: 'il menu chiuso con Esc' }).catch(() => undefined)
+  // asked in the private chat of the bot, a form to send has no other choice: neither «always» nor the mission
+  check('A1: per un modulo da inviare il centro non offre altre scelte',
+    await sonda.eval(`const c = [...document.querySelectorAll('[data-testid="approvals-center-card"]')].find((x) => x.textContent.includes('Alloggio')); return !!c && !c.querySelector('[data-testid="approval-altre-scelte"]')`))
 
   // =========== 8. «Rimanda» (solo la vista: il conteggio resta 5) ===========
   check('«Rimanda» toglie LA richiesta dalla vista', await clickInCard('Archivio', 'approval-snooze') &&
@@ -566,8 +521,8 @@ try {
   if (!(await selectBot('Alloggio'))) throw new Error('selezione di Alloggio non riuscita')
   const composerBox = await sonda.attendi(`!!document.querySelector('[data-testid="composer-approval"]')`, { entro: 5_000, motivo: 'il riquadro sopra il campo' }).catch(() => false)
   const composerText = composerBox ? await sonda.eval(`return document.querySelector('[data-testid="composer-approval"]').textContent`) : ''
-  check('A3: la richiesta di Alloggio sta nel riquadro SOPRA il campo (frase + Consenti/Rifiuta/Altre scelte)',
-    composerBox && composerText.includes('Alloggio') && composerText.includes('vuole') && composerText.includes('Consenti') && composerText.includes('Rifiuta') && composerText.includes('Altre scelte'),
+  check('A3: la richiesta di Alloggio sta nel riquadro SOPRA il campo (frase + Consenti/Rifiuta)',
+    composerBox && composerText.includes('Alloggio') && composerText.includes('vuole') && composerText.includes('Consenti') && composerText.includes('Rifiuta'),
     String(composerText).slice(0, 160))
   // R1 (fase ritocchi-beta18): una richiesta, un posto solo — il difetto
   // della cattura 1 era DUE «Consenti» (card + riquadro) con testi diversi
@@ -592,14 +547,8 @@ try {
   // =========== A1+A2: «Consenti» DAL CAMPO vale una volta, il registro lo dice ===========
   // R1: il menu del riquadro è quello del PEZZO UNICO (approval-altre-scelte,
   // le stesse voci della card e del centro)
-  const menuComposer = await openMenu('approval-altre-scelte')
-  const vociComposer = menuComposer
-    ? await sonda.eval(`return [...document.querySelectorAll('[role="menuitem"]')].map((x) => x.textContent.trim())`)
-    : []
-  check('A1: il menu del riquadro sopra il campo offre la STESSA scelta del centro',
-    menuComposer && JSON.stringify(vociComposer) === JSON.stringify(menuItems), JSON.stringify(vociComposer))
-  await sonda.tasto({ type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }).catch(() => undefined)
-  await sonda.attendi(`document.querySelectorAll('[role="menuitem"]').length === 0`, { entro: 3_000, motivo: 'il menu chiuso con Esc' }).catch(() => undefined)
+  check('A1: nemmeno il riquadro sopra il campo offre altre scelte',
+    await sonda.eval(`const c = document.querySelector('[data-testid="composer-approval"]'); return !!c && !c.querySelector('[data-testid="approval-altre-scelte"]')`))
   check('A1: «Consenti» dal riquadro decide (il conteggio scende a 3)', await clickTestid('approval-allow') &&
     await sonda.attendi(`(document.querySelector('[data-testid="sidebar-approvals"]')?.textContent ?? '').includes('3')`, { entro: 30_000, passo: 500, motivo: 'la barra scenda a 3' }).catch(() => false))
   const grantsDopo = await sonda.rpc(`grantsList()`)
