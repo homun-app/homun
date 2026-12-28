@@ -56,7 +56,7 @@ import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
 import { ListGroup } from '../components/ui/list-group'
 import { Trans } from '@lingui/react/macro'
 import { ChatHead } from '../components/ui/chat-head'
-import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
+import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
 import { EmptyState } from '../components/ui/empty-state'
@@ -594,6 +594,13 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <PanelBleed><Text className="px-5">Il computer del bot</Text></PanelBleed>
               <PanelScreen live label="Apri" detachLabel="Stacca"><Text as="span" size="small">Schermo</Text></PanelScreen>
               <PanelLink onClick={() => undefined}>File, comandi e terminale</PanelLink>
+              <PanelSteps title="4 passi fatti · 1 non riuscito" open more="Mostra meno" onToggle={() => undefined}>
+                <PanelStep sign="done" said="Fatto">Ha letto una pagina web</PanelStep>
+                <PanelStep sign="failed" note="Non riuscito" said="Non riuscito">Apre il listino</PanelStep>
+                <PanelStep sign="stopped" note="Interrotto" said="Interrotto">Cerca sul web</PanelStep>
+                <PanelStep sign="waiting" note="Aspetta te" said="Aspetta te">Salva un file</PanelStep>
+                <PanelStep sign="running" said="In corso">Legge un file</PanelStep>
+              </PanelSteps>
               <PanelNow working>Legge una pagina web…</PanelNow>
               <PanelNow waiting end={<Button variant="secondary" size="sm">Rivedi</Button>}>Aspetta te</PanelNow>
               <WorkChip mark={<Avatar family="h-creature" color="c1" />} busy onClick={() => undefined}>Ricerche legge una pagina web…</WorkChip>

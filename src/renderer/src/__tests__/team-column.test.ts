@@ -12,6 +12,9 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
   const m = (await orig()) as Record<string, (...a: unknown[]) => unknown>
   return { ...m, jsxDEV: (type: unknown, props: Record<string, unknown>, ...rest: unknown[]) => { capture.els.push(props); return m.jsxDEV!(type, props, ...rest) } }
 })
+const jobs = vi.hoisted(() => ({ works: [] as unknown[], now: 130_000 }))
+vi.mock('../components/AgentSteps', async (orig) => ({ ...(await orig()) as object, useMemberWork: () => jobs }))
+const { AgentSteps } = await import('../components/AgentSteps')
 const { TeamColumn } = await import('../components/TeamColumn')
 const { teamTimeline } = await import('../lib/team-timeline')
 const { teamArtifacts } = await import('../lib/team-artifacts')
@@ -21,7 +24,7 @@ let id = 0
 const post = (authorKind: string, authorId: string | null, text: string, more: object = {}): GroupMessageInfo =>
   ({ id: ++id, groupId: 1, authorKind, authorId, authorName: authorId ?? 'Tu', text, createdAt: id * 1000, ...more }) as never
 const ask = (from: string, to: string, text = 'Controlla'): GroupMessageInfo => post('relay', from, JSON.stringify({ to, toName: to, text }))
-beforeEach(() => { id = 0 })
+beforeEach(() => { id = 0; stubApiMethod('groupMemberWork', () => Promise.resolve([])) })
 
 describe('the centre of a team', () => {
   const shape = (messages: GroupMessageInfo[], working: string[] = []): string[] => {
@@ -92,6 +95,15 @@ describe('the right column of a team', () => {
     expect(text).not.toMatch(/Fai le somme|Solo per Conti/)
     expect(text).toContain('Può leggerlo anche Capo, che coordina la squadra.')
   })
+  it('puts the steps of an ended job under its request, those going on last, and how long it has been at it', () => {
+    const step = { tool: 'run-command', target: '', at: 1, doneAt: 2, failed: false }
+    jobs.works = [{ key: 'a', message: 1, startedAt: 1, endedAt: 2, running: false, steps: [step] }, { key: 'b', message: 3, startedAt: 1000, endedAt: null, running: true, steps: [{ ...step, doneAt: null }] }]
+    const groupMessages = [ask('Capo', 'Ricerche', 'Prima'), post('agent', 'Ricerche', 'Risposta'), ask('Capo', 'Ricerche', 'Seconda')]
+    expect(textOf(inside({ groupMessages }))).toMatch(/Prima.*1 passo fatto.*Risposta.*Seconda.*Primo passo.*Esegue un comando.*2 min 9 s/)
+    jobs.works = [{ key: 'b', message: 3, startedAt: null, endedAt: null, running: true, steps: [] }]
+    expect(textOf(inside({ groupMessages }))).toMatch(/Seconda.*Lavora….*adesso/)
+    jobs.works = []
+  })
   it('shows as plain words what quotes your files', () => {
     const quoted = '![x](https://esempio.test/a.png)'
     expect(findAll(inside({ groupMessages: [post('agent', 'Ricerche', quoted, { privateReply: true })] }), (n) => n.tag === 'img')).toHaveLength(0)
@@ -107,4 +119,21 @@ describe('the right column of a team', () => {
     ;(capture.els.find((p) => p['data-testid'] === 'composer-stop' || p['aria-label'] === 'Ferma')!.onClick as () => void)()
     expect(stop).toHaveBeenCalledWith(1, 'Ricerche')
   })
+})
+
+describe('the steps of a job', () => {
+  const step = (tool: string, more: object = {}): object => ({ tool, target: '', at: 1, doneAt: 2, failed: false, ...more })
+  const job = (steps: object[], running = false): never => ({ key: 'k', message: 1, startedAt: 1, endedAt: running ? null : 9, running, steps }) as never
+  const steps = (work: never, waiting = false): string => textOf(parseHtml(renderHtml(createElement(AgentSteps, { work, waiting }))))
+  it('sums up a job that went well in one line, and never hides a step that did not', () => {
+    expect(steps(job([step('run-command'), step('run-command')]))).toBe('2 passi, tutti fattiMostra tutti')
+    const failed = steps(job([step('run-command'), step('run-command', { failed: true }), step('run-command', { doneAt: null })]))
+    expect(failed).toMatch(/^1 passo fatto su 3Mostra tutti.*Non riuscito.*Interrotto$/)
+  })
+  it('while it works shows the last step and the one going on, or that it waits for you', () => {
+    const work = job([step('run-command'), step('run-command', { failed: true }), step('run-command', { doneAt: null })], true)
+    expect(steps(work)).toMatch(/^1 passo fatto · 1 non riuscitoMostra tutti.*Non riuscitoEsegue un comando, In corso$/)
+    expect(steps(work, true)).toMatch(/Aspetta te$/)
+  })
+  it('says nothing for a job without steps', () => { expect(steps(job([], true))).toBe('') })
 })

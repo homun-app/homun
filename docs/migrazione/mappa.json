@@ -1,7 +1,7 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"d4fd96c0d","data":"2026-12-28T00:22:47.284Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"7a8a752ee","data":"2026-12-28T00:33:17.659Z"},
   "totale": 1201,
-  "cifre": {"classiVisive":1092,"classiStatiche":880,"classiDinamiche":212,"tagAMano":109,"inCommento":0,"file":110,"elementi":535,"combinazioni":273,"copertura":{"10":127,"20":211,"40":369},"nonContate":0,"nonViste":183},
+  "cifre": {"classiVisive":1092,"classiStatiche":880,"classiDinamiche":212,"tagAMano":109,"inCommento":0,"file":111,"elementi":535,"combinazioni":273,"copertura":{"10":127,"20":211,"40":369},"nonContate":0,"nonViste":183},
   "aree": [
     {"nome":"shell","tetto":100,"file":2,"files":[{"file":"App.tsx","tetto":29},{"file":"components/Sidebar.tsx","tetto":71}],"voci":47,"statiche":74,"dinamiche":9,"tagAMano":17},
     {"nome":"squadra","tetto":31,"file":1,"files":[{"file":"components/TeamChat.tsx","tetto":31}],"voci":13,"statiche":24,"dinamiche":6,"tagAMano":1},
@@ -1014,6 +1014,8 @@
     {"nome":"PanelFoot","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","flex-col","gap-label-gap","pb-4","pt-1","px-4","shrink-0"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
     {"nome":"PanelNote","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":null,"prodotti":[{"classi":["px-1"],"etichetta":"","props":{},"tag":null,"tags":[null]}]},
     {"nome":"PanelNow","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","gap-nav-inset","items-center"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
+    {"nome":"PanelSteps","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["bg-muted","flex","flex-col","gap-row-inset","p-row-inset","rounded-menu","text-body"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
+    {"nome":"PanelStep","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","gap-choice-pad","items-start","last:pb-1","px-row-inset"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
     {"nome":"PanelLink","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":null,"prodotti":[{"classi":["-ml-row-inset","px-row-inset","self-start","text-muted-foreground"],"etichetta":"","props":{},"tag":null,"tags":[null]}]},
     {"nome":"WorkingDots","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"span","prodotti":[{"classi":["working-dots"],"etichetta":"","props":{},"tag":"span","tags":["span"]}]},
     {"nome":"WorkChip","file":"side-panel.tsx","stato":"letto","motivo":null,"tag":"button","prodotti":[{"classi":["bg-muted","border","border-border","cursor-pointer","flex","focus-visible:border-ring","gap-btn-gap","h-chip","hover:bg-accent","items-center","max-w-full","outline-none","px-choice-pad","rounded-button","self-start","text-body","text-muted-foreground"],"etichetta":"","props":{},"tag":"button","tags":["button"]}]},

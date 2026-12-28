@@ -1,11 +1,11 @@
 // The right column of a team, on the mockups approved on 27 December 2026: what it made on top, then
 // who waits for you, who is at work, who is idle and who is done. A click enters one of them, here.
 // Who is in the team and how it works are in its page in Settings.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { parseMentions } from '../../../main/agent/group-turns'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import type { GroupInfo, GroupMessageInfo, LibraryItemInfo } from '../../../shared/types'
+import type { GroupInfo, GroupMessageInfo, LibraryItemInfo, MemberWork } from '../../../shared/types'
 import type { LayoutResult } from '../layout'
 import { activityPhrase } from '../lib/activity'
 import { formatDate, formatTime } from '../lib/i18n'
@@ -13,6 +13,7 @@ import { previewLines } from '../lib/page-view'
 import { teamArtifacts, type TeamArtifact } from '../lib/team-artifacts'
 import { relayOf } from '../lib/team-timeline'
 import { api, useStore } from '../store'
+import { AgentSteps, useElapsed, useMemberWork } from './AgentSteps'
 import { Portrait } from './BotControls'
 import { BotScreen } from './BotScreen'
 import { ComputerPanel } from './ComputerPanel'
@@ -234,8 +235,20 @@ function InsideAgent({ group, id, name }: { group: GroupInfo; id: string; name: 
     if (m.authorId === id) return [{ m, text }]
     return to !== id ? [] : [{ m, text, asked: true, from: m.authorId === group.coordinatorId ? <Trans>Da {m.authorName}, il coordinatore</Trans> : <Trans>Da {m.authorName}</Trans> }]
   })
+  const working = state === 'lavora'
+  const { works, now } = useMemberWork(group.id, id, working, activity, messages.length, request?.approvalId)
+  const elapsed = useElapsed()
+  const going = works.find((w) => w.running)
+  // a job that ended sits under what was asked; without its message, where it began
+  const under = new Map<number, MemberWork[]>()
+  for (const w of works) if (!w.running) {
+    const asked = talk.findIndex(({ m }) => m.id === w.message)
+    const at = asked >= 0 ? asked : talk.findLastIndex(({ m }) => m.createdAt <= (w.startedAt ?? 0))
+    under.set(at, [...under.get(at) ?? [], w])
+  }
+  const past = (at: number): ReactNode => under.get(at)?.map((w) => <AgentSteps key={w.key} work={w} />)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, works.length > 0])
   return (
     <>
       <PanelBack name={name} mark={agent && <Portrait agent={agent} size={20} />} onBack={() => show({ agent: null })}>
@@ -248,16 +261,18 @@ function InsideAgent({ group, id, name }: { group: GroupInfo; id: string; name: 
         </DropdownMenu>
       </PanelBack>
       <PanelBody reading testId="team-agent">
-        {talk.length === 0 && <Text size="chat" tone="muted"><Trans>Qui vedrai che cosa gli viene chiesto e che cosa risponde.</Trans></Text>}
-        {talk.map(({ m, text, asked, from }, i) => asked ? <PanelAsk key={m.id} own={m.authorKind === 'user'}
-          from={m.direct && state === 'lavora' && i === talk.length - 1 ? <Trans>Lo legge appena finisce il lavoro in corso.</Trans> : from}>{text}</PanelAsk> : <div key={m.id}>{m.privateReply || m.summary ? <Text size="inherit" className="whitespace-pre-wrap">{text}</Text> : <BotMarkdown text={text} />}</div>)}
+        {talk.length === 0 && works.length === 0 && <Text size="chat" tone="muted"><Trans>Qui vedrai che cosa gli viene chiesto e che cosa risponde.</Trans></Text>}
+        {past(-1)}
+        {talk.map(({ m, text, asked, from }, i) => <Fragment key={m.id}>{asked ? <PanelAsk own={m.authorKind === 'user'}
+          from={m.direct && state === 'lavora' && i === talk.length - 1 ? <Trans>Lo legge appena finisce il lavoro in corso.</Trans> : from}>{text}</PanelAsk> : <div>{m.privateReply || m.summary ? <Text size="inherit" className="whitespace-pre-wrap">{text}</Text> : <BotMarkdown text={text} />}</div>}{past(i)}</Fragment>)}
         {screen && <PanelBleed><BotScreen agentId={id} inPanel /></PanelBleed>}
         <PanelLink onClick={() => show({ computer: true })}><Trans>File, comandi e terminale</Trans></PanelLink>
+        {going && <AgentSteps work={going} waiting={!!request} />}
         {request && <PanelNow waiting end={<Button variant="secondary" size="sm" onClick={() => useStore.getState().setApprovalsQueueOpen(true)}><Trans>Rivedi</Trans></Button>}>{markHiddenCharacters(request.phrase)}</PanelNow>}
-        {!request && state === 'lavora' && <PanelNow working>{capital(i18n.t(activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')))}</PanelNow>}
+        {!request && working && <PanelNow working end={<Text as="span" size="small" tone="muted" shrink={false}>{elapsed(going?.startedAt, now)}</Text>}>{capital(i18n.t(activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')))}</PanelNow>}
         <div ref={end} />
       </PanelBody>
-      <WriteBeside group={group} id={id} name={name} working={state === 'lavora'} />
+      <WriteBeside group={group} id={id} name={name} working={working} />
     </>
   )
 }

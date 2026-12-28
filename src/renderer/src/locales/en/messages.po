@@ -601,6 +601,11 @@ msgstr "{got} GB of {size}"
 msgid "{h} h"
 msgstr "{h} h"
 
+#. placeholder {0}: m % 60
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{h} h {0} min"
+msgstr "{h} h {0} min"
+
 #: src/renderer/src/lib/activity-rows.ts
 msgid "{h} ore"
 msgstr "{h} hours"
@@ -664,6 +669,11 @@ msgstr "{limit} tokens"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "{m} min"
 msgstr "{m} min"
+
+#. placeholder {0}: s % 60
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{m} min {0} s"
+msgstr "{m} min {0} s"
 
 #: src/renderer/src/components/guide-model-select.tsx
 msgid "{m}, consigliato"
@@ -827,6 +837,7 @@ msgstr "{notes, plural, one {# note} other {# notes}}"
 msgid "{repeat, plural, one {· 1 volta} other {· # volte}}"
 msgstr "{repeat, plural, one {· 1 time} other {· # times}}"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "{s} s"
@@ -905,6 +916,10 @@ msgstr "{tool}: {direction, select, toBox {Mac {macPath} → box {boxPath}} from
 #: src/shared/ui-messages.ts
 msgid "approval.contaminated"
 msgstr "{tool}: the turn has read untrusted web content — the action with effects goes back to the user"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{total} passi, tutti fatti"
+msgstr "{total} steps, all done"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "{used} token"
@@ -1007,9 +1022,21 @@ msgstr "✓ Works · {0} models available"
 msgid "✓ Installato — il bot ha ricevuto l'esito"
 msgstr "✓ Installed — the bot received the result"
 
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "1 non riuscito"
+msgstr "1 failed"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "1 ora"
 msgstr "1 hour"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "1 passo fatto"
+msgstr "1 step done"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "1 passo fatto su {total}"
+msgstr "1 step done of {total}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "30 giorni"
@@ -1138,6 +1165,7 @@ msgstr "Fit to view"
 msgid "Adattamenti di Homun"
 msgstr "Homun’s adaptations"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/lib/activity-rows.ts
 msgid "adesso"
@@ -1918,6 +1946,7 @@ msgid "aspetta te"
 msgstr "waiting for you"
 
 #: src/renderer/src/bot/bot-state.ts
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/lib/activity-rows.ts
@@ -4680,6 +4709,7 @@ msgstr "failed"
 msgid "Fallito"
 msgstr "Failed"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Fatto"
@@ -6273,6 +6303,7 @@ msgstr "Queued for {name} · starts at {0}"
 msgid "in corso"
 msgstr "in progress"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
@@ -6497,6 +6528,10 @@ msgstr "Interrupt task"
 #: src/renderer/src/components/SubagentCard.tsx
 msgid "interrotto"
 msgstr "interrupted"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "Interrotto"
+msgstr "Interrupted"
 
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 msgid "intestazioni"
@@ -7619,6 +7654,7 @@ msgstr "Show reasoning in chat"
 msgid "mostra meno"
 msgstr "show less"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Mostra meno"
@@ -7644,6 +7680,10 @@ msgstr "Show original text"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Mostra tutte le regole ({count})"
 msgstr "Show all rules ({count})"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "Mostra tutti"
+msgstr "Show all"
 
 #. placeholder {0}: headings.length
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -8360,6 +8400,7 @@ msgstr "Failed"
 msgid "non riuscito"
 msgstr "failed"
 
+#: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
@@ -9259,6 +9300,10 @@ msgstr "The most direct route first. For each service Homun uses, in this order:
 #: src/renderer/src/components/ui/sheet-grid.tsx
 msgid "Prima riga come intestazione"
 msgstr "Use first row as headers"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "Primo passo"
+msgstr "First step"
 
 #: src/renderer/src/components/RightPanel.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
@@ -14424,6 +14469,18 @@ msgstr "{routines, plural, one {# process} other {# processes}}"
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "{documents, plural, one {# documento} other {# documenti}}"
 msgstr "{documents, plural, one {# document} other {# documents}}"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{done} passi fatti"
+msgstr "{done} steps done"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{done} passi fatti su {total}"
+msgstr "{done} steps done of {total}"
+
+#: src/renderer/src/components/AgentSteps.tsx
+msgid "{failed} non riusciti"
+msgstr "{failed} failed"
 
 #. placeholder {0}: made.skipped
 #: src/renderer/src/components/settings/OfficeCopy.tsx

@@ -5,7 +5,8 @@ import { useLingui } from '@lingui/react/macro'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
-import { ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2 } from './glyphs'
+import { X as Cross } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2 } from './glyphs'
 import { Icon } from './icon'
 import { Text } from './text'
 
@@ -201,6 +202,38 @@ export function PanelNow({ working, waiting, end, children }: { working?: boolea
       {working && <WorkingDots />}
       <Text as="span" tone={waiting ? 'waiting' : 'muted'} className="flex-1" aria-live={working ? 'polite' : undefined}>{children}</Text>
       {end}
+    </div>
+  )
+}
+
+export type StepSign = 'done' | 'running' | 'waiting' | 'failed' | 'stopped'
+
+/** The steps of one job: a line that sums them up, and the rows in sight. With `more` it opens and closes. */
+export function PanelSteps({ title, open, more, onToggle, children }: { title: string; open: boolean; more?: string; onToggle(): void; children?: ReactNode }): ReactNode {
+  const line = 'flex h-8 w-full items-center gap-row-inset rounded-button px-row-inset text-left text-small text-muted-foreground'
+  return (
+    <div data-testid="agent-steps" className="flex flex-col gap-row-inset rounded-menu bg-muted p-row-inset text-body">
+      {more ? <button type="button" aria-expanded={open} onClick={onToggle} className={cn(line, 'cursor-pointer outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}>
+        <span className="flex-1">{title}</span><span>{more}</span>
+      </button> : <div className={line}>{title}</div>}
+      {children}
+    </div>
+  )
+}
+
+/** One step: the sign has a shape of its own for each state, and `said` tells it to who listens. */
+export function PanelStep({ sign, note, said, children }: { sign: StepSign; note?: string; said: string; children: ReactNode }): ReactNode {
+  return (
+    <div data-sign={sign} className="flex items-start gap-choice-pad px-row-inset last:pb-1">
+      <span aria-hidden="true" className="grid h-5 w-4.5 shrink-0 place-items-center">
+        {sign === 'done' ? <Icon icon={Check} className="stroke-primary" /> : sign === 'running' ? <span className="guide-spin" />
+          : sign === 'waiting' ? <span className="size-1.5 rounded-full bg-primary" />
+          : sign === 'failed' ? <Icon icon={Cross} size="sm" className="text-destructive" /> : <span className="size-2 bg-muted-foreground" />}
+      </span>
+      <span className="min-w-0 flex-1 wrap-anywhere">
+        <Text as="span" tone={sign === 'done' ? 'muted' : undefined} shrink={false}>{children}</Text>
+        {note ? <Text as="span" size="small" tone={sign === 'failed' ? 'destructive' : 'muted'} shrink={false} className="block">{note}</Text> : <span className="sr-only">, {said}</span>}
+      </span>
     </div>
   )
 }
