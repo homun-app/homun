@@ -64,7 +64,8 @@ export const GROUPS_DDL = `
       depth INTEGER NOT NULL DEFAULT 0,
       automatic INTEGER DEFAULT 0,
       summary INTEGER DEFAULT 0,
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      to_agent TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_group_messages ON group_messages(group_id, id);
     CREATE TABLE IF NOT EXISTS private_posts (
@@ -84,6 +85,7 @@ export const GROUPS_DDL = `
       group_id INTEGER NOT NULL,
       agent_id TEXT NOT NULL,
       last_seen INTEGER NOT NULL DEFAULT 0,
+      direct_seen INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (group_id, agent_id)
     );
     CREATE TABLE IF NOT EXISTS group_turns (
@@ -143,12 +145,14 @@ export interface GroupMessage {
   /** fase 16b (S1.2): il riepilogo di chiusura del coordinatore */
   summary: number
   created_at: number
+  /** the bot the user is writing to beside the team chat: every message of that chain has it */
+  direct: string | null
 }
 
 interface GroupMessageRow {
   id: number; group_id: number; author_kind: string; author_id: string | null; author_name: string
   text: string; reply_to: number | null; root_id: number | null; depth: number
-  automatic: number | null; summary: number | null; created_at: number
+  automatic: number | null; summary: number | null; created_at: number; direct: string | null
 }
 
 export type GroupTurnOutcome = 'SENT' | 'PASS' | 'TIMEOUT' | 'CANCELLED' | 'ERROR' | 'SKIPPED'
@@ -183,7 +187,8 @@ function rowToMessage(r: GroupMessageRow): GroupMessage {
     id: r.id, group_id: r.group_id, author_kind: r.author_kind as GroupMessage['author_kind'],
     author_id: r.author_id, author_name: r.author_name,
     text: openChatText(db(), 'group_messages', r.group_id, r.id, r.text), reply_to: r.reply_to,
-    root_id: r.root_id, depth: r.depth, automatic: r.automatic ?? 0, summary: r.summary ?? 0, created_at: r.created_at
+    root_id: r.root_id, depth: r.depth, automatic: r.automatic ?? 0, summary: r.summary ?? 0, created_at: r.created_at,
+    direct: r.direct ?? null
   }
 }
 
@@ -458,13 +463,15 @@ export interface NewGroupMessage {
   summary?: boolean
   /** something to look at, even if it is not a bot that writes: a document, not every file */
   news?: boolean
+  /** the user writes to this bot alone, beside the team chat */
+  to?: string
 }
 
 export function addGroupMessage(m: NewGroupMessage): GroupMessage {
   const r = db()
-    .prepare(`INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at)
-              VALUES(?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(m.groupId, m.authorKind, m.authorId, m.authorName, m.text, m.replyTo ?? null, m.rootId ?? null, m.depth ?? 0, m.automatic ? 1 : 0, m.summary ? 1 : 0, Date.now())
+    .prepare(`INSERT INTO group_messages(group_id, author_kind, author_id, author_name, text, reply_to, root_id, depth, automatic, summary, created_at, to_agent)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(m.groupId, m.authorKind, m.authorId, m.authorName, m.text, m.replyTo ?? null, m.rootId ?? null, m.depth ?? 0, m.automatic ? 1 : 0, m.summary ? 1 : 0, Date.now(), m.to ?? null)
   const id = Number(r.lastInsertRowid)
   // The team row stays marked until the person looks. While somebody works, the row says that instead.
   if (m.authorKind === 'agent' || m.news) db().prepare('UPDATE groups SET unread = unread + 1 WHERE id = ?').run(m.groupId)
@@ -477,7 +484,7 @@ export function addGroupMessage(m: NewGroupMessage): GroupMessage {
 
 // The caller notifies the team once after commit, including any system notice.
 // Mission commands already own a transaction and schedule their own root.
-export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: number; nonce: string }): GroupMessage {
+export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: number; nonce: string }): GroupMessage & { wakes: boolean } {
   return deliveryTransaction(db(), () => {
     const message = addGroupMessage(input)
     // Bind the ordinary post to its exact opening before scheduling peers.
@@ -490,25 +497,28 @@ export function postGroupMessage(input: NewGroupMessage, opening?: { entryId: nu
         .run(message.id, opening.entryId, message.author_id, opening.nonce, message.root_id, message.group_id)
       if (!linked.changes) throw Error('Mission opening unavailable or already posted')
     }
-    scheduleTurnsForMessage(message, () => undefined)
-    return message
+    const { plan } = scheduleTurnsForMessage(message, () => undefined)
+    return { ...message, wakes: plan.turns.length + plan.skipped.length > 0 }
   })
 }
 
 // Agent-authored replies and quoted context must never address private files or answers.
-export function publicGroupMessage(group: number, id: number): GroupMessage | null {
+/** `beside`: the bot whose own conversation with the user is being read, null for the team chat. */
+export function publicGroupMessage(group: number, id: number, beside: string | null = null): GroupMessage | null {
   const post = getGroupMessage(id)
-  if (!post || post.group_id !== group || db().prepare('SELECT 1 FROM private_posts WHERE root=?').get(post.root_id)) return null
+  if (!post || post.group_id !== group || (post.direct && post.direct !== beside) || db().prepare('SELECT 1 FROM private_posts WHERE root=?').get(post.root_id)) return null
   return post
 }
 
+const MESSAGE = '*, (SELECT r.to_agent FROM group_messages r WHERE r.id = COALESCE(m.root_id, m.id)) AS direct FROM group_messages m'
+
 export function getGroupMessage(id: number): GroupMessage | null {
-  const r = db().prepare('SELECT * FROM group_messages WHERE id = ?').get(id) as GroupMessageRow | undefined
+  const r = db().prepare(`SELECT ${MESSAGE} WHERE m.id = ?`).get(id) as GroupMessageRow | undefined
   return r ? rowToMessage(r) : null
 }
 
 export function groupMessages(groupId: number, afterId = 0): GroupMessage[] {
-  return (db().prepare('SELECT * FROM group_messages WHERE group_id = ? AND id > ? ORDER BY id').all(groupId, afterId) as unknown as GroupMessageRow[]).map(rowToMessage)
+  return (db().prepare(`SELECT ${MESSAGE} WHERE m.group_id = ? AND m.id > ? ORDER BY m.id`).all(groupId, afterId) as unknown as GroupMessageRow[]).map(rowToMessage)
 }
 
 export function lastGroupMessageId(groupId: number): number {
@@ -538,6 +548,16 @@ export function getGroupCursor(groupId: number, agentId: string): number {
 // Up to here the chat came from a copy: history to read, for every member present or future.
 const teamFloor = (groupId: number): number => getSetting<number>(`copy.team.${groupId}`, 0)
 export const raiseTeamFloor = (groupId: number, lastId: number): void => setSetting(`copy.team.${groupId}`, lastId)
+
+/** How far a bot has read what the user writes to it alone. */
+export function getDirectCursor(groupId: number, agentId: string): number {
+  const r = db().prepare('SELECT direct_seen FROM group_cursors WHERE group_id = ? AND agent_id = ?').get(groupId, agentId)
+  return Math.max(Number(r?.direct_seen ?? 0), teamFloor(groupId))
+}
+export function setDirectCursor(groupId: number, agentId: string, seen: number): void {
+  db().prepare(`INSERT INTO group_cursors(group_id, agent_id, direct_seen) VALUES(?,?,?)
+                ON CONFLICT(group_id, agent_id) DO UPDATE SET direct_seen = MAX(direct_seen, excluded.direct_seen)`).run(groupId, agentId, seen)
+}
 
 export function setGroupCursor(groupId: number, agentId: string, lastSeen: number): void {
   db().prepare(`INSERT INTO group_cursors(group_id, agent_id, last_seen) VALUES(?,?,?)
@@ -646,11 +666,12 @@ export function coordinatorLastSendAt(groupId: number, rootId: number, coordinat
  * turno appena chiuso ha già l'esito e non conta: se qui è 0, la catena si è
  * spenta.
  */
-export function scopedTurns(groupId: number, missionId?: number) {
+export function scopedTurns(groupId: number, missionId?: number, direct: string | null = null) {
   return db().prepare(`SELECT t.nonce, t.started_at FROM group_turns t
     LEFT JOIN group_messages g ON g.id=t.source_message_id
+    LEFT JOIN group_messages r ON r.id=g.root_id
     LEFT JOIN team_missions m ON m.root=g.root_id AND m.group_id=t.group_id
-    WHERE t.group_id=? AND t.outcome IS NULL AND m.root IS ?`).all(groupId, missionId ?? null) as { nonce: string; started_at: number | null }[]
+    WHERE t.group_id=? AND t.outcome IS NULL AND m.root IS ? AND r.to_agent IS ?`).all(groupId, missionId ?? null, direct) as { nonce: string; started_at: number | null }[]
 }
 
 export function activeGroupTurnCount(groupId: number): number {
@@ -767,6 +788,7 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
     .map((a) => ({ id: a.id, name: a.name }))
   const plan = planGroupTurns({
     group: { id: group.id, coordinatorId: group.coordinator_id },
+    mission: !!missionId,
     message: {
       id: message.id,
       authorKind: message.author_kind === 'user' ? 'user' : 'agent',
@@ -775,11 +797,12 @@ export function scheduleTurnsForMessage(message: GroupMessage, emit: (e: { type:
       // belong to the immutable original assignment, not this dispatch.
       text: replacement ? '' : message.text,
       depth: message.depth,
-      summary: message.summary === 1
+      summary: message.summary === 1,
+      direct: message.direct
     },
     // The coordinator owns the brief. Specialists receive subsequent delegations.
     members: replacement ? members.filter(m => m.id === replacement) : missionId === message.id ? members.filter(m => m.id === group.coordinator_id) : members,
-    pendingNonces: scopedTurns(group.id, missionId).filter(t => t.started_at === null).map(t => t.nonce),
+    pendingNonces: scopedTurns(group.id, missionId, message.direct).filter(t => t.started_at === null).map(t => t.nonce),
     existingNonces: groupTurnNonces(group.id),
     postsLastHour: botPostsLastHour(group.id, now),
     // correzione C4: il tetto per specialista conta i post della catena
@@ -1004,7 +1027,7 @@ export interface SquadProducedItem {
   when: number
 }
 
-const missionTeam = (root: unknown): number | null => typeof root !== 'number' ? null
+export const missionTeam = (root: unknown): number | null => typeof root !== 'number' ? null
   : (db().prepare('SELECT group_id FROM team_missions WHERE root = ?').get(root) as { group_id: number } | undefined)?.group_id ?? null
 
 /**
@@ -1144,6 +1167,33 @@ export function cancelGroupJobs(dbs: DatabaseSync, groupId: number): number {
   return Number(r.changes)
 }
 
+/**
+ * The user stops one bot in one team: what it had not started there is dropped and counts as read.
+ * Says whether the turn it is doing right now is of this team, so that nothing else it does is touched.
+ * Missions have their own pause.
+ */
+export function stopMember(groupId: number, memberId: string): boolean {
+  return deliveryTransaction(db(), () => {
+    const turns = (db().prepare(`SELECT j.id, j.status, j.payload_json AS payload, t.nonce, t.started_at AS started, t.source_message_id AS source
+      FROM group_turns t JOIN jobs j ON j.agent_id=t.member_id AND j.kind='group-turn' AND json_extract(j.payload_json,'$.nonce')=t.nonce
+      WHERE t.group_id=? AND t.member_id=? AND t.outcome IS NULL AND j.status IN ('queued','leased')
+        AND json_extract(j.payload_json,'$.missionId') IS NULL`).all(groupId, memberId))
+    const busy = turns.some((t) => t.status === 'leased' && t.started !== null)
+    const waiting = turns.filter((t) => t.status === 'queued')
+    for (const t of waiting) {
+      db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(Date.now(), t.nonce!)
+      db().prepare('DELETE FROM jobs WHERE id=?').run(t.id!)
+    }
+    if (waiting.length) {
+      const last = lastGroupMessageId(groupId)
+      setGroupCursor(groupId, memberId, last)
+      setDirectCursor(groupId, memberId, last)
+    }
+    closeAfterWaiting(waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null))
+    return busy
+  })
+}
+
 /** Annulla i job group-turn di un membro rimosso da un gruppo. */
 export function cancelMemberGroupJobs(dbs: DatabaseSync, groupId: number, memberId: string): number {
   const r = dbs.prepare(`
@@ -1163,6 +1213,8 @@ export function closeIfReady(
 ): void {
   const group = getGroup(p.groupId)
   if (!group || group.archived_at !== null || group.deleted_at !== null) return
+  // the user already reads the answer of that bot: nothing to sum up
+  if (chainRootId !== null && getGroupMessage(chainRootId)?.direct) return
   if (missionId && !db.prepare(`SELECT 1 FROM team_missions
     WHERE root=? AND group_id=? AND coordinator=? AND state IN ('open','paused')`)
     .get(missionId, group.id, group.coordinator_id)) return
@@ -1202,7 +1254,8 @@ export function closeIfReady(
 
 /** Ends the team turns a bot had not started, and returns the messages they were for. */
 export function cancelWaitingTurns(member: string, now: number): GroupMessage[] {
-  const waiting = db().prepare('SELECT nonce, source_message_id AS source FROM group_turns WHERE member_id=? AND started_at IS NULL AND outcome IS NULL').all(member)
+  const waiting = db().prepare(`SELECT nonce, source_message_id AS source FROM group_turns t WHERE member_id=? AND outcome IS NULL
+    AND (started_at IS NULL OR EXISTS (SELECT 1 FROM jobs j WHERE j.agent_id=t.member_id AND j.status='queued' AND json_extract(j.payload_json,'$.nonce')=t.nonce))`).all(member)
   for (const t of waiting) db().prepare("UPDATE group_turns SET outcome='CANCELLED', ended_at=? WHERE nonce=?").run(now, t.nonce)
   return waiting.map((t) => getGroupMessage(Number(t.source))).filter((m) => m !== null)
 }

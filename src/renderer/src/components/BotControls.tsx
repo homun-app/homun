@@ -1,4 +1,3 @@
-import { ReplySurface } from './ui/chat-card'
 import { Text } from './ui/text'
 import { FaceFrame } from './ui/team-board'
 import { useEffect, useState } from 'react'
@@ -21,15 +20,6 @@ export function Portrait({ agent, size }: { agent: Agent; size: number }) {
   const main = useStore(s => s.mainAgentId)
   const avatar = appearance(agent, agents, main ?? agents[0]?.id ?? null)
   return <Bot {...avatar} size={size} still state="idle" />
-}
-
-export function Reply({ id, name, role, children }: {
-  id: string; name?: string; role?: React.ReactNode; children: React.ReactNode
-}) {
-  const agent = useStore(s => s.agents.find(a => a.id === id))
-  return <ReplySurface name={name || agent?.name} role={role} portrait={agent && <Portrait agent={agent} size={30} />}>
-    {children}
-  </ReplySurface>
 }
 
 export function BotFace({ id, size = 22 }: { id: string; size?: number }) {

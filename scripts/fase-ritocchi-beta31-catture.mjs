@@ -515,7 +515,7 @@ try {
   `)
   await s.attendi(`!!document.querySelector('[data-testid="library-open-${r8DocId}"]')`, { entro: 10_000, motivo: 'documento lungo in Libreria' })
   await s.eval(`document.querySelector('[data-testid="library-open-${r8DocId}"]')?.click(); return true`)
-  await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="pagina"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 10_000, motivo: 'documento lungo aperto' })
+  await s.attendi(`!!document.querySelector('[data-testid="page-view"] [data-col-head="colonna"]') && (document.querySelector('[data-testid="page-view"] [data-col-head="colonna"]')?.textContent ?? '').includes('Relazione trimestrale')`, { entro: 10_000, motivo: 'documento lungo aperto' })
   // Chiudi la barra laterale
   await s.eval(`document.querySelector('[data-testid="sidebar-toggle"]')?.click(); return true`)
   await s.attendi(`!!document.querySelector('[data-testid="top-new"]')`, { entro: 6_000, motivo: 'barra chiusa con fila sospesa visibile' })

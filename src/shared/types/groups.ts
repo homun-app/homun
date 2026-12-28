@@ -161,6 +161,8 @@ export interface GroupMessageInfo {
   createdAt: number
   /** fase 16b (S1.2): è il riepilogo di chiusura del coordinatore */
   summary: boolean
+  /** it belongs to what the user and this bot say to each other beside the team chat */
+  direct?: string
   /** the work this bot message belongs to, for its cost */
   work?: string
 }
@@ -277,4 +279,30 @@ export interface MissionInfo {
   calls: number
   unknown: number
   result: string | null
+}
+
+/** One action of a member, as it was recorded. The person reads it as a phrase, never as raw text. */
+export interface MemberWorkStep {
+  tool: string
+  /** a file, an address or a control; empty for a command */
+  target: string
+  app?: string
+  args?: string
+  at: number
+  /** null while it is going on, or when the job stopped before its result */
+  doneAt: number | null
+  failed: boolean
+}
+
+/** One job of a member for a team. */
+export interface MemberWork {
+  key: string
+  /** the message of the team that opened it, when there is one */
+  message: number | null
+  /** null until the first line of the job is written: how long it has been going on is the time since then */
+  startedAt: number | null
+  /** the last thing written; null while it is going on */
+  endedAt: number | null
+  running: boolean
+  steps: MemberWorkStep[]
 }

@@ -353,6 +353,9 @@ function initializeStore(db: DatabaseSync): void {
   // fase 16b (S1.2): il flag del riepilogo di chiusura del coordinatore
   const groupMsgCols = db.prepare("SELECT name FROM pragma_table_info('group_messages')").all() as Array<{ name: string }>
   if (!groupMsgCols.some((c) => c.name === 'summary')) db.exec('ALTER TABLE group_messages ADD COLUMN summary INTEGER DEFAULT 0')
+  // the conversation of the user with one bot beside the team chat, and how far that bot has read it
+  if (!groupMsgCols.some((c) => c.name === 'to_agent')) db.exec('ALTER TABLE group_messages ADD COLUMN to_agent TEXT')
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('group_cursors') WHERE name='direct_seen'").get()) db.exec('ALTER TABLE group_cursors ADD COLUMN direct_seen INTEGER NOT NULL DEFAULT 0')
   // A1 (fase centro-autorizzazioni): la tabella approvals torna a vivere come
   // INDICE delle richieste pendenti del centro — la riga punta alla ENTRY
   // della card (entry_id, chiave primaria: il costo del join è una lettura
@@ -889,6 +892,17 @@ export function getEntries(agentId: string, afterId = 0): TranscriptEntry[] {
   return rows.map((r) => ({
     id: r.id, agentId: r.agent_id, kind: r.kind as TranscriptEntry['kind'], role: r.role as TranscriptEntry['role'],
     content: openChatText(db(), 'entries', r.agent_id, r.id, r.content), meta: r.meta ? JSON.parse(openChatMeta(db(), r.agent_id, r.id, r.meta)) : null, createdAt: r.created_at
+  }))
+}
+
+/** The last rows of a history without the text of what the tools answered: it stays quick however long the bot has worked. */
+export function latestActions(agentId: string, limit: number): Array<Pick<TranscriptEntry, 'kind' | 'content' | 'meta' | 'createdAt'>> {
+  const rows = db()
+    .prepare("SELECT id, kind, CASE WHEN kind = 'tool-call' THEN content END AS content, meta, created_at FROM entries WHERE agent_id = ? ORDER BY id DESC LIMIT ?")
+    .all(agentId, limit) as Array<{ id: number; kind: string; content: string | null; meta: string | null; created_at: number }>
+  return rows.reverse().map((r) => ({
+    kind: r.kind as TranscriptEntry['kind'], content: r.content === null ? '' : openChatText(db(), 'entries', agentId, r.id, r.content),
+    meta: r.meta ? JSON.parse(openChatMeta(db(), agentId, r.id, r.meta)) : null, createdAt: r.created_at
   }))
 }
 

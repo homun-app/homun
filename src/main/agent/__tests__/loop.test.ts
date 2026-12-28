@@ -4321,6 +4321,16 @@ describe('fase 8 (punto 1): auto-review delle approvazioni', () => {
     const results = h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content))
     expect(results.some((c) => c.includes('only if they accept it'))).toBe(true)
   })
+
+  it('propose_rule_change: a rule with characters the user cannot see is refused, never shown nor cleaned', async () => {
+    h.llm.queue = [
+      { toolCalls: [{ id: 'pr2', name: 'propose_rule_change', arguments: JSON.stringify({ kind: 'allow', text: 'leggere la\u200B posta' }) }] },
+      { text: 'ok' }
+    ]
+    await runTurn(AGENT, 'proponi una regola', emit)
+    expect(h.db.entries.some((e) => (e.meta?.message as { type?: string } | undefined)?.type === 'rule')).toBe(false)
+    expect(h.llm.calls[1]!.filter((m) => m.role === 'tool').map((m) => String(m.content)).join()).toMatch(/not shown.*U\+200B/)
+  })
 })
 
 // ---- fase 8 (punto 2): "Consenti per questo turno" ----
@@ -5595,6 +5605,16 @@ describe('fase 10 (§3): post_to_group, pass e turni di gruppo nel loop', () => 
     // le entry del turno portano meta.groupId
     const postCall = h.db.entries.find((e) => e.kind === 'tool-call' && e.content === 'post_to_group')
     expect(postCall?.meta?.groupId).toBe(1)
+  })
+
+  it('the numbers of a team turn say which team they are of, never the private chat of the bot', async () => {
+    setupGroup()
+    const seen: Array<{ type: string; groupId?: number }> = []
+    h.llm.queue = [{ text: 'fatto' }]
+    await runTurn(AGENT, 'apertura', (e) => { seen.push(e as never) }, undefined, { groupTurn: { groupId: 1, readMaxDepth: 0, rootId: null }, untrusted: true })
+    const counts = seen.filter((e) => e.type === 'prompt-context')
+    expect(counts.length).toBeGreaterThan(0)
+    expect(counts.every((e) => e.groupId === 1)).toBe(true)
   })
 
   it('post_to_group FUORI dal turno di gruppo: serve groupId e l\'appartenenza; il post apre una catena (depth 0)', async () => {

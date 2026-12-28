@@ -108,7 +108,7 @@ export const OVERLAYS = {
       await s.eval(`document.querySelector('[data-testid="approvals-back"]')?.click(); return true`)
       await s.attendi(`!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 4_000, motivo: 'la coda «Da approvare» si chiuda' })
     }
-    await s.clicTesto('Rivedi tutte', `document.querySelector('[data-testid="team-pending-bar"]')`)
+    await s.clicTesto('Rivedi tutte', `document.querySelector('[data-testid="composer-approval"]')`)
     await s.attendi(`!!document.querySelector('[data-testid="approvals-queue"]')`, { entro: 6_000, motivo: 'la coda «Da approvare» si apra con «Rivedi tutte»' })
   },
   'pannello-libreria': async (s) => { await s.clicAria('Mostra il pannello del bot'); await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' }); await s.clic('bot-tab-library'); await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined) },
@@ -185,8 +185,11 @@ export const openPage = async (s, page, ctx) => {
     await s.eval(`document.querySelector('[data-testid="plugin-page"] button[aria-label*="Torna"]')?.click(); return true`)
     await s.attendi(`return !document.querySelector('[data-testid="plugin-page"]')`, { entro: 4_000, motivo: 'la pagina Plugin si chiuda' }).catch(() => undefined)
   }
-  // la Libreria e l'Attività sono interruttori della barra: si spengono se accesi
-  for (const label of ['Libreria', 'Attività']) {
+  if (await s.eval(`return !!document.querySelector('[data-testid="library-panel"]')`)) {
+    await s.clic('library-back')
+    await s.attendi(`!document.querySelector('[data-testid="library-panel"]')`, { entro: 4_000, motivo: 'la Libreria si chiuda' })
+  }
+  for (const label of ['Attività']) {
     const on = await s.eval(`const b = [...document.querySelectorAll('aside button')].find((x) => (x.getAttribute('aria-label') ?? '') === ${JSON.stringify(label)}); return b ? b.classList.contains('bg-muted') : false`).catch(() => false)
     if (on) { await s.clicAria(label); await s.attendi(`(() => { const b = [...document.querySelectorAll('aside button')].find((x) => (x.getAttribute('aria-label') ?? '') === ${JSON.stringify(label)}); return b ? !b.classList.contains('bg-muted') : true })()`, { entro: 4_000, motivo: `${label} si spenga` }).catch(() => undefined) }
   }
@@ -250,19 +253,16 @@ export const openPage = async (s, page, ctx) => {
     case 'libreria': case 'libreria-lista': case 'documento':
       await s.clicAria('Libreria')
       await ok(`!!document.querySelector('[data-testid="library-panel"]')`, 'la Libreria')
-      // l'interruttore della vista si chiama «Elenco» (come la sonda b20-bug lo cerca); /lista/i non lo trovava
-      // e la «lista» si misurava sempre griglia (le catture erano identiche: l'ho VISTO). La vista resta
-      // nel localStorage dell'app di prova: si riparte SEMPRE dalla griglia, poi al bisogno si preme «Elenco»
-      await s.eval(`document.querySelector('[data-testid="library-panel"] button[aria-label="Griglia"]')?.click(); return true`)
+      await s.clic('library-grid')
       await s.attendi(`!!document.querySelector('[data-testid="library-card"]')`, { entro: 5_000, motivo: 'la griglia della Libreria compaia' })
-      if (page.open === 'libreria-lista') {
-        await s.eval(`const b = document.querySelector('[data-testid="library-panel"] button[aria-label="Elenco"], [data-testid="library-panel"] button[aria-label="Lista"]'); b?.click(); return !!b`)
-        await s.attendi(`!!document.querySelector('[data-testid="library-row"]')`, { entro: 5_000, motivo: 'l\'elenco della Libreria compaia' })
+      if (page.open !== 'libreria') {
+        await s.clic('library-list')
+        await s.attendi(`!!document.querySelector('[data-testid="library-row"]')`, { entro: 5_000, motivo: 'l’elenco della Libreria compaia' })
       }
       if (page.open === 'documento') {
-        const opened = ctx.docId ? await s.clic(`library-open-${ctx.docId}`).catch(() => false) : false
-        if (!opened) await s.clic('page-card')
-        await ok(`!!document.querySelector('[data-testid="page-view"]')`, 'il documento aperto')
+        if (ctx.docId) await s.clic(`library-open-${ctx.docId}`)
+        else await s.clic({ selettore: '[data-testid="library-row"] [data-testid^="library-open-"]' })
+        await ok(`!!document.querySelector('[data-testid="library-panel"] aside[data-testid="page-view"] [data-testid="page-version"]')`, 'il documento aperto')
       }
       break
     case 'approvazioni':
@@ -330,7 +330,7 @@ export const PAGES = [
   { id: 'plugin-crea-skill', label: 'Plugin › Crea una skill', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-crea', focus: `document.querySelector('[data-testid="plugin-page"] textarea')` },
   { id: 'libreria-griglia', label: 'Libreria › griglia', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'libreria-lista', label: 'Libreria › lista', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria-lista', focus: `document.querySelector('[data-testid="library-panel"] button')` },
-  { id: 'documento', label: 'Documento aperto', group: 'Libreria', root: `document.querySelector('[data-testid="page-view"]')?.closest('.no-drag') ?? document.querySelector('[data-testid="page-view"]')`, sizes: 'all', scroll: 'reading', open: 'documento', focus: `document.querySelector('[data-testid="page-close"]')` },
+  { id: 'documento', label: 'Documento aperto', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"] aside[data-testid="page-view"]')`, sizes: 'all', scroll: 'reading', open: 'documento', focus: `document.querySelector('[data-testid="page-view"] [data-col-head="colonna"] > button')` },
   { id: 'da-approvare', label: 'Da approvare', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'approvazioni', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
   { id: 'registro', label: 'Registro', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
   { id: 'attivita', label: 'Attività', group: 'Attività', root: `document.querySelector('[data-testid="activity-panel"]')`, sizes: 'all', scroll: 'wide', open: 'attivita', focus: `document.querySelector('[data-testid="activity-panel"] input, [data-testid="activity-panel"] button')` },

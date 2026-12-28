@@ -192,7 +192,8 @@ const api: SandbotApi = {
   groupMission: (groupId, command) => ipcRenderer.invoke('groups:mission', groupId, command),
   chatFiles: () => ipcRenderer.invoke('groups:chat-files'),
   groupAttachment: (request) => ipcRenderer.invoke('groups:attachment', request),
-  groupSendUser: (groupId, text, submission) => ipcRenderer.invoke('groups:send-user', groupId, text, submission),
+  groupStopMember: (groupId, agentId) => ipcRenderer.invoke('groups:stop-member', groupId, agentId),
+  groupSendUser: (groupId, text, submission, to) => ipcRenderer.invoke('groups:send-user', groupId, text, submission, to),
   // fase 16b (S1.3): squadre create e modificate dalla UI
   groupCreate: (name, memberIds, coordinatorId, description) =>
     ipcRenderer.invoke('groups:create', name, memberIds, coordinatorId, description),
@@ -209,6 +210,7 @@ const api: SandbotApi = {
   /** Q4 (fase squadra): le card di approvazione della timeline della squadra */
   groupApprovalCards: (groupId: number) => ipcRenderer.invoke('groups:approval-cards', groupId),
   /** Q5 (fase squadra): la vista del team (stati, contatori, prodotto) */
+  groupMemberWork: (groupId, agentId) => ipcRenderer.invoke('groups:member-work', groupId, agentId),
   groupOverview: (groupId: number) => ipcRenderer.invoke('groups:overview', groupId),
   // fase 12: sottoagenti del padre e bottone Ferma sulla card
   listSubagents: (parentId) => ipcRenderer.invoke('subagents:list', parentId),

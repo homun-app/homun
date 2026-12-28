@@ -65,6 +65,10 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-chip` | 30px | a file chip |
 | `--spacing-icon` | 18px | the icon inside a control or a row |
 | `--spacing-btn-inset` | 14px | side padding of a button |
+| `--spacing-bubble-inset` | 15px | side padding of the person's bubble |
+| `--spacing-chat-gap` | 26px | between two messages of a chat |
+| `--spacing-chat-edge` | 38px | from the edge of the chat area to its words |
+| `--spacing-chat-top` | 68px | from the top of the chat to its first message, under the line with the name |
 | `--spacing-btn-gap` | 7px | icon to words inside a button |
 | `--spacing-label-gap` | 6px | from the large title of a guide step to its sentence, and under the title of a soft box |
 | `--spacing-nav-inset` | 10px | side padding and icon gap of navigation rows, menu rows and tabs |
@@ -85,6 +89,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 
 | Token | Value | When to use |
 |---|---|---|
+| `--radius-badge` | 6px | the «Nuovo» mark on a sheet |
 | `--radius-control` | 8px | icon buttons, navigation and menu rows, segments |
 | `--radius-button` | 9px | buttons, selects, tabs, chips |
 | `--radius-field` | 10px | text fields, list rows that open |
@@ -100,11 +105,16 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | Token | Value | When to use |
 |---|---|---|
 | `--w-reading` | 744px | chat and documents (the mockup column is 796 with 26 on each side) |
+| `--w-chat` | 708px | the words of a chat, inside its margins |
+| `--w-composer` | 744px | the writing field, a little wider than the words above it |
 | `--w-wide` | 924px | the Library (980 with its margins) |
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
 | `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
+| `--panel-width` | clamp(380px, 36cqw, 640px) | the right column of a page (DetailColumn): 36% of the area, from 380 to 640 — not a content width |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
+| `--container-chat` | var(--w-chat) | the same measure as a container (max-w-chat) |
+| `--container-composer` | var(--w-composer) | the same measure as a container (max-w-composer) |
 | `--container-wide` | var(--w-wide) | the same measure as a container (max-w-wide) |
 | `--container-page` | var(--w-page) | the same measure as a container (max-w-page) |
 | `--container-settings` | var(--w-settings) | the same measure as a container (max-w-settings) |
@@ -328,7 +338,7 @@ The layout row (NOT the list row: that is ListRow): children side by side, align
 Gallery: impaginazione.
 
 ### text
-The catalog text: seven of the ten token sizes (page 24 · title 20 · body 14, the default · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22, chat messages, titles and rows) is not one of its sizes yet — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
+The catalog text: eight of the ten token sizes (page 24 · title 20 · body 14, the default · chat 15, the main line of a request and of a right column · small 13 · caption 12 · label 14 at weight 400, for section titles only · reading 16), each with its own line height; `text-bubble` (16/23) belongs to the first-run guide; `text-chat` (15/22) is also the size of the chat messages, titles and rows — the chat declares it where a message starts (`BotMarkdown`, the user bubble) and the team summary inherits it from its row; `tone` normal · grey (second lines) · error · success · waiting · working (blue, matching the working state sign) · the app ink (`primary`); `weight` the three theme weights (400 · 500 labels and row titles · 600 titles); `truncate` for the line that gets cut. Outside ui/ you no longer choose a text size with className. The tag is what the text really is — `as`: p (the default) · span · div · label (with `htmlFor`) · h2 · h3 · strong · li · figcaption · legend; `size="inherit"` when the size comes from the parent; `shrink={false}` when it must not shrink (no `min-w-0`): with the props above, the classes are the ones above.
 Gallery: testo.
 
 ### app-logo
@@ -336,7 +346,7 @@ The logo of a catalog app: the repo file (or a data: URL), and when it is missin
 Gallery: identita.
 
 ### avatar
-The bot mascot: the REAL drawing of bot/Bot (the five families h-creature · h-robo · h-device · jelly · pixel, the mascot palette --bot-c*), at the closed sizes `size` sm 20 · md 32 (default, rows) · lg 40 (headers) · xl 64; `state` changes eyes and antennas, `label` makes it an image with an accessible name. Do not redraw the mascot outside here and do not confuse the palettes: the status DOT is BotDot.
+The bot mascot: the REAL drawing of bot/Bot (the five families h-creature · h-robo · h-device · jelly · pixel, the mascot palette --bot-c*), at the closed sizes `size` sm 20 · md 24 (default: the row — the house of the ListRow sign — and the right column; approved mockups of 27 December 2026) · lg 40 (headers) · xl 64; `state` changes eyes and antennas, `label` makes it an image with an accessible name, `title` is the text the pointer reads (the bot's name when the row does not say it), `track` false and `dimmed` as the drawing takes them. Do not redraw the mascot outside here and do not confuse the palettes: the status DOT is BotDot.
 Gallery: identita.
 
 ### bot-dot
@@ -379,6 +389,18 @@ Gallery: dialogo-nuovo, impostazioni-generali.
 The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px high in `text-body` with radius 8, 10 px at the sides, 18 px icons and 4 px between one item and the next, so two hovers never touch. Destructive variant (the red word), checkbox and radio with a drawn mark, `text-small` grey group labels, shortcuts; separators stay only between actions of different kind (such as Delete); it stays inside the window (collisionPadding 12). Do not use it for always-visible actions (button) or for tabs (UnderlineTabs).
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
+### side-panel
+The right column, whatever it shows. `PanelColumn` is the frame with one line of tabs and commands (`PanelEnd`), and `PanelBody` scrolls: 12 px at the sides for lists, 24 when it is read like a chat (`reading`; `PanelBleed` gives a piece its own margins back). `PanelGroup` is a title that folds, or that leads to the whole list when it has no `open`. `PanelStrip` holds the `PanelSheet`s side by side and fades under its arrow; `PanelList` holds the `PanelRow`s, each with a mark, a name, one line of detail and the time, a menu that shows with the pointer or the keyboard, and a live screen (`PanelScreen`) hanging below. Inside a bot: `PanelBack`, `PanelAsk` for what was asked and by whom, `PanelNow` for what happens now with `WorkingDots`, `PanelSteps` for the steps of a job (one line that sums them up, then the `PanelStep`s in sight; a step that failed always says so), `PanelLink` for a deeper place, `PanelFoot` with the field and a `PanelNote`. `WorkChip` stands in the chat for a bot that works or worked, and opens it here. Do not use it for the detail beside a page (PageShell `panel`).
+Gallery: colonna-destra.
+
+### chat-head
+The line on top of a chat, 46 px: the mark and the name on the left, the commands on the right, with the chat scrolling under its veil. The name truncates; the commands never do.
+Gallery: colonna-destra.
+
+### screen
+`ScreenFrame` holds the remote desktop in a 12 px frame. The primary border and ring indicate control. `ScreenBar` puts the live indicator, takeover request, control status or last frame label before the actions. `ScreenStill` marks a disconnected view in greyscale. `ScreenPlace` reserves at least 200 px for a message, optional explanation, a 13 px `ScreenSpinner` and actions while the desktop is unavailable. The detached window uses the same spinner in its smaller viewport.
+Gallery: schermo.
+
 ### card
 The catalog surface: ONE shape only — `rounded-surface`, thin border, page background, NO shadow — for chat cards and grid cards. The inner padding is a closed variant (`padding` block: 16 above and below, 18 at the sides, by default · none for whoever decides it themselves); the content rhythm is decided by whoever fills it (Stack). `soft` is a grey ground without a border, for what explains a choice (what a team does alone). Do not use it for lists (flush rows: ListGroup) or for menus (popover).
 Gallery: superfici.
@@ -388,7 +410,7 @@ The filters of the toolbar, in THREE closed variants that look like the tabs: `S
 Gallery: ricerca.
 
 ### chat-card
-The approval docked above the composer matches the full input width, with 8 px above and below. Transcript cards are as wide as the column.
+The request of the open chat is attached to the writing field (composer, `request`), and in the messages only one line points to it. Transcript cards are as wide as the column.
 
 THE SHELL OF EVERY CHAT CARD: as wide as the message column, `rounded-surface`, a thin border on the page background, 16 px above and below and 18 at the sides, long text wraps INSIDE. `tone`: muted (default) and waiting have the same surface, what is waiting says so in words · error has the soft red background and no border · match is the soft background of a search hit. Inside, the rhythm is closed, 10 px between blocks: notice on top · header (the mark — `logo` (the file), `nome` (the initial) or `icona` (a lucide icon), in this order of precedence — · `titolo` in `text-chat` 600 · grey `sottotitolo` that truncates · `nota` against the right edge) · the body · `azioni` at the bottom, 8 px apart. Whoever writes margins, headers or button rows outside ui/ is rewriting this piece. Proposals sit on top of it (ProposalCard). `titoloGrande` makes the title the SENTENCE you read before deciding, and it wraps; `CardBlock` is the soft block inside the card (soft background, radius 12, 14 above and below, 16 at the sides: the arguments of an action, the text of a draft), and `tone="waiting"` gives its words the waiting color; `ChatSurface` is the surface alone. Do not use it for the surfaces of pages (that is card).
 Gallery: card-in-chat, card-corpo, scelta (the waiting recess).
@@ -423,7 +445,7 @@ Gallery: ricerca.
 
 ### team-board
 
-The team header centres the Chat and Map switch between two flexible columns. The team name takes priority over secondary information. The map shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
+The map of a team opens from «+» in the right column and closes with «Torna alla chat». It shows the coordinator above the specialists and uses the existing team overview and pending approvals. The detail panel shares the available width with the map. At narrow widths it takes the whole area. Escape returns focus to the selected card. The map and chat use the same one-time approval actions.
 
 Both composers are the composer piece. The model panel changes the bot’s saved model. A specialist selection starts a separate draft and adds a mention on send. The conversation remains visible to the team. Local attachments stay in the coordinator draft. Leaving a team still discards remote copies.
 
@@ -438,7 +460,7 @@ The icon and color of a team, its own and not the coordinator's face. `TeamMark`
 Gallery: squadra.
 
 ### composer
-The writing field of a chat and of a team. `ComposerFrame` is the surface (radius 18, thin border, darker while you write), with the attachments in `top`; `ComposerField` is the text, alone on its line, growing up to eight lines; `ComposerBar` is the one row of commands, with what sits on the right in `end`. In the row: `ComposerPill` for a choice that opens a menu (who, how free, which model), `ContextRing` for the space of the conversation (amber from 85%, only a dot when the capacity is unknown, nothing before the first answer), `ComposerSend` (grey until there is text) and `ComposerStop` (in place of Send while the bot works; both when something is written). Under 540 px the pills keep the icon and lose the words. The model panel opens with the `composer-panel` class, against the right edge of the field and never under a floating column.
+The writing field of a chat and of a team. `ComposerFrame` is the surface (radius 18, thin border, darker while you write), with the attachments in `top`; `request` is what an agent waits for, `ComposerRequest`: one row with the portrait, the sentence and the answers on the right, and under it what must be read before answering (a command, a file), in the DOM before the answers and outside the form, so nothing in a request can send the message; `ComposerLine` is the whole field on one line, for writing beside the chat; `ComposerField` is the text, alone on its line, growing up to eight lines; `ComposerBar` is the one row of commands, with what sits on the right in `end`. In the row: `ComposerPill` for a choice that opens a menu (who, how free, which model), `ContextRing` for the space of the conversation (amber from 85%, only a dot when the capacity is unknown, nothing before the first answer), `ComposerSend` (grey until there is text) and `ComposerStop` (in place of Send while the bot works; both when something is written). Under 540 px the pills keep the icon and lose the words. The model panel opens with the `composer-panel` class, against the right edge of the field and never under a floating column.
 Gallery: campo-scrittura.
 
 ### search-window
@@ -474,7 +496,7 @@ The empty state: the title, the SENTENCE that says what to do (the description t
 Gallery: superfici.
 
 ### list-group
-The group of flush rows: the group title (`text-label` grey) with the action on the right and, 4 px below, the rows. Still rows are divided by a hairline, clickable rows by 4 px so their hovers never touch — NO grey box around the rows, neither in pages nor in Settings. The distance between one group and the next is decided by whoever lists them (Stack gap-section).
+The group of flush rows: the group title (`text-label` grey) with the action on the right and, 4 px below, the rows. Still rows are divided by a hairline, clickable rows by 4 px so their hovers never touch — NO grey box around the rows, neither in pages nor in Settings. `inset` starts the title on the text of the rows (12 px in): for clickable rows, as in Activity. The distance between one group and the next is decided by whoever lists them (Stack gap-section).
 Gallery: elenchi.
 
 ### list-row
@@ -505,16 +527,20 @@ Gallery: plugin-lista, documento.
 The TEMPLATE of the Library document: shell at `reading` width (744 — the document is READ), the header of every page, level 30 above the list. The index can live in the fixed toolbar; the body is the rendered document.
 Gallery: gusci.
 
+### detail-column
+The RIGHT COLUMN of a page (the panel of the approved mockups of 27 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”) and below the body that scrolls on the panel lines (`inset="panel-scroll"`: 20 on the left, the hairline on the right), 16 above, 24 below, its blocks 16 apart. Wide `--panel-width` (36% of the area, 380–640); under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`.
+Gallery: gusci.
+
 ### detail-page
 The TEMPLATE of the detail page of a thing (plugin, server): the list page header with “back”, icon or logo, title and actions; the SAME `page` width (the detail page is no narrower than the list that opened it); its tabs in the toolbar; the body with ListGroup sections. It sits at level 30 above the page (20).
 Gallery: gusci.
 
 ### list-page
-The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
+The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action (`indietro`: the discreet ‹ of a page opened over the chat) → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
 Gallery: gusci.
 
 ### page-shell
-The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
+The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge; `panel` is the right column, DetailColumn: with it the page becomes a column beside it and takes the rest of the area) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.
 Gallery: plugin-lista, libreria-griglia.
 
 ### section
@@ -587,7 +613,7 @@ Every page is a TEMPLATE: a `components/ui/` component that you fill, not redraw
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
+**ListPage** (list page: Plugins in every tab, Activity, Library › list, To approve, Log): header (title + main action; `indietro` is the discreet ‹ of the page opened over the chat, which the sidebar closes too) → optional tabs (ONE level) → `PageToolbar` → body with `ListGroup`/`DataTable`; `panel` is the right column (DetailColumn) of the chosen row — Activity: a click on a row opens it, and its «Apri la chat» opens the bot's chat on the job. **One** width only, which does not change with the tab. No description under the title: the sentence goes in the empty state (EmptyState) or in the field help. In the toolbar, **beyond three choices, the menu pill**: filters with more than three possible values (the routes, the categories) live in ONE `FilterChipsMenu` that shows the chosen value (“Route: all ▾”), not in a row of pills — the toolbar is a single row with the tabs on the left, the search and a few pills; the filter that is not a choice but a way of seeing (“To fix”, “Archived”) is the toggle pill with the count.
 **DetailPage** (the detail page of a plugin, of a server): same header (with “back”), same `page` width, tabs, `ListGroup` sections. It sits at level 30 above the page (20).
 **DocumentPage** (the Library document): `PageShell` at `reading` width (744), with the header of every page.
 **Settings** (approved mockups of 27 December 2026): the whole window (`DialogContent full`), still a dialog: Esc closes and the keyboard stays inside. On the left 240 px in the colour of the sidebar: “Back to Homun”, the search, the sections as 34 px rows, then the bots. On the right the 46 px head with the name of the section and the ✕, and below it the only part that scrolls, at `settings` width. Under 1000 px the left column hides behind a button in the head. A page is `SettingsPage` (30 px between groups) with `SettingsGroup` and `SettingsRow`: name, one sentence in `text-small` grey, the control on the right, a hairline between rows, no grey boxes. Buttons in rows are `secondary`; one that deletes is `destructive`, a red word. A choice among a few is a `Segmented`, among many a `Select`, and `ChoiceCards` when each needs a sentence. A connected source has its logo on a 32 px tile (`SettingsRow leading`), its state in words and “Open”; adding one is a card at the top of the page, with a `Segmented wide`.
@@ -612,7 +638,7 @@ The spacing scale is strict 4 px multiples (`0 1 2 3 4 5 6 8 10 12 16`) plus the
 Scrollbars are 6 px wide in the whole app, drawn by the global `::-webkit-scrollbar` rule of styles.css — a 2 px line at most 40 px long, barely visible, 3 px and darker only with the pointer on it. Never write `scrollbar-width` or `scrollbar-color`: in Chromium they switch the `::-webkit-scrollbar` rules off, and the standard `thin` reserves 11 px instead of the 6 that the fixed columns (`px-1.5`) share with the scrolling body.
 No hand-written small caps or letter spacing (`uppercase`, `tracking-` forbidden) — group and section titles use the single `text-label` token.
 Dialog titles use DialogTitle as is: text-title, interface font; never text-page or font-display.
-Panel sub-tabs and filters are the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing and hover.
+Computer uses `Segmented` for Screen, Files, Commands and Terminal. Other panel sub-tabs and filters use the same pill row (`FilterChipsRow` + `FilterChipsScelta` with `variant="quiet"`): identical position, height, radius, typography, padding, spacing and hover.
 Panel row hover is inset 8 px (`--spacing-row-inset`) with rounded corners (`rounded-control`), never edge to edge, and stays clear of adjacent row hairlines.
 Panel content has one left line and one right line: glyphs sit on them, backgrounds hang outside.
 Accent (`--primary`) places: primary buttons, focus (`--ring`: the outline, and the border of the field you are writing in), the switch when on, the marks of a finished step. Never a selected row, a tab or a hover: those are grey.

@@ -13,9 +13,11 @@ type Props = {
   bar: RefObject<HTMLDivElement | null>
   view: RefObject<HTMLDivElement | null>
   composer: RefObject<HTMLTextAreaElement | null>
+  /** told when the search opens and closes: the chat puts every word on the page */
+  onOpen?(open: boolean): void
 }
 
-export function ChatFind({ view, composer, bar }: Props) {
+export function ChatFind({ view, composer, bar, onOpen }: Props) {
   const { t } = useLingui()
   const blocked = useStore(s => s.openLibraryId !== null || s.openSubagentId !== null || s.openTaskId !== null ||
     s.activityOpen || s.approvalsOpen || s.approvalsQueueOpen || s.pluginOpen || s.settingsOpen || s.botSheetOpen)
@@ -23,6 +25,10 @@ export function ChatFind({ view, composer, bar }: Props) {
   const origin = useRef(0)
   const offsets = useRef(new Map<HTMLElement, ScrollToOptions>())
   const searching = query !== null && !blocked
+  useLayoutEffect(() => {
+    onOpen?.(searching)
+    return () => onOpen?.(false)
+  }, [searching])
   useLayoutEffect(() => {
     if (!searching) return
     const saved = offsets.current

@@ -140,16 +140,7 @@ export function CardBlock({ tone = 'card', className, testId, children }: {
   )
 }
 
-export function ReplySurface({ name, role, portrait, children }: {
-  name?: string; role?: ReactNode; portrait?: ReactNode; children: ReactNode
-}) {
-  return <div className="flex w-fit min-w-0 max-w-[85%] items-start gap-3 text-chat" data-testid="chat-reply">
-    {portrait}
-    <div className="min-w-0">
-      {name && <Text size="small" weight="semibold" className="mb-1 wrap-anywhere">
-        {name}{role && <span className="ml-1 font-normal text-muted-foreground">· {role}</span>}
-      </Text>}
-      <div data-chat-text="" className="min-w-0 rounded-surface bg-muted px-4 py-3 text-chat wrap-anywhere">{children}</div>
-    </div>
-  </div>
+/** What a bot says: plain words on the page, as wide as the chat. */
+export function ReplySurface({ children }: { children: ReactNode }) {
+  return <div className="w-full min-w-0 text-chat wrap-anywhere" data-testid="chat-reply" data-chat-text="">{children}</div>
 }

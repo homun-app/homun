@@ -45,7 +45,7 @@ const PREFISSO_RENDERER = 'src/renderer/src/'
 export const AREE = [
   // App e la barra (quella da 76 px)
   { nome: 'shell', file: ['App.tsx', 'components/Sidebar.tsx'] },
-  { nome: 'squadra', file: ['components/TeamChat.tsx', 'components/TeamAutonomySheet.tsx', 'components/AgentSendRow.tsx'] },
+  { nome: 'squadra', file: ['components/TeamChat.tsx', 'components/TeamAccess.tsx', 'components/AgentSendRow.tsx'] },
   // le impostazioni e i plugin (la pagina «Plugin» sta nelle Impostazioni)
   { nome: 'impostazioni', file: ['components/Settings.tsx', 'components/VaultSettings.tsx'], prefissi: ['components/settings/', 'components/plugin/'] },
   // le viste che occupano il centro come la Libreria e l'elenco dei plugin

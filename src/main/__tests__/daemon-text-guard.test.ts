@@ -56,6 +56,8 @@ const ALLOWED_LITERALS: ReadonlyArray<{ file: string; text: string }> = [
   // proprietario non si traduce
   { file: 'src/main/agent/auto-review.ts', text: "\n\nThe owner's rules come FIRST" },
   { file: 'src/main/agent/auto-review.ts', text: '\n</richiesta_del_proprietario>' },
+  // `@tutti` is the only mention of everyone that group-turns.ts reads: the model has to write that very word
+  { file: 'src/main/agent/tools/turn.ts', text: 'Writes a message in one of your groups: the ONLY way to write in the group.' },
   // marcatori invarianti <messaggio_da_agente>/<messaggio_dal_padre> (fase 7/12)
   { file: 'src/shared/agent-message.ts', text: '<messaggio_da' },
   { file: 'src/shared/agent-message.ts', text: 'messaggio_da' },

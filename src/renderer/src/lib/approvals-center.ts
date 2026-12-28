@@ -29,13 +29,18 @@ export function byUrgency(rows: ApprovalsCenterRow[]): ApprovalsCenterRow[] {
   })
 }
 
+/** The requests of the open chat, the most urgent first: those attached to its writing field. */
+export function requestsOfChat(rows: ApprovalsCenterRow[], chat: { botId: string | null; groupId: number | null }): ApprovalsCenterRow[] {
+  return byUrgency(rows.filter((r) => chat.groupId !== null ? r.squad?.id === chat.groupId : r.botId === chat.botId && !answeredInMessages(r)))
+}
+
 /** Is what it asks for written in a form of its own? A yes alone would close it with nothing in it. */
 export function asksForForm(meta: Record<string, unknown> | null | undefined): boolean {
   return (meta?.message as { type?: string } | undefined)?.type === 'secure-input'
 }
 
 /** In a bot's own chat a folder and a form have their full card among the messages: a second one would ask twice. */
-export function answeredInMessages(r: ApprovalsCenterRow): boolean {
+function answeredInMessages(r: ApprovalsCenterRow): boolean {
   return !r.fromSubagent && (folderAskOf(r.meta) !== null || asksForForm(r.meta))
 }
 

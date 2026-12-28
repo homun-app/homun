@@ -85,8 +85,7 @@ export function toggleSidebarFor(layout: LayoutResult): void {
       windowWidth: s.windowWidth,
       sidebarCollapsedByUser: false,
       sidebarWidthPref: s.sidebarWidth,
-      panelOpen: s.rightPanel,
-      panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+      panelOpen: s.rightPanel
     })
     if (next.sidebar !== 'full') s.setSidebarDrawerOpen(true)
     return
@@ -116,8 +115,7 @@ export function openSidebarFor(layout: LayoutResult, withSearch = false): void {
         windowWidth: s.windowWidth,
         sidebarCollapsedByUser: false,
         sidebarWidthPref: s.sidebarWidth,
-        panelOpen: s.rightPanel,
-        panelTab: s.openGroupId !== null ? 'members' : s.panelTab
+        panelOpen: s.rightPanel
       })
       if (next.sidebar !== 'full') s.setSidebarDrawerOpen(true)
     } else {
@@ -1621,7 +1619,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
       } else {
         setSidebarCollapsed(false)
         const s = useStore.getState()
-        const max = sidebarMaxFor(s.windowWidth, s.rightPanel, s.openGroupId !== null ? 'members' : s.panelTab)
+        const max = sidebarMaxFor(s.windowWidth, s.rightPanel)
         setSidebarWidth(Math.min(max, Math.max(SIDEBAR_MIN, next)))
       }
     }

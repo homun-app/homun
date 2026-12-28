@@ -63,20 +63,6 @@ export function missionOffered(category: SquadPendingApprovalInfo['category'], t
   return category === 'sito-interattivo' || category === 'squadra'
 }
 
-/** la riga breve di chi chiede, per la barra in cima alla chat (tavola 1). */
-export function pendingWantsLine(r: SquadPendingApprovalInfo, i18n: ReturnType<typeof useLingui>['i18n']): string {
-  const wants: Record<SquadPendingApprovalInfo['category'], MessageDescriptor> = {
-    'dati-tuoi': msg`vuole compilare un modulo con i tuoi dati`,
-    pagamento: msg`vuole pagare`,
-    invio: msg`vuole inviare verso fuori`,
-    'sito-interattivo': msg`vuole aprire un sito`,
-    mac: msg`vuole usare il tuo Mac`,
-    squadra: msg`chiede un'azione di squadra`,
-    altro: msg`chiede un'azione`
-  }
-  return `${r.agentName} ${i18n.t(wants[r.category])}`
-}
-
 /**
  * K3, difetto (d): il conteggio di «Fatto da soli, senza chiederti» col
  * PLURALE di Lingui — prima «{count} {etichetta}» diceva «1 comandi nel
@@ -180,7 +166,7 @@ export function ApprovalsQueue() {
                         </Button>
                       )}
                       <Button
-                        variant="destructive"
+                        variant="secondary"
                         onClick={() => resolveGroupApproval(r.agentId, r.approvalId, 'deny', 'once')}
                       >
                         <Trans>Rifiuta</Trans>

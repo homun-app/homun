@@ -8,24 +8,53 @@ import { Button } from './button'
 import { ArrowUp, ChevronDown, File, Square, X } from './glyphs'
 import { Icon } from './icon'
 
-/** The surface. `top` is what stays attached above the text: the attachments. */
-export function ComposerFrame({ top, children, onSend, className, ...props }: Omit<React.ComponentProps<'form'>, 'onSubmit'> & {
+/** The surface. `top` is what stays attached above the text, the attachments; `request` is what waits for you. */
+export function ComposerFrame({ request, top, children, onSend, className, ...props }: Omit<React.ComponentProps<'form'>, 'onSubmit'> & {
+  request?: React.ReactNode
   top?: React.ReactNode
   onSend(): void
 }): React.ReactNode {
   return (
-    <form
-      {...props}
-      className={cn('chat-composer relative rounded-composer border border-input bg-popover shadow-soft transition-colors focus-within:border-muted-foreground', className)}
-      onSubmit={(e) => {
-        e.preventDefault()
-        // Enter in the search of the model panel, or in a form of its own, never sends the message
-        if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) onSend()
-      }}
-    >
-      {top && <div className="flex flex-col gap-2 px-3 pt-3 empty:hidden">{top}</div>}
-      {children}
-    </form>
+    <div className={cn('rounded-composer border border-input bg-popover shadow-soft transition-colors focus-within:border-muted-foreground', className)}>
+      {/* outside the form: nothing in a request may ever send the message */}
+      {request}
+      <form
+        {...props}
+        className="relative"
+        onSubmit={(e) => {
+          e.preventDefault()
+          // Enter in the search of the model panel, or in a form of its own, never sends the message
+          if (e.target === e.currentTarget && !e.currentTarget.querySelector('[data-slot="model-select-popover"]')) onSend()
+        }}
+      >
+        {top && <div className="flex flex-col gap-2 px-3 pt-3 empty:hidden">{top}</div>}
+        {children}
+      </form>
+    </div>
+  )
+}
+
+/**
+ * What an agent waits for: one row, who and what on the left, the answers on the right. `children` is what must be
+ * read before answering (a command, a file): it goes under the row, but it is read and reached before the answers.
+ */
+export function ComposerRequest({ portrait, title, step, actions, children, testId }: {
+  portrait: React.ReactNode
+  title: React.ReactNode
+  /** «1 di 3», with its arrows */
+  step?: React.ReactNode
+  actions: React.ReactNode
+  children?: React.ReactNode
+  testId?: string
+}): React.ReactNode {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-border py-nav-inset pr-3 pl-card-inset text-body" data-testid={testId}>
+      {portrait}
+      <p className="min-w-0 flex-[1_1_180px] wrap-anywhere">{title}</p>
+      <div className="scroll-thin order-1 flex max-h-60 w-full flex-col gap-2 overflow-y-auto pb-1 empty:hidden">{children}</div>
+      {step}
+      {actions}
+    </div>
   )
 }
 
@@ -89,6 +118,32 @@ export function ComposerStop({ onClick }: { onClick(): void }): React.ReactNode 
       className="ml-1 rounded-full border-foreground bg-foreground text-background hover:bg-foreground/85">
       <Icon icon={Square} />
     </Button>
+  )
+}
+
+/** The writing field on one line, for the chat with one agent in the right column. `end` holds the ring and Stop. */
+export function ComposerLine({ onSend, end, send, ...field }: Omit<React.ComponentProps<'textarea'>, 'rows' | 'onKeyDown'> & {
+  onSend(): void
+  end?: React.ReactNode
+  send: { label: string; disabled: boolean }
+}): React.ReactNode {
+  return (
+    <ComposerFrame onSend={onSend}>
+      <div className="flex items-end gap-1 py-label-gap pr-btn-gap">
+        <textarea
+          rows={1}
+          {...field}
+          className="scroll-thin block max-h-49 min-h-8 min-w-0 flex-1 resize-none bg-transparent py-1 pl-4 pr-1 text-chat outline-none field-sizing-content placeholder:text-muted-foreground"
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            onSend()
+          }}
+        />
+        {end}
+        <ComposerSend aria-label={send.label} title={send.label} disabled={send.disabled} />
+      </div>
+    </ComposerFrame>
   )
 }
 

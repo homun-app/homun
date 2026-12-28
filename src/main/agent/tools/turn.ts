@@ -22,7 +22,7 @@ export const turnDefs: ToolDef[] = [
   },
   {
     name: 'post_to_group',
-    description: 'Writes a message in one of your groups: the ONLY way to write in the group. In a group turn the group is set; otherwise pass groupId. One message per turn; @name calls a member, @all everyone.',
+    description: 'Writes a message in one of your groups: the ONLY way to write in the group. In a group turn the group is set; otherwise pass groupId. One message per turn; @name calls a member, @tutti everyone.',
     parameters: {
       type: 'object',
       properties: {

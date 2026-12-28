@@ -59,8 +59,8 @@ try {
     await s.eval(`[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='Libreria').click();return true`)
     await wait("!!document.querySelector('section[aria-label=\"File della chat\"]')",'library files')
   }
-  const action = async index => {
-    const selector='button[aria-label="Altre azioni · Ordini.txt"]'
+  const action = async (index,label='Altre azioni · Ordini.txt') => {
+    const selector=`button[aria-label="${label}"]`
     await wait(`document.querySelectorAll('${selector}').length>${index}`,'file actions')
     await s.eval(`const b=document.querySelectorAll('${selector}')[${index}];b.focus();return true`)
     for(const type of ['rawKeyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
@@ -84,8 +84,12 @@ try {
   await wait("document.body.innerText.includes('Nuovo ordine del team')",'incoming')
   await sleep(400)
   await focused(old)
-  await s.eval(`document.querySelector('main button[aria-label="File della chat"]').click();return true`)
-  await action(0)
+  // the files of the team are in its column, «Artefatti»
+  await s.eval(`if(!document.querySelector('[data-testid="team-overview"]'))document.querySelector('button[aria-label="Mostra il pannello della squadra"]')?.click();return true`)
+  await wait("!!document.querySelector('[data-testid=\"team-produced\"] button')",'files of the team in its column')
+  await s.eval(`document.querySelector('[data-testid="team-produced"] button').click();return true`)
+  await wait("!!document.querySelector('[data-testid=team-artifacts]')",'team artifacts')
+  await action(0,'Altre azioni su Ordini.txt')
   await focused(recent)
   await shot('team')
   for(const all of [false,true]) {
@@ -96,7 +100,7 @@ try {
     await wait("!!document.querySelector('[data-testid=message-jump-error]')",'missing message')
     assert.ok(await s.eval(`return !document.activeElement?.id?.startsWith('post-') && document.querySelector('main form textarea').value==='Bozza intatta'`))
     const notice = '[data-testid=message-jump-error]'
-    assert.equal(await s.eval(`return document.querySelector('${notice}').firstChild.textContent.trim()`),'Messaggio non più disponibile in questa chat.')
+    assert.equal(await s.eval(`return document.querySelector('${notice}').textContent.trim()`),'Messaggio non più disponibile in questa chat.Chiudi')
     await shot(all?'empty':'missing')
     await s.eval(`document.querySelector('${notice} button').click();return true`)
     await wait(`!document.querySelector('${notice}')`,'dismiss notice')

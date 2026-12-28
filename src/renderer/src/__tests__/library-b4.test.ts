@@ -200,12 +200,11 @@ describe('B4 render: il menu «⋯» di ogni documento', () => {
   })
 
   it('le azioni chiamano le RPC giuste: Apri apre, Archivia archivia (e poi si rilegge la libreria)', async () => {
-    // Apri su un documento: apre la PAGINA e chiude la lista
     renderLibrary({ items: [DOC] })
     await click('library-menu-open-lib_1')
-    expect(useStore.getState().openPageInfo?.id).toBe('lib_1')
-    expect(useStore.getState().openPageInfo?.from).toBe('library')
-    expect(useStore.getState().openLibraryId).toBeNull()
+    expect(useStore.getState().openLibraryId).toBe('lib_1')
+    expect(useStore.getState().openPageInfo).toBeNull()
+    expect(useStore.getState().openGroupId).toBeNull()
     // Apri su un grafico: apre la sua vista nella libreria
     renderLibrary({ items: [CHART] })
     await click('library-menu-open-lib_c')
@@ -220,12 +219,13 @@ describe('B4 render: il menu «⋯» di ogni documento', () => {
     expect(lists().length).toBeGreaterThanOrEqual(1)
   })
 
-  it('il clic sulla card (il bottone che apre) apre ancora la pagina', async () => {
+  it('il clic sulla scheda apre il documento nella Libreria', async () => {
     renderLibrary({ items: [DOC] })
     setStoreStateForRender(useStore, { openPageInfo: null })
     const props = el('library-open-lib_1')!.props
     ;(props.onClick as (e: unknown) => void)({ shiftKey: false, metaKey: false, ctrlKey: false, preventDefault() {}, stopPropagation() {} })
-    expect(useStore.getState().openPageInfo?.id).toBe('lib_1')
+    expect(useStore.getState().openLibraryId).toBe('lib_1')
+    expect(useStore.getState().openPageInfo).toBeNull()
   })
 })
 
@@ -305,7 +305,7 @@ describe('B4 render: Elimina — la conferma dell\'app, mai il confirm() del bro
 })
 
 describe('B4 render: Archivia e il filtro «Archiviati»', () => {
-  it('il filtro «Archiviati» è in testa, accanto agli altri filtri: un interruttore (aria-pressed), spento di default', () => {
+  it('il filtro «Archiviati» è in testata: un interruttore (aria-pressed), spento di default', () => {
     const root = renderLibrary({ items: [DOC] })
     const toggle = byId(root, 'library-filter-archived')[0]
     expect(toggle).toBeTruthy()
@@ -352,9 +352,8 @@ describe('B4 render: Archivia e il filtro «Archiviati»', () => {
       items: [ARCH, item('lib_z2', { title: 'Altro vecchio', archived: true, kind: 'chart', authorAgentId: 'altro' })],
       archived: true
     })
-    // senza escolte si vedono entrambe; il filtro per bot (C3: la pillola-menu) offre i bot che hanno voci in questa vista
     expect(cardIds(root, 'card')).toEqual(['lib_z', 'lib_z2'])
-    const voci = findAll(root, (n) => (n.attrs['data-mock'] ?? '') === 'dropdown-item').map((o) => textOf(o)).slice(0, 3)
+    const voci = findAll(byId(root, 'library-filter-bot')[0]!, (n) => n.tag === 'option').map(textOf)
     expect(voci).toEqual(['Tutti i bot', 'Competitoor', 'altro'])
   })
 })
@@ -414,11 +413,13 @@ describe('B4 render: la selezione multipla', () => {
       for (const mods of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
         renderLibrary({ items: [DOC], view })
         ;(el('library-open-lib_1')!.props.onClick as (e: unknown) => void)(ev(mods))
+        expect(useStore.getState().openLibraryId, `${view} ${JSON.stringify(mods)}`).toBe('')
         expect(useStore.getState().openPageInfo, `${view} ${JSON.stringify(mods)}`).toBeNull()
       }
       renderLibrary({ items: [DOC], view })
       ;(el('library-open-lib_1')!.props.onClick as (e: unknown) => void)(ev({}))
-      expect(useStore.getState().openPageInfo?.id, view).toBe('lib_1')
+      expect(useStore.getState().openLibraryId, view).toBe('lib_1')
+      expect(useStore.getState().openPageInfo, view).toBeNull()
       setStoreStateForRender(useStore, { openPageInfo: null })
     }
   })

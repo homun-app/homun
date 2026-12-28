@@ -65,7 +65,8 @@ describe('SV5: la scheda Computer sa della PiP', () => {
     const tree = renderScreen(null)
     const btn = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-detach')[0]
     expect(btn).toBeTruthy()
-    expect(textOf(btn)).toBe('Stacca')
+    expect(textOf(btn!)).toBe('')
+    expect(btn!.attrs['aria-label']).toBe('Stacca in una finestra')
     // il VERO handler del bottone, catturato dal runtime JSX
     const el = capture.els.filter((e) => (e.props as Record<string, unknown>)['data-testid'] === 'bot-screen-detach')[0]!
     ;(el.props.onClick as () => void)()
@@ -97,7 +98,7 @@ describe('SV5: la scheda Computer sa della PiP', () => {
     setStoreStateForRender(useStore, {
       agents: [agent()],
       activeId: 'bot-1',
-      computerPanel: { open: true, tab: 'screen', mode: 'control' },
+      computerPanel: { open: true, tab: 'screen', mode: 'control', controlFor: 'bot-1' },
       pipAgentId: 'bot-1'
     })
     const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true })))

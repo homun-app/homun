@@ -115,7 +115,7 @@ const consentiButtons = (tree: ReturnType<typeof parseHtml>) =>
   findAll(tree, (n) => n.tag === 'button' && textOf(n).trim() === 'Consenti')
 
 beforeEach(() => {
-  useStore.setState({ approvalsAll: [], approvalsSnoozed: {}, approvalsBannerCollapsed: false, composerApprovalIndex: 0 })
+  useStore.setState({ approvalsAll: [], approvalsSnoozed: {}, approvalsBannerCollapsed: false, composerApprovalId: null })
 })
 
 describe('R1: la richiesta in attesa si decide da un posto solo', () => {
@@ -165,8 +165,8 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     const card = findAll(treeCard, (n) => n.attrs['data-testid'] === 'card-approvazione')[0]
     expect(card).toBeTruthy()
     expect(textOf(box)).toBe(textOf(card))
-    expect(box.attrs.class?.split(' ')).toContain('max-w-full')
-    expect(box.attrs.class?.split(' ')).not.toContain('max-w-[85%]')
+    // attached to the field, outside its form: no button of a request can send the message
+    for (let up: typeof box | null = box; up; up = up.parent) expect(up.tag).not.toBe('form')
     expect(card.attrs.class?.split(' ')).toContain('w-full')
     const actions = findAll(box, (n) => n.tag === 'button' && ['Consenti', 'Rifiuta'].includes(textOf(n)))
     expect(actions.map(textOf)).toEqual(['Consenti', 'Rifiuta'])
@@ -217,14 +217,19 @@ describe('R1: la richiesta in attesa si decide da un posto solo', () => {
     const next = capture.els.find((e) => e.props['data-testid'] === 'composer-approval-next')
     expect(next).toBeTruthy()
     ;(next!.props.onClick as () => void)()
-    expect(useStore.getState().composerApprovalIndex).toBe(1)
-    const tree2 = renderBotChat(entries, rows, { composerApprovalIndex: 1 })
+    expect(useStore.getState().composerApprovalId).toBe(rowCmd.approvalId)
+    const tree2 = renderBotChat(entries, rows, { composerApprovalId: rowCmd.approvalId })
     box = findAll(tree2, (n) => n.attrs['data-testid'] === 'composer-approval-card')[0]!
     whole = findAll(tree2, (n) => n.attrs['data-testid'] === 'composer-approval')[0]!
     expect(textOf(whole)).toContain('2 di 2')
     expect(textOf(box)).toContain('vuole eseguire un comando')
+    // arriva una richiesta più urgente mentre se ne guarda una: quella sullo schermo non cambia
+    const urgent = { ...rowOf(), approvalId: 'ap-urgente', why: 'fisso' as const }
+    const waiting = renderBotChat(entries, [...rows, urgent], { composerApprovalId: rowCmd.approvalId })
+    expect(textOf(findAll(waiting, (n) => n.attrs['data-testid'] === 'composer-approval')[0]!)).toContain('3 di 3')
+    expect(textOf(findAll(waiting, (n) => n.attrs['data-testid'] === 'composer-approval-card')[0]!)).toContain('vuole eseguire un comando')
     // decidere la PRIMA (la più urgente): il riquadro mostra la SECONDA
-    const tree3 = renderBotChat(entries, [rowCmd], { composerApprovalIndex: 1 })
+    const tree3 = renderBotChat(entries, [rowCmd], { composerApprovalId: rowCmd.approvalId })
     box = findAll(tree3, (n) => n.attrs['data-testid'] === 'composer-approval-card')[0]!
     whole = findAll(tree3, (n) => n.attrs['data-testid'] === 'composer-approval')[0]!
     expect(textOf(box)).toContain('vuole eseguire un comando')

@@ -105,8 +105,9 @@ describe('DS3: ogni fascia di trascinamento è una testata (e ogni testata è un
   }
   const has = (cls: string | null, token: string): boolean => (cls ?? '').split(/\s+/).includes(token)
 
+  // the bot's computer in your hands covers the whole window: two lines, 56 px (mockups of 27 December 2026)
   // fase gerarchia-pannello (G2/G3): il pannello destro ha la riga del bot alta 48 px (h-12); tutte le altre colonne restano a 52 (h-col-head)
-  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : 'h-col-head')
+  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : e.head === 'controllo' ? 'h-14' : 'h-col-head')
 
   it('nessuna fascia alta a mano: 52 px (h-col-head) su ogni colonna, 48 px (h-12) solo sulla riga del bot del pannello destro (G2/G3)', () => {
     const bands = elements().filter((e) => has(e.cls, 'drag-region'))
@@ -180,9 +181,8 @@ describe('R2 (b20-ritocchi): la fascia dei 52 sospesa sul contenuto che scorre',
     // sono le testate posizionate in cima con dentro dei controlli
     const sospese = elements().filter((e) => e.head !== null && has(e.cls, 'absolute') && has(e.cls, 'top-0') && !e.ariaHidden)
     expect(sospese.map((e) => `${e.file} [${e.head}]`).sort()).toEqual([
-      'components/Chat.tsx [chat]',
       'components/RightPanel.tsx [pannello]',
-      'components/TeamChat.tsx [chat]'
+      'components/ui/chat-head.tsx [chat]'
     ])
     for (const e of sospese) expect(has(e.cls, 'col-head-velo'), `${e.file}: la fascia sospesa porta il velo`).toBe(true)
   })

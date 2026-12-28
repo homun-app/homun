@@ -10,6 +10,7 @@ import { TeamChat } from './components/TeamChat'
 import { ApprovalsQueue } from './components/ApprovalsQueue'
 // A2 (fase centro-autorizzazioni): il centro «Da approvare» (tavola 4)
 import { ApprovalsCenter } from './components/ApprovalsCenter'
+import { cn } from './lib/utils'
 import { RightPanel } from './components/RightPanel'
 import { Settings } from './components/Settings'
 // OA2 (fase onboarding-a): la guida a passi del primo avvio, a tutta finestra
@@ -252,15 +253,14 @@ export function App() {
   const showPreview = openGroupId !== null && openGroupId === previewGroup
   const activityOpen = useStore(s => s.activityOpen)
   const rightPanel = useStore((s) => s.rightPanel) && !showPreview
-  // «members» quando la squadra è aperta: il pannello non è mai wide
-  const panelTab = useStore((s) => (s.openGroupId !== null ? ('members' as const) : s.panelTab))
+  const panelWide = useStore((s) => s.panelWide)
   // Q2 (fase squadra): la coda «Da approvare» copre l'area centrale Solo quando è APERTA
   const approvalsQueueOpen = useStore((s) => s.approvalsQueueOpen)
   // A2 (fase centro-autorizzazioni): il centro «Da approvare» copre l'area centrale quando è aperto
   const approvalsOpen = useStore((s) => s.approvalsOpen)
   // PL1 (fase plugin): la pagina Plugin copre l'area centrale quando è aperta
   const pluginOpen = useStore((s) => s.pluginOpen)
-  const layout = layoutFor({ windowWidth, sidebarCollapsedByUser: sidebarCollapsed, sidebarWidthPref: sidebarWidth, panelOpen: rightPanel, panelTab })
+  const layout = layoutFor({ windowWidth, sidebarCollapsedByUser: sidebarCollapsed, sidebarWidthPref: sidebarWidth, panelOpen: rightPanel, panelWide })
   // R8 (fase ritocchi-beta31): quando la fila sospesa è visibile (barra chiusa
   // e cassetto chiuso), ne misuriamo la larghezza reale con ResizeObserver (la
   // pillola cambia larghezza) e la pubblichiamo sulla radice in --riserva-sinistra.
@@ -295,7 +295,8 @@ export function App() {
     >
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
-      <div className="relative flex min-w-0 flex-1">
+      {/* under a column that takes its place the chat stays mounted, with what you are writing */}
+      <div className={cn('relative min-w-0 flex-1', panelWide && layout.panel === 'docked' ? 'hidden' : 'flex')}>
         {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
         {/* Q2 (fase squadra): la coda copre l'area centrale quando è aperta */}
         {openGroupId !== null && approvalsQueueOpen && <ApprovalsQueue />}

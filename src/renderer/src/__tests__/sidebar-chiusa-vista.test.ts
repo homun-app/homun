@@ -63,7 +63,7 @@ const mkGroup = (id: number, name: string, memberIds: string[], over: Partial<Gr
 } as GroupInfo)
 
 const lay = (over: Partial<Parameters<typeof layoutFor>[0]> = {}) =>
-  layoutFor({ windowWidth: 1280, sidebarCollapsedByUser: false, sidebarWidthPref: 264, panelOpen: false, panelTab: null, ...over })
+  layoutFor({ windowWidth: 1280, sidebarCollapsedByUser: false, sidebarWidthPref: 264, panelOpen: false, ...over })
 
 describe('BC1 nella vista: chiusa = nessun <aside> e nessun rail-*', () => {
   it("con layout 'hidden' Sidebar non rende <aside> né alcun testid rail-*", () => {

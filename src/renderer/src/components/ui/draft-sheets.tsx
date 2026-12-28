@@ -1,6 +1,6 @@
 import { deliverDirect, newDirectDraft, type DirectDraft } from '../../lib/direct-delivery'
 export { newDirectDraft, type DirectDraft }
-import { contextUsage } from '../../../../shared/contextUsage'
+import { contextKey, contextUsage } from '../../../../shared/contextUsage'
 import { Popover } from 'radix-ui'
 import { Paperclip } from 'lucide-react'
 import { File as FileGlyph, Folder, Library as LibraryGlyph, List, Plug, ShieldCheck } from './glyphs'
@@ -1056,10 +1056,10 @@ export function SentDocuments({ value }: { value: NonNullable<ReturnType<typeof 
 }
 
 /** The space of the conversation: how much of the model's window the last request used. */
-export function PromptContext({ agentId }: { agentId: string }) {
+export function PromptContext({ agentId, groupId, direct }: { agentId: string; /** what the bot used in this team, never in its private chat */ groupId?: number; /** in the chat with it beside the team */ direct?: boolean }) {
   const { t, i18n } = useLingui()
   const model = useResolvedModel(agentId)
-  const last = useStore(s => s.promptContexts[agentId])
+  const last = useStore(s => s.promptContexts[contextKey({ agentId, groupId, direct })])
   // nothing before the first answer, nor after a change of model: that count is of another conversation
   if (!last?.input || last.model !== model?.model || last.providerId !== model.providerId) return null
   const percent = contextUsage(last.input, last.limit)?.percent
@@ -1077,17 +1077,18 @@ export function PromptContext({ agentId }: { agentId: string }) {
     <Popover.Portal>
       <Popover.Content side="top" align="end" sideOffset={8} collisionPadding={12} aria-label={t`Spazio della conversazione`}
         className="z-50 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-surface border border-input bg-popover p-4 text-body text-popover-foreground shadow-menu">
-        <ContextDetails agentId={agentId} percent={percent} used={used} limit={last.limit ? amount(last.limit) : undefined} model={shortModelName(last.model)} />
+        <ContextDetails agentId={groupId === undefined ? agentId : undefined} percent={percent} used={used} limit={last.limit ? amount(last.limit) : undefined} model={shortModelName(last.model)} />
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>
 }
 
 export function ContextDetails({ agentId, percent, used, limit, model }: {
-  agentId: string; percent?: number; used: string; limit?: string; model: string
+  /** whose last cost to tell; none in a team, where it would be the one of the private chat */
+  agentId?: string; percent?: number; used: string; limit?: string; model: string
 }) {
   const title = <Text as="span" weight="medium" className="flex-1"><Trans>Spazio della conversazione</Trans></Text>
-  const cost = useLastCost(agentId)
+  const cost = useLastCost(agentId ?? '')
   if (percent === undefined) return <>
     {title}
     <span><Trans>{used} token nell’ultima richiesta.</Trans></span>

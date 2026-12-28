@@ -296,7 +296,6 @@ try {
   sayText('Fatto: treno delle 13:05, arrivo 15:40.', TRENI_FILE)
   // i risvegli di Capo (risposta collegata): chiude senza altri tool
   sayText('Perfetto, orari ricevuti.', ['You are Capo', 'risposta='])
-  sayText('Ricevuto.', ['You are Capo', 'risposta='])
 
   if (!(await selectBot('Capo'))) throw new Error('selezione di Capo non riuscita')
   await sendMessage('delega-treni: chiedi a Treni di scrivere l\'orario nel file del computer')
@@ -393,11 +392,11 @@ try {
       `${museoCard.category}/${museoCard.agentName}`)
     check('Q2: il perché è l\'insieme fisso (sempre a te)', museoCard.why === 'fisso', String(museoCard.why))
   }
-  // la barra in cima alla chat di squadra: «N azioni aspettano te» + Rivedi tutte
+  // la richiesta agganciata al campo della squadra + Rivedi tutte
   await waitQuiet()
   await apriChatSquadra('Weekend Torino')
-  const barSeen = await sonda.attendi(`!!document.querySelector('[data-testid="team-pending-bar"]')`, { entro: 5_000, motivo: 'la barra delle approvazioni pendenti' }).catch(() => false)
-  check('Q2: la barra in cima dice «N azioni aspettano te»', barSeen && (await sonda.eval(`return document.querySelector('[data-testid="team-pending-bar"]').textContent`)).includes('azioni aspettano te'))
+  const barSeen = await sonda.attendi(`!!document.querySelector('[data-testid="composer-approval"]')`, { entro: 5_000, motivo: 'la richiesta agganciata al campo' }).catch(() => false)
+  check('Q2: la richiesta di Turismo è agganciata al campo', barSeen && (await sonda.eval(`return document.querySelector('[data-testid="composer-approval"]').textContent`)).includes('Turismo'))
   const queueOpened = await clickTesto('Rivedi tutte', { exact: true }) &&
     await sonda.attendi(`document.querySelector('[data-testid="approvals-queue"]') !== null`, { entro: 5_000, motivo: 'la coda aperta', passo: 500 }).catch(() => false)
   check('Q2: «Rivedi tutte» apre la coda', queueOpened)
@@ -419,17 +418,8 @@ try {
   check('Q5: «Torna alla squadra» riporta alla chat del team (composer)', await clickTesto('Torna alla squadra', { exact: true }) &&
     await sonda.attendi(`!!document.querySelector('form textarea')`, { entro: 5_000, motivo: 'il composer del team' }).catch(() => false))
   await waitQuiet()
-  // il pannello del team: il bottone PanelRight da chiuso, ALTRIMENTI la
-  // pillola della squadra nella fascia alta lo apre (aria-expanded)
-  let panelOk = await clickTesto('Mostra il pannello dei membri', { exact: false })
-  if (!panelOk) {
-    panelOk = await sonda.eval(`
-      const pill = document.querySelector('button[aria-expanded="false"]')
-      if (!pill) return false
-      pill.click()
-      return true
-    `)
-  }
+  // the column stays open from the visit before, or opens from its button
+  const panelOk = await sonda.eval(`return !!document.querySelector('[data-testid="team-overview"]')`) || await clickTesto('Mostra il pannello della squadra', { exact: false })
   check('Q5: il pannello del team si apre', panelOk && await sonda.attendi(`document.querySelector('[data-testid="team-overview"]') !== null`, { entro: 5_000, motivo: 'il pannello del team', passo: 500 }).catch(() => false))
   await sonda.attendiStabile('[data-testid="team-overview"]', { entro: 4_000 }).catch(() => undefined)
   const overview = await sonda.rpc(`groupOverview(${group.id})`)
@@ -442,14 +432,13 @@ try {
   await shot('1-chat-di-squadra.png')
 
   await waitQuiet()
-  // la schermata Autonomia dal riquadro del team
-  check('Q1: il riquadro Autonomia apre la schermata 3', await clickTestid('team-autonomy-open') && await sonda.attendi(`document.querySelector('[data-testid="team-autonomy"]') !== null`, { entro: 5_000, motivo: 'la schermata Autonomia', passo: 500 }).catch(() => false))
-  await sonda.attendiStabile('[data-testid="team-autonomy"]', { entro: 4_000 }).catch(() => undefined)
-  const autonomyText = (await sonda.eval(`return document.querySelector('[data-testid="team-autonomy"]')?.textContent ?? ''`)) ?? ''
-  check('Q1: le tre voci e le due colonne del disegno', autonomyText.includes('Chiede tutto') && autonomyText.includes('Libera nel computer') && autonomyText.includes('revisore') && autonomyText.includes('Questa colonna non si può svuotare'))
+  // how free the team is stands in its page in Settings
+  check('Q1: le impostazioni della squadra si aprono dalla chat', await clickTesto('Impostazioni della squadra', { exact: false }) && await sonda.attendi(`(document.querySelector('[role="dialog"]')?.textContent ?? '').includes('Chiede sempre a te')`, { entro: 5_000, motivo: 'la pagina della squadra', passo: 500 }).catch(() => false))
+  const autonomyText = (await sonda.eval(`return document.querySelector('[role="dialog"]')?.textContent ?? ''`)) ?? ''
+  check('Q1: le tre voci e le due colonne', autonomyText.includes('Chiede tutto') && autonomyText.includes('Libera nel computer') && autonomyText.includes('revisore') && autonomyText.includes('Il coordinatore non approva al posto tuo'))
   await shot('3-autonomia.png')
-  await clickTesto('Annulla', { exact: true })
-  await sonda.attendi(`!!document.querySelector('[data-testid="page-view"], [data-testid="team-autonomy"]') === false || !document.querySelector('[data-testid="team-autonomy"]')`, { entro: 4_000, motivo: 'il dialogo si chiuda' }).catch(() => undefined)
+  for (const type of ['rawKeyDown', 'keyUp']) await sonda.tasto({ type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await sonda.attendi(`!document.querySelector('[role="dialog"]')`, { entro: 4_000, motivo: 'le impostazioni si chiudano' }).catch(() => undefined)
 
   // =========== 5. il documento si apre dalla Libreria con la squadra aperta (Q6) ===========
   await waitQuiet()

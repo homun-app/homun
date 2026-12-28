@@ -1,24 +1,3 @@
-// Fase 19b (T2.4): la scheda TERMINALE del pannello «Computer» — una shell
-// interattiva vera nel box, con la STESSA identità dei comandi del bot. Il
-// client è xterm.js (@xterm/xterm 6.0.0 + @xterm/addon-fit 0.11.0, MIT) che
-// parla col ponte WebSocket del daemon (/term/<capability>, frame binari):
-// term.onData → frame kind 0 (UTF-8), fit + onResize → frame kind 1, i byte
-// in arrivo → term.write. La codifica dei frame sta in shared/terminal-frames.
-// Stati visibili: «Connessione…», connesso, «Sessione chiusa» con «Riapri»,
-// chiusa per inattività (codice 4002) con «Riapri», errore con «Riprova» —
-// mai un riquadro nero muto: entro 15 s la sessione è connessa o si vede
-// l'errore. La sessione vive finché il pannello è aperto: cambiare scheda non
-// chiude nulla (il pannello tiene le schede montate).
-//
-// Fase design (DS4): lo schema del pannello (RightPanel), ripetuto nella
-// scheda. La riga di stato sta ferma in testa, alla larghezza del contenuto
-// del pannello; anche il terminale comincia alla stessa ascissa (i margini
-// stanno nei DUE contenitori sopra il suo: xterm misura il suo contenitore
-// padre e non saprebbe togliergli un padding suo).
-// G7.2 (fase gerarchia pannello): le linee L e R del pannello — il testo dello
-// stato parte da L (panel-edge, 20 px dal bordo), «Riapri» finisce su R con lo
-// sfondo che sporge, e il BORDO del terminale (xterm) sta da L a R (prima: 6 px
-// del pannello + 24 px di margine pagina, 30 px per lato).
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal } from '@xterm/xterm'
@@ -27,19 +6,20 @@ import '@xterm/xterm/css/xterm.css'
 import { api } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
 import { Button } from './ui/button'
-import { PageColumn } from './ui/page-shell'
+import { Stack } from './ui/stack'
+import { Row } from './ui/row'
+import { Card } from './ui/card'
+import { Notice } from './ui/notice'
 import { encodeTerminalInput, encodeTerminalResize } from '../../../shared/terminal-frames'
 import { Text } from './ui/text'
 
-/** Se entro 15 s non si è connessi: errore, mai un riquadro nero muto. */
 const CONNECT_TIMEOUT_MS = 15_000
 
-/** Il codice con cui il daemon chiude una sessione inattiva da 30 minuti. */
 const IDLE_CLOSE_CODE = 4002
 
 type Phase = 'idle' | 'opening' | 'connecting' | 'connected' | 'closed' | 'idle-closed' | 'error'
 
-export function ComputerTerminal({ agentId }: { agentId: string }) {
+export function ComputerTerminal({ agentId, footer }: { agentId: string; footer?: React.ReactNode }) {
   const { t } = useLingui()
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState('')
@@ -51,23 +31,10 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
   const phaseRef = useRef<Phase>(phase)
   useEffect(() => { phaseRef.current = phase }, [phase])
 
-  /** Il tema di Homun: i token del tema chiaro/scuro, carattere monospace di sistema. */
-  const themeOf = () => {
-    const css = getComputedStyle(document.documentElement)
-    const v = (name: string, fallback: string): string => css.getPropertyValue(name).trim() || fallback
-    return {
-      background: v('--card', '#fff'),
-      foreground: v('--foreground', '#111'),
-      cursor: v('--foreground', '#111'),
-      selectionBackground: v('--muted', '#ccc')
-    }
-  }
-
   const disconnect = () => {
     try {
       ws.current?.close()
     } catch {
-      /* già chiusa */
     }
     ws.current = null
   }
@@ -79,10 +46,19 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
     setError('')
     setPhase('opening')
     if (!term.current && holder.current) {
+      const css = getComputedStyle(holder.current)
+      const token = (name: string) => css.getPropertyValue(name).trim()
+      const fontSize = parseFloat(token('--text-small'))
       const xterm = new Terminal({
-        theme: themeOf(),
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-        fontSize: 12,
+        theme: {
+          background: token('--background'),
+          foreground: token('--foreground'),
+          cursor: token('--foreground'),
+          selectionBackground: token('--secondary')
+        },
+        fontFamily: css.fontFamily,
+        fontSize,
+        lineHeight: parseFloat(token('--text-body--line-height')) / fontSize,
         cursorBlink: true,
         scrollback: 5000,
         convertEol: false
@@ -113,14 +89,13 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
       }
       socket.onclose = (e) => {
         if (timer) clearTimeout(timer)
-        if (ws.current !== socket) return // una sessione NUOVA ha già preso il posto
+        if (ws.current !== socket) return
         ws.current = null
         const was = phaseRef.current
         if (e.code === IDLE_CLOSE_CODE) setPhase('idle-closed')
         else if (was === 'connected' || was === 'connecting') setPhase('closed')
       }
       socket.onerror = () => {
-        // onclose segue sempre: qui si segna soltanto il Guasto se eravamo in corso
         if (phaseRef.current === 'connecting') setError(t`Il terminale non risponde.`)
       }
       if (xterm) {
@@ -131,7 +106,6 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
           if (ws.current === socket && socket.readyState === WebSocket.OPEN) socket.send(encodeTerminalResize(cols, rows))
         })
       }
-      // se entro 15 s non si apre: errore, mai un riquadro nero muto
       timer = setTimeout(() => {
         if (ws.current === socket) {
           disconnect()
@@ -147,20 +121,16 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
     }
   }
 
-  // alla prima montatura della scheda: la sessione parte SUBITO
   useEffect(() => {
     void open()
     return () => {
-      // chiudere il pannello chiude la sessione (il daemon manda EOF e SIGHUP)
       disconnect()
       term.current?.dispose()
       term.current = null
       fit.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agentId])
 
-  // sul resize del pannello si richiama fit; il nuovo size parte come frame 1
   useEffect(() => {
     const el = holder.current
     if (!el) return
@@ -169,7 +139,6 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
         try {
           fit.current?.fit()
         } catch {
-          /* il contenitore non è ancora pronto */
         }
       }
     })
@@ -182,8 +151,6 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
       case 'opening':
       case 'connecting':
         return <Trans>Connessione al terminale…</Trans>
-      case 'connected':
-        return <Trans>Shell del bot — stessa identità dei suoi comandi.</Trans>
       case 'closed':
         return <Trans>Sessione chiusa.</Trans>
       case 'idle-closed':
@@ -193,37 +160,27 @@ export function ComputerTerminal({ agentId }: { agentId: string }) {
     }
   }
 
+  const status = statusLine()
   return (
-    <div className="flex h-full flex-col">
-      {/* la riga di stato: ferma, alta 40; G7.2: da L a R (inset panel) */}
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/50">
-        <PageColumn inset="panel" className="flex min-h-10 items-center justify-between gap-3">
-          <Text size="small" tone="muted" truncate>{statusLine()}</Text>
+    <Stack gap="none" className="panel-edge h-full gap-3 pb-5">
+      <Card soft className="dark min-h-65 flex-1 overflow-hidden rounded-menu bg-background font-mono text-foreground" testId="computer-terminal">
+        <div ref={holder} className="h-full" />
+      </Card>
+      {status && (
+        <Row className="justify-between">
+          <Text size="small" tone="muted" role="status">{status}</Text>
           {(phase === 'closed' || phase === 'idle-closed') && (
-            // G1/G7.2: l'ultimo glifo su R, lo sfondo del bottone sporge di quanto vale il suo padding
-            <Button variant="secondary" size="sm" className="-mr-3" onClick={() => void open()}>
-              <Trans>Riapri</Trans>
-            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void open()}><Trans>Riapri</Trans></Button>
           )}
-        </PageColumn>
-      </div>
-      {/* il terminale vive qui (xterm): nero su chiaro col tema di Homun. I
-          margini sono le linee L e R del pannello (panel-edge: 20 px per
-          lato); il ref — ciò che xterm misura — è il contenitore PIÙ INTERNO,
-          senza padding suo */}
-      <div className="min-h-0 flex-1 overflow-hidden panel-edge py-1">
-        <div className="h-full">
-          <div ref={holder} className="h-full" />
-        </div>
-      </div>
-      {phase === 'error' && (
-        <div className="flex shrink-0 flex-col items-center gap-3 border-t border-border/50 panel-edge py-4">
-          <p className="text-body text-destructive/90">{error || t`Errore di connessione.`}</p>
-          <Button variant="secondary" size="sm" onClick={() => void open()}>
-            <Trans>Riprova</Trans>
-          </Button>
-        </div>
+        </Row>
       )}
-    </div>
+      {phase === 'error' && (
+        <Notice tone="destructive" action={<Button variant="secondary" onClick={() => void open()}><Trans>Riprova</Trans></Button>}>
+          {error || t`Errore di connessione.`}
+        </Notice>
+      )}
+      <Text size="small" tone="muted"><Trans>Per chi sa usarlo. Hai gli stessi permessi del bot.</Trans></Text>
+      {footer}
+    </Stack>
   )
 }

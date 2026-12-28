@@ -12,7 +12,7 @@ const APP = readFileSync(fileURLToPath(new URL('../App.tsx', import.meta.url)), 
 
 describe('BC1/BC4 — sotto AUTO_HIDE_BELOW la barra è un cassetto (parte pura)', () => {
   it('a 900 px la barra è drawer (0 px) anche con la preferenza APERTA', () => {
-    const r = layoutFor({ windowWidth: 900, sidebarCollapsedByUser: false, sidebarWidthPref: 300, panelOpen: false, panelTab: null })
+    const r = layoutFor({ windowWidth: 900, sidebarCollapsedByUser: false, sidebarWidthPref: 300, panelOpen: false })
     expect(r.sidebar).toBe('drawer')
     expect(r.sidebarWidth).toBe(0)
     expect(AUTO_HIDE_BELOW).toBe(1000)

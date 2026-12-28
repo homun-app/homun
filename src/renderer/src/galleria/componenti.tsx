@@ -41,7 +41,7 @@ import { i18n, activateUiLanguage } from '../lib/i18n'
 // inietta a runtime (è un sovrainsieme identico del foglio dell'app: i token
 // e le utility, già deduplicati per nome)
 import '../styles.css'
-import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench } from 'lucide-react'
+import { Loader2, TriangleAlert, CircleHelp, CheckCircle2, Plus, Settings, Plug, Check, X, ArrowDown, ChevronUp, ChevronDown, ScrollText, Wrench, Ellipsis } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Stack } from '../components/ui/stack'
 import { Row } from '../components/ui/row'
@@ -54,6 +54,10 @@ import { Avatar } from '../components/ui/avatar'
 import { ListRow } from '../components/ui/list-row'
 import { GuideStep, ServiceMark, StepRow } from '../components/ui/step-row'
 import { ListGroup } from '../components/ui/list-group'
+import { Trans } from '@lingui/react/macro'
+import { ChatHead } from '../components/ui/chat-head'
+import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
+import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
 import { EmptyState } from '../components/ui/empty-state'
 import { Field } from '../components/ui/field'
@@ -62,7 +66,7 @@ import { Switch } from '../components/ui/switch'
 import { Segmented } from '../components/ui/segmented'
 import { ChoiceCards } from '../components/ui/choice-cards'
 import { Identity } from '../components/ui/identity'
-import { FaceFrame, TeamBoard, TeamViews, SegmentBar } from '../components/ui/team-board'
+import { FaceFrame, TeamBoard } from '../components/ui/team-board'
 import { Checkbox } from '../components/ui/checkbox'
 import { FloatingSearch } from '../components/ui/floating-search'
 import { InlineImage } from '../components/ui/inline-image'
@@ -71,7 +75,7 @@ import { SettingsBlock } from '../components/ui/settings-block'
 import { SearchField } from '../components/ui/search-field'
 import { SearchGroup, SearchNote, SearchWindow } from '../components/ui/search-window'
 import { TEAM_COLORS, TEAM_ICONS } from '../../../shared/team-look'
-import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerSend, ComposerStop, ContextRing } from '../components/ui/composer'
+import { ComposerAttachment, ComposerBar, ComposerField, ComposerFrame, ComposerPill, ComposerRequest, ComposerSend, ComposerStop, ContextRing, ComposerLine } from '../components/ui/composer'
 import { TeamLookButton, TeamLookPicker, TeamMark } from '../components/ui/team-look'
 import { FilterChipsScelta, FilterChipsMenu, FilterChipsInterruttore } from '../components/ui/filter-chips'
 import { PageToolbar } from '../components/ui/page-toolbar'
@@ -86,6 +90,7 @@ import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
 import { ListPage } from '../components/ui/list-page'
 import { DetailPage } from '../components/ui/detail-page'
+import { DetailColumn } from '../components/ui/detail-column'
 import { DocumentPage } from '../components/ui/document-page'
 import { Input, FIELD_CLASS } from '../components/ui/input'
 import { Select } from '../components/ui/select'
@@ -202,6 +207,8 @@ export const SEZIONI = [
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
   { id: 'passi', titolo: 'step-row', componenti: ['step-row'] },
   { id: 'testate', titolo: 'section, page-header, column-head', componenti: ['section', 'page-header', 'column-head'] },
+  { id: 'colonna-destra', titolo: <Trans>Colonna a destra</Trans>, componenti: ['side-panel', 'chat-head'] },
+  { id: 'schermo', titolo: <Trans>Schermo</Trans>, componenti: ['screen'] },
   { id: 'team-board', titolo: 'Mappa del team', componenti: ['team-board'] },
   { id: 'ricerca', titolo: 'search-field, filter-chips e page-toolbar', componenti: ['search-field', 'filter-chips', 'page-toolbar'] },
   { id: 'proposta', titolo: 'proposal-card — il bot propone, tu clicchi', componenti: ['proposal-card'] },
@@ -220,7 +227,7 @@ export const SEZIONI = [
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
-  { id: 'gusci', titolo: 'page-shell, list-page, detail-page e document-page', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page'] },
+  { id: 'gusci', titolo: 'page-shell, list-page, detail-page, document-page e detail-column', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page', 'detail-column'] },
   { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['chat-files', 'draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
   { id: 'markdown-2', titolo: 'DocumentBody — elenchi annidati, tabella, citazione e codice', componenti: [] },
@@ -561,15 +568,70 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'colonna-destra' && <div className="grid grid-cols-2 items-start gap-4">
+        <div className="relative flex h-150">
+          <PanelColumn label="Pannello" overlay={false} width={380} head={<PanelEnd><Button variant="ghost" size="sm" icon aria-label="Chiudi"><X className="size-4" /></Button></PanelEnd>}>
+            <PanelBody>
+              <PanelGroup title="Artefatti" onClick={() => undefined}><PanelStrip count={3}>
+                {['Ordine Rossi', 'Confronto listini', 'Listino Rossi'].map((name, i) => <PanelSheet key={name} preview={<PanelThumb><Text as="span" size="small">Aa</Text></PanelThumb>} name={name} when="ieri" fresh={i === 0 && 'Nuovo'} onClick={() => undefined} />)}
+              </PanelStrip></PanelGroup>
+              <PanelGroup title="Aspetta te · 1" open onClick={() => undefined}><PanelList>
+                <PanelRow mark={<Avatar family="h-creature" color="c1" />} name="Scrittura" detail="Vuole salvare l'ordine sul tuo Mac" waiting when="adesso" onClick={() => undefined} />
+              </PanelList></PanelGroup>
+              <PanelGroup title="Finiti · 2" open={false} onClick={() => undefined} />
+              <PanelList start="Nome" end="Ultima modifica">
+                <PanelRow mark={<PanelThumb><Text as="span" size="small">Aa</Text></PanelThumb>} name="Confronto listini" detail="Conti" when="ieri" onClick={() => undefined} menu={<Button variant="ghost" size="sm" icon aria-label="Azioni"><Ellipsis className="size-4" /></Button>} />
+              </PanelList>
+            </PanelBody>
+          </PanelColumn>
+        </div>
+        <div className="relative flex h-150">
+          <PanelColumn label="Un bot" overlay={false} width={380} head={null}>
+            <PanelBack name="Ricerche" mark={<Avatar family="h-creature" color="c1" />} onBack={() => undefined} />
+            <PanelBody reading>
+              <PanelAsk from="Da Bot, il coordinatore">Controlla il prezzo della farina.</PanelAsk>
+              <PanelAsk own>Guarda anche l'olio.</PanelAsk>
+              <PanelBleed><Text className="px-5">Il computer del bot</Text></PanelBleed>
+              <PanelScreen live label="Apri" detachLabel="Stacca"><Text as="span" size="small">Schermo</Text></PanelScreen>
+              <PanelLink onClick={() => undefined}>File, comandi e terminale</PanelLink>
+              <PanelSteps title="4 passi fatti · 1 non riuscito" open more="Mostra meno" onToggle={() => undefined}>
+                <PanelStep sign="done" said="Fatto">Ha letto una pagina web</PanelStep>
+                <PanelStep sign="failed" note="Non riuscito" said="Non riuscito">Apre il listino</PanelStep>
+                <PanelStep sign="stopped" note="Interrotto" said="Interrotto">Cerca sul web</PanelStep>
+                <PanelStep sign="waiting" note="Aspetta te" said="Aspetta te">Salva un file</PanelStep>
+                <PanelStep sign="running" said="In corso">Legge un file</PanelStep>
+              </PanelSteps>
+              <PanelNow working>Legge una pagina web…</PanelNow>
+              <PanelNow waiting end={<Button variant="secondary" size="sm">Rivedi</Button>}>Aspetta te</PanelNow>
+              <WorkChip mark={<Avatar family="h-creature" color="c1" />} busy onClick={() => undefined}>Ricerche legge una pagina web…</WorkChip>
+            </PanelBody>
+            <PanelFoot>
+              <PanelNote error>Messaggio non inviato. Riprova.</PanelNote>
+              <ComposerLine aria-label="Scrivi a Ricerche" placeholder="Rispondi a Ricerche" value="" onChange={() => undefined} onSend={() => undefined} send={{ label: 'Invia', disabled: true }} />
+              <PanelNote>Può leggerlo anche Bot, che coordina la squadra.</PanelNote>
+            </PanelFoot>
+          </PanelColumn>
+        </div>
+        <div className="relative col-span-2 h-14"><ChatHead title="Ufficio acquisti"><Button variant="ghost" size="sm" icon aria-label="Impostazioni"><Settings className="size-4" /></Button></ChatHead></div>
+      </div>}
+      {id === 'schermo' && <div className="grid grid-cols-2 items-start gap-4">
+        <Stack>
+          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e usa tu</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame control><ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame><ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenFrame className="max-w-80">
+            <ScreenStill src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 29'%3E%3Cpath fill='currentColor' d='M0 0h48v4H0zM3 8h30v2H3zM3 13h38v1H3z'/%3E%3C/svg%3E" />
+            <ScreenBar state="last" label={<Trans>Non è più in diretta</Trans>}><Button variant="secondary"><Trans>Apri</Trans></Button></ScreenBar>
+          </ScreenFrame>
+        </Stack>
+        <Stack>
+          <ScreenPlace title={<Trans>Mi collego allo schermo</Trans>} loading />
+          <ScreenPlace title={<Trans>Lo schermo è in una finestra a parte</Trans>} description={<Trans>Resta sopra le altre app.</Trans>}>
+            <Button variant="secondary"><Trans>Riporta qui</Trans></Button>
+          </ScreenPlace>
+        </Stack>
+      </div>}
       {id === 'team-board' && <Section title="Team" testId="galleria-team-board">
-        <Riga label="Chat e mappa">
-          <ul className="flex flex-wrap gap-3">
-            <li aria-label="Chat attiva"><TeamViews map={false} disabled={false} choose={() => undefined} /></li>
-            <li aria-label="Mappa attiva"><TeamViews map disabled={false} choose={() => undefined} /></li>
-            <li aria-label="Mappa non disponibile"><TeamViews map={false} disabled choose={() => undefined} /></li>
-          </ul>
-          <SegmentBar><Button size="sm">Medio</Button><Button size="sm" variant="ghost">Alto</Button></SegmentBar>
-        </Riga>
         <div className="flex h-112 flex-col">
           <TeamBoard coordinatorId="0" mission="Controlla i listini" total={1} pending={1} draft=""
             members={['Coordina', 'Aspetta te', 'In corso', 'Completato', 'Fermo', 'Stato non disponibile'].map((status, i) => ({
@@ -742,7 +804,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             <span className="inline-flex items-center rounded-full bg-destructive text-destructive-foreground px-2 h-control-sm text-caption">badge rosso</span>
           </Riga>
           {/* C1: la demo di fondamenta-galleria disegnava un CERCHIO qualsiasi — le famiglie si vedevano tutte uguali e il difetto sembrava dell'Avatar: la demo sbagliava. Ora rende il pezzo VERO del catalogo */}
-          <Riga label="avatar — le cinque famiglie del disegno vero, a 32">
+          <Riga label="avatar — le cinque famiglie del disegno vero, a 24">
             <div className="flex items-center gap-4">
               {BOT_FAMILIES.map((f) => (
                 <div key={f} className="flex items-center gap-2 rounded-full bg-muted px-3 py-2">
@@ -752,7 +814,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               ))}
             </div>
           </Riga>
-          <Riga label="le misure (20 · 32 · 40 · 64) e i colori c1–c4 sulla creatura">
+          <Riga label="le misure (20 · 24 · 40 · 64) e i colori c1–c4 sulla creatura">
             <div className="flex items-end gap-4">
               <Avatar family="h-creature" color="c1" size="sm" />
               <Avatar family="h-robo" color="c2" />
@@ -809,6 +871,26 @@ const Sezione = ({ id }: { id: IdSezione }) => {
                   </DocumentPage>
                 </div>
               </div>
+            </div>
+          </div>
+          {/* DetailColumn (approved mockups of 27 December 2026): the list page gives up its place on the right to the column of the chosen row */}
+          <div className="mb-2">
+            <Etichetta>list-page con la colonna a destra (detail-column): l'elenco prende il resto dell'area</Etichetta>
+            <div className="relative h-56 overflow-hidden rounded-surface border border-border">
+              <ListPage
+                titolo="Attività" testId="galleria-list-page-column" headName="componenti"
+                indietro={{ onClick: () => undefined, label: 'Torna alla chat' }}
+                ricerca={<SearchField value="" onChange={() => undefined} placeholder="Cerca nei lavori" className="min-w-0 flex-1" />}
+                vista={<Segmented options={[{ value: 'all', label: 'Tutti' }, { value: 'mine', label: 'Da te' }]} value="all" onChange={() => undefined} label="Filtro" />}
+                panel={<DetailColumn titolo="Confronto dei tre listini" chiudi="Chiudi la colonna" onClose={() => undefined} testId="galleria-detail-column">
+                  <div className="text-body">Chi, il riassunto, i fatti e l'azione della riga scelta: alle linee del pannello.</div>
+                </DetailColumn>}
+                contentClassName="py-4"
+              >
+                <ListGroup inset titolo="Oggi">
+                  <ListRow segno={<Avatar family="h-creature" color="c1" />} titolo="Confronto dei tre listini" sottotitolo="Completato in 4 minuti" metadato="10:38" clickable />
+                </ListGroup>
+              </ListPage>
             </div>
           </div>
           {/* G2: ogni guscio sta in un riquadro relative ad altezza FISSA con
@@ -889,9 +971,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'card-in-chat' && (
         <Section title="chat-card — il guscio di ogni card in chat" testId="galleria-section-chat-card">
           <div className="flex flex-wrap gap-2">
-            <ReplySurface name="Nora" portrait={<FaceFrame>N</FaceFrame>}>Ho aperto il file.</ReplySurface>
-            <ReplySurface name="Lia" role="Specialista" portrait={<FaceFrame>L</FaceFrame>}>Tre righe.</ReplySurface>
-            <ReplySurface>Storico</ReplySurface>
+            <ReplySurface>Ho aperto il file. Tre righe.</ReplySurface>
           </div>
           <div className="flex flex-col gap-6">
             <div>
@@ -1080,7 +1160,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'campo-scrittura' && (
         <Section title="composer — a riposo, con testo e allegato, mentre il bot lavora" testId="galleria-section-composer">
           <div className="@container flex max-w-reading flex-col gap-4">
-            <ComposerFrame onSend={() => undefined}>
+            <ComposerFrame onSend={() => undefined} request={<ComposerRequest portrait={<Avatar family="h-creature" color="c3" size="sm" />} title="Scrittura vuole salvare un file sul tuo Mac" actions={<><Button>Consenti</Button><Button variant="secondary">Rifiuta</Button></>} />}>
               <ComposerField aria-label="Messaggio a riposo" placeholder="Scrivi a Bot" />
               <ComposerBar end={<><Button variant="ghost" size="sm" icon aria-label="Spazio, 38% usato"><ContextRing percent={38} /></Button><ComposerSend aria-label="Invia, spento" disabled /></>}>
                 <ComposerPill aria-label="Permesso">Chiede prima</ComposerPill>
