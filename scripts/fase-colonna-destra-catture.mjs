@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, aggiungiScheda } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
@@ -162,23 +162,23 @@ try {
 
   if (MODE_PRIMA) {
     await apriPannelloBot()
-    await s.attendi(`!!document.querySelector('[data-testid="bot-panel-scroll"]')`, { entro: 5_000, motivo: 'contenuto pannello' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"] [data-testid="bot-group-working"]')`, { entro: 5_000, motivo: 'contenuto pannello' })
     await sleep(350)
     await scatto('prima-riepilogo', 'chiaro')
     await scatto('prima-riepilogo', 'scuro')
   } else {
-    // 1. dopo-riepilogo
+    // 1. dopo-riepilogo (i lavori del bot: il nome del file resta quello delle catture di docs)
     await apriPannelloBot()
-    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro di stato' })
+    // the column says what the bot does through its jobs: the helper at work is under «In corso»
+    await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"] [data-testid="bot-group-working"]')`, { entro: 6_000, motivo: 'i lavori del bot' })
     await sleep(350)
     await scatto('dopo-riepilogo', 'chiaro')
     await scatto('dopo-riepilogo', 'scuro')
 
-    // 2. dopo-gruppi-chiusi (chiudiamo Aiutanti, Comandi, Routine, Lavori di oggi)
+    // 2. dopo-gruppi-chiusi (every group of the jobs folded: «In corso» and «Finiti»)
     await s.eval(`
-      for (const id of ['subagents', 'commands', 'routines', 'tasks']) {
-        const b = document.querySelector('[data-testid="cd-group-toggle-' + id + '"]')
-        if (b && b.getAttribute('aria-expanded') === 'true') b.click()
+      for (const b of document.querySelectorAll('[data-testid="bot-jobs"] [data-testid^="bot-group-"] button[aria-expanded]')) {
+        if (b.getAttribute('aria-expanded') === 'true') b.click()
       }
       return true
     `)
@@ -187,20 +187,16 @@ try {
     await scatto('dopo-gruppi-chiusi', 'scuro')
     // riapriamo per il resto
     await s.eval(`
-      for (const id of ['subagents', 'commands', 'routines', 'tasks']) {
-        const b = document.querySelector('[data-testid="cd-group-toggle-' + id + '"]')
-        if (b && b.getAttribute('aria-expanded') === 'false') b.click()
+      for (const b of document.querySelectorAll('[data-testid="bot-jobs"] [data-testid^="bot-group-"] button[aria-expanded]')) {
+        if (b.getAttribute('aria-expanded') === 'false') b.click()
       }
       return true
     `)
     await sleep(200)
 
-    // 3. dopo-computer-comandi
-    await s.eval(`
-      const tab = document.querySelector('[data-testid="bot-tab-computer"]')
-      tab?.closest('button')?.click() ?? tab?.click()
-      return true
-    `)
+    // 3. dopo-computer-comandi («Computer» è una scheda che si aggiunge da «+»)
+    await aggiungiScheda(s, 'computer')
+    await s.clic('bot-tab-computer')
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"]')`, { entro: 6_000, motivo: 'scheda Computer' })
     await s.eval(`
       const btn = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((b) => (b.textContent ?? '').trim() === 'Comandi')
@@ -236,7 +232,7 @@ try {
     await scatto('dopo-squadra', 'chiaro')
     await scatto('dopo-squadra', 'scuro')
 
-    // 5. dopo-ti-aspetta (il bot che aspetta: riquadro di stato ambra)
+    // 5. dopo-ti-aspetta (il bot che aspetta: il suo lavoro sotto «Aspetta te»)
     withDb(s, (db) => {
       db.prepare(`UPDATE agents SET status = 'paused-for-approval' WHERE id = ?`).run(ctx.mainBot.id)
     })
@@ -250,7 +246,7 @@ try {
       tab?.closest('button')?.click() ?? tab?.click()
       return true
     `)
-    await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro ti aspetta' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-group-waiting"]')`, { entro: 6_000, motivo: 'il lavoro che aspetta te' })
     await sleep(350)
     await scatto('dopo-ti-aspetta', 'chiaro')
     await scatto('dopo-ti-aspetta', 'scuro')

@@ -10,7 +10,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
 import {
-  preparaDeterministica, closeOverlays, OVERLAYS, ISTANTE_FERMO,
+  preparaDeterministica, closeOverlays, OVERLAYS, ISTANTE_FERMO, aggiungiScheda,
   COMANDI_LEGGIBILI_DATI, seminaComandiLeggibili
 } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -94,6 +94,8 @@ const apriSchedaPannello = async (tabId) => {
     await s.clicAria('Mostra il pannello del bot')
     await s.attendi(`!!document.querySelector('[data-testid="bot-panel"]')`, { entro: 6_000, motivo: 'il pannello del bot si apra' })
   }
+  // le schede oltre «Lavori» si aggiungono da «+» (e restano finché l'app non si ricarica)
+  await aggiungiScheda(s, tabId.replace(/^bot-tab-/, ''))
   await s.clic(tabId)
   await s.attendiStabile('[data-testid="bot-panel"]', { entro: 4_000 }).catch(() => undefined)
 }
@@ -173,9 +175,10 @@ try {
     `)
     await sleep(150)
 
-    // 4. riepilogo (gruppo Comandi nel Riepilogo)
+    // 4. riepilogo (i lavori del bot: la colonna non elenca più i comandi; il nome del file resta quello delle catture di docs)
     await apriSchedaPannello('bot-tab-activity')
-    await s.attendi(`document.querySelectorAll('section[data-testid="cd-group"][data-group="commands"] [data-flat-row]').length >= 1`, { entro: 6_000, motivo: 'gruppo Comandi nel Riepilogo' })
+    await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'la colonna dei lavori' })
+    await s.attendiStabile('[data-testid="bot-jobs"]', { entro: 4_000 }).catch(() => undefined)
     await sleep(250)
     await scatto('riepilogo', tema)
   }

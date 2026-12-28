@@ -7,7 +7,7 @@
 import { chmodSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, aggiungiScheda } from './lib/scene.mjs'
 import { findProbeDaemons } from './lib/probe-daemons.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
@@ -233,7 +233,7 @@ try {
   await s.eval(`document.querySelector('[data-agent="${ctx.mainBot.id}"] button')?.click(); return true`)
   await sleep(250)
   await apriPannelloBot()
-  await s.attendi(`!!document.querySelector('[data-testid="bot-status-box"]')`, { entro: 6_000, motivo: 'riquadro di stato visibile' })
+  await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'la colonna dei lavori visibile' })
   await s.eval(`await document.fonts.ready; return true`)
   await s.puntatoreNeutro()
   await sleep(300)
@@ -427,7 +427,8 @@ try {
   }
   check('5. hover riga: il segno esce, nome fermo ±0.5, ⋯ visibile a destra dentro la riga', c5Ok, JSON.stringify(c5Detail))
 
-  // ---- Controllo 6: titoli di sezione: nella barra 13px, muted-foreground, scritti come sono e senza freccetta; nel pannello mono, uppercase, 11px, freccetta a destra ----
+  // ---- Controllo 6: titoli di sezione: nella barra 13px, muted-foreground, scritti come sono e senza freccetta; nella colonna del bot
+  // i gruppi (PanelGroup) sono testo 14px muted, non mono e non maiuscolo, con la freccetta da 14 px DOPO il testo ----
   const c6 = await s.eval(`
     ${COLOR_HELPERS}
     const muted = resolveVarRgba('--muted-foreground')
@@ -464,13 +465,26 @@ try {
     const sideRes = sideHeads.map((h) => checkHead(h, true))
     const sidebarOk = sideRes.length >= 3 && sideRes.every((r) => r.ok)
 
-    const panelGroups = [...document.querySelectorAll('[data-testid="bot-panel"] [data-testid="cd-group"]')]
-    const panelRes = panelGroups.map((g) => checkHead(g.firstElementChild, false))
-    const panelOk = panelRes.length >= 3 && panelRes.every((r) => r.ok)
+    // the groups of the column (DESIGN.md, side-panel): the title is a ghost button in the size of the body, muted, with a 14 px chevron after the text
+    const checkGroup = (b) => {
+      const cs = getComputedStyle(b)
+      const ff = cs.fontFamily.toLowerCase()
+      const isMono = ff.includes('mono') || ff.includes('menlo') || ff.includes('courier')
+      const isUpper = cs.textTransform === 'uppercase'
+      const fs = round1(parseFloat(cs.fontSize))
+      const isMuted = sameRgb(toRgba(cs.color), muted.rgba)
+      const svgRect = b.querySelector('svg')?.getBoundingClientRect() ?? null
+      const txtBox = textBoxOf(b)
+      const chevronOk = !!svgRect && !!txtBox && svgRect.left >= txtBox.right - 1 && Math.abs(svgRect.width - 14) <= 0.5 && Math.abs(svgRect.height - 14) <= 0.5
+      return { ok: !isMono && !isUpper && Math.abs(fs - 14) <= 0.5 && isMuted && chevronOk, text: (b.textContent ?? '').trim(), fontSize: fs, isMono, isUpper, isMuted, chevronOk }
+    }
+    const panelGroups = [...document.querySelectorAll('[data-testid="bot-panel"] [data-testid="bot-jobs"] section > button:first-child')]
+    const panelRes = panelGroups.map(checkGroup)
+    const panelOk = panelRes.length >= 1 && panelRes.every((r) => r.ok)
 
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sidebar: sideRes, panel: panelRes }
   `)
-  check('6. titoli di sezione: barra 13px muted senza freccetta; pannello mono, uppercase, 11px, muted, freccetta a destra', c6.ok, JSON.stringify(c6))
+  check('6. titoli di sezione: barra 13px muted senza freccetta; colonna del bot: gruppi 14px muted, non mono, freccetta 14px dopo il testo', c6.ok, JSON.stringify(c6))
 
   // ---- Controllo 7: due sezioni chiuse una sotto l'altra: 52±1 px tra le cime (34 + 18); dopo sezione aperta: 18±1 px di spazio ----
   const c7 = await s.eval(`
@@ -495,7 +509,7 @@ try {
   `)
   check('7. sezioni chiuse consecutive: 52±1 px tra le cime; dopo sezione aperta: 18±1 px di spazio', c7.ok, JSON.stringify(c7))
 
-  // ---- Controllo 8: ogni riga e ogni titolo della barra è alto 34±1 px; nel pannello i titoli 32±1 ----
+  // ---- Controllo 8: ogni riga e ogni titolo della barra è alto 34±1 px; nella colonna del bot i titoli quanto una chip e le righe due linee col loro padding (dai token) ----
   const c8 = await s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
@@ -513,20 +527,24 @@ try {
     const sidebarOk = sideH.length >= 10 && sideBad.length === 0
 
     const panel = document.querySelector('[data-testid="bot-panel"]')
-    const panelHeads = [...panel.querySelectorAll('[data-testid="cd-group"] > :first-child')]
-    const panelRows = [...panel.querySelectorAll('[data-testid="cd-group-row"]')]
-    // fase gerarchia-pannello G2: i titoli di sezione restano 32 px, le righe del pannello passano a 36 px (prima 32)
+    const root = getComputedStyle(document.documentElement)
+    const px = (name) => Number.parseFloat(root.getPropertyValue(name)) || 0
+    const chipH = px('--spacing-chip')
+    const rigaH = 2 * px('--spacing-item-pad') + 2 * px('--text-body--line-height')
+    const panelHeads = [...panel.querySelectorAll('[data-testid="bot-jobs"] section > button:first-child')]
+    const panelRows = [...panel.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"]')]
+    // colonna del bot (DESIGN.md, side-panel): i titoli alti quanto una chip, le righe due linee del corpo con il padding sopra e sotto
     const panelH = [
-      ...panelHeads.map((el) => ({ tag: el.closest('[data-group]')?.getAttribute('data-group') ?? 'head', h: round1(el.getBoundingClientRect().height), atteso: 32 })),
-      ...panelRows.map((el) => ({ tag: el.getAttribute('data-testid') ?? 'row', h: round1(el.getBoundingClientRect().height), atteso: 36 }))
+      ...panelHeads.map((el) => ({ tag: 'titolo ' + (el.textContent ?? '').trim().slice(0, 12), h: round1(el.getBoundingClientRect().height), atteso: chipH })),
+      ...panelRows.map((el) => ({ tag: 'riga', h: round1(el.getBoundingClientRect().height), atteso: rigaH }))
     ]
     const panelBad = panelH.filter((x) => Math.abs(x.h - x.atteso) > 1)
-    const panelOk = panelH.length >= 4 && panelBad.length === 0
+    const panelOk = panelHeads.length >= 1 && panelBad.length === 0
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sideCount: sideH.length, sideBad, panelCount: panelH.length, panelBad }
   `)
-  check('8. barra 34±1 px · pannello: titoli 32±1 px, righe 36±1 px (G2: prima 32)', c8.ok, JSON.stringify(c8))
+  check('8. barra 34±1 px · colonna del bot: titoli quanto una chip e righe due linee col padding (±1, dai token)', c8.ok, JSON.stringify(c8))
 
-  // ---- Controllo 9: bordi di sinistra (barra: icone nav e titoli sezione a 18±1, nomi chat a 46±1; pannello: titoli sezione, testo stato, icona Computer a 20±1) ----
+  // ---- Controllo 9: bordi di sinistra (barra: icone nav e titoli sezione a 18±1, nomi chat a 46±1; colonna del bot: testi dei gruppi e ritratti delle righe a 24±1: 12 del corpo + 12 della riga) ----
   const c9 = await s.eval(`
     ${COLOR_HELPERS}
     const aside = document.querySelector('aside')
@@ -559,125 +577,99 @@ try {
     const sidebarOk = navIconsOk && sideTitlesOk && chatNamesOk
 
     const panel = document.querySelector('[data-testid="bot-panel"]')
-    const panelLeft = panel.getBoundingClientRect().left
-    const panelTitleXs = [...panel.querySelectorAll('[data-testid="cd-group"]')].map((g) => {
-      const head = g.firstElementChild
-      const sp = head?.querySelector('[data-testid="section-title-text"], .text-label') ??
-        [...(head?.querySelectorAll('span') ?? [])].find((s) => !s.querySelector('svg') && (s.textContent ?? '').trim().length > 0) ?? head
-      const tb = textBoxOf(sp)
-      return { group: g.getAttribute('data-group'), x: tb ? round1(tb.left - panelLeft) : null }
+    const panelLeft = panel.getBoundingClientRect().left + (parseFloat(getComputedStyle(panel).borderLeftWidth) || 0)
+    const panelTitleXs = [...panel.querySelectorAll('[data-testid="bot-jobs"] section > button:first-child')].map((b) => {
+      const tb = textBoxOf(b)
+      return { titolo: (b.textContent ?? '').trim().slice(0, 14), x: tb ? round1(tb.left - panelLeft) : null }
     })
-    const statusBox = panel.querySelector('[data-testid="bot-status-box"]')
-    const statusTextEl = statusBox?.querySelector('[data-testid="bot-status-text"]') ?? statusBox?.firstElementChild
-    const statusTextTb = textBoxOf(statusTextEl)
-    const statusX = statusTextTb ? round1(statusTextTb.left - panelLeft) : null
-    const compIcon = panel.querySelector('[data-testid="bot-computer-card"] svg')
-    const compX = compIcon ? round1(compIcon.getBoundingClientRect().left - panelLeft) : null
-
-    const panelTitlesOk = panelTitleXs.length >= 3 && panelTitleXs.every((i) => i.x !== null && Math.abs(i.x - 20) <= 1)
-    const statusXOk = statusX !== null && Math.abs(statusX - 20) <= 1
-    const compXOk = compX !== null && Math.abs(compX - 20) <= 1
-    const panelOk = panelTitlesOk && statusXOk && compXOk
+    const panelMarkXs = [...panel.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"] > button > span:first-child')].map((sp, i) => ({ riga: i, x: round1(sp.getBoundingClientRect().left - panelLeft) }))
+    const panelOk = panelTitleXs.length >= 1 && panelTitleXs.every((i) => i.x !== null && Math.abs(i.x - 24) <= 1) && panelMarkXs.every((i) => Math.abs(i.x - 24) <= 1)
 
     return {
       ok: sidebarOk && panelOk,
       sidebarOk, panelOk,
       sidebar: { navIconsOk, sideTitlesOk, chatNamesOk, navIconXs, sideTitleXs, chatNameXs },
-      panel: { panelTitlesOk, statusXOk, compXOk, panelTitleXs, statusX, compX }
+      panel: { panelTitleXs, panelMarkXs }
     }
   `)
-  check('9. bordi di sinistra (barra: nav/titoli 18±1, nomi chat 46±1; pannello: titoli/stato/Computer 20±1)', c9.ok, JSON.stringify(c9))
+  check('9. bordi di sinistra (barra: nav/titoli 18±1, nomi chat 46±1; colonna del bot: gruppi e righe a 24±1)', c9.ok, JSON.stringify(c9))
 
-  // ---- Controllo 10: intestazione pannello senza nome del bot; pillola modello non troncata con glm-5.3-flash; mascotte ≤ 16 px ----
+  // ---- Controllo 10: nella testata della colonna non c'è il nome del bot (è il nome accessibile della colonna); la pillola del modello,
+  // sotto il campo di scrittura, dice glm-5.3-flash per intero; la mascotte, in testa alla chat, è da 20 px ----
   const c10 = await s.eval(`
     ${COLOR_HELPERS}
     const head = document.querySelector('[data-testid="bot-panel"] [data-col-head="pannello"]')
     if (!head) return { ok: false, motivo: 'manca testata pannello' }
-    const nameEl = head.querySelector('[data-testid="bot-panel-name"]')
     const botName = ${JSON.stringify(ctx.mainName)}
     const visibleNameText = [...head.querySelectorAll('*')].some((el) => {
-      if (el.closest('[data-testid="bot-model-pill"]')) return false
       const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue.trim()).join('')
       return own === botName
     })
-    const noBotName = !nameEl && !visibleNameText
-    const pill = head.querySelector('[data-testid="bot-model-pill"]')
+    const noBotName = !visibleNameText && head.querySelector('[data-testid="bot-panel-name"]') === null
+    const pill = document.querySelector('[data-testid="prompt-model"]')
     const pillText = (pill?.textContent ?? '').trim()
     const pillInner = pill ? [...pill.querySelectorAll('span')].filter((sp) => (sp.textContent ?? '').trim().includes('glm-5.3-flash')) : []
     const pillOverflow = pill
       ? (pill.scrollWidth > pill.clientWidth + 0.5 || pillInner.some((sp) => sp.scrollWidth > sp.clientWidth + 0.5))
       : true
     const pillOk = !!pill && pillText.includes('glm-5.3-flash') && !pillOverflow
-    const mascot = head.querySelector('[data-testid="bot-settings-trigger"] svg, svg[role="img"], [role="img"] svg')
+    const mascot = document.querySelector('[data-col-head="chat"] .bot-ferma svg')
     const mr = mascot?.getBoundingClientRect() ?? null
     const mascotW = mr ? round1(mr.width) : null
     const mascotH = mr ? round1(mr.height) : null
-    // fase gerarchia-pannello G2: mascotte del pannello 20 px (prima ≤ 16 px)
     const mascotOk = !!mr && Math.abs(mascotW - 20) <= 1 && Math.abs(mascotH - 20) <= 1
-    return { ok: noBotName && pillOk && mascotOk, noBotName, hasNameEl: !!nameEl, pillOk, pillText, pillOverflow, mascotOk, mascotW, mascotH }
+    return { ok: noBotName && pillOk && mascotOk, noBotName, pillOk, pillText, pillOverflow, mascotOk, mascotW, mascotH }
   `)
-  check('10. testata pannello senza nome bot, pillola glm-5.3-flash intera, mascotte 20 px (G2: prima ≤ 16)', c10.ok, JSON.stringify(c10))
+  check('10. testata della colonna senza nome bot, pillola glm-5.3-flash intera sotto il testo, mascotte 20 px in testa alla chat', c10.ok, JSON.stringify(c10))
 
-  // ---- Controllo 11: riquadro stato bordo 0, «In pausa — nessun lavoro in corso», ora in caption, niente «Online» ----
+  // ---- Controllo 11: da fermo la colonna non dice che il bot lavora né che aspetta: nessun gruppo «In corso» o «Aspetta te», mai «Online»,
+  // e senza lavori una riga sola: «I lavori di questo bot compaiono qui.» (il riquadro di stato non c'è più) ----
   const c11 = await s.eval(`
     ${COLOR_HELPERS}
     const panel = document.querySelector('[data-testid="bot-panel"]')
-    const box = panel?.querySelector('[data-testid="bot-status-box"]')
-    if (!box) return { ok: false, motivo: 'manca bot-status-box' }
-    const cs = getComputedStyle(box)
-    const borders = ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'].map((k) => parseFloat(cs[k]))
-    const borderZero = borders.every((b) => b === 0)
-    const boxText = (box.textContent ?? '').trim()
-    const hasIdleCopy = boxText.includes('In pausa — nessun lavoro in corso')
-    const timeEl = [...box.querySelectorAll('*')].find((el) => /\\b\\d{1,2}:\\d{2}\\b/.test((el.textContent ?? '').trim()) && el.children.length === 0)
-    const timeFs = timeEl ? round1(parseFloat(getComputedStyle(timeEl).fontSize)) : null
-    const hasCaptionTime = timeFs !== null && Math.abs(timeFs - 12) <= 0.5
-    const riepilogo = panel.querySelector('[data-testid="riepilogo-root"]') ?? box
-    const hasOnline = [...riepilogo.querySelectorAll('*')].some((el) => el.children.length === 0 && (el.textContent ?? '').trim().toLowerCase() === 'online')
-    const ok = borderZero && hasIdleCopy && hasCaptionTime && !hasOnline
-    return { ok, borderZero, borders, hasIdleCopy, hasCaptionTime, timeFs, hasOnline, boxText }
+    const body = panel?.querySelector('[data-testid="bot-jobs"]')
+    if (!body) return { ok: false, motivo: 'manca la colonna dei lavori' }
+    const alLavoro = body.querySelector('[data-testid="bot-group-working"], [data-testid="bot-group-waiting"]') !== null
+    const hasOnline = [...body.querySelectorAll('*')].some((el) => el.children.length === 0 && (el.textContent ?? '').trim().toLowerCase() === 'online')
+    const hasVecchio = !!panel.querySelector('[data-testid="bot-status-box"]')
+    const nota = (body.textContent ?? '').split('I lavori di questo bot compaiono qui.').length - 1
+    const ok = !alLavoro && !hasOnline && !hasVecchio && nota === 1
+    return { ok, alLavoro, hasOnline, hasVecchio, nota, testo: (body.textContent ?? '').trim().slice(0, 160) }
   `)
-  check('11. riquadro stato bordo 0, «In pausa — nessun lavoro in corso», ora in caption, niente Online', c11.ok, JSON.stringify(c11))
+  check('11. da fermo nessun lavoro in corso o in attesa, mai «Online», una riga sola che lo dice', c11.ok, JSON.stringify(c11))
 
-  // ---- Controllo 12: Computer ha UNA sola riga col computer pronto ----
-  const c12 = await s.eval(`
-    const group = document.querySelector('[data-testid="bot-panel"] [data-testid="cd-group"][data-group="computer"]')
-    if (!group) return { ok: false, motivo: 'manca gruppo computer' }
-    const card = group.querySelector('[data-testid="bot-computer-card"]')
-    const prep = group.querySelector('[data-testid="bot-prep-row"]')
-    const compText = (card?.textContent ?? '').trim()
-    const rowCount = (card ? 1 : 0) + (prep ? 1 : 0)
-    const ok = !!card && !prep && rowCount === 1
-    return { ok, rowCount, hasCard: !!card, hasPrep: !!prep, compText }
+  // ---- Controllo 12: a computer pronto la colonna ha UNA riga che lo dice, e sta nella scheda Computer (niente bot-prep-row, niente riga «Computer» tra i lavori) ----
+  const c12a = await s.eval(`
+    const body = document.querySelector('[data-testid="bot-jobs"]')
+    return { prep: body?.querySelectorAll('[data-testid="bot-prep-row"]').length ?? -1, computer: body?.querySelectorAll('[data-testid="bot-computer-card"], [data-testid="bot-computer-status"]').length ?? -1 }
   `)
-  check('12. Computer ha UNA sola riga col computer pronto (niente bot-prep-row)', c12.ok, JSON.stringify(c12))
+  await aggiungiScheda(s, 'computer')
+  await s.clic('bot-tab-computer')
+  await s.attendi(`!!document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')`, { entro: 6_000, motivo: 'lo stato del computer nella scheda Computer' })
+  const c12b = await s.eval(`
+    const panel = document.querySelector('[data-testid="bot-panel"]')
+    const status = panel.querySelectorAll('[data-testid="bot-computer-status"]')
+    return { status: status.length, testo: (status[0]?.textContent ?? '').trim(), prep: panel.querySelectorAll('[data-testid="bot-prep-row"]').length }
+  `)
+  await s.clic('bot-tab-activity')
+  await sleep(200)
+  const c12 = { ok: c12a.prep === 0 && c12a.computer === 0 && c12b.status === 1 && c12b.prep === 0, lavori: c12a, scheda: c12b }
+  check('12. Computer pronto: nessuna riga tra i lavori (niente bot-prep-row); la scheda Computer lo dice una volta sola', c12.ok, JSON.stringify(c12))
 
-  // ---- Controllo 13: sezioni vuote Comandi, Routine, Lavori di oggi con riassunto sulla riga del titolo, 0 freccette, 0 righe sotto ----
+  // ---- Controllo 13: i gruppi vuoti non si disegnano (ogni gruppo ha almeno una riga); con il bot fermo nessun gruppo e una riga sola; niente frasi vecchie ----
   const c13 = await s.eval(`
     const panel = document.querySelector('[data-testid="bot-panel"]')
-    const expected = [
-      ['commands', 'nessuno recente'],
-      ['routines', 'nessuna in programma'],
-      ['tasks', 'ancora niente']
-    ]
-    const groups = expected.map(([id, summary]) => {
-      const g = panel?.querySelector('[data-testid="cd-group"][data-group="' + id + '"]')
-      if (!g) return { id, ok: false, motivo: 'assente' }
-      const head = g.firstElementChild
-      const headText = (head?.textContent ?? '').trim()
-      const hasSummary = headText.toLowerCase().includes(summary)
-      const chevrons = head ? head.querySelectorAll('svg').length : -1
-      const extraChildren = g.children.length - 1
-      const rows = g.querySelectorAll('[data-testid="cd-group-row"]').length
-      return { id, ok: hasSummary && chevrons === 0 && extraChildren === 0 && rows === 0, hasSummary, chevrons, extraChildren, rows, headText }
-    })
+    const body = panel?.querySelector('[data-testid="bot-jobs"]')
+    const groups = [...(body?.querySelectorAll('[data-testid^="bot-group-"]') ?? [])].map((g) => ({ id: g.getAttribute('data-testid'), righe: g.querySelectorAll('[data-testid="bot-job"]').length, testo: (g.textContent ?? '').trim().slice(0, 60) }))
     const panelText = panel?.innerText ?? ''
     const hasLegacyCmd = panelText.includes('Nessun comando recente.')
     const hasLegacyTask = panelText.includes('Oggi ancora niente.')
-    const ok = groups.every((g) => g.ok) && !hasLegacyCmd && !hasLegacyTask
-    return { ok, groups, hasLegacyCmd, hasLegacyTask }
+    const hasLegacyEmpty = /nessuno recente|nessuna in programma|ancora niente/.test(panelText)
+    const nota = (body?.textContent ?? '').split('I lavori di questo bot compaiono qui.').length - 1
+    const ok = groups.every((g) => g.righe > 0) && groups.length === 0 && nota === 1 && !hasLegacyCmd && !hasLegacyTask && !hasLegacyEmpty
+    return { ok, groups, nota, hasLegacyCmd, hasLegacyTask, hasLegacyEmpty }
   `)
-  check('13. sezioni vuote: riassunto sulla riga del titolo, 0 freccette, 0 righe sotto, niente frasi vecchie', c13.ok, JSON.stringify(c13))
+  check('13. nessun gruppo vuoto (bot fermo: nessun gruppo, una riga che lo dice), niente frasi vecchie', c13.ok, JSON.stringify(c13))
 
   // ---- Controllo 14 (chiaro e scuro): riga selezionata col fondo --sidebar-accent e il nome normale; scheda attiva in --primary; scheda attiva senza sottolineatura ----
   const misuraC14 = () => s.eval(`
@@ -693,10 +685,11 @@ try {
     const activeTab = document.querySelector('[data-testid="bot-panel"] [role="tablist"] [role="tab"][aria-selected="true"]')
     const tabCs = activeTab ? getComputedStyle(activeTab) : null
     const tabRgba = tabCs ? toRgba(tabCs.color) : null
-    const tabColorOk = !!tabCs && sameRgb(tabRgba, primary.rgba)
-    const tabBorderW = tabCs ? parseFloat(tabCs.borderBottomWidth) : -1
-    const tabBorderCol = tabCs ? toRgba(tabCs.borderBottomColor) : null
-    const noBorderBottom = tabBorderW === 0 || (tabBorderCol && tabBorderCol[3] === 0)
+    // the active tab of the column (UnderlineTabs, quiet): in the foreground inside its frame — a frame on four sides, not an underline
+    const foreground = resolveVarRgba('--foreground')
+    const tabColorOk = !!tabCs && sameRgb(tabRgba, foreground.rgba)
+    const tabBorders = tabCs ? ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'].map((k) => parseFloat(tabCs[k])) : []
+    const tabFrameOk = tabCs ? tabBorders.every((w) => w > 0 && Math.abs(w - tabBorders[0]) <= 0.01) && toRgba(tabCs.borderTopColor)[3] > 0 : false
     const hasPseudoBar = (pseudo) => {
       if (!activeTab) return false
       const ps = getComputedStyle(activeTab, pseudo)
@@ -707,7 +700,7 @@ try {
       return (h > 0 && bg && bg[3] > 0) || bw > 0
     }
     const noPseudo = !hasPseudoBar('::after') && !hasPseudoBar('::before')
-    const panelOk = tabColorOk && noBorderBottom && noPseudo
+    const panelOk = tabColorOk && tabFrameOk && noPseudo
     return {
       ok: sidebarOk && panelOk,
       sidebarOk, panelOk,
@@ -715,14 +708,14 @@ try {
       mainBg,
       mainWeight: mainCs?.fontWeight ?? null,
       tabColor: tabCs?.color ?? null,
-      tabBorderW, noBorderBottom, noPseudo
+      tabBorders, tabFrameOk, noPseudo
     }
   `)
   const c14Chiaro = await misuraC14()
   await s.tema('scuro')
   const c14Scuro = await misuraC14()
   await s.tema('chiaro')
-  check('14. riga selezionata col fondo --sidebar-accent e nome normale; scheda attiva in --primary, scheda attiva senza sottolineatura (chiaro e scuro)', c14Chiaro.ok && c14Scuro.ok, JSON.stringify({ chiaro: c14Chiaro, scuro: c14Scuro }))
+  check('14. riga selezionata col fondo --sidebar-accent e nome normale; scheda attiva in primo piano dentro la sua cornice, senza sottolineatura (chiaro e scuro)', c14Chiaro.ok && c14Scuro.ok, JSON.stringify({ chiaro: c14Chiaro, scuro: c14Scuro }))
 
   // ---- Controllo 15: contrasto --primary-foreground su --primary ≥ 4.5 (chiaro e scuro) ----
   const misuraC15 = () => s.eval(`

@@ -8,7 +8,7 @@ import { createServer } from 'node:http'
 import { chmodSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { avviaSonda, zoneDiTrascinamento, ROOT, messaggioTentativiLocali, messaggioLlamaServer } from './lib/sonda.mjs'
-import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, SETTINGS_ROOT, impostazioni } from './lib/scene.mjs'
+import { preparaDeterministica, withDb, closeOverlays, OVERLAYS, SETTINGS_ROOT, impostazioni, apriPaginaBot } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 
@@ -170,10 +170,8 @@ try {
     await s.tema(tema)
     const muted = await s.eval(`const e = document.createElement('span'); e.style.color = 'var(--muted-foreground)'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c`)
 
-    // ---- 3. un menu a discesa: il «⋯» del pannello del bot ----
-    await OVERLAYS['pannello'](s)
-    await clicVero('[data-testid="bot-panel-menu"]')
-    await s.attendi(`!!document.querySelector('[data-slot="dropdown-menu-content"]')`, { entro: 5_000, motivo: 'il menu «⋯» del pannello si apra' })
+    // ---- 3. un menu a discesa: il «+» della colonna del bot (le schede che si possono aggiungere) ----
+    await OVERLAYS['pannello-menu-altro'](s)
     await sleep(500)
     const menu = await s.eval(`${STILE}
       const c = [...document.querySelectorAll('[data-slot="dropdown-menu-content"]')].find((el) => el.getClientRects().length > 0)
@@ -186,7 +184,7 @@ try {
     const vociOk = Boolean(menu && menu.voci.length > 0 && menu.voci.every((v) => vicino(v.h, 32, 1)))
     const insetOk = Boolean(menu && vicino(menu.padSx, 8, 1) && vicino(menu.padDx, 8, 1))
     check(
-      `3. menu a discesa «⋯» del pannello (${tema})`,
+      `3. menu a discesa «+» della colonna del bot (${tema})`,
       vociOk && insetOk && etichettaLabel,
       menu
         ? `vociH=[${menu.voci.map((v) => f1(v.h)).join(',')}] (32±1) · inset=${f1(menu.padSx)}/${f1(menu.padDx)} (8±1) · titolo di gruppo nel menu: ${menu.etichette.length} · DropdownMenuLabel=${etichettaLabel ? 'livello label' : 'caption'}`
@@ -194,9 +192,8 @@ try {
     )
     await closeOverlays(s)
 
-    // ---- 1 e 2. il menu del modello, dalla pillola nella testata (fase gerarchia-pannello G7.1: il popover dello STESSO ModelSelect — ricerca, gruppi, «Collega» — al posto del DropdownMenu della tappa 1 e del foglio di prima). Misure dei mockup approvati il 27 dicembre 2026: voci 36, inset 8, titoli di gruppo 13 px alti 28, 4 tra un gruppo e l'altro ----
-    await OVERLAYS['pannello'](s)
-    await clicVero('[data-testid="bot-model-pill"]')
+    // ---- 1 e 2. il menu del modello, dalla pillola sotto il campo di scrittura (fase gerarchia-pannello G7.1: il popover dello STESSO ModelSelect — ricerca, gruppi, «Collega» — al posto del DropdownMenu della tappa 1 e del foglio di prima; la pillola stava nella testata del pannello). Misure dei mockup approvati il 27 dicembre 2026: voci 36, inset 8, titoli di gruppo 13 px alti 28, 4 tra un gruppo e l'altro ----
+    await OVERLAYS['pannello-menu-modello'](s)
     await s.attendi(`(() => { const m = document.querySelector('[data-slot="model-select-popover"]'); return !!m && m.querySelectorAll('[role="group"]').length >= 2 && m.querySelectorAll('[role="group"] [role="option"]').length >= 4 })()`, { entro: 10_000, motivo: 'il menu del modello aperto con due gruppi caricati' })
     await sleep(500)
     const sel = await s.eval(`${STILE}
@@ -234,22 +231,29 @@ try {
     )
     await closeOverlays(s)
 
-    // ---- 4. un Section di tono caption: il foglio «Impostazioni del bot» (Profilo · Routine · Avanzate) ----
-    await OVERLAYS['pannello'](s)
-    await s.clic('bot-settings-trigger')
-    await s.attendi(`!!document.querySelector('[data-testid="bot-sheet"] section > div > h2')`, { entro: 8_000, motivo: 'il foglio «Impostazioni del bot» con le sue sezioni' })
+    // ---- 4. la pagina del bot in Impostazioni: i suoi gruppi vengono da SettingsGroup, con l'etichetta delle altre pagine
+    // (il foglio «Impostazioni del bot» con le sue Section di tono caption non c'è più) ----
+    await apriPaginaBot(s)
+    await s.attendi(`document.querySelectorAll('[role="dialog"] h3').length >= 4`, { entro: 8_000, motivo: 'la pagina del bot con i suoi gruppi' })
     await sleep(500)
-    const sezione = await s.eval(`${STILE}
-      const h2 = [...document.querySelectorAll('[data-testid="bot-sheet"] section > div > h2')]
-      return h2.map(stile)
+    const etichetteBot = await s.eval(`${STILE}
+      return [...document.querySelectorAll('[role="dialog"] h3')].map(stile)
     `)
-    const s0 = sezione?.[0]
+    await closeOverlays(s)
+    await impostazioni('Generali')(s)
+    await sleep(400)
+    const etichetteGenerali = await s.eval(`${STILE}
+      const radice = ${SETTINGS_ROOT}
+      return [...(radice?.querySelectorAll('h3') ?? [])].map(stile)
+    `)
+    const riferimento = etichetteGenerali?.[0]
+    const stessa = (x) => Boolean(riferimento) && !x.mono && !x.maiuscolo && vicino(x.px, riferimento.px, 0.5) && x.peso === riferimento.peso && x.colore === riferimento.colore
     check(
-      `4. Section di tono caption, foglio «Impostazioni del bot» (${tema})`,
-      (sezione?.length ?? 0) >= 3 && sezione.every((x) => x.mono && x.maiuscolo && vicino(x.px, 11, 0.5) && x.colore === muted),
-      s0
-        ? `n=${sezione.length} («${sezione.map((x) => x.testo).join('», «')}») mono=${s0.mono} maiuscolo=${s0.maiuscolo} px=${s0.px} peso=${s0.peso} colore=${s0.colore} (muted ${muted})`
-        : 'titoli di sezione non trovati'
+      `4. pagina del bot in Impostazioni: i gruppi hanno l'etichetta di SettingsGroup, come nelle altre pagine (${tema})`,
+      (etichetteBot?.length ?? 0) >= 4 && (etichetteGenerali?.length ?? 0) >= 1 && etichetteBot.every(stessa),
+      etichetteBot?.[0]
+        ? `n=${etichetteBot.length} («${etichetteBot.map((x) => x.testo).join('», «')}») mono=${etichetteBot[0].mono} maiuscolo=${etichetteBot[0].maiuscolo} px=${etichetteBot[0].px} peso=${etichetteBot[0].peso} colore=${etichetteBot[0].colore} · Generali px=${riferimento?.px} peso=${riferimento?.peso} colore=${riferimento?.colore}`
+        : 'gruppi non trovati'
     )
     await closeOverlays(s)
 

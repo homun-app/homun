@@ -110,10 +110,10 @@ try {
   await s.clic('bot-folder-add')
   await wait("document.querySelector('[data-testid=bot-folder-mode]')?.value==='read'",'read only')
   await s.clic('bot-folder-remove')
-  await wait("!!document.querySelector('[data-testid=bot-folders-empty]')",'removed')
+  await wait("!document.querySelector('[data-testid=bot-folder]')",'removed')
   await escape()
   await folders()
-  await wait("!!document.querySelector('[data-testid=bot-folders-empty]')",'empty after reopen')
+  await wait("!document.querySelector('[data-testid=bot-folder]')",'empty after reopen')
   assert.deepEqual(await s.rpc(`listAgentFolders("${bot.id}")`),[])
   console.log('Read error and retry, refused revoke, success, cancelled picker, read-only, removal and reopen')
 } catch(error) {

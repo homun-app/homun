@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { avviaSonda } from './lib/sonda.mjs'
-import { preparaDeterministica } from './lib/scene.mjs'
+import { preparaDeterministica, aggiungiScheda } from './lib/scene.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
 import { ollamaFinto } from './lib/servizio-locale-finto.mjs'
 import { waitPidGone } from './lib/primo-avvio.mjs'
@@ -91,6 +91,8 @@ try {
   await s.viewport(915, 800)
   await open()
   await measure('summary', 915, 340)
+  // «Computer» is a tab added from «+» (it stays until the app reloads)
+  await aggiungiScheda(s, 'computer')
   await s.clic('bot-tab-computer')
   await s.attendiTestid('computer-panel')
   await measure('computer', 915, 560, true)
@@ -106,7 +108,10 @@ try {
   await key('Escape')
   await measure('escape', 915)
   await open()
-  if (!await s.eval('return !!document.querySelector("[data-testid=computer-panel]")')) await s.clic('bot-tab-computer')
+  if (!await s.eval('return !!document.querySelector("[data-testid=computer-panel]")')) {
+    await aggiungiScheda(s, 'computer')
+    await s.clic('bot-tab-computer')
+  }
   await measure('veil', 915, 560, true)
   for (const type of ['mousePressed', 'mouseReleased']) {
     await s.mouse({ x: 99, y: 377, type, button: 'left', clickCount: 1 })

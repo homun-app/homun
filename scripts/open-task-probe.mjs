@@ -45,29 +45,28 @@ try {
   if(!await s.eval('return !!document.querySelector(\'[data-testid="bot-panel"]\')')){
     await s.eval(`const b=[...document.querySelectorAll('button')].find(x=>/pannello del bot/i.test(x.title+' '+x.ariaLabel));b?.click();return !!b`)
   }
-  const toggle='[data-testid="cd-group-toggle-tasks"]'
-  const rows='[data-group="tasks"] [data-testid="cd-group-row"]'
+  // the two tasks that wait are jobs of the bot under «Aspetta te» (newest first); a row says the title, not the id
+  const rows='[data-testid="bot-group-waiting"] [data-testid="bot-job"] > button'
   await shot('panel')
   console.log(await s.eval(`return [document.querySelector('[data-testid="bot-panel"]')?.innerText,[...document.querySelectorAll('[data-testid="row-name"]')].map(e=>e.innerText)]`))
-  await wait('!!document.querySelector('+JSON.stringify(toggle)+')','task list')
-  await s.eval(`const b=document.querySelector('${toggle}');if(b.getAttribute("aria-expanded")!=="true") b.click();return true`)
-  await sleep(250)
+  await wait('!!document.querySelector('+JSON.stringify(rows)+')','task list')
   await s.eval(`document.querySelector('${rows}')?.scrollIntoView({block:'center'});return true`)
   await shot('list')
   const labels=await s.eval(`return [...document.querySelectorAll('${rows}')].map(b=>b.innerText)`)
   console.log(labels,ids)
-  assert.equal(labels.filter(t=>t.includes('Confronto listini')).length,2)
-  assert.ok(labels[0].includes('#'+ids[1].id+' ·'))
-  assert.ok(labels[1].includes('#'+ids[0].id+' ·'))
+  assert.equal(labels.length,2)
+  assert.deepEqual(labels.map(t=>t.split('\n')[0]),['Confronto listini','Confronto listini'])
   const keyboard = async index => {
     assert.ok(await s.eval(`const r=document.querySelectorAll('${rows}')[${index}];r.focus();return document.activeElement===r`))
     for (const type of ['keyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
   }
   await s.viewport(800,800,{scala:1})
   await wait(`!!document.querySelector('[aria-modal="true"] [data-testid="bot-panel"]')`,'narrow panel')
-  await s.eval(`const b=document.querySelector('${toggle}');if(b.getAttribute("aria-expanded")!=="true") b.click();return true`)
   await wait(`document.querySelectorAll('${rows}').length >= 2`,'narrow tasks')
+  // Enter enters the job that waits; from inside it, «Rispondi» opens the task in the chat (the newest: Beta)
   await keyboard(0)
+  await wait(`!!document.querySelector('[data-testid="bot-job-inside"]')`,'inside the job')
+  await s.clic('bot-job-answer')
   await wait("document.body.innerText.includes('Quale listino uso per Beta?')",'open Beta')
   assert.equal(await s.eval("return document.body.innerText.includes('Quale listino uso per Alfa?')"),false)
   await wait(`!document.querySelector('[data-testid="bot-panel"]')`,'close overlay')

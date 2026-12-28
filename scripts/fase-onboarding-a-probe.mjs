@@ -595,11 +595,12 @@ check('G8-1u «Apri la chat» porta in chat, con la card del focus (OA4) e lo ST
   && (await rpc('listAgents()'))[0]?.name === 'Nanna')
 
 // GC6.1: il modello scelto nella guida ARRIVA alla finestra SENZA ricaricare:
-// il pannello del bot dice «Modello: …finto», mai «Nessun modello» (lo store
-// ora ascolta l'evento models del daemon)
-check('GC6.1a in chat senza ricaricare: il pannello del bot mostra il modello scelto (finto), mai «Nessun modello»',
-  await waitDom(`(() => { const row = document.querySelector('[data-testid="bot-model-pill"]'); return !!row && row.innerText.includes('finto') && !row.innerText.includes('Nessun modello') })()`, 10_000),
-  `row=${await pageEval(`return document.querySelector('[data-testid="bot-model-pill"]')?.innerText ?? null`)}`)
+// la pillola del modello sotto il campo di scrittura dice «…finto», mai «Nessun
+// modello» (lo store ora ascolta l'evento models del daemon). Prima lo diceva la
+// pillola nella testata del pannello del bot, che non c'è più (fase colonna 28)
+check('GC6.1a in chat senza ricaricare: la pillola del modello sotto il testo mostra il modello scelto (finto), mai «Nessun modello»',
+  await waitDom(`(() => { const row = document.querySelector('[data-testid="prompt-model"]'); return !!row && row.innerText.includes('finto') && !row.innerText.includes('Nessun modello') })()`, 10_000),
+  `row=${await pageEval(`return document.querySelector('[data-testid="prompt-model"]')?.innerText ?? null`)}`)
 check('GC6.1b nemmeno la barra in basso dice «nessun modello»',
   !((await visibleText()).toLowerCase().includes('nessun modello')),
   (await visibleText()).toLowerCase().includes('nessun modello') ? 'qualcosa dice ancora «nessun modello»' : '')
@@ -1040,7 +1041,7 @@ log('FASE OB-d: si prosegue (con «Salta per ora») mentre l\'immagine si costru
     ((await pageEval(`return (() => { const row = [...document.querySelectorAll('[data-testid^="guide-summary-"]')].find((n) => n.innerText.includes('Computer')); return row ? row.innerText : null })()`)) ?? '').includes('In preparazione'))
   await clickTestid('guide-continue') // «Apri la chat»
   await waitDom(`!!document.querySelector('form textarea')`, 20_000)
-  // nel pannello del bot la riga discreta: «In preparazione…» (OB-d5 tolto nella fase spazi: la fase aspetto ha tolto apposta la riga «Pronto» a computer pronto)
+  // nella colonna del bot (in cima ai lavori) la riga discreta: «In preparazione…» (OB-d5 tolto nella fase spazi: la fase aspetto ha tolto apposta la riga «Pronto» a computer pronto)
   check('OB-d4 la riga del pannello dice «In preparazione…»',
     await waitDom(`!!document.querySelector('[data-testid="bot-prep-row"]') && document.querySelector('[data-testid="bot-prep-row"]').innerText.includes('In preparazione')`, 15_000))
   await stopEverything(DATA9)
