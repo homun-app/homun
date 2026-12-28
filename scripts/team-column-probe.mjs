@@ -205,7 +205,7 @@ try {
 } finally {
   if (failures) {
     console.log('ASKED\n' + trace.join('\n'))
-    for (const g of await s.rpc('groupsList()').catch(() => [])) console.log('SAID', JSON.stringify(await s.rpc(`groupMessages(${g.id})`).catch((e) => String(e)), null, 1).slice(0, 9000))
+    for (const g of await s.rpc('listGroups()').catch(() => [])) console.log('SAID', JSON.stringify(await s.rpc(`groupMessages(${g.id})`).catch((e) => String(e)), null, 1).slice(0, 9000))
     console.log('BOTS', JSON.stringify(await s.rpc('listAgents()').then((l) => l.map((a) => [a.name, a.status])).catch((e) => String(e))))
   }
   await s.fine({ porta })
