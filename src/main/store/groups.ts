@@ -1027,7 +1027,7 @@ export interface SquadProducedItem {
   when: number
 }
 
-const missionTeam = (root: unknown): number | null => typeof root !== 'number' ? null
+export const missionTeam = (root: unknown): number | null => typeof root !== 'number' ? null
   : (db().prepare('SELECT group_id FROM team_missions WHERE root = ?').get(root) as { group_id: number } | undefined)?.group_id ?? null
 
 /**

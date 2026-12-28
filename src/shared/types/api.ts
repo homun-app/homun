@@ -4,7 +4,7 @@ import type { Agent, AgentFolderInfo, AgentFolderMode } from './agent'
 import type { TemplateInfo } from './templates'
 import type { TranscriptEntry, TurnRetryResult } from './messages'
 import type { ReadingPageRef, ScreenStatus, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, DiskSpaceInfo, BoxRuntime, EngineStatusInfo, BoxSetupState } from './box'
-import type { ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow } from './groups'
+import type { ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow, MemberWork } from './groups'
 import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow, UsageWorkCount } from './models'
 import type { WebSearchStatusRpc, GlobalActivityData, AppsRegistryResult, ConnectorInfo, ComposioStatusInfo, ComposioGatewayStatusInfo, AppsConnectResult } from './connectors'
 import type { PermissionMode, PermissionsConfig } from './permissions'
@@ -251,6 +251,8 @@ export interface SandbotApi {
    * Q4 (fase squadra): le card di approvazione nate nei turni della squadra
    * (pending e decise), da fondere nella timeline.
    */
+  /** The latest jobs of a member for this team, oldest first, with the steps really taken. */
+  groupMemberWork(groupId: number, agentId: string): Promise<MemberWork[]>
   /**
    * Q5 (fase squadra): la vista del team del pannello destro — lo stato di
    * ogni membro (lavora/aspetta te/fermo/finito/coordina), i contatori dei

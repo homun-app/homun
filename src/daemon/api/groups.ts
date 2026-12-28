@@ -225,6 +225,9 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const groups = await import('../../main/store/groups')
       return groups.squadOverviewForGroup(Number(groupId))
     },
+    /** What one member did for this team, step by step: read from its history, at no cost. */
+    'groups:member-work': async ([groupId, agentId]) =>
+      (await import('../../main/store/member-work')).memberWork(Number(groupId), String(agentId)),
 
     // Q4 (fase squadra): le card di approvazione nate nei turni della squadra,
     // da fondere nella timeline nel punto in cui sono nate
