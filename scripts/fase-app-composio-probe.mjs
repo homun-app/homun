@@ -31,6 +31,7 @@
 //       reminder» in inglese (cambio lingua a caldo + ricarica).
 // A FINE SONDA si chiude ANCHE il daemon di sviluppo (pid in daemon.lock
 // dentro la cartella dati temporanea), la cartella viene rimossa, nessun push.
+import { saltaGuida } from './lib/primo-avvio.mjs'
 import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -369,6 +370,8 @@ try {
   const bot = agents0[0]
   if (!bot) throw new Error('nessun bot (onboarding?)')
   await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
+  // the first run guide covers the app: without closing it there is no field to write in
+  if (!(await saltaGuida(page))) throw new Error('the guide did not close')
   await page.send('Page.reload')
   check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
   await setWindowWidth(1440)

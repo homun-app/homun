@@ -255,7 +255,10 @@ try {
       })
       return {
         isPopover: true,
+        // it is as wide as its place above the row of the field: the pill stays inside its two sides
+        inside: mr.left <= pr.left + 1 && mr.right >= pr.right - 1,
         dLeft: r1(Math.abs(mr.left - pr.left)),
+        dRight: r1(mr.right - pr.right),
         dySotto: r1(mr.top - pr.bottom),
         dySopra: r1(pr.top - mr.bottom),
         padL: r1(parseFloat(cs.paddingLeft)),
@@ -271,15 +274,15 @@ try {
       !g4Altro.motivo &&
       g4Altro.dLeft <= 1 &&
       vicino(g4Altro.dy, 4, 1) &&
-      vicino(g4Altro.padL, 8, 1) && vicino(g4Altro.padR, 8, 1) &&
+      vicino(g4Altro.padL, 5, 0.5) && vicino(g4Altro.padR, 5, 0.5) &&
       g4Altro.voci.join('|') === 'Artefatti|Computer|Routine' &&
-      g4Altro.itemHs.length === 3 && g4Altro.itemHs.every((v) => vicino(v, 32, 1))
+      g4Altro.itemHs.length === 3 && g4Altro.itemHs.every((v) => vicino(v, 34, 0.5))
     )
     const g4ModelloOk = Boolean(
       !g4Modello.motivo &&
       g4Modello.isPopover &&
-      g4Modello.dLeft <= 1 &&
-      (vicino(g4Modello.dySotto, 4, 1) || vicino(g4Modello.dySopra, 4, 1)) &&
+      g4Modello.inside &&
+      vicino(g4Modello.dySopra, 8, 1) &&
       vicino(g4Modello.padL, 8, 1) && vicino(g4Modello.padR, 8, 1) &&
       g4Modello.itemHs.length >= 2 && g4Modello.itemHs.every((v) => vicino(v, 36, 1)) &&
       g4Modello.labelOk

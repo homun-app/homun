@@ -892,8 +892,8 @@ async function corsa(mode, dataDir, debugPort) {
       // anche il nome tecnico (l'origine: prima stava in «Avanzate»)
       check('oauth: R4 la riga ha il logo di Mattermost o l\'iniziale «M» (mai ✦)',
         rowDa.found === true && identityOk(rowDa) && !rowDa.text.includes('✦'), JSON.stringify(rowDa).slice(0, 200))
-      check('oauth: la riga dice «Da completare, tutti i bot» (la riga grigia «Server MCP · registro MCP · <nome>» sta nella colonna; mai «Diretta: il permesso resta sul tuo Mac»)',
-        rowDa.state === 'Da completare, tutti i bot' && !rowDa.text.includes('Diretta'), JSON.stringify(rowDa).slice(0, 200))
+      check('oauth: la riga dice «Da completare, solo Bot» (la riga grigia «Server MCP · registro MCP · <nome>» sta nella colonna; mai «Diretta: il permesso resta sul tuo Mac»)',
+        rowDa.state === 'Da completare, solo Bot' && !rowDa.text.includes('Diretta'), JSON.stringify(rowDa).slice(0, 200))
       await scrollIntoView(r.pageEval, `document.querySelector('${rowSel(idDa)}')`)
       await sleep(300)
       await r.shot('plugin-riga-da-completare-1440-chiaro.png')
@@ -1098,24 +1098,21 @@ async function corsa(mode, dataDir, debugPort) {
       // nome tecnico sta nella riga grigia della testata (controllato sopra)
       await pluginCardTab(r, 'Panoramica')
       const overview = await r.pageEval(`return document.querySelector('${PLUGIN_CARD} [data-testid="plugin-overview"]')?.textContent ?? ''`)
-      check('oauth: M6.2 la Panoramica mostra l\'indirizzo RISOLTO senza graffe e «i segreti stanno cifrati sul tuo Mac»',
+      check('oauth: M6.2 la Panoramica mostra l\'indirizzo RISOLTO senza graffe e «le chiavi stanno cifrate sul tuo Mac»',
         overview.includes(`127.0.0.1:${mcpPort}/plugins/mattermost-ai/mcp-server/mcp`) && !overview.includes('{mattermost_host}') &&
-        overview.includes('i segreti stanno cifrati sul tuo Mac'), overview.slice(0, 200))
+        overview.includes('le chiavi stanno cifrate sul tuo Mac'), overview.slice(0, 200))
       // «Rimuovi» con conferma (il bottone rosso non disinstalla subito): il
       // menu ⋯ della testata (PP4: «Rimuovi/Scollega con conferma») e, in
       // fondo ad «Account e bot», lo stesso testo rosso (PP2, punto 4)
+      // the new look keeps it in one place, the red word at the bottom of «Account e bot»: the first click only asks
+      await pluginCardTab(r, 'Account e bot')
       const confirmShown = await r.pageEval(`
-        const voci = () => [...document.querySelectorAll('[data-testid="plugin-card-menu"] [role="menuitem"]')]
-        document.querySelector('[data-testid="plugin-card-menu-trigger"]')?.click()
-        await new Promise((res) => setTimeout(res, 250))
-        const btn = voci().find((b) => b.textContent.trim() === 'Rimuovi')
-        if (!btn) return 'no bottone'
-        btn.click(); await new Promise((res) => setTimeout(res, 300))
-        const conferma = document.querySelector('[data-testid="plugin-card-remove-confirm"]')?.textContent.trim() === 'Rimuovi davvero'
-        const inFondo = document.querySelector('[data-testid="plugin-card-remove-bottom"]')?.textContent.trim() === 'Rimuovi davvero'
-        return conferma ? (inFondo ? 'conferma+in fondo' : 'conferma') : 'subito'
+        const word = () => document.querySelector('[data-testid="plugin-card-remove-bottom"]')
+        const before = word()?.textContent.trim()
+        word()?.click(); await new Promise((res) => setTimeout(res, 300))
+        return before + ' > ' + word()?.textContent.trim()
       `)
-      check('oauth: M6.2 «Rimuovi» chiede conferma («Rimuovi davvero»: nel menu ⋯ e in fondo alla scheda)', confirmShown === 'conferma+in fondo', confirmShown)
+      check('oauth: M6.2 «Rimuovi» chiede conferma (in fondo ad «Account e bot»)', confirmShown === 'Rimuovi > Rimuovi davvero', confirmShown)
       // si annulla (il server resta) e la scheda torna com'era all'apertura
       await r.pageEval(`document.querySelector('[data-testid="plugin-card-remove-cancel"]')?.click(); return 'annullato'`)
       await sleep(300)
@@ -1141,7 +1138,7 @@ async function corsa(mode, dataDir, debugPort) {
       await r.pageEval(`[...document.querySelectorAll('[data-testid="plugin-segments"] [role="tab"]')].find((x) => x.textContent.trim().startsWith('Collegati'))?.click(); return 'segmento'`)
       if (await r.waitDom(`!!document.querySelector('[data-testid="plugin-connected-row-server:${idCon}"]')`, 8000)) statoCell = await connectedCell(r, idCon, 'Stato')
     }
-    check(`${mode}: M6.1 la tabella «Collegati» dice «attivo» nella colonna Stato del server`, statoCell === 'attivo', String(statoCell))
+    check(`${mode}: M6.1 la tabella «Collegati» dice «Attivo» nella colonna Stato del server`, statoCell === 'Attivo', String(statoCell))
     await closePluginPage(r, bot.name)
     return { r, main, bot }
   } catch (e) {

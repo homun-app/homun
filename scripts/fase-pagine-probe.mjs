@@ -36,6 +36,7 @@
 // I menu Radix si chiudono con Escape. TRE CORSE, 0 daemon dopo ognuna
 // (probe-daemons). Le catture (docs/catture/pagine/) sono fatte in locale e
 // controllate sul DOM.
+import { saltaGuida } from './lib/primo-avvio.mjs'
 import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -403,6 +404,8 @@ async function runOnce(run, shots) {
     const bot = agents0[0]
     if (!bot) throw new Error('nessun bot (onboarding?)')
     await rpc(`updateAgent(${JSON.stringify(bot.id)}, ${JSON.stringify({ providerId: 'finto', model: 'finto' })})`)
+    // the first run guide covers the app: without closing it there is no field to write in
+    if (!(await saltaGuida(page))) throw new Error('the guide did not close')
     await page.send('Page.reload')
     check('setup compositore pronto', await waitDom(`!!document.querySelector('form textarea')`, 25_000))
     await setWindowWidth(1440)
