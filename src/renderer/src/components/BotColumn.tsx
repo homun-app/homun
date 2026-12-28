@@ -122,7 +122,7 @@ function BotWork({ agentId, list, onBack, show, initial }: { agentId: string; li
   const opened = useStore((s) => s.panelJob)
   const [items, setItems] = useState(initial.items ?? [])
   const [data, setData] = useState(initial.data ?? null)
-  const [closed, setClosed] = useState<Partial<Record<JobGroup, boolean>>>({ done: true })
+  const [closed, setClosed] = useState<Partial<Record<JobGroup, boolean>>>({})
   const status = agent?.status
   const mine = tasks.filter((x) => x.agentId === agentId).map((x) => x.id + x.status).join()
   useEffect(() => {
@@ -184,7 +184,9 @@ function BotWork({ agentId, list, onBack, show, initial }: { agentId: string; li
       {jobs.length === 0 && <PanelList><PanelNote><Trans>I lavori di questo bot compaiono qui.</Trans></PanelNote></PanelList>}
       {(['waiting', 'working', 'done'] as const).map((id) => {
         const rows = jobs.filter((j) => j.group === id)
-        return rows.length > 0 && <PanelGroup key={id} testId={`bot-group-${id}`} title={`${title[id]} · ${rows.length}`} open={!closed[id]} onClick={() => setClosed({ ...closed, [id]: !closed[id] })}>
+        // what is done is folded under what is not; alone, it is what there is to see
+        const folded = closed[id] ?? (id === 'done' && jobs.some((j) => j.group !== 'done'))
+        return rows.length > 0 && <PanelGroup key={id} testId={`bot-group-${id}`} title={`${title[id]} · ${rows.length}`} open={!folded} onClick={() => setClosed({ ...closed, [id]: !folded })}>
           <PanelList>
             {rows.map((j) => {
               const who = agents.find((a) => a.id === j.helper?.id) ?? agent

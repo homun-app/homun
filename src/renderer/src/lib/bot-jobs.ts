@@ -39,6 +39,15 @@ function starts(e: TranscriptEntry): boolean {
 const elsewhere = (e: TranscriptEntry): boolean => [e.meta?.groupId, e.meta?.squadId, e.meta?.missionRoot].some((v) => v !== undefined && v !== null)
 const taskOf = (e: TranscriptEntry): number | null => typeof e.meta?.taskId === 'number' ? e.meta.taskId : null
 
+/** How a request in the chat ended, from the mark its last turn left. Only the last one can still wait for an answer. */
+function endOf(written: readonly TranscriptEntry[], last: boolean): ActivityRow['status'] {
+  const meta = written.findLast((e) => e.kind === 'event' && typeof e.meta?.turnEnd === 'string')?.meta
+  if (meta?.turnEnd === 'AWAITING_USER' && last) return 'waiting'
+  if (meta?.turnEnd === 'SUPERSEDED') return 'cancelled'
+  if (meta?.turnEnd === 'STOPPED') return meta.stoppedByUser === true || meta.stopReason === 'interrupt' ? 'cancelled' : 'failed'
+  return 'done'
+}
+
 export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
   agentId: string
   entries: readonly TranscriptEntry[]
@@ -81,14 +90,20 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
     return { key: row.key, title: row.title, group: groupOf(status), row: { ...row, status }, now, from: { kind: 'routine', id: run.routineId }, entries: at === undefined ? [] : from(at) }
   })
 
-  if (latest !== undefined && !shown) {
-    const opening = chat[latest]!
+  for (const at of opened) {
+    const now = at === latest
+    if (now && shown) continue
+    const opening = chat[at]!
     const routine = opening.meta?.initiator === 'ROUTINE'
+    const written = from(at)
+    // what is over stays, if the bot did something for it: words alone are a conversation, and a routine has its own runs
+    if (!now && (routine || jobWork('', written, false).steps.length === 0)) continue
+    const status = now ? live : endOf(written, at === opened.at(-1))
     const title = routine ? routineTitleOf(opening.meta) ?? '' : modelEnvelopeDisplay(opening.content).split('\n')[0]!
-    jobs.unshift({
-      key: `chat:${opening.id}`, title, group: groupOf(live), now: true, entries: from(latest),
+    jobs.push({
+      key: `chat:${opening.id}`, title, group: groupOf(status), now, entries: written,
       from: routine ? { kind: 'routine' } : opening.meta?.fromAgentId ? { kind: 'bot', name: String(opening.meta.fromAgentName ?? '') } : { kind: 'chat' },
-      row: { key: `chat:${opening.id}`, kind: routine ? 'routine' : 'task', agentId, title, status: live, at: opening.createdAt, startedAt: opening.createdAt, summary: null, reason: null, taskId: null, routine }
+      row: { key: `chat:${opening.id}`, kind: routine ? 'routine' : 'task', agentId, title, status, at: now ? opening.createdAt : written.at(-1)!.createdAt, startedAt: opening.createdAt, summary: null, reason: null, taskId: null, routine }
     })
   }
 

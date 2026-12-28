@@ -28,12 +28,23 @@ describe('the jobs of a bot', () => {
     expect(jobs({ entries, tasks }).some((j) => j.now)).toBe(false)
   })
 
-  it('shows what you asked in the chat only while it works on it', () => {
+  it('shows what you asked in the chat while it works on it', () => {
     id = 0
     const entries = [you('Prima'), says('Ecco'), you('Cerca i prezzi\ndi gennaio'), entry('tool-call', 'assistant', 'web_fetch', { id: 'a' })]
     const [now, ...rest] = jobs({ entries, state: 'working' })
     expect([now!.title, now!.from, now!.entries.length, rest.length]).toEqual(['Cerca i prezzi', { kind: 'chat' }, 2, 0])
-    expect(jobs({ entries })).toEqual([])
+  })
+
+  it('keeps what you asked in the chat once it is over, with how it ended, and leaves plain talk out', () => {
+    id = 0
+    const step = (n: string): TranscriptEntry[] => [entry('tool-call', 'assistant', 'web_fetch', { id: n }), entry('tool-result', 'tool', 'x', { callId: n })]
+    const end = (turnEnd: string, more: object = {}): TranscriptEntry => entry('event', 'system', turnEnd, { turnEnd, ...more })
+    const entries = [you('Ciao'), says('Ciao a te'), end('FINISHED'), you('Uno'), ...step('a'), says('Ecco'), end('FINISHED'), you('Due'), ...step('b'), end('STOPPED', { stopReason: 'interrupt' }),
+      you('Tre'), ...step('c'), end('STOPPED', { stopReason: 'model-error' }), you('Per la squadra', { groupId: 3 }), ...step('d').map((e) => ({ ...e, meta: { ...e.meta, groupId: 3 } })), you('Quattro'), ...step('e'), end('AWAITING_USER')]
+    expect(jobs({ entries }).map((j) => [j.title, j.group, j.row.status, j.now])).toEqual([['Quattro', 'waiting', 'waiting', false], ['Tre', 'done', 'failed', false], ['Due', 'done', 'cancelled', false], ['Uno', 'done', 'done', false]])
+    // whoever is inside a job stays inside when it ends
+    const alone = [you('Uno'), ...step('f')]
+    expect(jobs({ entries: alone }).map((j) => j.key)).toEqual(jobs({ entries: alone, state: 'working' }).map((j) => j.key))
   })
 
   it('ties a run of a routine to what was written then, once', () => {
