@@ -296,7 +296,6 @@ try {
   sayText('Fatto: treno delle 13:05, arrivo 15:40.', TRENI_FILE)
   // i risvegli di Capo (risposta collegata): chiude senza altri tool
   sayText('Perfetto, orari ricevuti.', ['You are Capo', 'risposta='])
-  sayText('Ricevuto.', ['You are Capo', 'risposta='])
 
   if (!(await selectBot('Capo'))) throw new Error('selezione di Capo non riuscita')
   await sendMessage('delega-treni: chiedi a Treni di scrivere l\'orario nel file del computer')
