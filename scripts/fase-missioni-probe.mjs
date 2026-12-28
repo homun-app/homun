@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { missionLatency } from './lib/mission-latency.mjs'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { avviaSonda } from './lib/sonda.mjs'
 import { modelloFinto } from './lib/modello-finto.mjs'
@@ -11,6 +11,7 @@ const s = await avviaSonda({ prefix: 'sandbot-missioni', foglioGalleria: true })
 const model = modelloFinto()
 const shot = async name => {
   if (!process.env.P1_SHOTS) return
+  mkdirSync(process.env.P1_SHOTS, { recursive: true })
   await s.assesta()
   await s.cattura(join(process.env.P1_SHOTS, name + '.png'))
   assert.equal(s.hover().ultima.esito, 'ok', s.hover().ultima.motivo ?? name)
