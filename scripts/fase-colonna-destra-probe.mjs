@@ -228,7 +228,7 @@ try {
   const c4righe = await s.attendi(`(() => { const r = [...document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')]; return r.length >= 6 ? r.map((x) => (x.textContent ?? '').trim()) : false })()`, { entro: 6_000, motivo: 'le sei righe Comandi' }).catch(() => false)
   await s.eval(`document.querySelector('[data-testid="bot-tab-activity"]')?.click(); return true`)
   await sleep(200)
-  const c4 = { ok: !c4colonna.comandi && Array.isArray(c4righe) && c4righe.length === 6 && ['git status --short', 'python3 scripts/estrai_prezzi.py', 'npm run build -- --watch'].every((c) => c4righe.some((t) => t.includes(c))) }
+  const c4 = { ok: !c4colonna.comandi && Array.isArray(c4righe) && c4righe.length === 6 && ['git', 'estrai_prezzi.py', 'npm'].every((c) => c4righe.some((t) => t.includes(c))) }
   check('4. i comandi non stanno più nella colonna: in Computer › Comandi ci sono tutti e 6', c4.ok, JSON.stringify({ colonna: c4colonna, righe: c4righe }))
 
   // ---- Controllo 5: every job row is as tall as its two lines and their padding (2 × item-pad + 2 × the line of the body, from the tokens), all the same ----

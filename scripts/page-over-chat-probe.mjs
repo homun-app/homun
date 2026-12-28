@@ -29,7 +29,7 @@ const model = createServer((req, res) => {
     if (req.method === 'GET') { res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'finto' }] })); return }
     const last = JSON.stringify(JSON.parse(body).messages.at(-1)?.content ?? '')
     const again = last.includes('Call it again') && called
-    const next = !body.includes('prenota-tavolo') ? { text: 'ok' } : again || steps.shift() || { text: 'Tavolo prenotato.' }
+    const next = !body.includes('prenota-tavolo') ? { text: 'ok' } : again || steps.shift() || { text: 'Il nome è nel modulo.' }
     if (next.tool) { called = next; await covered }
     trace.push(`${last.slice(0, 300)} -> ${next.tool ?? next.text}`)
     const part = (delta, finish = null) => res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'finto', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`)
@@ -104,7 +104,7 @@ try {
     await s.attendi(`!${covers}`, { entro: 3_000, motivo: 'back' }).catch(() => nav(ctx.mainName))
     await s.attendi(`!${covers}`, { entro: 8_000, motivo: 'the chat free again' })
     assert.equal(await s.eval(`return document.querySelector(${JSON.stringify(FIELD)}).value`), 'Bozza a metà')
-    await s.attendi(`document.querySelector('[data-testid="chat-area"]').innerText.includes('Tavolo prenotato.')`, { entro: 30_000, motivo: 'the end of the job' })
+    await s.attendi(`document.querySelector('[data-testid="chat-area"]').innerText.includes('Il nome è nel modulo.')`, { entro: 30_000, motivo: 'the end of the job' })
     assert.ok(await s.eval(`return ${lit}`) <= 1, 'two rows lit')
   })
   await s.cattura(join(shots, '3-back.png'))
