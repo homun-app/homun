@@ -112,7 +112,7 @@ try {
   failures += 1
   console.log('ERROR', e?.stack ?? e, '\n', s.appLog().slice(-2000))
 } finally {
-  if (failures) console.log('ASKED\n' + trace.join('\n'))
+  if (failures) console.log('ASKED\n' + trace.join('\n'), '\nCHAT\n', await s.eval(`return document.querySelector('[data-testid="chat-area"]').innerText`).catch(String), await s.eval(`return (await window.sandbot.listAgents()).map((a) => [a.name, a.status])`).catch(String))
   await s.fine({ porta })
   model.close()
 }

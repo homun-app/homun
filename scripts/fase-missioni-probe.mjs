@@ -170,6 +170,7 @@ try {
   await s.scrivi('form textarea', 'Listino Beta. Classifica ogni SKU per variazione e segnala aumenti sopra il 5%.\nPrima\n' +
     read('prima.csv') + '\nDopo\n' + read('dopo.csv'))
   await s.clic('composer-add'); await s.clic('mission-start')
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-criteria"]', 'Soglia strettamente superiore al 5%\nSegnala le basi a zero')
   model.script.length = 0
   answer('{"above":["A"],"atLimit":["B"],"unchanged":["C"],"added":["D"],"removed":["E"],"zeroBase":["F"],"ambiguous":[]}')
@@ -201,6 +202,7 @@ try {
   assert.ok(await s.eval(`return [...document.querySelectorAll('[data-testid="team-mission"]')].every(x => x.scrollWidth <= x.clientWidth+1)`))
   await s.scrivi('form textarea', 'Prepara la sintesi della riunione del team.')
   await s.clic('composer-add'); await s.clic('mission-start')
+  await s.clic('mission-more')
   await s.scrivi('[data-testid="mission-criteria"]', 'Elenca le decisioni')
   await shot('request')
   model.requests.length = 0
@@ -313,6 +315,7 @@ try {
     const criterion = 'Verifica il mese ' + (i + 1)
     await s.scrivi('form textarea', 'Controlla la scadenza prevista per giugno.')
     await s.clic('composer-add'); await s.clic('mission-start')
+    await s.clic('mission-more')
     await s.scrivi('[data-testid="mission-criteria"]', criterion)
     model.script.length = 0
     answer('Consegna prevista a giugno.')

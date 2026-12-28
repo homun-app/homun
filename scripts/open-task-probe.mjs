@@ -58,7 +58,7 @@ try {
   assert.deepEqual(labels.map(t=>t.split('\n')[0]),ids.toReversed().map(t=>`#${t.id} · Confronto listini`))
   const keyboard = async index => {
     assert.ok(await s.eval(`const r=document.querySelectorAll('${rows}')[${index}];r.focus();return document.activeElement===r`))
-    for (const type of ['keyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
+    for (const type of ['keyDown','keyUp']) await s.tasto({type,key:'Enter',code:'Enter',windowsVirtualKeyCode:13,...(type==='keyDown'?{text:'\r'}:{})})
   }
   await s.viewport(800,800,{scala:1})
   await wait(`!!document.querySelector('[aria-modal="true"] [data-testid="bot-panel"]')`,'narrow panel')
