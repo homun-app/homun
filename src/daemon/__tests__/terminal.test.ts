@@ -262,7 +262,7 @@ describe('fase 19b (T2/T6): il terminale del bot', () => {
     ;(sandbox as unknown as { sandboxMode: () => string }).sandboxMode = () => 'host'
     try {
       await expect(terminalOpen('agent_x')).rejects.toMatchObject({
-        message: expect.stringMatching(/requires docker mode/i),
+        message: expect.stringMatching(/which is not in use/),
         uiText: { id: 'rpc.terminalUnavailable' }
       })
     } finally {

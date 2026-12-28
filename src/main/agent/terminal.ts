@@ -140,7 +140,7 @@ export function resetTerminalForTests(): void {
 export async function terminalOpen(agentId: string): Promise<{ url: string }> {
   if (sandboxMode() !== 'box') {
     throw new UiError(
-      'The terminal requires docker mode (Settings → Sandbox): it is not available here.',
+      "The terminal runs in the bots' computer, which is not in use.",
       ui(UI.rpcTerminalUnavailable)
     )
   }

@@ -7173,14 +7173,14 @@ msgstr "The subagent has no activity yet."
 msgid "Il task non ha ancora attività."
 msgstr "The task has no activity yet."
 
-#: src/renderer/src/components/ComputerTerminal.tsx
-msgid "Il terminale non risponde."
-msgstr "The terminal is not responding."
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.terminalUnavailable"
-msgstr "The terminal requires docker mode (Settings → Sandbox): it is not available here."
+msgstr "The terminal works only with the bot computer, which is not in use now. You can turn it on in Settings → Data and computer."
+
+#: src/renderer/src/components/ComputerTerminal.tsx
+msgid "Il terminale non risponde."
+msgstr "The terminal is not responding."
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Il testo che invii esce dal Mac."
@@ -8556,15 +8556,15 @@ msgstr "The bot’s screen is not ready (the socket is not answering): try again
 msgid "Lo schermo è in una finestra a parte"
 msgstr "The screen is in a separate window"
 
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "rpc.screenUnavailable"
+msgstr "The screen works only when the bot computer is on and connected to the internet. Check it in Settings → Data and computer."
+
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/PipView.tsx
 msgid "Lo schermo non risponde"
 msgstr "The screen does not answer"
-
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "rpc.screenUnavailable"
-msgstr "The screen requires docker mode (Settings → Sandbox): it is not available here."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

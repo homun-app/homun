@@ -521,7 +521,7 @@ export const UI = {
   }),
   rpcScreenUnavailable: msg({
     id: 'rpc.screenUnavailable',
-    message: 'Lo schermo richiede la modalità docker (Impostazioni → Sandbox): non è disponibile qui.'
+    message: 'Lo schermo funziona solo con il computer dei bot attivo e collegato a internet. Controlla in Impostazioni → Dati e computer.'
   }),
   rpcScreenNotReady: msg({
     id: 'rpc.screenNotReady',
@@ -550,7 +550,7 @@ export const UI = {
   // ---- fase 19b (T2/T3): terminale, file, attività ----
   rpcTerminalUnavailable: msg({
     id: 'rpc.terminalUnavailable',
-    message: 'Il terminale richiede la modalità docker (Impostazioni → Sandbox): non è disponibile qui.'
+    message: 'Il terminale funziona solo con il computer dei bot, che ora non è in uso. Puoi attivarlo in Impostazioni → Dati e computer.'
   }),
   rpcTerminalTooMany: msg({
     id: 'rpc.terminalTooMany',
