@@ -146,5 +146,5 @@ it('only measures known input, including cached tokens once', () => {
 it('a private chat, a team and the chat beside it never share a count', () => {
   const keys = [{ agentId: 'a' }, { agentId: 'a', groupId: 1 }, { agentId: 'a', groupId: 1, direct: true }, { agentId: 'b', groupId: 1, direct: true }, { agentId: 'a', groupId: 2 }].map(contextKey)
   expect(new Set(keys).size).toBe(5)
-  expect(contextKey({ agentId: 'b', groupId: 1 })).toBe(keys[1])
+  expect(contextKey({ agentId: 'b', groupId: 1 })).not.toBe(keys[1])
 })

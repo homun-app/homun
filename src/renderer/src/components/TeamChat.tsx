@@ -59,7 +59,7 @@ import { Icon } from './ui/icon'
 import { readingDirection } from '../lib/reading-direction'
 import { BotMarkdown, proseWithText } from './DocumentMarkdown'
 import { MissionCard, StartMission } from './TeamMission'; import { JobCost, JobCosts } from './JobCost'; import { teamSpots } from '../lib/work-spots'
-import { useDraftSheets } from './ui/draft-sheets'
+import { PromptContext, useDraftSheets } from './ui/draft-sheets'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
 import { PageColumn } from './ui/page-shell'
@@ -699,6 +699,7 @@ export function TeamChat({ onPreview, composer }: { composer?: Composer; onPrevi
                   }}
                 />
                 <ComposerBar end={<>
+                  {responding && <PromptContext agentId={responding.id} groupId={group.id} />}
                   {responding && <PromptModel key={'model-' + responding.id} agent={responding} />}
                   <ComposerSend aria-label={sheets.sendLabel} title={sheets.sendLabel} disabled={!text.trim() || !!conflict || sheets.disabled} />
                 </>}>
