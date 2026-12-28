@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"69e40e256","data":"2026-12-28T00:05:54.113Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"e3e703993","data":"2026-12-28T00:29:40.137Z"},
   "totale": 1414,
   "cifre": {"classiVisive":1283,"classiStatiche":1031,"classiDinamiche":252,"tagAMano":131,"inCommento":0,"file":108,"elementi":622,"combinazioni":302,"copertura":{"10":149,"20":241,"40":394},"nonContate":0,"nonViste":201},
   "aree": [
