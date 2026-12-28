@@ -242,7 +242,7 @@ export interface ScreenOpenOpts {
 export async function screenOpen(agentId: string, mode: 'view' | 'control', opts: ScreenOpenOpts = {}): Promise<{ url: string } | null> {
   const browser = await import('./browser')
   if (!browser.browserAvailable()) {
-    throw new UiError(browser.BROWSER_UNAVAILABLE, ui(UI.rpcScreenUnavailable))
+    throw new UiError(browser.browserUnavailable(), ui(UI.rpcScreenUnavailable))
   }
   if (opts.peek && mode === 'control') {
     throw new UiError('peek is read-only: the preview cannot take control', ui(UI.rpcScreenPeekControl))

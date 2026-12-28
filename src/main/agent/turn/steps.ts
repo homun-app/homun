@@ -1607,9 +1607,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         emit({ type: 'entries', agentId, entries: [tEntry] })
         const browser = await import('../browser')
         if (!browser.browserAvailable()) {
-          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: browser.BROWSER_UNAVAILABLE, meta: { callId: call.id, browserUnavailable: true } })
+          const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: browser.browserUnavailable(), meta: { callId: call.id, browserUnavailable: true } })
           emit({ type: 'entries', agentId, entries: [res] })
-          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: browser.BROWSER_UNAVAILABLE })
+          turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: browser.browserUnavailable() })
           continue
         }
         const reason = String(input.reason ?? '').trim().slice(0, 200) || '(no reason given)'
@@ -1819,7 +1819,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
         }
         if (!browser.browserAvailable()) {
-          pushResult(browser.BROWSER_UNAVAILABLE, { browserUnavailable: true })
+          pushResult(browser.browserUnavailable(), { browserUnavailable: true })
           continue
         }
         // T5 (fase web-strategia): un indirizzo PROFONDO mai visto nel
@@ -2493,7 +2493,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: keepEnds(content, TOOL_RESULT_MAX_CHARS) })
           }
           if (!browser.browserAvailable()) {
-          pushResult(browser.BROWSER_UNAVAILABLE, { browserUnavailable: true })
+          pushResult(browser.browserUnavailable(), { browserUnavailable: true })
           continue
         }
         if (needsObservation && call.name === 'computer_act') {

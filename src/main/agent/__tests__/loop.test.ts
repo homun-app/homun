@@ -795,7 +795,6 @@ vi.mock('../browser', async (importOriginal) => {
   return {
     ...real,
     browserAvailable: () => browserState.available,
-    BROWSER_UNAVAILABLE: real.BROWSER_UNAVAILABLE,
     lastUrlOf: () => browserState.lastUrl ?? 'https://spa.example/prenota',
     // la verità dei ref è lo snapshot (qui fisso, come l'ultimo ricevuto)
     refInfoOf: (_agentId: string, ref: string) =>
@@ -7629,7 +7628,7 @@ describe('fase 11b: il browser del bot nel loop', () => {
     await runTurn(AGENT, 'apri il sito', emit)
     expect(browserState.calls).toHaveLength(0)
     const res = h.llm.calls[1]!.find((m) => m.role === 'tool')!
-    expect(String(res.content)).toContain('requires docker mode')
+    expect(String(res.content)).toContain('which is not in use')
   })
 
   it('click su "Conferma prenotazione" → CARD con l\'elemento DALLO SNAPSHOT e l\'URL; deny → NESSUNA azione eseguita', async () => {
@@ -10123,7 +10122,7 @@ describe('fase 19a (V5): request_takeover — la presa di controllo chiesta dal 
       { toolCalls: [{ id: 'tk5', name: 'send_to_user', arguments: JSON.stringify({ text: 'non posso' }) }] }
     ]
     await runTurn(AGENT, 'fai il login', emit)
-    expect(h.llm.calls.some((msgs) => msgs.some((m) => m.role === 'tool' && m.content.includes('requires docker mode')))).toBe(true)
+    expect(h.llm.calls.some((msgs) => msgs.some((m) => m.role === 'tool' && m.content.includes('which is not in use')))).toBe(true)
     expect(takeoverCard()).toBeUndefined()
   })
 
@@ -11366,6 +11365,27 @@ describe('fase token (T2): i gruppi si attivano e restano', () => {
     expect(after).toContain('browser')
     const res = h.db.entries.find((e) => e.kind === 'tool-result' && e.meta?.webEvidence)!
     expect((res.meta as { activatedGroups?: string[] }).activatedGroups).toEqual(['browser'])
+  })
+
+  it.each([['host', 'which is not in use'], ['box', 'without internet access']] as const)('a page built in JavaScript says why it is empty when there is no browser (%s)', async (mode, reason) => {
+    const before = h.sandboxMock.mode
+    h.sandboxMock.mode = mode
+    const { setWebFetchForTests: setFetch } = await import('../web-tools')
+    setFetch(async () => ({ ok: true, text: '', contentType: 'text/html', finalUrl: 'https://spa.example/', downloadedBytes: 900, jsBuilt: true, status: 200, elapsedMs: 60 }))
+    h.llm.queue = [
+      { toolCalls: [{ id: 'j3', name: 'web_fetch', arguments: JSON.stringify({ url: 'https://spa.example/' }) }] },
+      { text: 'ok' }
+    ]
+    try {
+      await runTurn(AGENT, 'leggi https://spa.example/', emit)
+    } finally {
+      setFetch(null)
+      h.sandboxMock.mode = before
+    }
+    const read = String(h.llm.calls[1]!.find((m) => m.role === 'tool')!.content)
+    expect(read).toContain('only a browser can show it')
+    expect(read).toContain(reason)
+    expect(read).not.toMatch(/docker|browser_open/i)
   })
 
   it('RESULT_ACTIVATES: una pagina normale letta con web_fetch NON attiva il browser', async () => {

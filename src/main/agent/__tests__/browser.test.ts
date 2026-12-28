@@ -22,7 +22,7 @@ process.env.SANDBOT_TEST_FAKE_BROWSER_MCP = resolve('scripts/fake-browser-mcp.mj
 
 const {
   browserAvailable, callBrowserTool, closeBrowser, resetBrowserForTests, lastSnapshotOf, lastUrlOf,
-  refInfoOf, BROWSER_UNAVAILABLE, browserToolDefs
+  refInfoOf, browserToolDefs
 } = await import('../browser')
 import { formatWebBrowserEvidence, WEB_EVIDENCE_RULE } from '../../../shared/agent-message'
 import { truncateSnapshot, SNAPSHOT_MAX_CHARS } from '../browser-guard'

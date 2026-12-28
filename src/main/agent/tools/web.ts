@@ -92,9 +92,9 @@ export async function webFetchTool(
   let hint = ''
   if (outcome.jsBuilt) {
     try {
-      const { browserAvailable } = await import('../browser')
-      const { JS_PAGE_HINT } = await import('../web-guard')
-      if (browserAvailable()) hint = '\n\n' + JS_PAGE_HINT
+      const { browserAvailable, browserUnavailable } = await import('../browser')
+      const { JS_PAGE_HINT, JS_PAGE_NO_BROWSER } = await import('../web-guard')
+      hint = '\n\n' + (browserAvailable() ? JS_PAGE_HINT : `${JS_PAGE_NO_BROWSER} ${browserUnavailable()}`)
     } catch {
       // browser non interrogabile: nessun suggerimento
     }

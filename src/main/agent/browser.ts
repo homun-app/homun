@@ -79,9 +79,12 @@ export function fakeBrowserMcpPath(): string | null {
   return process.env.SANDBOT_TEST_FAKE_BROWSER_MCP ?? process.env.SANDBOT_TEST_FAKE_BROWSER_CMD ?? null
 }
 
-/** Il result quando il browser non c'è (mai un browser sul Mac dell'utente). */
-export const BROWSER_UNAVAILABLE =
-  'The browser requires docker mode (Settings → Sandbox): it is not available here. Tell the user they can enable it there.'
+/** What the bot reads when there is no browser (never one on the user's Mac): the reason that holds now. */
+export function browserUnavailable(): string {
+  return sandboxMode() === 'box'
+    ? "There is no browser here: the bots' computer is set to work without internet access. Do not retry. Tell the user this reason."
+    : "There is no browser here: it runs in the bots' computer, which is not in use. Do not retry. Tell the user they can turn it on in Settings → Data and computer → Bot computer."
+}
 
 /** L'attesa massima di browser_wait (secondi). */
 export const BROWSER_WAIT_MAX_SEC = 30
