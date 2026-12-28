@@ -362,12 +362,14 @@ try {
   let pid = daemonPid()
   const ramBefore = rssOf(pid)
   log(`demone pid ${pid}: RSS ${ramBefore} kB (${Math.round(ramBefore / 1024)} MB) prima del modello`)
+  await clickByText('Avanzate').catch(() => undefined)
+  await sleep(400)
   const clicked = await pageEval(`
-    const b = [...document.querySelectorAll('button')].find((x) => (x.textContent ?? '').includes('scarica il modello'))
+    const b = [...document.querySelectorAll('[role="dialog"] button')].find((x) => (x.textContent ?? '').trim() === 'Scarica')
     if (b) { b.click(); return true }
     return false
   `).catch(() => false)
-  check('modello: il bottone «Migliora la ricerca» è nella sezione', clicked === true, clicked ? 'cliccato' : 'bottone non trovato')
+  check('modello: «Scarica» è nella pagina della memoria, sotto «Avanzate»', clicked === true, clicked ? 'cliccato' : 'bottone non trovato')
   if (!clicked) await rpc('memoryModelPull()')
   let present = false
   let progressShot = false
