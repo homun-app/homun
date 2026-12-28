@@ -212,6 +212,14 @@ function foldLibraryReceipt(entries: TranscriptEntry[], i: number, messages: Cha
   return true
 }
 
+// Without it the request above looks unanswered, and the model takes it up again with the next one.
+export const STOPPED_WORK = '[System status] The user pressed Stop: the work above ended there, unfinished. Do not take it up again on your own. ' +
+  'If a later message asks for it, corrects it or gives you the screen back, go on from what is already done.'
+
+/** The end of a turn a person stopped. A time limit or a deleted bot also interrupts, without this mark. */
+export const stoppedByUser = (e: TranscriptEntry): boolean =>
+  e.kind === 'event' && e.meta?.turnEnd === 'STOPPED' && e.meta.stoppedByUser === true
+
 /** entries → messaggi: i tool-call si aggregano al messaggio assistant, i result diventano messaggi tool. */
 function toMessages(entries: TranscriptEntry[], timeZone: string, users: Map<TranscriptEntry, ChatMessage>): ChatMessage[] {
   const msgs: ChatMessage[] = []
@@ -285,8 +293,9 @@ function toMessages(entries: TranscriptEntry[], timeZone: string, users: Map<Tra
     } else if (e.kind === 'tool-result') {
       msgs.push({ role: 'tool', toolCallId: String(e.meta?.callId ?? ''), content: e.content })
     }
+    else if (stoppedByUser(e)) msgs.push({ role: 'user', content: STOPPED_WORK })
     // notice/approval/event non entrano nella storia del modello — tranne la
-    // event del riepilogo di chiusura, gestita sopra (P1, fase 16b correzioni)
+    // event del riepilogo di chiusura (P1, fase 16b correzioni) e lo Stop dell'utente
   }
   return msgs
 }
@@ -402,7 +411,7 @@ export function firstTurnFittingSummary(entries: TranscriptEntry[], openings: Tr
 
 // A turn too long to replay keeps what the two sides said to each other: the
 // request, its corrections and what was delivered. Only the steps are left out.
-const saidInTurn = (e: TranscriptEntry): boolean => e.kind === 'message' ||
+const saidInTurn = (e: TranscriptEntry): boolean => e.kind === 'message' || stoppedByUser(e) ||
   (e.kind === 'send-message' && !payloadOf(e)?.agentSend && payloadOf(e)?.call?.name !== 'message_user')
 
 function earlierTurns(visible: TranscriptEntry[], starts: TranscriptEntry[], first: number, room: number, timeZone: string): ChatMessage[] {

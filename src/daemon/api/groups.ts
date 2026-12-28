@@ -101,7 +101,7 @@ export function groupsMethods(ctx: ApiContext): Record<string, (params: unknown[
       const groups = await import('../../main/store/groups')
       const gid = Number(groupId), id = String(agentId)
       if (!groups.isGroupMember(gid, id)) throw uiError(UI.rpcAgentNotFound)
-      if (groups.stopMember(gid, id)) interrupt(id)
+      if (groups.stopMember(gid, id)) interrupt(id, true)
       emit({ type: 'groups' })
       worker.poke()
     },

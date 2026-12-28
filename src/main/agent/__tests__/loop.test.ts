@@ -2471,6 +2471,20 @@ describe('residuo fase 4 (0c): interrupt durante un’approval', () => {
   })
 })
 
+describe('a person presses Stop', () => {
+  for (const byUser of [true, false]) it(byUser ? 'the next request finds the work above closed, also in the digest' : 'a time limit is not told as a stop of the person', async () => {
+    const { STOPPED_WORK } = await import('../history')
+    const { entriesToDigest } = await import('../compaction')
+    h.llm.queue = [async (): Promise<FakeResp> => { interrupt(AGENT, byUser); return { text: 'half' } }, { text: 'Fatto' }]
+    await runTurn(AGENT, 'Scrivi il rapporto lungo', emit)
+    await runTurn(AGENT, 'Che ore sono?', emit)
+    const sent = h.llm.calls.at(-1)!.map((m) => m.content)
+    const report = sent.findIndex((c) => c.includes('Scrivi il rapporto lungo')), note = sent.indexOf(STOPPED_WORK), next = sent.findIndex((c) => c.includes('Che ore sono?'))
+    expect(note > report && note < next).toBe(byUser)
+    expect(entriesToDigest(h.db.entries).includes('the user pressed Stop')).toBe(byUser)
+  })
+})
+
 describe('fase 4: memoria e skill nel system prompt', () => {
   it('una memoria core finisce nella sezione # Memoria del system del turno', async () => {
     await seedMemory(AGENT, "l'utente vuole puntualità", 'core')

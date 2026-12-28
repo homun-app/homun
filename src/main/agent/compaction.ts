@@ -12,7 +12,7 @@ import { beginCall } from './call-usage'
 // (lettura entry, LLM, append) riceve la chiamata LLM iniettata.
 import { getEntries, appendEntry, getSetting } from '../store/db'
 import { llmStream } from './llm'
-import { effectiveEntries, firstTurnFittingSummary, historyScope, turnOpenings } from './history'
+import { effectiveEntries, firstTurnFittingSummary, historyScope, stoppedByUser, turnOpenings } from './history'
 import type { ModelPriceMap, ProviderConfig, SandbotEvent, TranscriptEntry } from '../../shared/types'
 
 export const DEFAULT_CONTEXT_TOKENS = 32_000
@@ -145,6 +145,7 @@ export function entriesToDigest(entries: TranscriptEntry[], cuts: { userCapacity
     else if (e.kind === 'summary') lines.push(`(previous summary) ${cut(e.content, msgCut)}`)
     else if (e.kind === 'tool-call') lines.push(`TOOL ${e.content}: ${cut(String(e.meta?.arguments ?? ''), toolCut)}`)
     else if (e.kind === 'tool-result') lines.push(`RESULT: ${cut(e.content, resultCut)}`)
+    else if (stoppedByUser(e)) lines.push('(the user pressed Stop: this work is closed unless asked for again)')
     // notice/approval/event: contabilità interna, non entra nel riepilogo
   }
   return lines.join('\n')

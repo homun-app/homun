@@ -547,9 +547,11 @@ export function setCheckSubagentWaitForTests(opts: { maxMs: number; pollMs: numb
   checkSubagentWaitOpts = opts
 }
 
-export function interrupt(agentId: string): void {
+/** `byUser` only where a person asked for the stop: time limits and deletions call it too. */
+export function interrupt(agentId: string, byUser = false): void {
   const run = running.get(agentId)
   if (!run) return
+  if (byUser) run.stoppedByUser = true
   // fase 4 (0c): le approval in attesa si risolvono SUBITO con 'cancelled' —
   // prima l'abort dello stream lasciava la promise appesa fino al timeout e
   // l'entry restava pending. Le entry le marca il loop quando riprende.

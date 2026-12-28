@@ -68,7 +68,7 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
     },
     'chat:receipt': ([agentId, nonce]) => chatReceipt(db(), agentId, nonce),
     'chat:interrupt': ([agentId]) => {
-      loop.interrupt(agentId as string)
+      loop.interrupt(agentId as string, true)
     },
 
     // ---- fase 19a (V3): lo schermo del bot ----

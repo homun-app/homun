@@ -411,7 +411,7 @@ export async function runTurn(agentId: string, userText: string, emit: Emitter, 
 export function interruptTask(agentId: string, taskId: number): boolean {
   const run = running.get(agentId)
   if (!run || run.taskId !== taskId) return false
-  interrupt(agentId)
+  interrupt(agentId, true)
   return true
 }
 

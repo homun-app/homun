@@ -103,6 +103,8 @@ export interface Running {
   approvals: Map<string, (decision: 'allow' | 'deny' | 'superseded' | 'cancelled') => void>
   /** true quando un nuovo messaggio utente ha sostituito il turno (solo supersedeIfPaused lo imposta). */
   superseded?: boolean
+  /** A person pressed Stop: the model reads it in its history (history.ts). */
+  stoppedByUser?: boolean
   /** fase 8 (punto 2): chiavi concesse "per questo turno" (in memoria, mai nel DB). */
   turnAllows: Set<string>
   /** fase cartelle-mac (CM5): le cartelle concesse «Solo questa volta» (per il turno, in memoria, mai nel DB). */
@@ -283,7 +285,8 @@ export function endTurn(
       ui: ui(TURN_END_LABELS[outcome]),
       turnEnd: outcome,
       ...(taskId !== undefined ? { taskId } : {}),
-      ...(outcome === 'STOPPED' && stopReason ? { stopReason } : {})
+      ...(outcome === 'STOPPED' && stopReason ? { stopReason } : {}),
+      ...(outcome === 'STOPPED' && running.get(agentId)?.stoppedByUser ? { stoppedByUser: true } : {})
     }
   })
   emitLastEntry(agentId, emit)
