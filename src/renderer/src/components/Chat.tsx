@@ -113,6 +113,7 @@ import { ComposerBar, ComposerField, ComposerFrame, ComposerSend, ComposerStop }
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 // fase design (DS4): i pezzi del sistema
 import { readingDirection } from '../lib/reading-direction'
+import { sentRow, unread } from '../lib/just-sent'
 import { BotMarkdown } from './DocumentMarkdown'
 import { PageColumn } from './ui/page-shell'
 import { Notice } from './ui/notice'
@@ -283,7 +284,7 @@ function ActivityRow({ agentId, entries }: { agentId: string; entries: Transcrip
   // c'è un'attività di strumento da raccontare (la entry in diretta non conta:
   // la mostra già la bolla di R6)
   const narration = !activity ? narrationLineOfTurn(entries, liveEntryId) : ''
-  const phrase: MessageDescriptor = info.state === 'thinking' && !activity && !narration
+  const phrase: MessageDescriptor = (info.state === 'thinking' || info.state === 'idle') && !activity && !narration
     ? msg`pensa…`
     : activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')
   return (
@@ -400,7 +401,10 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
 }) {
   const busy = useStore((s) => isBusy(s.agents.find((a) => a.id === agentId)?.status))
   const live = useStore((s) => Boolean(s.liveReply?.[agentId]?.text))
-  const working = busy && !live
+  const justSent = useStore((s) => s.justSent[agentId])
+  const waiting = useMemo(() => unread(justSent ?? [], entries).map((m) => sentRow(agentId, m)), [agentId, justSent, entries])
+  // a message that has left is already work, even while the bot is still getting ready for it
+  const working = (busy || waiting.length > 0) && !live
   const spots = useMemo(() => workSpots(entries, busy), [entries, busy])
   // B2: cosa si vede in chat — decide sia le righe nascoste sia il raggruppamento degli avvisi
   const rowView: ChatRowView = { showReasoning, debugSteps }
@@ -427,6 +431,7 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
           <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums" />}</Fragment>
         )
       )}</JobCosts>
+      {waiting.map((e) => <EntryRow key={e.id} entry={e} showReasoning={showReasoning} debugSteps={debugSteps} />)}
       {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
       <LiveReplyBubble agentId={agentId} />
       {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
@@ -640,11 +645,12 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
     return () => cancelAnimationFrame(frame)
   }, [jump, transcriptReady])
 
+  const justSentHere = useStore((s) => activeId ? s.justSent[activeId] : undefined)
   useEffect(() => {
     // A second snapshot arrives after opening the outbox. Preserve the result.
     if (findBarRef.current || jump) return
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [entries, jump])
+  }, [entries, jump, justSentHere])
 
   const sendNow = async (confirmed = false) => {
     if (!text.trim() || draft.busy) return
