@@ -121,6 +121,8 @@ export function BotScreen({ agentId, active = true }: {
   const rfb = useRef<RFB | null>(null)
   const generation = useRef(0)
   const opening = useRef(false)
+  // the browser is known to be off: when the bot turns it on, the screen comes by itself
+  const off = useRef(false)
   const modeRef = useRef(mode)
   modeRef.current = mode
 
@@ -142,7 +144,8 @@ export function BotScreen({ agentId, active = true }: {
     client?.disconnect()
   }
 
-  const open = async (wanted: 'view' | 'control') => {
+  // Looking at the page never turns the bot's browser on: only «Open», «Retry» and taking control do.
+  const open = async (wanted: 'view' | 'control', launch = wanted === 'control') => {
     if (!target.current?.isConnected || opening.current || useStore.getState().pipAgentId === agentId) return
     destroy()
     const attempt = generation.current
@@ -153,8 +156,9 @@ export function BotScreen({ agentId, active = true }: {
     setPhase('opening')
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const opened = await api.screenOpen(agentId, wanted)
+      const opened = await (launch ? api.screenOpen(agentId, wanted) : api.screenOpen(agentId, wanted, { noLaunch: true }))
       if (attempt !== generation.current) return
+      off.current = !opened
       if (!opened) {
         setPhase('idle')
         return
@@ -216,17 +220,20 @@ export function BotScreen({ agentId, active = true }: {
   useEffect(() => {
     let current = true
     void api.screenStatus(agentId).then((s) => { if (current) setStatus(s) }).catch(() => undefined)
-    const off = api.onEvent((e) => {
+    const unsubscribe = api.onEvent((e) => {
       if (e.type === 'screen' && e.agentId === agentId) {
         current = false
         setStatus(e.status)
+        const started = off.current && e.status.browser === 'running'
+        off.current = e.status.browser === 'stopped'
+        if (started) void open('view')
       }
     })
     clearControlRequest()
     void open(initialMode)
     return () => {
       current = false
-      off()
+      unsubscribe()
       destroy()
     }
   }, [agentId])
@@ -355,7 +362,7 @@ export function BotScreen({ agentId, active = true }: {
     )
   }
 
-  const reopen = (label: React.ReactNode): React.ReactNode => <PanelButton onClick={() => void open('view')}>{label}</PanelButton>
+  const reopen = (label: React.ReactNode): React.ReactNode => <PanelButton onClick={() => void open('view', true)}>{label}</PanelButton>
   return (
     <section aria-label={t`Schermo del bot`} className="relative flex flex-col gap-3">
       <BoxNetworkNotice />
@@ -383,7 +390,7 @@ export function BotScreen({ agentId, active = true }: {
           <ScreenPlace loading={loading}
             title={loading ? t`Mi collego allo schermo` : stopped ? t`${name} non ha niente aperto` : error || t`La connessione allo schermo si è chiusa`}
             description={loading ? undefined : stopped ? t`Lo apre da solo quando gli serve.` : t`${name} può essere ancora al lavoro.`}>
-            {!loading && (stopped ? reopen(<Trans>Apri</Trans>) : <PanelButton onClick={() => void open(mode)}><Trans>Riprova</Trans></PanelButton>)}
+            {!loading && (stopped ? reopen(<Trans>Apri</Trans>) : <PanelButton onClick={() => void open(mode, true)}><Trans>Riprova</Trans></PanelButton>)}
           </ScreenPlace>
         )}
         {live && mine && noteField}

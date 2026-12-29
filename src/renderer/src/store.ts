@@ -875,7 +875,7 @@ export const useStore = create<Store>((set, get) => ({
   rightPanel: true,
   // G2 (fase 0.3.1001 grafica)
   panelFocusRestore: 0,
-  computerPanel: { open: false, tab: 'activity', mode: 'view' },
+  computerPanel: { open: false, tab: 'screen', mode: 'view' },
   computerTabByAgent: {},
   screenStatus: {},
   pipAgentId: null,
@@ -1836,7 +1836,7 @@ export const useStore = create<Store>((set, get) => ({
     const s = get()
     const agentId = s.activeId ?? ''
     let next = tab
-    if (open && !next && agentId) next = s.computerTabByAgent[agentId] ?? 'activity'
+    if (open && !next && agentId) next = s.computerTabByAgent[agentId] ?? 'screen'
     set({
       computerPanel: {
         open,

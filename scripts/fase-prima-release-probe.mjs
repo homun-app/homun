@@ -995,6 +995,7 @@ try {
     await closeDialog()
     await openColumnTab('computer')
     await clickText('Schermo', { exact: true })
+    await clickText('Apri', { exact: true, scope: `document.querySelector('[data-testid="computer-panel"]')` }) // guardare non accende il browser: lo accende «Apri»
     const detachOk = await clickText('Stacca in una finestra', { exact: true })
     await sleep(800)
     check('U3: «Stacca» apre la PiP', detachOk)

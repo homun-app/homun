@@ -603,10 +603,12 @@ async function runOnce(run) {
     }
 
     // ============ 2: il browser ACCESO — l'anteprima dal vivo, 480 × 290 ============
-    // si accende dalla scheda Computer (screen:open NORMALE la avvia, lazy)
+    // la scheda Computer si apre sullo Schermo e guardare NON accende niente: si accende con «Apri»
     await apriComputer()
-    // il pannello Computer ricorda l'ULTIMA sotto-scheda: si apre quella del SCHERMO
-    await clickPanelButton('Schermo')
+    check('2 la scheda Computer si apre sullo Schermo', await waitDom(`document.querySelector('[data-testid="computer-screen"]')?.textContent.includes('non ha niente aperto')`, 15_000))
+    await sleep(1_500)
+    check('2 aprire la scheda non accende il browser del bot', (await rpc(`screenStatus(${JSON.stringify(bot.id)})`)).browser === 'stopped')
+    await clickPanelButton('Apri')
     const panelHasScreen = await waitDom(`!!document.querySelector('[data-testid="bot-panel"] section[aria-label="Schermo del bot"] [data-testid="bot-screen-view"]')`, 20_000)
     if (!panelHasScreen) {
       const panelTxt = await pageEval(`return document.querySelector('[data-testid="bot-panel"]')?.textContent.slice(0, 300) ?? 'nessun pannello'`).catch(() => '?')
