@@ -1,35 +1,30 @@
+// The computer of a bot in the right column: its screen, its files, its commands and its terminal, on
+// the mockups approved on 29 December 2026. What is wrong with it is said once, the same on every page.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { msg } from '@lingui/core/macro'
-import { TriangleAlert, X } from 'lucide-react'
 import { api, useStore, type ComputerTab } from '../store'
 import type { EngineStatusInfo } from '../../../shared/types'
+import { boxSetupActive } from '../lib/box-setup-rows'
 import { computerNotice } from '../lib/computer-notice'
+import { engineStateKind } from '../lib/engine-status'
 import { BotScreen } from './BotScreen'
-import { ScreenSteps } from './ScreenSteps'
 import { ComputerTerminal } from './ComputerTerminal'
 import { ComputerFiles } from './ComputerFiles'
 import { ComputerActivity, type ActivityFilter } from './ComputerActivity'
-import { Button } from './ui/button'
-import { SegmentedFit } from './ui/segmented'
-import { Notice } from './ui/notice'
-import { PageColumn } from './ui/page-shell'
-import { PanelBack } from './ui/side-panel'
-import { cn } from '../lib/utils'
+import { prepPercent } from './ComputerPrepRow'
+import { ScreenPlace } from './ui/screen'
+import { PanelAlert, PanelBar, PanelBelow, PanelBody, PanelButton, PanelSegments } from './ui/side-panel'
 import { Text } from './ui/text'
 
 interface Place { screen: boolean; terminal: boolean }
 /** What was read the last time: from the second opening on, the tabs are there at once. */
 let lastPlace: Place | null = null
 
-export function ComputerPanel({ agentId, onClose, embedded = false, status, initial }: { agentId: string; onClose: () => void; embedded?: boolean; status?: ReactNode; initial?: Place }) {
+interface Trouble { title: string; description?: string; loading?: boolean; end?: ReactNode }
+
+export function ComputerPanel({ agentId, job, initial }: { agentId: string; /** the job going on, or the last one, under the screen */ job?: ReactNode; initial?: Place }) {
   const { t, i18n } = useLingui()
-  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name)
-  const shared = name && (
-    <Text size="small" tone="muted">
-      <Trans>Il computer di {name} è uno solo: qui vedi anche file e comandi delle altre sue chat.</Trans>
-    </Text>
-  )
+  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name) ?? t`Bot`
   const panel = useStore((s) => s.computerPanel)
   const setPanel = useStore((s) => s.setComputerPanel)
   // null until it is read: the tabs come all together, never one after the other
@@ -75,16 +70,15 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status, init
   const [actionError, setActionError] = useState<string | null>(null)
   const boxSetup = useStore((s) => s.boxSetup)
   const boxSetupStart = useStore((s) => s.boxSetupStart)
+  // a download of 1 GB never starts from one click
+  const [sure, setSure] = useState(false)
   const runEngine = (what: 'start' | 'kernel'): void => {
     setBusy(true)
     setActionError(null)
-    if (what === 'kernel' && !window.confirm(i18n._(msg`Installare il sistema Linux consigliato da Apple? Verrà scaricato (circa 1 GB).`))) {
-      setBusy(false)
-      return
-    }
+    setSure(false)
     void (what === 'start' ? api.boxEngineStart() : api.boxEngineKernelInstall())
       .then((r) => { if (!r.ok) setActionError(r.error ?? t`Operazione non riuscita.`) })
-      .catch(() => undefined)
+      .catch(() => setActionError(t`Operazione non riuscita.`))
       .finally(() => {
         setBusy(false)
         readEngineStatus()
@@ -100,7 +94,28 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status, init
         readEngineStatus()
       })
   }
+  const phase = boxSetup?.phase ?? null
+  const preparing = phase !== null && boxSetupActive(phase)
+  useEffect(() => { if (phase === 'ready') readEngineStatus() }, [phase])
   const notice = boxMode ? computerNotice(engine, boxSetup?.phase ?? null) : null
+  const trouble = ((): Trouble | null => {
+    if (preparing) {
+      if (phase === 'awaiting-installer') return { title: t`Serve la tua password per finire`, end: <PanelButton primary onClick={() => void useStore.getState().boxSetupOpenInstaller()}><Trans>Continua</Trans></PanelButton> }
+      const pct = prepPercent(boxSetup)
+      return { title: t`Preparo il computer`, description: t`Puoi già scrivere a ${name}.`, loading: true, end: pct !== null && <Text as="span" size="small" tone="muted">{pct}%</Text> }
+    }
+    if (!notice || notice.kind === 'none' || !engine) return null
+    const retry = <PanelButton disabled={busy || reading} data-testid="computer-engine-retry" onClick={() => { setActionError(null); readEngineStatus() }}><Trans>Riprova</Trans></PanelButton>
+    if (notice.kind === 'docker') return { title: t`Docker non risponde`, description: t`Aprilo, poi riprova.`, end: <><PanelButton asChild><a href={notice.url} target="_blank" rel="noreferrer">{i18n._(notice.linkLabel)}</a></PanelButton>{retry}</> }
+    if (busy) return { title: t`Preparo il computer`, loading: true }
+    if (actionError) return { title: t`Il computer non si è acceso`, description: actionError.slice(0, 320), end: <PanelButton data-testid="computer-engine-retry" onClick={() => notice.action === 'start' ? runEngine('start') : (setActionError(null), readEngineStatus())}><Trans>Riprova</Trans></PanelButton> }
+    if (notice.action === 'start') return { title: t`Il computer è spento`, end: <PanelButton primary data-testid="computer-engine-start" onClick={() => runEngine('start')}><Trans>Accendi</Trans></PanelButton> }
+    if (notice.action === 'kernel') return sure
+      ? { title: t`Scarico circa 1 GB?`, description: t`È il sistema Linux consigliato da Apple.`, end: <><PanelButton onClick={() => setSure(false)}><Trans>Annulla</Trans></PanelButton><PanelButton primary data-testid="computer-engine-kernel-yes" onClick={() => runEngine('kernel')}><Trans>Scarica e installa</Trans></PanelButton></> }
+      : { title: t`Manca il sistema del computer`, description: t`Circa 1 GB da scaricare.`, end: <PanelButton primary data-testid="computer-engine-kernel" onClick={() => setSure(true)}><Trans>Installa</Trans></PanelButton> }
+    if (notice.action === 'install') return { title: t`Il computer è da installare`, description: i18n._(notice.text), end: <PanelButton primary data-testid="computer-engine-install" onClick={install}><Trans>Installa</Trans></PanelButton> }
+    return { title: engineStateKind(engine) === 'unsupported' ? t`Qui il computer non può partire` : t`Il computer non è pronto`, description: i18n._(notice.text), end: retry }
+  })()
 
   const available = (tab: ComputerTab): boolean =>
     tab === 'files' || tab === 'activity' || !!(tab === 'screen' ? place?.screen : place?.terminal)
@@ -117,111 +132,27 @@ export function ComputerPanel({ agentId, onClose, embedded = false, status, init
     ...(place?.terminal ? [{ value: 'terminal' as const, label: t`Terminale` }] : [])
   ]
 
+  const invalid = boxMode && prefixInvalid && <PanelAlert tone="bad"><Trans>Prefisso di prova non valido: correggi SANDBOT_TEST_BOX_PREFIX (deve partire per «sbtest») o toglierla, poi riavvia.</Trans></PanelAlert>
+  const alert = trouble && <PanelAlert testId="computer-engine-notice" sign={trouble.loading ? 'running' : undefined} end={trouble.end}>{trouble.title}</PanelAlert>
+  const page = (id: ComputerTab, children: ReactNode): ReactNode => (
+    <div className={tab === id ? 'flex h-full flex-col' : 'hidden'} role="tabpanel" hidden={tab !== id}>{visited.has(id) && children}</div>
+  )
   return (
-    <section data-testid="computer-panel" className={cn('flex min-h-0 flex-1 flex-col',
-      !embedded && 'mx-5 mt-3 max-h-7/10 min-h-105 overflow-hidden rounded-surface border bg-card shadow-soft')}>
-      {embedded && (
-        <PanelBack name={name ? t`Computer di ${name}` : t`Computer del bot`} onBack={onClose}>{status}</PanelBack>
-      )}
-      <header className="panel-edge flex shrink-0 items-center gap-2 py-3">
-        {!embedded && <Text weight="medium"><Trans>Computer del bot</Trans></Text>}
-        <div className="h-row-side min-w-0 flex-1">
-          {place && <SegmentedFit label={t`Computer`} more={t`Altro`} options={tabs} value={tab} onChange={(next) => setPanel(true, next)} />}
-        </div>
-        {!embedded && (
-          <Button variant="ghost" size="sm" icon className="-mr-row-inset" aria-label={t`Chiudi`} title={t`Chiudi`} onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        )}
+    <section data-testid="computer-panel" className="flex min-h-0 flex-1 flex-col">
+      <header>
+        <PanelBar>{place && <PanelSegments label={t`Computer`} options={tabs} value={tab} onChange={(next) => setPanel(true, next)} />}</PanelBar>
       </header>
-
-      {notice && notice.kind !== 'none' && (
-        <div className="shrink-0 border-b" data-testid="computer-engine-notice">
-          <PageColumn inset="panel">
-            <Notice
-              icon={<TriangleAlert className="size-4" aria-hidden="true" />}
-              action={(
-                <span className="flex items-center gap-1">
-                  {notice.kind === 'engine' && notice.action === 'start' && (
-                    <Button size="sm" disabled={busy} data-testid="computer-engine-start" onClick={() => runEngine('start')}>
-                      <Trans>Accendi</Trans>
-                    </Button>
-                  )}
-                  {notice.kind === 'engine' && notice.action === 'kernel' && (
-                    <Button size="sm" disabled={busy} data-testid="computer-engine-kernel" onClick={() => runEngine('kernel')}>
-                      <Trans>Installa il sistema</Trans>
-                    </Button>
-                  )}
-                  {notice.kind === 'engine' && notice.action === 'install' && (
-                    <Button size="sm" disabled={busy} data-testid="computer-engine-install" onClick={install}>
-                      <Trans>Installa</Trans>
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant={notice.kind === 'engine' && notice.action !== null ? 'secondary' : 'primary'}
-                    disabled={busy || reading}
-                    data-testid="computer-engine-retry"
-                    onClick={readEngineStatus}
-                  >
-                    <Trans>Riprova</Trans>
-                  </Button>
-                </span>
-              )}
-            >
-              {notice.kind === 'docker'
-                ? (
-                  <>
-                    {i18n._(notice.text)}{' '}
-                    <Button variant="link" asChild><a href={notice.url} target="_blank" rel="noreferrer">{i18n._(notice.linkLabel)}</a></Button>
-                  </>
-                )
-                : i18n._(notice.text)}
-            </Notice>
-            {actionError && (
-              <Notice tone="destructive" testId="computer-engine-error" icon={<TriangleAlert className="size-4" aria-hidden="true" />}>
-                {actionError.slice(0, 320)}
-              </Notice>
-            )}
-          </PageColumn>
-        </div>
-      )}
-
-      {boxMode && prefixInvalid && (
-        <div className="shrink-0 border-b">
-          <PageColumn inset="panel">
-            <Notice tone="destructive" icon={<TriangleAlert className="size-4" aria-hidden="true" />}>
-              <Trans>Prefisso di prova non valido: correggi SANDBOT_TEST_BOX_PREFIX (deve partire per «sbtest») o toglierla, poi riavvia.</Trans>
-            </Notice>
-          </PageColumn>
-        </div>
-      )}
-
       {/* Keep visited sessions mounted across tab changes, never across bots. */}
       <div key={agentId} className="relative min-h-0 flex-1 overflow-hidden">
-        <div className={`h-full overflow-y-auto scroll-thin ${tab === 'screen' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'screen'}>
-          {visited.has('screen') && <>
-            <BotScreen agentId={agentId} inPanel active={tab === 'screen'} />
-            <ScreenSteps agentId={agentId} active={tab === 'screen'} />
-          </>}
-        </div>
-        <div className={`h-full overflow-y-auto scroll-thin ${tab === 'terminal' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'terminal'}>
-          {visited.has('terminal') && <ComputerTerminal agentId={agentId} footer={shared} />}
-        </div>
-        <div className={`h-full overflow-y-auto scroll-thin ${tab === 'files' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'files'}>
-          {visited.has('files') && <ComputerFiles agentId={agentId} footer={shared} active={tab === 'files'} />}
-        </div>
-        <div className={`h-full overflow-y-auto scroll-thin ${tab === 'activity' ? '' : 'hidden'}`} role="tabpanel" hidden={tab !== 'activity'}>
-          {visited.has('activity') && (
-            <ComputerActivity
-              agentId={agentId}
-              active={tab === 'activity'}
-              footer={shared}
-              filter={activityFilter}
-              onFilter={setActivityFilter}
-            />
-          )}
-        </div>
+        {page('screen', <PanelBody reading testId="computer-screen">
+          {invalid}
+          {trouble ? <ScreenPlace testId="computer-engine-notice" title={trouble.title} description={trouble.description} loading={trouble.loading}>{trouble.end && <span className="flex flex-wrap justify-center gap-2">{trouble.end}</span>}</ScreenPlace>
+            : <BotScreen agentId={agentId} active={tab === 'screen'} />}
+          {job && <PanelBelow>{job}</PanelBelow>}
+        </PanelBody>)}
+        {page('files', trouble ? <PanelBody>{alert}</PanelBody> : <ComputerFiles agentId={agentId} active={tab === 'files'} />)}
+        {page('activity', <ComputerActivity agentId={agentId} active={tab === 'activity'} notice={alert} filter={activityFilter} onFilter={setActivityFilter} />)}
+        {page('terminal', trouble ? <PanelBody>{alert}</PanelBody> : <ComputerTerminal agentId={agentId} />)}
       </div>
     </section>
   )

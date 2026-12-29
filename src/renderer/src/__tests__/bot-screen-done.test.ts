@@ -40,7 +40,7 @@ function renderScreen(mode: 'view' | 'control', controlFor = 'bot-1'): ReturnTyp
     computerPanel: { open: false, tab: 'screen', mode, controlFor },
     pipAgentId: null
   })
-  const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true }))
+  const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1' }))
   return parseHtml(html)
 }
 
@@ -63,7 +63,7 @@ describe('Controllo a tutta finestra', () => {
     expect(textOf(tree)).not.toContain('Prendi il controllo')
     expect(head.attrs.class).toContain('shrink-0')
     const footer = findAll(tree, (n) => n.tag === 'footer')[0]!
-    expect(findAll(footer, (n) => n.attrs['aria-label'] === 'Nota per il bot')).toHaveLength(1)
+    expect(findAll(footer, (n) => n.attrs['aria-label'] === 'Nota per Trello')).toHaveLength(1)
     expect(textOf(footer)).not.toContain('Ho finito')
     const view = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-view')[0]!
     expect(view.parent!.attrs.class).toContain('max-w-275')

@@ -24,28 +24,17 @@ const has = (node: HtmlNode, cls: string): boolean => classes(node).includes(cls
 const first = (root: HtmlNode, pred: (n: HtmlNode) => boolean): HtmlNode => findAll(root, pred)[0]!
 const byTestid = (root: HtmlNode, id: string): HtmlNode[] => findAll(root, (n) => n.attrs['data-testid'] === id)
 const render = (element: React.ReactElement): HtmlNode => parseHtml(renderHtml(element))
-/** La variante dell'anello che scatta ANCHE al clic (vietata: la regola di B5). */
-const clickFocus = (node: HtmlNode): boolean => classes(node).some((c) => /^focus:(ring|outline)/.test(c))
 /** Un margine esterno (m-…): le sezioni e i pezzi del pannello non ne hanno, le distanze le decide chi li elenca. */
 const outerMargin = (node: HtmlNode): boolean => classes(node).some((c) => /^m[trblxy]?-/.test(c))
-const guttersOf = (node: HtmlNode): HtmlNode[] => findAll(node, (n) => 'data-page-gutter' in n.attrs)
 
 describe('the pages of the computer of a bot', () => {
-  it('L3: le righe dei comandi hanno hover rientrato di 8 px', () => {
-    const activitySrc = readFileSync(join(SRC, 'components/ComputerActivity.tsx'), 'utf8')
-    expect(activitySrc).toContain('<FlatList bleed>')
-    expect(activitySrc).toMatch(/<FlatRow\s+testId="activity-row"\s+inset/)
-  })
-
-  it('File mostra icona, nome e dimensione con il rientro e il raggio delle righe di elenco', () => {
-    const row = render(createElement(ComputerFileRow, {
-      entry: { name: 'prezzi.csv', kind: 'file', mtime: 1, size: 4096 }, selected: true, onClick: () => undefined
-    })).children[0]!
-    expect(row.attrs.role).toBe('button')
-    for (const token of ['rounded-field', 'py-item-pad', 'px-3', 'hover:bg-accent', 'bg-muted']) expect(has(row, token)).toBe(true)
-    expect(textOf(row)).toBe('prezzi.csv4 KB')
-    expect(first(row, (n) => n.tag === 'svg').attrs.class).toContain('lucide-file-text')
-    expect(first(row, (n) => Boolean(n.attrs.title)).attrs.title).toBe(new Date(1).toLocaleString('it'))
+  it('a file is one line: icon, name, size and when; a hidden one is lighter', () => {
+    const show = (name: string): HtmlNode => render(createElement(ComputerFileRow, { entry: { name, kind: 'file', mtime: 1, size: 4096 }, onClick: () => undefined }))
+    const row = byTestid(show('prezzi.csv'), 'computer-file')[0]!
+    expect(textOf(row)).toMatch(/^prezzi\.csv4 KB.+/)
+    expect(first(row, (n) => n.tag === 'svg').attrs.class).toContain('lucide-file')
+    expect(findAll(show('prezzi.csv'), (n) => has(n, 'opacity-60'))).toHaveLength(0)
+    expect(findAll(show('.bashrc'), (n) => has(n, 'opacity-60'))).toHaveLength(1)
   })
 })
 
@@ -58,65 +47,38 @@ describe('DS4 · il computer del bot', () => {
     return render(createElement(ComputerPrepRow))
   }
 
-  it('la riga della preparazione è una Notice dentro la sua superficie, SENZA margine esterno (la distanza dalla riga la decide il pannello) — mentre prepara e anche quando è fallita (A3.6)', () => {
-    for (const state of [setup({ phase: 'downloading', bytes: 250, total: 1000 }), setup({ phase: 'awaiting-installer' }), setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } })]) {
+  it('la preparazione è una riga sola, senza margine suo, mentre va, quando aspetta e quando fallisce', () => {
+    const say = (state: unknown): string => {
       const rows = byTestid(prep(state), 'bot-prep-row')
       expect(rows).toHaveLength(1)
-      expect(has(rows[0]!, 'rounded-surface')).toBe(true)
       expect(outerMargin(rows[0]!)).toBe(false)
-      expect(findAll(rows[0]!, (n) => 'data-notice' in n.attrs)).toHaveLength(1)
+      return textOf(rows[0]!)
     }
+    expect(say(setup({ phase: 'downloading', bytes: 250, total: 1000 }))).toBe('Preparo il computer 25%')
+    expect(say(setup({ phase: 'awaiting-installer' }))).toBe('Serve la tua password per finireContinua')
+    expect(say(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }))).toBe('Rete assenteRiprova')
   })
 
-  it('A3.6: da PRONTA la riga non c\'è più (niente doppio «In attesa» / «Pronto»); da FALLITA è un avviso — icona lucide da 16, l\'errore in parole, «Riprova»', () => {
+  it('A3.6: da PRONTA la riga non c\'è più (niente doppio «In attesa» / «Pronto»); se il computer non è in uso nemmeno l\'errore si dice', () => {
     for (const boxInUse of [null, true, false]) {
       expect(byTestid(prep(setup({ phase: 'ready' }), boxInUse), 'bot-prep-row'), `boxInUse ${String(boxInUse)}`).toHaveLength(0)
     }
-    const failed = byTestid(prep(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } })), 'bot-prep-row')[0]!
-    expect(failed.attrs['data-prep-state']).toBe('failed')
-    expect(textOf(failed)).toContain('Rete assente')
-    expect(textOf(failed)).toContain('Riprova')
-    const icons = findAll(failed, (n) => n.tag === 'svg')
-    expect(icons).toHaveLength(1)
-    expect(has(icons[0]!, 'lucide')).toBe(true)
-    expect(has(icons[0]!, 'size-4')).toBe(true)
-    // niente rotella: non sta preparando
-    expect(findAll(failed, (n) => classes(n).includes('animate-spin')).length).toBe(0)
     // MB4 vale anche per l'errore: computer del bot non in uso → niente riga
     expect(byTestid(prep(setup({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }), false), 'bot-prep-row')).toHaveLength(0)
   })
 
-  it('File e Attività del computer: l\'elenco che scorre è largo quanto il pannello (gutter solo a destra) col margine DENTRO sulle linee L e R (G1)', () => {
-    const files = render(createElement(ComputerFiles, { agentId: 'bot-1', active: true }))
-    // la barra del percorso, ferma: PageColumn inset="panel" (panel-edge)
-    const bar = first(files, (n) => n.tag === 'nav').parent!.parent!.parent!
-    expect(has(bar, 'shrink-0')).toBe(true)
-    expect(has(bar, 'px-1.5')).toBe(false)
-    expect(guttersOf(bar)).toHaveLength(1)
-    expect(has(guttersOf(bar)[0]!, 'panel-edge')).toBe(true)
-    const list = files.children[0]!.children[files.children[0]!.children.length - 1]!.children[0]!
-    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable]']) expect(has(list, cls), cls).toBe(true)
-    expect(classes(list).some((c) => /^-?([pm][xytrbl]?|gap)-/.test(c))).toBe(false)
-    const gutter = guttersOf(list)
-    expect(gutter).toHaveLength(1)
-    expect(gutter[0]!.parent).toBe(list)
-    expect(has(gutter[0]!, 'panel-edge-scroll')).toBe(true)
-
-    // C8.3: il filtro lo tiene ComputerPanel (interruttore «Errori» nella riga delle sotto-schede)
-    const activity = render(createElement(ComputerActivity, { agentId: 'bot-1', active: true, filter: 'all', onFilter: () => undefined }))
-    const feed = activity.children[0]!.children[0]!
-    for (const cls of ['overflow-y-auto', '[scrollbar-gutter:stable]']) expect(has(feed, cls), cls).toBe(true)
-    const g = guttersOf(feed)
-    expect(g).toHaveLength(1)
-    expect(g[0]!.parent).toBe(feed)
-    expect(has(g[0]!, 'panel-edge-scroll')).toBe(true)
+  it('while they are being read, files and commands never say there is nothing', () => {
+    setStoreStateForRender(useStore, { agents: [{ id: 'bot-1', name: 'Alex' }] })
+    for (const page of [createElement(ComputerFiles, { agentId: 'bot-1', active: true }), createElement(ComputerActivity, { agentId: 'bot-1', active: true, filter: 'all', onFilter: () => undefined })]) {
+      expect(textOf(render(page))).not.toMatch(/vuota|non ha ancora/)
+    }
   })
 })
 
 describe('DS4 · le classi dei file del pannello, nel CSS vero compilato da Tailwind', () => {
   // i file con dell'interfaccia (screen-thumb.ts, bot-suggestions.ts e ipc-error.ts sono logica pura)
   const FILES = [
-    'components/RightPanel.tsx', 'components/BotColumn.tsx', 'components/BotSuggestions.tsx', 'components/TeamColumn.tsx', 'components/ui/side-panel.tsx', 'components/MemoryPanel.tsx', 'components/ComputerPanel.tsx', 'components/ComputerActivity.tsx',
+    'components/RightPanel.tsx', 'components/BotColumn.tsx', 'components/BotSuggestions.tsx', 'components/BotRoutines.tsx', 'components/PanelArtifacts.tsx', 'components/BoxNetworkNotice.tsx', 'components/AgentSteps.tsx', 'components/ui/job-sign.tsx', 'components/ui/panel-tabs.tsx', 'components/TeamColumn.tsx', 'components/ui/side-panel.tsx', 'components/MemoryPanel.tsx', 'components/ComputerPanel.tsx', 'components/ComputerActivity.tsx',
     'components/ComputerFiles.tsx', 'components/ComputerTerminal.tsx', 'components/ComputerPrepRow.tsx', 'components/ScreenThumb.tsx',
     'components/BotScreen.tsx', 'components/PipView.tsx', 'components/ui/screen.tsx',
     'lib/computer-card.ts'

@@ -1,6 +1,6 @@
-// The steps a bot really took in one job for a team, on the mockups approved on 27 December 2026.
-// In short: the last one done and the one going on; a finished job is one line. What did not
-// work is always in sight. Only what was done: nothing here is a forecast.
+// The steps a bot really took in one job, on the mockups approved on 29 December 2026. While it works,
+// the last ones and the one going on; a finished job is one line. What did not work is always in
+// sight. Only what was done: nothing here is a forecast.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
@@ -10,6 +10,7 @@ import { api } from '../store'
 import { PanelStep, PanelSteps, type StepSign } from './ui/side-panel'
 
 type Shown = { step: MemberWorkStep; sign: StepSign }
+interface Line { text: string; sign: StepSign; times: number }
 
 /** A step without a result is going on only while the job is, and nothing after it has finished. */
 export function signsOf(work: MemberWork, waiting: boolean): Shown[] {
@@ -20,11 +21,20 @@ export function signsOf(work: MemberWork, waiting: boolean): Shown[] {
   }))
 }
 
-/** Which rows stay when the list is closed. */
-export function inShort(rows: readonly Shown[], running: boolean): Shown[] {
-  if (!running) return rows.filter((r) => r.sign !== 'done').slice(-3)
-  const now = rows.findIndex((r) => r.sign === 'running' || r.sign === 'waiting')
-  return now < 0 ? rows.slice(-1) : rows.slice(Math.max(0, now - 1))
+/** The same thing done twice in a row is one line. */
+export function joined(lines: ReadonlyArray<Pick<Line, 'text' | 'sign'>>): Line[] {
+  const out: Line[] = []
+  for (const { text, sign } of lines) {
+    const last = out.at(-1)
+    if (last && last.text === text && last.sign === sign) last.times++
+    else out.push({ text, sign, times: 1 })
+  }
+  return out
+}
+
+/** Which lines stay when the list is closed: at work the last ones, afterwards only what did not work. */
+export function inShort(lines: readonly Line[], working: boolean): Line[] {
+  return working ? lines.slice(-3) : lines.filter((l) => l.sign === 'failed' || l.sign === 'stopped').slice(-3)
 }
 
 /** The jobs of a bot for this team, read again whenever something moves and every few seconds while it works. */
@@ -53,7 +63,7 @@ export function useElapsed(): (startedAt: number | null | undefined, now: number
   return (startedAt, now) => {
     if (!startedAt) return t`adesso`
     const s = Math.max(0, Math.floor((now - startedAt) / 1000)), m = Math.floor(s / 60), h = Math.floor(m / 60)
-    return h ? t`${h} h ${m % 60} min` : m ? t`${m} min ${s % 60} s` : t`${s} s`
+    return h ? (m % 60 ? t`${h} h ${m % 60} min` : t`${h} h`) : m ? (s % 60 ? t`${m} min ${s % 60} s` : t`${m} min`) : t`${s} s`
   }
 }
 
@@ -69,22 +79,27 @@ export function useStepPhrase(): (row: Shown) => string {
 export function AgentSteps({ work, waiting = false }: { work: MemberWork; waiting?: boolean }): ReactNode {
   const { t } = useLingui()
   const phrase = useStepPhrase()
+  const elapsed = useElapsed()
   const [open, setOpen] = useState(false)
   const rows = signsOf(work, waiting)
   if (rows.length === 0) return null
-  const short = inShort(rows, work.running)
+  const working = work.running && !waiting
+  const lines = joined(rows.map((row) => ({ text: phrase(row), sign: row.sign })))
+  const short = inShort(lines, working)
   const total = rows.length
   const done = rows.filter((r) => r.sign === 'done').length
   const failed = rows.filter((r) => r.sign === 'failed').length
   const well = done === 1 ? t`1 passo fatto` : t`${done} passi fatti`
-  const title = work.running
-    ? [done > 0 || failed === 0 ? (done === 0 ? t`Primo passo` : well) : '', failed === 0 ? '' : failed === 1 ? t`1 non riuscito` : t`${failed} non riusciti`].filter(Boolean).join(' · ')
-    : done === total ? (total === 1 ? well : t`${total} passi, tutti fatti`) : done === 1 ? t`1 passo fatto su ${total}` : t`${done} passi fatti su ${total}`
-  const note: Partial<Record<StepSign, string>> = { failed: t`Non riuscito`, stopped: t`Interrotto`, waiting: t`Aspetta te` }
+  const time = !work.running && work.startedAt && work.endedAt && work.endedAt - work.startedAt >= 1000 ? elapsed(work.startedAt, work.endedAt) : null
+  const all = total === 1 ? t`1 passo` : t`${total} passi`
+  const title = working || done < total
+    ? [done > 0 || failed === 0 ? well : '', failed === 0 ? '' : failed === 1 ? t`1 non riuscito` : t`${failed} non riusciti`].filter(Boolean).join(', ')
+    : time ? `${all}, ${time}` : well
+  const note: Partial<Record<StepSign, string>> = { failed: t`Non riuscito`, stopped: t`Interrotto` }
   const said: Record<StepSign, string> = { done: t`Fatto`, running: t`In corso`, waiting: t`Aspetta te`, failed: t`Non riuscito`, stopped: t`Interrotto` }
   return (
-    <PanelSteps title={title} open={open} more={short.length < total ? (open ? t`Mostra meno` : t`Mostra tutti`) : undefined} onToggle={() => setOpen(!open)}>
-      {(open ? rows : short).map((row) => <PanelStep key={rows.indexOf(row)} sign={row.sign} note={note[row.sign]} said={said[row.sign]}>{phrase(row)}</PanelStep>)}
+    <PanelSteps title={working && short.length === lines.length ? undefined : title} open={open} onToggle={() => setOpen(!open)}>
+      {(open ? lines : short).map((line, i) => <PanelStep key={i} sign={line.sign} note={note[line.sign]} said={said[line.sign]}>{line.times > 1 ? t`${line.text}, ${line.times} volte` : line.text}</PanelStep>)}
     </PanelSteps>
   )
 }

@@ -216,7 +216,7 @@ export function durationWords(ms: number | null, t: Translate): string | null {
 }
 
 /** How long a running job has been going: «adesso», then minutes, then hours. */
-function elapsedWords(ms: number, t: Translate): string {
+export function elapsedWords(ms: number, t: Translate): string {
   if (ms < MINUTO) return t(msg`adesso`)
   if (ms < ORA) return t(msg`${Math.floor(ms / MINUTO)} min`)
   return t(msg`${Math.floor(ms / ORA)} h`)

@@ -1,13 +1,15 @@
-// The pieces of the right column, on the mockups approved on 27 December 2026: a strip of sheets,
-// groups that open and close, one row for each bot at work, and the line that brings you back.
-import { useRef, type ReactNode, type Ref } from 'react'
+// The pieces of the right column, on the mockups approved on 29 December 2026: a search, a strip of
+// sheets, groups that open and close, rows of two lines for what is alive and of one for what is over,
+// and the line that brings you back. The first line, with the tabs, is in panel-tabs.
+import { Fragment, type ReactNode, type Ref } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
-import { X as Cross } from 'lucide-react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2 } from './glyphs'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2, Search, TriangleAlert, X } from './glyphs'
 import { Icon } from './icon'
+import { JobSign, type JobState } from './job-sign'
 import { Text } from './text'
 
 /** The column itself: one line of tabs and commands on top, the rest below. */
@@ -24,216 +26,315 @@ export function PanelColumn({ ref, label, overlay, width, head, children, testId
   return (
     <aside ref={ref} aria-label={label} data-testid={testId} style={{ width }}
       className={cn('@container flex flex-col bg-background text-body', overlay ? 'absolute inset-y-0 right-0 z-10 shadow-soft' : 'relative shrink-0 border-l border-border')}>
-      <ColumnHead name="pannello" className="gap-1 border-b border-border pl-nav-inset pr-row-inset">{head}</ColumnHead>
+      <ColumnHead name="pannello" className="gap-1 border-b border-border px-row-inset">{head}</ColumnHead>
       {children}
     </aside>
   )
 }
 
-/** The commands at the right end of the first line. */
-export function PanelEnd({ children }: { children: ReactNode }): ReactNode {
-  return <div className="ml-auto flex shrink-0 gap-1">{children}</div>
+/** A command of the column that is only an icon. `on` when what it does is being applied. */
+export function PanelIcon({ icon, label, on, testId, className, ...rest }: { icon: LucideIcon; label: string; on?: boolean; testId?: string } & Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'>): ReactNode {
+  return <Button variant="ghost" size="sm" icon className={cn('no-drag size-chip', on && 'bg-(--bubble-user) text-primary', className)} data-testid={testId} aria-label={label} title={label} {...rest}><Icon icon={icon} className="size-4" /></Button>
 }
 
-/** Rows one under the other, with the names of the columns when they need them. */
-export function PanelList({ start, end, children }: { start?: ReactNode; end?: ReactNode; children: ReactNode }): ReactNode {
+/** The second line of the column: a search, the choice of a view, or the way back. */
+export function PanelBar({ children }: { children: ReactNode }): ReactNode {
+  return <div className="flex h-12 shrink-0 items-center gap-1 px-row-inset">{children}</div>
+}
+
+/** The search of a list, on the line under the tabs, with its commands at the end. */
+export function PanelSearch({ label, value, onChange, testId, children }: { label: string; value: string; onChange(value: string): void; testId?: string; children?: ReactNode }): ReactNode {
+  const { t } = useLingui()
   return (
-    <div className="flex flex-col gap-1">
-      {start && <Text tone="muted" className="flex px-row-gap pb-1"><span className="flex-1">{start}</span><span>{end}</span></Text>}
+    <PanelBar>
+      <label className="flex h-control min-w-0 flex-1 items-center gap-2 rounded-control bg-muted px-nav-inset text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <Icon icon={Search} className="size-4 shrink-0" />
+        <input type="search" data-slot="input" data-testid={testId} aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange('') } }}
+          className="min-w-0 flex-1 bg-transparent text-body text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
+        {value && <button type="button" aria-label={t`Cancella la ricerca`} title={t`Cancella la ricerca`} onClick={() => onChange('')} className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-badge hover:text-foreground"><Icon icon={X} className="size-3.5" /></button>}
+      </label>
       {children}
-    </div>
+    </PanelBar>
   )
+}
+
+/** Rows one under the other. */
+export function PanelList({ children }: { children: ReactNode }): ReactNode {
+  return <div className="flex flex-col gap-hair">{children}</div>
 }
 
 /** The small sheet at the start of a row. */
 export function PanelThumb({ children }: { children: ReactNode }): ReactNode {
-  return <span className="block w-12.5 shrink-0 overflow-hidden rounded-control border border-input">{children}</span>
-}
-
-/** A piece with its own margins inside the reading body. */
-export function PanelBleed({ children }: { children: ReactNode }): ReactNode {
-  return <div className="-mx-5 -mb-5">{children}</div>
+  return <span className="block w-11 shrink-0 overflow-hidden rounded-badge border border-border">{children}</span>
 }
 
 /** The body of the column: it scrolls, and every group starts on the same line. */
-export function PanelBody({ children, testId, reading }: { children: ReactNode; testId?: string; reading?: boolean }): ReactNode {
+export function PanelBody({ children, testId, reading, tight }: { children: ReactNode; testId?: string; /** words to read, on wider margins */ reading?: boolean; /** one list with its own line of commands */ tight?: boolean }): ReactNode {
   return (
-    <div data-testid={testId} className={cn('scroll-thin flex min-h-0 flex-1 flex-col gap-card-inset overflow-y-auto overflow-x-hidden pb-5 [scrollbar-gutter:stable]',
-      reading ? 'pl-6 pr-card-inset pt-card-inset text-chat' : 'pl-row-gap pr-label-gap pt-row-gap')}>
+    <div data-testid={testId} className={cn('panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden pb-5 text-body',
+      reading ? 'gap-block px-4 pt-label-gap' : cn('px-row-inset pt-1', tight ? 'gap-1' : 'gap-side-group'))}>
       {children}
     </div>
   )
 }
 
 /** The title of a group. With `open` it folds; without, it leads to the whole list. */
-export function PanelGroup({ title, open, onClick, children, testId }: {
+export function PanelGroup({ title, open, onClick, end, children, testId }: {
   title: ReactNode
   open?: boolean
   onClick(): void
+  /** a command on the same line, at its right end */
+  end?: ReactNode
   children?: ReactNode
   testId?: string
 }): ReactNode {
   return (
     <section data-testid={testId}>
-      <Button variant="ghost" size="sm" className="mb-1 h-chip gap-1 rounded-control px-row-gap font-normal text-muted-foreground [&_svg]:size-3.5" aria-expanded={open} onClick={onClick}>
-        {title}<Icon icon={open ? ChevronDown : ChevronRight} />
-      </Button>
+      <div className="flex items-center justify-between">
+        <Button variant="ghost" size="sm" className="h-7 gap-1 rounded-control px-row-inset text-small text-muted-foreground hover:text-foreground [&_svg]:size-3" aria-expanded={open} onClick={onClick}>
+          {title}<Icon icon={open ? ChevronDown : ChevronRight} />
+        </Button>
+        {end}
+      </div>
       {open !== false && children}
     </section>
   )
 }
 
-/** Sheets side by side, with an arrow when they do not fit. */
-export function PanelStrip({ children, count }: { children: ReactNode; count: number }): ReactNode {
-  const { t } = useLingui()
-  const strip = useRef<HTMLDivElement>(null)
-  const next = (): void => {
-    const el = strip.current
-    if (!el) return
-    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4
-    el.scrollBy({ left: end ? -el.scrollWidth : 300, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  }
+/** The title of a group that does not fold: a day, the last times of a routine. */
+export function PanelTitle({ children, end }: { children: ReactNode; end?: ReactNode }): ReactNode {
+  return <div className="flex h-7 items-center justify-between pl-row-inset text-small text-muted-foreground"><span>{children}</span>{end}</div>
+}
+
+/** A small word that acts at the end of a title, or, with `caret`, opens a choice. */
+export function PanelToggle({ pressed, caret, children, testId, ...rest }: { pressed?: boolean; caret?: boolean; testId?: string } & Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'>): ReactNode {
+  return <Button variant="ghost" size="sm" data-testid={testId} aria-pressed={pressed} className={cn('h-7 max-w-full gap-1 rounded-control px-row-inset text-small text-muted-foreground hover:text-foreground [&_svg]:size-3', pressed && 'bg-secondary text-foreground')} {...rest}>
+    {caret ? <><span className="truncate">{children}</span><Icon icon={ChevronDown} /></> : children}
+  </Button>
+}
+
+/** What one thing is, in words, then its facts: a name on the left and its value on the right. */
+export function PanelFacts({ text, rows }: { text?: ReactNode; rows: ReadonlyArray<{ label: string; value: ReactNode } | false | null | undefined> }): ReactNode {
   return (
-    <div className="relative">
-      <div ref={strip} data-strip className={cn('flex snap-x snap-proximity scroll-pl-row-gap gap-nav-inset overflow-x-auto pl-row-gap pr-12 [scrollbar-width:none]', count > 2 && 'panel-strip-fade')}>{children}</div>
-      {count > 2 && <Button variant="ghost" size="sm" icon className="absolute right-0 top-1/2 -translate-y-1/2" aria-label={t`Altri artefatti`} onClick={next}><Icon icon={ChevronRight} /></Button>}
+    <div className="flex flex-col gap-row-gap px-row-inset pt-label-gap">
+      {text && <Text shrink={false} className="whitespace-pre-wrap wrap-anywhere">{text}</Text>}
+      <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
+        {rows.map((row) => row && <Fragment key={row.label}><dt className="text-muted-foreground">{row.label}</dt><dd className="min-w-0 wrap-anywhere">{row.value}</dd></Fragment>)}
+      </dl>
     </div>
   )
 }
 
-/** One sheet of the strip: what it looks like, its name, when. */
-export function PanelSheet({ preview, name, when, fresh, onClick }: { preview: ReactNode; name: string; when: string; fresh?: ReactNode; onClick(): void }): ReactNode {
+/** When something was made, with the green dot of what you have not opened yet. */
+export function PanelFresh({ label, children }: { label: string; children: ReactNode }): ReactNode {
+  return <span className="flex items-center gap-label-gap"><span role="img" aria-label={label} title={label} className="size-1.5 rounded-full bg-primary" />{children}</span>
+}
+
+/** What comes after the main thing of a page, under a line as wide as the column. */
+export function PanelBelow({ children }: { children: ReactNode }): ReactNode {
+  return <div className="-mx-2 border-t border-border pt-nav-inset">{children}</div>
+}
+
+/** The whole page takes the files you are dragging. */
+export function PanelDrop({ children }: { children: ReactNode }): ReactNode {
+  return <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-menu border-2 border-dashed border-primary bg-(--bubble-user)"><Text as="span" weight="medium" tone="primary">{children}</Text></div>
+}
+
+/** The last sheets side by side, and the way to all the others. */
+export function PanelStrip({ children, all, onAll }: { children: ReactNode; all?: boolean; onAll(): void }): ReactNode {
+  const { t } = useLingui()
+  return (
+    <div className="flex gap-2 overflow-hidden px-row-inset">
+      {children}
+      {all && <button type="button" onClick={onAll} className="grid w-30.5 shrink cursor-pointer place-items-center rounded-button border border-border text-small text-muted-foreground outline-none hover:border-muted-foreground focus-visible:border-ring">{t`Mostra tutti`}</button>}
+    </div>
+  )
+}
+
+/** One sheet: what it looks like, its name, when. A dot says it is new. */
+export function PanelSheet({ preview, name, when, fresh, onClick }: { preview: ReactNode; name: string; when: string; fresh?: string | false; onClick(): void }): ReactNode {
   return (
     <button type="button" title={name} onClick={onClick}
-      className="relative w-35 shrink-0 cursor-pointer snap-start overflow-hidden rounded-segment border border-input text-left outline-none hover:bg-accent focus-visible:border-ring">
+      className="w-30.5 shrink-0 cursor-pointer overflow-hidden rounded-button border border-border text-left outline-none hover:border-muted-foreground focus-visible:border-ring">
       {preview}
-      {fresh && <span className="absolute left-label-gap top-label-gap rounded-badge bg-primary px-label-gap text-caption text-primary-foreground">{fresh}</span>}
-      <span className="flex gap-row-inset border-t border-border px-nav-inset py-label-gap text-small">
+      <span className="flex items-center gap-label-gap border-t border-border px-row-inset py-1 text-caption">
+        {fresh && <span role="img" aria-label={fresh} title={fresh} className="size-1.5 shrink-0 rounded-full bg-primary" />}
         <span className="min-w-0 flex-1 truncate">{name}</span><span className="shrink-0 text-muted-foreground">{when}</span>
       </span>
     </button>
   )
 }
 
-/** One row of the column: a mark, a name, what it is doing and when. `below` hangs from it. */
-export function PanelRow({ mark, name, detail, waiting, when, hint, onClick, menu, below, testId, state }: {
-  mark: ReactNode
-  name: string
+/**
+ * One row of the column. With a `detail` it has two lines, and it is for what is alive; without, it is
+ * one line of 32, for what is over. `end` stays in sight on the right (a switch); `menu` takes the
+ * place of the time while the pointer or the keyboard is here. `below` hangs from it.
+ */
+export function PanelRow({ mark, name, says, detail, waiting, failing, when, leads, bad, tall, hint, onClick, menu, end, below, testId, state }: {
+  mark?: ReactNode
+  name: ReactNode
+  /** grey words after the name, on the same line */
+  says?: string
   detail?: ReactNode
   waiting?: boolean
-  when?: string
+  /** the second line says what went wrong */
+  failing?: boolean
+  when?: ReactNode
+  /** it leads to another place: an arrow at its end */
+  leads?: boolean
+  /** the right end says that it went wrong */
+  bad?: boolean
+  /** the mark is as high as the two lines */
+  tall?: boolean
   hint?: string
   onClick(): void
-  /** more commands, in place of the time while the pointer or the keyboard is here */
   menu?: ReactNode
+  end?: ReactNode
   below?: ReactNode
   testId?: string
   state?: string
 }): ReactNode {
+  const two = detail !== undefined && detail !== null && detail !== ''
   return (
-    <div data-testid={testId} data-state={state} className={cn(menu && 'group relative')}>
-      <button type="button" title={hint} onClick={onClick}
-        className="flex w-full cursor-pointer items-start gap-row-gap rounded-field px-row-gap py-item-pad text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-        <span className="flex shrink-0">{mark}</span>
-        <span className="min-w-0 flex-1">
-          <Text as="span" weight="medium" truncate shrink={false} className="block">{name}</Text>
-          {detail && <Text as="span" tone={waiting ? 'waiting' : 'muted'} truncate shrink={false} className="block">{detail}</Text>}
-        </span>
-        {when && <Text as="span" size="small" tone="muted" shrink={false} className={cn(menu && 'self-center group-hover:mr-10 group-focus-within:mr-10 [@media(hover:none)]:mr-10')}>{when}</Text>}
-      </button>
-      {menu && <div className="absolute right-row-inset top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">{menu}</div>}
+    <div data-testid={testId} data-state={state}>
+      <div className="group relative flex items-center rounded-control hover:bg-accent">
+        <button type="button" title={hint} onClick={onClick}
+          className={cn('flex min-w-0 flex-1 cursor-pointer gap-nav-inset rounded-control px-row-inset text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', two ? 'py-btn-gap' : 'h-control', two && !tall ? 'items-start' : 'items-center')}>
+          {mark && <span className={cn('flex shrink-0 justify-center', !tall && 'min-w-4')}>{mark}</span>}
+          <span className="min-w-0 flex-1 truncate">
+            {two ? <Text as="span" weight="medium" truncate className="block">{name}</Text> : <span className={says ? 'font-medium' : undefined}>{name}</span>}
+            {says && <span className="text-muted-foreground"> {says}</span>}
+            {two && <Text as="span" size={tall ? 'small' : 'body'} tone={failing ? 'destructive' : waiting ? 'waiting' : 'muted'} truncate className="block">{detail}</Text>}
+          </span>
+          {when && <Text as="span" size="small" tone={bad ? 'destructive' : 'muted'} shrink={false} className={cn(two && !tall && 'flex h-5 items-center', menu && 'group-hover:invisible group-focus-within:invisible')}>{when}</Text>}
+          {leads && <Icon icon={ChevronRight} className="size-3.5 shrink-0 self-center text-muted-foreground" />}
+        </button>
+        {end && <span className="flex shrink-0 pr-row-inset">{end}</span>}
+        {menu && <span className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{menu}</span>}
+      </div>
       {below}
     </div>
   )
 }
 
-/** A live screen hanging from its row. While it is not connected it takes no room. */
-export function PanelScreen({ live, label, onOpen, detachLabel, onDetach, children }: { live: boolean; label: string; onOpen?(): void; detachLabel: string; onDetach?(): void; children: ReactNode }): ReactNode {
+/** The last row of a list that has more to show. */
+export function PanelMore({ open, onClick, children }: { open?: boolean; onClick(): void; children: ReactNode }): ReactNode {
   return (
-    <div className={live ? 'panel-branch group relative mb-2 ml-12 mt-1 w-37' : 'invisible absolute w-37'}>
+    <button type="button" onClick={onClick} className="flex h-control w-full cursor-pointer items-center gap-nav-inset rounded-control px-row-inset text-left text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      <span className="grid w-4 place-items-center"><Icon icon={ChevronDown} className={cn('size-3.5', open && 'rotate-180')} /></span>{children}
+    </button>
+  )
+}
+
+/** Grey rows while a list is read for the first time. */
+export function PanelWaiting({ label }: { label: string }): ReactNode {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col gap-hair">
+      {['w-3/5', 'w-2/5', 'w-1/2', 'w-2/3'].map((w) => <span key={w} className="flex h-control items-center gap-nav-inset px-row-inset"><i className="size-4 rounded-full bg-border" /><i className={cn('h-2 rounded-full bg-border', w)} /></span>)}
+    </div>
+  )
+}
+
+/** A live screen hanging from its row. While it is not connected it takes no room. */
+export function PanelScreen({ live, inset, label, onOpen, detachLabel, onDetach, children }: { live: boolean; /** under a portrait, which is wider than a sign */ inset?: boolean; label: string; onOpen?(): void; detachLabel: string; onDetach?(): void; children: ReactNode }): ReactNode {
+  return (
+    <div className={live ? cn('panel-branch group relative mb-label-gap mt-hair w-36', inset ? 'ml-field' : 'ml-row-side') : 'invisible absolute w-36'}>
       <button type="button" aria-label={label} onClick={onOpen}
-        className="relative block aspect-16/10 w-full cursor-pointer overflow-hidden rounded-button border border-input outline-none hover:border-muted-foreground focus-visible:border-ring">
+        className="relative block aspect-4/3 w-full cursor-pointer overflow-hidden rounded-button border border-input outline-none hover:border-muted-foreground focus-visible:border-ring">
         {children}
       </button>
-      <Button variant="secondary" size="sm" icon className="absolute right-label-gap top-label-gap opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label={detachLabel} title={detachLabel} onClick={onDetach}>
-        <Icon icon={PictureInPicture2} />
+      <Button variant="secondary" size="sm" icon className="absolute right-label-gap top-label-gap size-7 bg-popover opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100" aria-label={detachLabel} title={detachLabel} onClick={onDetach}>
+        <Icon icon={PictureInPicture2} className="size-4" />
       </Button>
     </div>
   )
 }
 
 /** Where you are inside the column, and the way back. */
-export function PanelBack({ name, mark, onBack, children }: { name: string; mark?: ReactNode; onBack(): void; children?: ReactNode }): ReactNode {
+export function PanelBack({ name, mark, onBack, label, children }: { name: string; mark?: ReactNode; onBack(): void; label?: string; children?: ReactNode }): ReactNode {
   const { t } = useLingui()
   return (
-    <div className="flex h-10.5 shrink-0 items-center gap-row-inset border-b border-border px-row-inset">
-      <Button variant="ghost" size="sm" icon aria-label={t`Torna indietro`} onClick={onBack}><Icon icon={ChevronLeft} /></Button>
-      {mark}
-      <Text as="h2" weight="medium" truncate className="flex-1">{name}</Text>
+    <PanelBar>
+      <PanelIcon icon={ChevronLeft} label={label ?? t`Torna indietro`} onClick={onBack} />
+      {mark && <span className="flex shrink-0 pr-1">{mark}</span>}
+      <Text as="h2" weight="medium" truncate className="flex-1" title={name}>{name}</Text>
       {children}
-    </div>
+    </PanelBar>
   )
-}
-
-/** Things done, one line each, with their time on the right. */
-export function PanelTimes({ label, rows }: { label: string; rows: ReadonlyArray<{ text: string; when: string }> }): ReactNode {
-  return (
-    <ul aria-label={label} data-testid="screen-steps" className="panel-edge flex flex-col gap-2 pb-5">
-      {rows.map((r, i) => <li key={i} className="flex items-baseline gap-row-gap">
-        <Text as="span" truncate title={r.text} className="flex-1">{r.text}</Text>
-        <Text as="span" size="small" tone="muted" shrink={false}>{r.when}</Text>
-      </li>)}
-    </ul>
-  )
-}
-
-/** A state as a dot of its colour, on the right line of the column. Its name shows under the pointer and is read aloud. */
-export function PanelDot({ tone, label, testId }: { tone: string; label: string; testId?: string }): ReactNode {
-  return <span role="img" aria-label={label} title={label} data-testid={testId} className="mr-label-gap grid size-5 shrink-0 place-items-center"><span className={cn('size-2 rounded-full', tone)} /></span>
 }
 
 /** What someone asked, on the right as in a chat, with who asked it. */
 export function PanelAsk({ children, from, own }: { children: ReactNode; from?: ReactNode; own?: boolean }): ReactNode {
   return (
-    <div className="flex max-w-[88%] flex-col items-end gap-1 self-end">
-      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-btn-inset py-item-pad', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>{children}</div>
+    <div className="flex max-w-[86%] flex-col items-end gap-1 self-end">
+      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-row-pad py-2', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>{children}</div>
       {from && <Text as="span" size="small" tone="muted">{from}</Text>}
     </div>
   )
 }
 
-/** Where you write, still at the foot of the column. */
-export function PanelFoot({ children }: { children: ReactNode }): ReactNode {
-  return <div className="flex shrink-0 flex-col gap-label-gap px-4 pb-4 pt-1">{children}</div>
-}
-
-/** One line under the field: who reads it, or what went wrong. */
-/** `row`: on the line where the rows of a list start. */
-export function PanelNote({ error, row, testId, children }: { error?: boolean; row?: boolean; testId?: string; children: ReactNode }): ReactNode {
-  return <Text role={error ? 'alert' : undefined} size="small" tone={error ? 'destructive' : 'muted'} className={row ? 'px-row-gap' : 'px-1'} data-testid={testId}>{children}</Text>
-}
-
-/** What is happening now, on one line. */
-export function PanelNow({ working, waiting, end, children }: { working?: boolean; waiting?: boolean; end?: ReactNode; children: ReactNode }): ReactNode {
+/** The still line at the foot of a job, of a routine, of the terminal: how it stands, and what you can do. */
+export function PanelStatus({ waiting, small, children, end, testId }: { waiting?: boolean; small?: boolean; children?: ReactNode; end?: ReactNode; testId?: string }): ReactNode {
   return (
-    <div className="flex items-center gap-nav-inset">
-      {working && <WorkingDots />}
-      <Text as="span" tone={waiting ? 'waiting' : 'muted'} className="flex-1" aria-live={working ? 'polite' : undefined}>{children}</Text>
+    <div data-testid={testId} className="flex min-h-col-head shrink-0 items-center gap-2 border-t border-border py-row-inset pl-4 pr-row-inset">
+      <Text as="span" size={small ? 'small' : 'body'} tone={waiting ? 'waiting' : 'muted'} className="line-clamp-3 flex-1 wrap-anywhere" aria-live="polite">{children}</Text>
       {end}
     </div>
   )
 }
 
-export type StepSign = 'done' | 'running' | 'waiting' | 'failed' | 'stopped'
-
-/** The steps of one job: a line that sums them up, and the rows in sight. With `more` it opens and closes. */
-export function PanelSteps({ title, open, more, onToggle, children }: { title: string; open: boolean; more?: string; onToggle(): void; children?: ReactNode }): ReactNode {
-  const line = 'flex h-8 w-full items-center gap-row-inset rounded-button px-row-inset text-left text-small text-muted-foreground'
+/** The views of one place, as wide as each other: they never move. */
+export function PanelSegments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange(value: T): void }): ReactNode {
   return (
-    <div data-testid="agent-steps" className="flex flex-col gap-row-inset rounded-menu bg-muted p-row-inset text-body">
-      {more ? <button type="button" aria-expanded={open} onClick={onToggle} className={cn(line, 'cursor-pointer outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}>
-        <span className="flex-1">{title}</span><span>{more}</span>
-      </button> : <div className={line}>{title}</div>}
+    <div role="radiogroup" aria-label={label} className="grid flex-1 auto-cols-fr grid-flow-col gap-hair rounded-segment bg-muted p-hair">
+      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
+        className={cn('h-7 min-w-0 cursor-pointer truncate rounded-control text-body outline-none focus-visible:ring-2 focus-visible:ring-ring', o.value === value ? 'bg-popover text-foreground ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>{o.label}</button>)}
+    </div>
+  )
+}
+
+/** A command of the column, in words. */
+export function PanelButton({ primary, className, ...rest }: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'> & { primary?: boolean }): ReactNode {
+  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" className={cn('h-chip gap-label-gap rounded-control px-row-gap font-normal [&_svg]:size-4', !primary && 'bg-background', className)} {...rest} />
+}
+
+/** One line that says what is wrong, what is going on or what was done, with what you can do. Always under the search. */
+export function PanelAlert({ tone = 'plain', sign, children, end, testId }: { tone?: 'plain' | 'care' | 'bad'; sign?: JobState; children: ReactNode; end?: ReactNode; testId?: string }): ReactNode {
+  return (
+    <div data-testid={testId} role={tone === 'bad' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-x-nav-inset gap-y-2 rounded-field py-row-inset pl-row-gap pr-row-inset', tone === 'bad' ? 'bg-destructive/8' : tone === 'care' ? 'bg-waiting/9' : 'bg-muted')}>
+      {sign ? <span aria-hidden="true"><JobSign sign={sign} /></span> : tone !== 'plain' && <Icon icon={TriangleAlert} className={cn('size-4 shrink-0', tone === 'bad' ? 'text-destructive' : 'text-waiting')} />}
+      <span className="min-w-0 flex-1 basis-40 wrap-anywhere">{children}</span>
+      {end && <span className="flex flex-wrap gap-2">{end}</span>}
+    </div>
+  )
+}
+
+/** What a place without rows is for, and the one thing to do from there. */
+export function PanelEmpty({ children, end, testId }: { children: ReactNode; end?: ReactNode; testId?: string }): ReactNode {
+  return <div data-testid={testId} className="flex flex-col items-start gap-nav-inset p-row-inset text-muted-foreground"><Text tone="muted">{children}</Text>{end}</div>
+}
+
+/** Where you write, still at the foot of the column. */
+export function PanelFoot({ children }: { children: ReactNode }): ReactNode {
+  return <div className="flex shrink-0 flex-col gap-label-gap px-row-gap pb-nav-inset pt-1">{children}</div>
+}
+
+/** One line under the field: who reads it, or what went wrong. `row`: on the line where the rows of a list start. */
+export function PanelNote({ error, row, testId, children }: { error?: boolean; row?: boolean; testId?: string; children: ReactNode }): ReactNode {
+  return <Text role={error ? 'alert' : undefined} size="small" tone={error ? 'destructive' : 'muted'} className={row ? 'px-row-inset' : 'px-1'} data-testid={testId}>{children}</Text>
+}
+
+export type StepSign = 'done' | 'running' | 'waiting' | 'failed' | 'stopped'
+const STEP: Record<StepSign, JobState | null> = { done: null, running: 'running', waiting: 'waiting', failed: 'failed', stopped: 'cancelled' }
+
+/** The steps of one job. With `title` they are over: one line that sums them up, and opens them. */
+export function PanelSteps({ title, open, onToggle, children }: { title?: string; open: boolean; onToggle(): void; children?: ReactNode }): ReactNode {
+  return (
+    <div data-testid="agent-steps" className="flex flex-col gap-2">
+      {title && <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle} className="-ml-row-inset h-7 gap-1 self-start rounded-control px-row-inset text-small text-muted-foreground hover:text-foreground [&_svg]:size-3">
+        {title}<Icon icon={open ? ChevronDown : ChevronRight} />
+      </Button>}
       {children}
     </div>
   )
@@ -241,24 +342,16 @@ export function PanelSteps({ title, open, more, onToggle, children }: { title: s
 
 /** One step: the sign has a shape of its own for each state, and `said` tells it to who listens. */
 export function PanelStep({ sign, note, said, children }: { sign: StepSign; note?: string; said: string; children: ReactNode }): ReactNode {
+  const state = STEP[sign]
   return (
-    <div data-sign={sign} className="flex items-start gap-choice-pad px-row-inset last:pb-1">
-      <span aria-hidden="true" className="grid h-5 w-4.5 shrink-0 place-items-center">
-        {sign === 'done' ? <Icon icon={Check} className="stroke-primary" /> : sign === 'running' ? <span className="guide-spin" />
-          : sign === 'waiting' ? <span className="size-1.5 rounded-full bg-primary" />
-          : sign === 'failed' ? <Icon icon={Cross} size="sm" className="text-destructive" /> : <span className="size-2 bg-muted-foreground" />}
-      </span>
+    <div data-sign={sign} className="flex items-start gap-nav-inset">
+      {state ? <span aria-hidden="true"><JobSign sign={state} /></span> : <span aria-hidden="true" className="grid h-5 w-4 shrink-0 place-items-center text-muted-foreground/70"><Icon icon={Check} className="size-4" /></span>}
       <span className="min-w-0 flex-1 wrap-anywhere">
-        <Text as="span" tone={sign === 'done' ? 'muted' : undefined} shrink={false}>{children}</Text>
+        <Text as="span" tone={sign === 'running' || sign === 'waiting' ? undefined : 'muted'} shrink={false}>{children}</Text>
         {note ? <Text as="span" size="small" tone={sign === 'failed' ? 'destructive' : 'muted'} shrink={false} className="block">{note}</Text> : <span className="sr-only">, {said}</span>}
       </span>
     </div>
   )
-}
-
-/** Leads to a deeper place of the column. */
-export function PanelLink({ onClick, children }: { onClick(): void; children: ReactNode }): ReactNode {
-  return <Button variant="ghost" size="sm" className="-ml-row-inset self-start px-row-inset text-muted-foreground" onClick={onClick}>{children}<Icon icon={ChevronRight} /></Button>
 }
 
 /** Three dots that breathe: someone is at work. */

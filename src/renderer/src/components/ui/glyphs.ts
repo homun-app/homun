@@ -109,6 +109,27 @@ export const Copy = createLucideIcon('copy', [['rect', { x: '8.500', y: '8.500',
 /** Ingrandisci */
 export const Maximize2 = createLucideIcon('maximize-2', [['path', { d: 'M14 4.500h5.500V10M19.500 4.500 13 11M10 19.500H4.500V14M4.500 19.500 11 13', key: '0' }]])
 
+/** Riduci */
+export const Minimize2 = createLucideIcon('minimize-2', [['path', { d: 'M19.500 10H14V4.500M14 10l6-6M4.500 14H10v5.500M10 14l-6 6', key: '0' }]])
+
+/** Lavori */
+export const ListChecks = createLucideIcon('list-checks', [['rect', { x: '4', y: '4.500', width: '16', height: '15', rx: '2.500', key: '0' }], ['path', { d: 'M8 9.500h.01M8 14.500h.01M11.500 9.500H16M11.500 14.500H16', key: '1' }]])
+
+/** File nascosti */
+export const Eye = createLucideIcon('eye', [['path', { d: 'M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z', key: '0' }], ['circle', { cx: '12', cy: '12', r: '2.500', key: '1' }]])
+
+/** Carica */
+export const ArrowUpFromLine = createLucideIcon('arrow-up-from-line', [['path', { d: 'M12 16V5M7.500 9.500 12 5l4.500 4.500M5 19h14', key: '0' }]])
+
+/** Scarica */
+export const Download = createLucideIcon('download', [['path', { d: 'M12 5v11M7.500 11.500 12 16l4.500-4.500M5 19h14', key: '0' }]])
+
+/** Collegamento */
+export const Link2 = createLucideIcon('link-2', [['path', { d: 'M10 7H8a5 5 0 0 0 0 10h2M14 7h2a5 5 0 0 1 0 10h-2M8.500 12h7', key: '0' }]])
+
+/** Attenzione */
+export const TriangleAlert = createLucideIcon('triangle-alert', [['path', { d: 'M12 4 3 19.500h18zM12 10v4.500M12 17h.01', key: '0' }]])
+
 /** Mappa */
 export const Network = createLucideIcon('network', [['rect', { x: '9', y: '3.500', width: '6', height: '5', rx: '1.500', key: '0' }], ['rect', { x: '3', y: '15.500', width: '6', height: '5', rx: '1.500', key: '1' }], ['rect', { x: '15', y: '15.500', width: '6', height: '5', rx: '1.500', key: '2' }], ['path', { d: 'M12 8.500V12M6 15.500V12h12v3.500', key: '3' }]])
 

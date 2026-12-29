@@ -6,7 +6,7 @@
 // che girava col motore di Apple.
 import './render-helper-install'
 import { createElement } from 'react'
-import { findAll, parseHtml, renderHtml, setStoreStateForRender, textOf } from './render-helper'
+import { findAll, parseHtml, renderHtml, setStoreStateForRender, textOf, type HtmlNode } from './render-helper'
 import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -141,7 +141,10 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
 
   it('i bottoni sono quelli delle Impostazioni: «Accendi», «Installa il kernel» (con la conferma), «Installa» (la preparazione dello store)', () => {
     expect(SRC).toContain("what === 'start' ? api.boxEngineStart() : api.boxEngineKernelInstall()")
-    expect(SRC).toContain('window.confirm(')
+    // one click never downloads 1 GB: it asks first, in the column
+    expect(SRC).not.toContain('window.confirm(')
+    expect(SRC).toMatch(/computer-engine-kernel"[^>]*onClick=\{\(\) => setSure\(true\)\}/)
+    expect(SRC).toMatch(/computer-engine-kernel-yes"[^>]*onClick=\{\(\) => runEngine\('kernel'\)\}/)
     expect(SRC).toContain('void boxSetupStart()')
     expect(SRC).toContain('data-testid="computer-engine-start"')
     expect(SRC).toContain('data-testid="computer-engine-kernel"')
@@ -150,33 +153,22 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
 
   it('«Riprova» c’è sempre e rilegge lo stato; mentre un’azione corre i bottoni sono disattivati, alla fine lo stato si rilegge', () => {
     expect(SRC).toContain('data-testid="computer-engine-retry"')
-    expect(SRC).toContain('onClick={readEngineStatus}')
+    expect(SRC).toContain('readEngineStatus() }}')
     expect(SRC).toContain('disabled={busy || reading}')
-    // le due azioni rileggono lo stato alla fine (setBusy(false) e readEngineStatus nello stesso finally)
+    // l'azione rilegge lo stato alla fine (setBusy(false) e readEngineStatus nello stesso finally)
     expect(SRC.match(/setBusy\(false\)\s+readEngineStatus\(\)/g)?.length).toBe(2)
   })
 
-  it('le schede disponibili seguono l’ordine del computer, con titolo e chiusura fuori dal pannello', () => {
+  it('le schede disponibili seguono l’ordine del computer, due sole se lavora sul Mac', () => {
     setStoreStateForRender(useStore, {
       agents: [{ id: 'a', name: 'Ricerche' }], computerPanel: { open: true, tab: 'activity', mode: 'view' }
     })
-    const tree = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', onClose: () => undefined, initial: { screen: true, terminal: true } })))
-    const header = findAll(tree, (n) => n.tag === 'header')[0]!
-    expect(header.attrs.class).toContain('panel-edge')
-    expect(header.attrs.class).toContain('py-3')
-    expect(textOf(header)).toContain('Computer del bot')
-    const group = findAll(header, (n) => n.attrs.role === 'radiogroup')[0]!
-    expect(group.attrs.class).toContain('rounded-segment')
-    const buttons = findAll(group, (n) => n.attrs.role === 'radio')
-    expect(buttons.map(textOf)).toEqual(['Schermo', 'File', 'Comandi', 'Terminale'])
-    expect(buttons.map((b) => b.attrs['aria-checked'])).toEqual(['false', 'false', 'true', 'false'])
-    expect(findAll(header, (n) => n.attrs['aria-label'] === 'Chiudi')).toHaveLength(1)
-    const panel = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined, initial: { screen: false, terminal: false } })))
-    expect(findAll(panel, (n) => n.attrs['aria-label'] === 'Torna indietro')).toHaveLength(1)
-    expect(textOf(panel)).toMatch(/^Computer di RicercheFileComandi/)
-    expect(textOf(panel)).toContain('Il computer di Ricerche è uno solo: qui vedi anche file e comandi delle altre sue chat.')
+    const tabs = (initial?: { screen: boolean; terminal: boolean }): HtmlNode[] => findAll(parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', initial }))), (n) => n.attrs.role === 'radio')
+    const all = tabs({ screen: true, terminal: true })
+    expect(all.map(textOf)).toEqual(['Schermo', 'File', 'Comandi', 'Terminale'])
+    expect(all.map((b) => b.attrs['aria-checked'])).toEqual(['false', 'false', 'true', 'false'])
+    expect(tabs({ screen: false, terminal: false }).map(textOf)).toEqual(['File', 'Comandi'])
     // until it knows which ones there are it shows none: they never arrive one after the other
-    const unread = parseHtml(renderHtml(createElement(ComputerPanel, { agentId: 'a', embedded: true, onClose: () => undefined })))
-    expect(findAll(unread, (n) => n.attrs.role === 'radio')).toHaveLength(0)
+    expect(tabs()).toHaveLength(0)
   })
 })

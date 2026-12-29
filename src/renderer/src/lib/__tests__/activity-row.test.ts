@@ -157,7 +157,7 @@ describe('fase comandi leggibili: i giorni (C4)', () => {
       item({ id: 'tre-2', startedAt: alleOre(3, 23, 0) })
     ]
     const gruppi = activityDayGroups(voci, now)
-    expect(gruppi.map((g) => testo(g.label))).toEqual(['Oggi', 'Ieri', '15/11/2026'])
+    expect(gruppi.map((g) => testo(g.label))).toEqual(['Oggi', 'Ieri', '15 novembre'])
     expect(gruppi.map((g) => g.items.map((x) => x.id))).toEqual([['oggi-2', 'oggi-1'], ['ieri-1', 'ieri-2'], ['tre-2', 'tre-1']])
     expect(gruppi.map((g) => g.key)).toEqual([String(dayKeyOf(now)), String(dayKeyOf(now) - GIORNO), String(new Date(2026, 10, 15).getTime())])
     i18n.activate('en')

@@ -30,6 +30,13 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
   }
 })
 
+// static rendering never connects: the first state is the one asked for here
+const scene = vi.hoisted(() => ({ phase: 'idle' }))
+vi.mock('react', async (orig) => {
+  const react = await orig<typeof import('react')>()
+  return { ...react, useState: (initial: unknown) => react.useState(initial === 'idle' ? scene.phase : initial) }
+})
+
 const { BotScreen } = await import('../components/BotScreen')
 const { useStore } = await import('../store')
 
@@ -52,7 +59,7 @@ function renderScreen(pipAgentId: string | null): ReturnType<typeof parseHtml> {
     computerPanel: { open: false, tab: 'screen', mode: 'view' },
     pipAgentId
   })
-  const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true }))
+  const html = renderHtml(createElement(BotScreen, { agentId: 'bot-1' }))
   return parseHtml(html)
 }
 
@@ -62,7 +69,9 @@ describe('SV5: la scheda Computer sa della PiP', () => {
   })
 
   it('«Stacca» c\'è accanto ai comandi e chiama pipOpen del bot GIUSTO', () => {
+    scene.phase = 'connected'
     const tree = renderScreen(null)
+    scene.phase = 'idle'
     const btn = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-detach')[0]
     expect(btn).toBeTruthy()
     expect(textOf(btn!)).toBe('')
@@ -101,7 +110,7 @@ describe('SV5: la scheda Computer sa della PiP', () => {
       computerPanel: { open: true, tab: 'screen', mode: 'control', controlFor: 'bot-1' },
       pipAgentId: 'bot-1'
     })
-    const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true })))
+    const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1' })))
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'bot-screen-done')).toHaveLength(0)
     expect(textOf(tree)).not.toContain('Prendi il controllo')
     expect(textOf(tree)).toContain('Lo schermo è in una finestra a parte')

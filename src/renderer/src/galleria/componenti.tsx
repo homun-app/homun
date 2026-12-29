@@ -60,7 +60,10 @@ import { Trans } from '@lingui/react/macro'
 import { Bot } from '../bot/Bot'
 import { WidgetCard } from '../components/WidgetCard'
 import { ChatHead } from '../components/ui/chat-head'
-import { PanelAsk, PanelBack, PanelBleed, PanelBody, PanelColumn, PanelEnd, PanelFoot, PanelGroup, PanelLink, PanelList, PanelNote, PanelNow, PanelRow, PanelScreen, PanelSheet, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
+import { File as FileIcon, ListChecks } from '../components/ui/glyphs'
+import { JobSign } from '../components/ui/job-sign'
+import { PanelTabs, PanelTabsEnd } from '../components/ui/panel-tabs'
+import { PanelAlert, PanelAsk, PanelBack, PanelBody, PanelButton, PanelColumn, PanelFoot, PanelGroup, PanelList, PanelNote, PanelRow, PanelScreen, PanelSearch, PanelSheet, PanelStatus, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
 import { EmptyState } from '../components/ui/empty-state'
@@ -622,18 +625,24 @@ const Sezione = ({ id }: { id: IdSezione }) => {
 
       {id === 'colonna-destra' && <div className="grid grid-cols-2 items-start gap-4">
         <div className="relative flex h-150">
-          <PanelColumn label="Pannello" overlay={false} width={380} head={<PanelEnd><Button variant="ghost" size="sm" icon aria-label="Chiudi"><X className="size-4" /></Button></PanelEnd>}>
+          <PanelColumn label="Pannello" overlay={false} width={380} head={<>
+            <PanelTabs label="Schede" value="lavori" onChange={() => undefined} onClose={() => undefined} add={[{ id: 'x', label: 'Routine', icon: ListChecks, onSelect: () => undefined }]}
+              tabs={[{ id: 'lavori', label: 'Lavori', icon: ListChecks, count: 1 }, { id: 'artefatti', label: 'Artefatti', icon: FileIcon, close: 'Chiudi la scheda Artefatti' }]} />
+            <PanelTabsEnd wide={false} onWide={() => undefined} onClose={() => undefined} />
+          </>}>
+            <PanelSearch label="Cerca nei lavori" value="" onChange={() => undefined} />
             <PanelBody>
-              <PanelGroup title="Artefatti" onClick={() => undefined}><PanelStrip count={3}>
-                {['Ordine Rossi', 'Confronto listini', 'Listino Rossi'].map((name, i) => <PanelSheet key={name} preview={<PanelThumb><Text as="span" size="small">Aa</Text></PanelThumb>} name={name} when="ieri" fresh={i === 0 && 'Nuovo'} onClick={() => undefined} />)}
+              <PanelGroup title="Artefatti" onClick={() => undefined}><PanelStrip all onAll={() => undefined}>
+                {['Ordine Rossi', 'Confronto listini'].map((name, i) => <PanelSheet key={name} preview={<PanelThumb><Text as="span" size="small">Aa</Text></PanelThumb>} name={name} when="ieri" fresh={i === 0 && 'Nuovo'} onClick={() => undefined} />)}
               </PanelStrip></PanelGroup>
               <PanelGroup title="Aspetta te · 1" open onClick={() => undefined}><PanelList>
-                <PanelRow mark={<Avatar family="h-creature" color="c1" />} name="Scrittura" detail="Vuole salvare l'ordine sul tuo Mac" waiting when="adesso" onClick={() => undefined} />
+                <PanelRow mark={<JobSign sign="waiting" />} name="Ordine di farina" detail="Vuole salvare l'ordine sul tuo Mac" waiting when="3 min" onClick={() => undefined} />
               </PanelList></PanelGroup>
-              <PanelGroup title="Finiti · 2" open={false} onClick={() => undefined} />
-              <PanelList start="Nome" end="Ultima modifica">
-                <PanelRow mark={<PanelThumb><Text as="span" size="small">Aa</Text></PanelThumb>} name="Confronto listini" detail="Conti" when="ieri" onClick={() => undefined} menu={<Button variant="ghost" size="sm" icon aria-label="Azioni"><Ellipsis className="size-4" /></Button>} />
-              </PanelList>
+              <PanelGroup title="Finiti · 6" open onClick={() => undefined}><PanelList>
+                {(['done', 'failed', 'cancelled', 'queued', 'alone', 'unsure'] as const).map((sign) => <PanelRow key={sign} mark={<JobSign sign={sign} />} name="Confronto listini" bad={sign === 'failed'} when={sign === 'failed' ? 'Non riuscito' : 'ieri'} onClick={() => undefined} />)}
+              </PanelList></PanelGroup>
+              <PanelAlert tone="bad" end={<PanelButton>Riprova</PanelButton>}>Non riesco a leggere i lavori</PanelAlert>
+              <PanelAlert tone="care">La rete dei bot è caduta. La sto ripristinando.</PanelAlert>
             </PanelBody>
           </PanelColumn>
         </div>
@@ -643,20 +652,17 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             <PanelBody reading>
               <PanelAsk from="Da Bot, il coordinatore">Controlla il prezzo della farina.</PanelAsk>
               <PanelAsk own>Guarda anche l'olio.</PanelAsk>
-              <PanelBleed><Text className="px-5">Il computer del bot</Text></PanelBleed>
               <PanelScreen live label="Apri" detachLabel="Stacca"><Text as="span" size="small">Schermo</Text></PanelScreen>
-              <PanelLink onClick={() => undefined}>File, comandi e terminale</PanelLink>
-              <PanelSteps title="4 passi fatti · 1 non riuscito" open more="Mostra meno" onToggle={() => undefined}>
+              <PanelSteps title="4 passi fatti, 1 non riuscito" open onToggle={() => undefined}>
                 <PanelStep sign="done" said="Fatto">Ha letto una pagina web</PanelStep>
                 <PanelStep sign="failed" note="Non riuscito" said="Non riuscito">Apre il listino</PanelStep>
                 <PanelStep sign="stopped" note="Interrotto" said="Interrotto">Cerca sul web</PanelStep>
                 <PanelStep sign="waiting" note="Aspetta te" said="Aspetta te">Salva un file</PanelStep>
                 <PanelStep sign="running" said="In corso">Legge un file</PanelStep>
               </PanelSteps>
-              <PanelNow working>Legge una pagina web…</PanelNow>
-              <PanelNow waiting end={<Button variant="secondary" size="sm">Rivedi</Button>}>Aspetta te</PanelNow>
               <WorkChip mark={<Avatar family="h-creature" color="c1" />} busy onClick={() => undefined}>Ricerche legge una pagina web…</WorkChip>
             </PanelBody>
+            <PanelStatus waiting end={<PanelButton primary>Rivedi</PanelButton>}>Inviare l'ordine?</PanelStatus>
             <PanelFoot>
               <PanelNote error>Messaggio non inviato. Riprova.</PanelNote>
               <ComposerLine aria-label="Scrivi a Ricerche" placeholder="Rispondi a Ricerche" value="" onChange={() => undefined} onSend={() => undefined} send={{ label: 'Invia', disabled: true }} />
@@ -668,11 +674,11 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       </div>}
       {id === 'schermo' && <div className="grid grid-cols-2 items-start gap-4">
         <Stack>
-          <ScreenFrame><ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
-          <ScreenFrame control><ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar></ScreenFrame>
-          <ScreenFrame><ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar></ScreenFrame>
+          <ScreenBar state="live" label={<Trans>In diretta</Trans>}><Button variant="secondary"><Trans>Ferma e prendi il controllo</Trans></Button></ScreenBar>
+          <ScreenBar state="control" label={<Trans>Lo stai usando tu</Trans>}><Button><Trans>Ho finito</Trans></Button></ScreenBar>
+          <ScreenBar state="request" label={<Trans>Ricerche ti chiede di intervenire</Trans>}><Button><Trans>Prendi il controllo</Trans></Button></ScreenBar>
           <ScreenFrame className="max-w-80">
-            <ScreenStill src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 29'%3E%3Cpath fill='currentColor' d='M0 0h48v4H0zM3 8h30v2H3zM3 13h38v1H3z'/%3E%3C/svg%3E" />
+            <ScreenStill src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 36'%3E%3Cpath fill='currentColor' d='M0 0h48v4H0zM3 8h30v2H3zM3 13h38v1H3z'/%3E%3C/svg%3E" />
             <ScreenBar state="last" label={<Trans>Non è più in diretta</Trans>}><Button variant="secondary"><Trans>Apri</Trans></Button></ScreenBar>
           </ScreenFrame>
         </Stack>

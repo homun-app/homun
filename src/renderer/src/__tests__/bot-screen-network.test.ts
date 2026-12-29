@@ -25,7 +25,7 @@ function screen(network?: BoxNetworkIssue) {
     computerPanel: { open: false, tab: 'screen', mode: 'view' }, pipAgentId: null,
     boxRuntime: { state: 'running', since: 1, ...(network ? { network } : {}) }
   })
-  const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1', inPanel: true })))
+  const tree = parseHtml(renderHtml(createElement(BotScreen, { agentId: 'bot-1' })))
   return { text: textOf(tree), button: findAll(tree, n => n.attrs['data-testid'] === 'box-network-repair')[0] }
 }
 const press = () => (capture.els.find(p => p['data-testid'] === 'box-network-repair')!.onClick as () => void)()
@@ -35,18 +35,18 @@ describe('Screen tab with the bots\' network down', () => {
     for (const kind of ['waiting', 'repairing'] as const) {
       const s = screen({ kind })
       expect(s.text).toContain('La rete dei bot è caduta')
-      expect(s.text).not.toContain('Il bot non ha uno schermo aperto')
+      expect(s.text).not.toContain('non ha niente aperto')
       expect(s.button).toBeFalsy()
     }
-    expect(screen().text).toContain('Il bot non ha uno schermo aperto')
+    expect(screen().text).toContain('non ha niente aperto')
   })
 
-  it('«Ripristina» retries; with other containers it names them and passes that consent', () => {
-    expect(textOf(screen({ kind: 'failed' }).button!)).toBe('Ripristina')
+  it('«Riprova» retries; with other containers it names them and passes that consent', () => {
+    expect(textOf(screen({ kind: 'failed' }).button!)).toBe('Riprova')
     press()
     const s = screen({ kind: 'consent', others: ['postgres', 'redis'] })
-    expect(s.text).toContain('postgres, redis')
-    expect(textOf(s.button!)).toBe('Ferma e ripristina')
+    expect(s.text).toContain('«postgres», «redis»')
+    expect(textOf(s.button!)).toBe('Ferma e ripara')
     press()
     expect(callsOf('boxNetworkRepair').map(c => c.args)).toEqual([[undefined], [['postgres', 'redis']]])
   })

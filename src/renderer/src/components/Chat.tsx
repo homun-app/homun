@@ -844,6 +844,7 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
               <ComposerField dir={readingDirection(text)}
                 ref={composerRef}
                 disabled={draft.busy}
+                data-composer-input
                 aria-label={t`Messaggio`}
                 onPaste={e => {
                   if (!e.clipboardData.files.length) return

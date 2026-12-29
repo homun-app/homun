@@ -1,6 +1,6 @@
 // OB4 (fase onboarding-b): la preparazione in background DOPO la guida —
 // una riga discreta nel pannello del bot principale, sotto «Computer»:
-// «In preparazione… N%» mentre scarica (o senza percentuale nelle altre
+// «Preparo il computer N%» mentre scarica (o senza percentuale nelle altre
 // fasi), «Serve la tua password: Apri l'installazione» sull'attesa
 // dell'Installer (il bottone RIAPRE l'installazione).
 // A3.6 (fase aspetto): da PRONTA la riga non c'è più — lo dice la riga del
@@ -34,14 +34,14 @@ const renderRow = (boxSetup: BoxSetupState | null, boxInUse: boolean | null = nu
 }
 
 describe('OB4: la riga della preparazione nel pannello del bot', () => {
-  it('scarico: «In preparazione…» con la percentuale', () => {
+  it('scarico: «Preparo il computer» con la percentuale', () => {
     const { html } = renderRow(setupState({ phase: 'downloading', bytes: 250, total: 1000 }))
-    expect(html).toContain('In preparazione… 25%')
+    expect(html).toContain('Preparo il computer 25%')
   })
 
-  it('le altre fasi che corrono: «In preparazione…» senza percentuale', () => {
+  it('le altre fasi che corrono: «Preparo il computer» senza percentuale', () => {
     for (const phase of ['checking-space', 'verifying', 'starting-service', 'installing-kernel', 'building-image'] as const) {
-      expect(renderRow(setupState({ phase })).html, phase).toContain('In preparazione…')
+      expect(renderRow(setupState({ phase })).html, phase).toContain('Preparo il computer')
     }
   })
 
@@ -49,7 +49,7 @@ describe('OB4: la riga della preparazione nel pannello del bot', () => {
     const { html, tree } = renderRow(setupState({ phase: 'awaiting-installer' }))
     expect(html).toContain('Serve la tua password')
     expect(byTestId(tree, 'bot-prep-open-installer').length).toBe(1)
-    expect(html).toContain('Apri l’installazione')
+    expect(html).toContain('Continua')
   })
 
 it('A3.6: a fine preparazione NESSUNA riga — non c\'è più il doppio «In attesa» / «Pronto»: lo dice la riga del Computer', () => {
@@ -64,8 +64,7 @@ it('A3.6: preparazione FALLITA → la riga c\'è: l\'errore in parole e «Riprov
     const { html, tree } = renderRow(setupState({ phase: 'error', error: { phase: 'downloading', code: 'net', message: 'Rete assente' } }))
     const rows = byTestId(tree, 'bot-prep-row')
     expect(rows.length).toBe(1)
-    expect(rows[0]!.attrs['data-prep-state']).toBe('failed')
-    expect(html).not.toContain('In preparazione')
+    expect(html).not.toContain('Preparo il computer')
     expect(textOf(rows[0]!)).toContain('Rete assente')
     expect(html).toContain('Riprova')
     expect(byTestId(tree, 'bot-prep-retry').length).toBe(1)
@@ -80,8 +79,8 @@ it('MB4 (vale anche per l\'errore): computer del bot NON in uso → NESSUNA riga
   })
 
   it('senza preparazione (o annullata): NESSUNA riga — niente rumore', () => {
-    expect(renderRow(null).html).not.toContain('In preparazione')
-    expect(renderRow(setupState({ phase: 'idle' })).html).not.toContain('In preparazione')
-    expect(renderRow(setupState({ phase: 'cancelled' })).html).not.toContain('In preparazione')
+    expect(renderRow(null).html).not.toContain('Preparo il computer')
+    expect(renderRow(setupState({ phase: 'idle' })).html).not.toContain('Preparo il computer')
+    expect(renderRow(setupState({ phase: 'cancelled' })).html).not.toContain('Preparo il computer')
   })
 })

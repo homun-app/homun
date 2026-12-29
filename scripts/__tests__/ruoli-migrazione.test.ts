@@ -152,7 +152,7 @@ describe('M4a — ruoli.json sul repo vero', () => {
 
   it('i 14 casi di controllo letti dal revisore', () => {
     const casi: Array<[string, string]> = [
-      ['components/Sidebar.tsx:148', 'icona'], ['App.tsx:86', 'icona'], ['components/ComputerPrepRow.tsx:46', 'area'],
+      ['components/Sidebar.tsx:148', 'icona'], ['App.tsx:86', 'icona'], ['components/ImageGalleryCard.tsx:53', 'area'],
       ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:776', 'scelta'], ['components/plugin/skill-editor.tsx:276', 'riga'],
       ['GuideView.tsx:147', 'tessera'], ['GuideView.tsx:172', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
       ['DocumentMarkdown.tsx:161', 'codice'], ['GuideModelStep.tsx:448', 'indicatore'], ['components/Sidebar.tsx:1207', 'azione-secondaria'],

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useLingui, Trans } from '@lingui/react/macro'
-import { CornerUpLeft, Maximize2, Minimize2, PictureInPicture2, X } from 'lucide-react'
 import { api, useStore } from '../store'
 import { useBotInfo } from '../bot/use-bot'
 import { ipcErrorMessage } from '../lib/ipc-error'
@@ -11,8 +10,10 @@ import { Dialog, DialogContent, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Row } from './ui/row'
 import { Stack } from './ui/stack'
+import { CornerUpLeft, Maximize2, Minimize2, PictureInPicture2 } from './ui/glyphs'
+import { Icon } from './ui/icon'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from './ui/screen'
-import { THUMB_LAST_IMAGE_MS } from './screen-thumb'
+import { PanelButton, PanelIcon } from './ui/side-panel'
 import type RFB from '@novnc/novnc'
 import type { ScreenStatus } from '../../../shared/types'
 import { Text } from './ui/text'
@@ -60,46 +61,40 @@ export async function startScreenControl(
   await openControl()
 }
 
-export function DetachedScreen({ close }: { close?: React.ReactNode }) {
+export function DetachedScreen() {
   const { t } = useLingui()
   return (
     <ScreenPlace title={t`Lo schermo è in una finestra a parte`} description={t`Resta sopra le altre app.`}>
-      <Button variant="secondary" size="sm" data-testid="bot-screen-restore" onClick={() => void api.pipClose().catch(() => undefined)}>
-        <CornerUpLeft className="size-4" aria-hidden="true" /><Trans>Riporta qui</Trans>
-      </Button>
-      {close}
+      <PanelButton data-testid="bot-screen-restore" onClick={() => void api.pipClose().catch(() => undefined)}>
+        <Icon icon={CornerUpLeft} /><Trans>Riporta qui</Trans>
+      </PanelButton>
     </ScreenPlace>
   )
 }
 
-export function ScreenViewBar({ name, request, busy, onTake, detach, close }: {
+export function ScreenViewBar({ name, request, busy, onTake, detach }: {
   name: string
   request: boolean
   busy: boolean
   onTake: () => void
   detach: React.ReactNode
-  close?: React.ReactNode
 }) {
   const { t } = useLingui()
   return (
     <ScreenBar state={request ? 'request' : 'live'}
-      label={request ? t`${name} ti chiede di intervenire` : (
+      label={request ? t`${name} ha bisogno di te` : (
         <Text as="span" title={t`Sola lettura — il bot non vede il tuo cursore`}><Trans>In diretta</Trans></Text>
       )}>
       {detach}
-      <Button size="sm" className="px-nav-inset" variant={request ? 'primary' : 'secondary'}
-        title={busy ? t`Interrompe il lavoro del bot` : undefined} onClick={onTake}>
+      <PanelButton primary={request} title={busy ? t`Interrompe il lavoro del bot` : undefined} onClick={onTake}>
         {busy ? t`Ferma e prendi il controllo` : t`Prendi il controllo`}
-      </Button>
-      {close}
+      </PanelButton>
     </ScreenBar>
   )
 }
 
-export function BotScreen({ agentId, onClose, inPanel = false, active = true }: {
+export function BotScreen({ agentId, active = true }: {
   agentId: string
-  onClose?: () => void
-  inPanel?: boolean
   active?: boolean
 }) {
   const { t } = useLingui()
@@ -138,12 +133,6 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
     target.current = node
     el.appendChild(node)
   }, [])
-
-  useEffect(() => {
-    if (!lastImage) return
-    const id = setTimeout(() => setLastImage(null), THUMB_LAST_IMAGE_MS)
-    return () => clearTimeout(id)
-  }, [lastImage])
 
   const destroy = () => {
     generation.current++
@@ -204,7 +193,7 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
           setPhase('idle')
         } else {
           setPhase('error')
-          setError(t`La connessione allo schermo si è chiusa.`)
+          setError(t`La connessione allo schermo si è chiusa`)
         }
       })
       timer = setTimeout(() => {
@@ -298,27 +287,17 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
   const request = !!status?.takeoverPending && !mine
   const stopped = phase === 'idle' || (phase === 'error' && status?.browser === 'stopped' && !refused)
   const loading = phase === 'opening' || phase === 'connecting'
-  const still = stopped && !network && lastImage
+  const still = (stopped || !!network) && lastImage
   const detachLabel = mine ? t`Stacca in una finestra: il controllo torna al bot` : t`Stacca in una finestra`
-  const detachIcon = (
-    <Button variant="ghost" size="sm" icon aria-label={detachLabel} title={detachLabel}
-      data-testid="bot-screen-detach" onClick={() => void detach()}>
-      <PictureInPicture2 className="size-4" aria-hidden="true" />
-    </Button>
-  )
+  const detachIcon = <PanelIcon icon={PictureInPicture2} label={detachLabel} testId="bot-screen-detach" onClick={() => void detach()} />
   const done = mine && (
-    <Button ref={doneRef} size="sm" className={expanded ? 'no-drag' : 'px-nav-inset'}
+    <Button ref={doneRef} size="sm" className={expanded ? 'no-drag' : 'h-chip rounded-control px-row-gap font-normal'}
       data-testid="bot-screen-done" title={t`Chiude il controllo e torna alla vista`} onClick={() => void release()}>
       <Trans>Ho finito</Trans>
     </Button>
   )
-  const close = !inPanel && (
-    <Button variant="ghost" size="sm" icon aria-label={t`Chiudi`} title={t`Chiudi`} onClick={() => { destroy(); onClose?.() }}>
-      <X className="size-4" aria-hidden="true" />
-    </Button>
-  )
   const noteField = (
-    <Input aria-label={t`Nota per il bot`} placeholder={t`Nota per il bot, facoltativa: che cosa hai fatto`}
+    <Input aria-label={t`Nota per ${name}`} placeholder={t`Nota per ${name}: che cosa hai fatto`}
       value={note} onChange={(e) => setNote(e.target.value)} />
   )
   const view = (
@@ -366,7 +345,7 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
           </header>
           <BoxNetworkNotice />
           <Stack gap="none" align="center" className="min-h-0 flex-1 justify-center overflow-hidden bg-muted p-5">
-            <ScreenFrame control className="aspect-48/29 max-h-full w-full max-w-275">{view}</ScreenFrame>
+            <ScreenFrame control className="aspect-4/3 max-h-full max-w-275">{view}</ScreenFrame>
           </Stack>
           <footer className="shrink-0 border-t px-5 py-3">
             <div className="mx-auto max-w-275">{noteField}</div>
@@ -376,49 +355,39 @@ export function BotScreen({ agentId, onClose, inPanel = false, active = true }: 
     )
   }
 
-  const reopen = <Button variant="secondary" className={still ? 'px-nav-inset' : undefined} onClick={() => void open('view')}><Trans>Apri</Trans></Button>
-  const message = pipForMe ? <DetachedScreen close={close} /> : (
-    <ScreenPlace title={loading ? t`Mi collego allo schermo` : stopped ? t`Il bot non ha uno schermo aperto` : error || t`Errore di connessione.`}
-      description={phase === 'error' && !stopped && t`Il lavoro del bot può essere ancora in corso.`} loading={loading}>
-      {stopped ? reopen : !loading && <Button variant="secondary" onClick={() => void open(mode)}><Trans>Riprova</Trans></Button>}
-    </ScreenPlace>
-  )
+  const reopen = (label: React.ReactNode): React.ReactNode => <PanelButton onClick={() => void open('view')}>{label}</PanelButton>
   return (
-    <section aria-label={t`Schermo del bot`} className={inPanel ? 'panel-edge pb-5' : 'mx-5 mt-3'}>
-      <div className="relative">
-        {network && <BoxNetworkNotice />}
-        {pipForMe ? message : (
-          <>
-            {!live && view}
-            {(live || still) && <ScreenFrame control={live && mine}>
-              {live && <div className="aspect-48/29">{view}</div>}
-              {still && <ScreenStill src={still} />}
-              {live && (mine ? (
-                <ScreenBar state="control" label={t`Lo stai usando tu`}>
-                  <Button variant="ghost" icon aria-label={t`Ingrandisci`} title={t`Ingrandisci`} onClick={() => setLarge(true)}>
-                    <Maximize2 className="size-4" aria-hidden="true" />
-                  </Button>
-                  {detachIcon}{done}{close}
-                </ScreenBar>
-              ) : (
-                <ScreenViewBar name={name} request={request} busy={controlOffer === 'stop-and-take'}
-                  detach={detachIcon} close={close}
-                  onTake={() => void startScreenControl(agentId, busy, () => open('control'))} />
-              ))}
-              {still && <ScreenBar state="last" label={t`Non è più in diretta`}>{detachIcon}{reopen}{close}</ScreenBar>}
-              {live && mine && <footer className="px-2 pb-2">{noteField}</footer>}
-            </ScreenFrame>}
-            {!live && !still && (
-              <>
-                {!network && message}
-                <Row gap="none" className={network ? 'justify-end' : 'absolute right-2 top-2'}>
-                  {detachIcon}{done}{close}
-                </Row>
-              </>
+    <section aria-label={t`Schermo del bot`} className="relative flex flex-col gap-3">
+      <BoxNetworkNotice />
+      {pipForMe ? <DetachedScreen /> : <>
+        {!live && view}
+        {live ? (
+          <div className="flex flex-col gap-2">
+            <ScreenFrame control={mine}><div className="aspect-4/3">{view}</div></ScreenFrame>
+            {mine ? (
+              <ScreenBar state="control" label={t`Lo stai usando tu`}>
+                <PanelIcon icon={Maximize2} label={t`Ingrandisci`} onClick={() => setLarge(true)} />
+                {detachIcon}{done}
+              </ScreenBar>
+            ) : (
+              <ScreenViewBar name={name} request={request} busy={controlOffer === 'stop-and-take'} detach={detachIcon}
+                onTake={() => void startScreenControl(agentId, busy, () => open('control'))} />
             )}
-          </>
+          </div>
+        ) : still ? (
+          <div className="flex flex-col gap-2">
+            <ScreenFrame><ScreenStill src={still} /></ScreenFrame>
+            <ScreenBar state="last" label={t`Ultima immagine`}>{!network && <>{detachIcon}{reopen(<Trans>Riapri</Trans>)}</>}</ScreenBar>
+          </div>
+        ) : network && !loading ? null : (
+          <ScreenPlace loading={loading}
+            title={loading ? t`Mi collego allo schermo` : stopped ? t`${name} non ha niente aperto` : error || t`La connessione allo schermo si è chiusa`}
+            description={loading ? undefined : stopped ? t`Lo apre da solo quando gli serve.` : t`${name} può essere ancora al lavoro.`}>
+            {!loading && (stopped ? reopen(<Trans>Apri</Trans>) : <PanelButton onClick={() => void open(mode)}><Trans>Riprova</Trans></PanelButton>)}
+          </ScreenPlace>
         )}
-      </div>
+        {live && mine && noteField}
+      </>}
     </section>
   )
 }

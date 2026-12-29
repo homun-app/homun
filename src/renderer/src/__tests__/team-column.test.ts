@@ -1,4 +1,4 @@
-// The right column of a team, and what the centre shows of the work of its bots (mockups of 27 December 2026).
+// The right column of a team, and what the centre shows of the work of its bots (mockups of 29 December 2026).
 import { stubApiMethod } from './render-helper-install'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
@@ -76,12 +76,12 @@ const at = (root: HtmlNode, testId: string): HtmlNode | undefined => findAll(roo
 const prop = (key: string, value: unknown): Record<string, unknown> => capture.els.find((p) => p[key] === value)!
 
 describe('the right column of a team', () => {
-  it('puts first who waits for you, then who works, who is idle or busy elsewhere, and folds who is done', () => {
+  it('puts first who waits for you, then who works, who is idle or busy elsewhere, and last who is done', () => {
     const root = show({ groupPending: [{ agentId: 'Scrittura', approvalId: 'x', phrase: 'Vuole salvare\u202e l’ordine' }] })
     expect(textOf(at(root, 'team-group-waiting')!)).toMatch(/^Aspetta te · 1.*Scrittura.*Vuole salvare\\u\{202e\}/)
     expect(textOf(at(root, 'team-group-working')!)).toMatch(/^In corso · 1.*Ricerche/)
-    expect(textOf(at(root, 'team-group-idle')!)).toMatch(/^Inattivi · 1.*Traduzioni.*Occupato in un altro lavoro/)
-    expect(textOf(at(root, 'team-group-done')!)).toBe('Finiti · 1')
+    expect(textOf(at(root, 'team-group-idle')!)).toMatch(/^Inattivi · 1.*Traduzioni.*In un altro lavoro/)
+    expect(textOf(at(root, 'team-group-done')!)).toMatch(/^Finiti · 1.*Conti/)
     expect(textOf(root)).not.toContain('Capo')
   })
 
@@ -91,17 +91,17 @@ describe('the right column of a team', () => {
       ask('Capo', 'Ricerche', 'Prezzo della farina'), post('agent', 'Ricerche', '18,40 €'), ask('Capo', 'Conti', 'Fai le somme'),
       post('user', null, 'Guarda anche l’olio', { direct: 'Ricerche' }), post('user', null, 'Solo per Conti', { direct: 'Conti' })
     ] }))
-    expect(text).toMatch(/Prezzo della farina.*Da Capo, il coordinatore.*18,40 €.*Guarda anche l’olio.*Lo legge appena finisce/)
+    expect(text).toMatch(/Prezzo della farina.*Da Capo, che coordina.*18,40 €.*Guarda anche l’olio.*Lo legge appena finisce/)
     expect(text).not.toMatch(/Fai le somme|Solo per Conti/)
-    expect(text).toContain('Può leggerlo anche Capo, che coordina la squadra.')
+    expect(text).toContain('Può leggerlo anche Capo.')
   })
-  it('puts the steps of an ended job under its request, those going on last, and how long it has been at it', () => {
+  it('puts the steps of an ended job under its request, those going on last', () => {
     const step = { tool: 'run-command', target: '', at: 1, doneAt: 2, failed: false }
     jobs.works = [{ key: 'a', message: 1, startedAt: 1, endedAt: 2, running: false, steps: [step] }, { key: 'b', message: 3, startedAt: 1000, endedAt: null, running: true, steps: [{ ...step, doneAt: null }] }]
     const groupMessages = [ask('Capo', 'Ricerche', 'Prima'), post('agent', 'Ricerche', 'Risposta'), ask('Capo', 'Ricerche', 'Seconda')]
-    expect(textOf(inside({ groupMessages }))).toMatch(/Prima.*1 passo fatto.*Risposta.*Seconda.*Primo passo.*Esegue un comando.*2 min 9 s/)
+    expect(textOf(inside({ groupMessages }))).toMatch(/Prima.*1 passo fatto.*Risposta.*Seconda.*Esegue un comando/)
     jobs.works = [{ key: 'b', message: 3, startedAt: null, endedAt: null, running: true, steps: [] }]
-    expect(textOf(inside({ groupMessages }))).toMatch(/Seconda.*Lavora….*adesso/)
+    expect(textOf(inside({ groupMessages }))).toMatch(/Seconda.*Lavora/)
     jobs.works = []
   })
   it('shows as plain words what quotes your files', () => {
@@ -113,7 +113,7 @@ describe('the right column of a team', () => {
     const send = vi.fn(() => Promise.resolve()); const stop = vi.fn(() => Promise.resolve())
     stubApiMethod('groupSendUser', send); stubApiMethod('groupStopMember', stop)
     inside({ besideDrafts: { '1:Ricerche': ' Controlla ancora ', '1:Conti': 'altro' } })
-    ;(prop('placeholder', 'Rispondi a Ricerche').onSend as () => void)()
+    ;(prop('placeholder', 'Scrivi a Ricerche').onSend as () => void)()
     expect(send).toHaveBeenCalledWith(1, 'Controlla ancora', undefined, 'Ricerche')
     await vi.waitFor(() => expect(useStore.getState().besideDrafts).toEqual({ '1:Ricerche': '', '1:Conti': 'altro' }))
     ;(capture.els.find((p) => p['data-testid'] === 'composer-stop' || p['aria-label'] === 'Ferma')!.onClick as () => void)()
@@ -126,14 +126,15 @@ describe('the steps of a job', () => {
   const job = (steps: object[], running = false): never => ({ key: 'k', message: 1, startedAt: 1, endedAt: running ? null : 9, running, steps }) as never
   const steps = (work: never, waiting = false): string => textOf(parseHtml(renderHtml(createElement(AgentSteps, { work, waiting }))))
   it('sums up a job that went well in one line, and never hides a step that did not', () => {
-    expect(steps(job([step('run-command'), step('run-command')]))).toBe('2 passi, tutti fattiMostra tutti')
+    expect(steps(job([step('run-command'), step('run-command')]))).toMatch(/^2 passi fatti.*, 2 volte$|^2 passi fatti$/)
     const failed = steps(job([step('run-command'), step('run-command', { failed: true }), step('run-command', { doneAt: null })]))
-    expect(failed).toMatch(/^1 passo fatto su 3Mostra tutti.*Non riuscito.*Interrotto$/)
+    expect(failed).toMatch(/^1 passo fatto, 1 non riuscito.*Non riuscito.*Interrotto/)
   })
-  it('while it works shows the last step and the one going on, or that it waits for you', () => {
+  it('while it works shows the last step and the one going on, and what it had done while it waits for you', () => {
     const work = job([step('run-command'), step('run-command', { failed: true }), step('run-command', { doneAt: null })], true)
-    expect(steps(work)).toMatch(/^1 passo fatto · 1 non riuscitoMostra tutti.*Non riuscitoEsegue un comando, In corso$/)
-    expect(steps(work, true)).toMatch(/Aspetta te$/)
+    expect(steps(work)).toMatch(/Non riuscito.*Esegue un comando/)
+    // the request is said once, at the foot of the column
+    expect(steps(work, true)).toMatch(/^1 passo fatto, 1 non riuscito/)
   })
   it('says nothing for a job without steps', () => { expect(steps(job([], true))).toBe('') })
 })

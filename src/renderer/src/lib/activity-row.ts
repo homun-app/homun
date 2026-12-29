@@ -65,7 +65,7 @@ export function activityDayGroups<T extends { startedAt: number }>(items: T[], n
     .sort((a, b) => b[0] - a[0])
     .map(([k, its]) => ({
       key: String(k),
-      label: k === today ? DAY_TODAY : k === yesterday ? DAY_YESTERDAY : formatDate(k),
+      label: k === today ? DAY_TODAY : k === yesterday ? DAY_YESTERDAY : formatDate(k, { day: 'numeric', month: 'long', ...(new Date(k).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) }),
       items: its.sort((a, b) => b.startedAt - a.startedAt)
     }))
 }

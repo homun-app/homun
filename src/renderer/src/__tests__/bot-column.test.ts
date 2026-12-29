@@ -1,4 +1,4 @@
-// The right column of a bot on its own (mockups of 27 December 2026): its jobs, what it made, its
+// The right column of a bot on its own (mockups of 29 December 2026): its jobs, what it made, its
 // computer and its routines, in the same shape as the column of a team.
 import { stubApiMethod, callsOf } from './render-helper-install'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { dialogPassThroughMock, findAll, parseHtml, renderHtml, setStoreStateForRender, textOf, type HtmlNode } from './render-helper'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
-vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: (p: { status?: unknown }) => p.status ?? null }))
+vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: (p: { job?: unknown }) => p.job ?? null }))
 vi.mock('../components/BotScreen', () => ({ BotScreen: () => 'SCHERMO' }))
 const capture = vi.hoisted(() => ({ els: [] as Array<Record<string, unknown>> }))
 vi.mock('react/jsx-dev-runtime', async (orig) => {
@@ -55,13 +55,13 @@ describe('the column of a bot', () => {
     expect(at(root, 'bot-panel-close')[0]!.attrs['aria-label']).toBe('Chiudi il pannello')
     expect(at(show({ panelTab: 'library', panelTabs: ['library', 'computer', 'routines'] }), 'bot-tab-add')).toHaveLength(0)
   })
-  it('lists what it made and its jobs, the finished ones folded', () => {
+  it('lists what it made and its jobs, the finished ones under them, one line each', () => {
     const root = show()
     expect(textOf(at(root, 'bot-produced')[0]!)).toContain('Listino')
     expect(textOf(root)).not.toContain('Di un altro')
-    expect(at(root, 'bot-job').map((n) => n.attrs['data-state'])).toEqual(['running'])
+    expect(at(root, 'bot-job').map((n) => n.attrs['data-state'])).toEqual(['running', 'done'])
     expect(textOf(at(root, 'bot-group-working')[0]!)).toContain('Prezzi dell’olio')
-    expect(textOf(at(root, 'bot-group-done')[0]!)).toBe('Finiti · 1')
+    expect(textOf(at(root, 'bot-group-done')[0]!)).toContain('Finiti · 1')
   })
   it('says who waits for you, with what it asks', () => {
     const root = show({ agents: [{ ...agent, status: 'paused-for-approval' }], approvalsAll: [{ approvalId: 'p', agentId: 'n', botId: 'n', phrase: 'Vuole inviare una mail' }] })
@@ -73,8 +73,8 @@ describe('the column of a bot', () => {
     ;(props('bot-job').onClick as () => void)()
     expect(useStore.getState().panelJob).toBe('task:4')
     const text = textOf(show({ panelJob: 'task:4' }))
-    for (const piece of ['Cerca i prezzi dell’olio', 'Attività creata da te', 'Ho trovato due listini.', 'File, comandi e terminale']) expect(text).toContain(piece)
-    expect(text).toContain('1 passo')
+    for (const piece of ['Cerca i prezzi dell’olio', 'Ho trovato due listini.']) expect(text).toContain(piece)
+    expect(text).toMatch(/esempio\.it/)
   })
   it('a finished run says when its routine starts', () => {
     const text = textOf(show({ panelJob: 'run:1' }))
@@ -89,29 +89,25 @@ describe('the column of a bot', () => {
     expect(textOf(show({ ...waiting, approvalsAll: [{ approvalId: 'p', agentId: 'n', botId: 'n', phrase: 'Vuole inviare una mail' }] }))).toContain('Rivedi')
   })
   it('lists its routines, and a pause is one press', () => {
-    const root = show({ panelTab: 'routines' })
+    const root = show({ panelTab: 'routines', panelTabs: ['routines'] })
     expect(at(root, 'bot-routine').map(textOf).map((x) => x.includes(', in pausa'))).toEqual([false, true])
-    ;(capture.els.find((p) => p['aria-label'] === 'Metti in pausa Novità della settimana')!.onClick as () => void)()
+    ;(capture.els.find((p) => p.label === 'Novità della settimana' && typeof p.onChange === 'function')!.onChange as () => void)()
     expect(callsOf('updateRoutine')[0]!.args).toEqual([7, { enabled: 0 }])
   })
   it('opens its computer for whoever asks, and says if it is on', () => {
     show()
     useStore.getState().setComputerPanel(true, 'screen', 'control')
     expect([useStore.getState().panelTab, useStore.getState().rightPanel]).toEqual(['computer', true])
-    const dot = at(show({ panelTab: 'computer', boxInUse: true, boxRuntime: { state: 'running', since: 1 } }), 'bot-computer-status')[0]!
+    const dot = at(show({ panelTab: 'computer', panelTabs: ['computer'], boxInUse: true, boxRuntime: { state: 'running', since: 1 } }), 'bot-tab-computer-dot')[0]!
     expect([dot.attrs['aria-label'], dot.attrs.title, textOf(dot)]).toEqual(['In attesa', 'In attesa', ''])
   })
 })
 
 describe('under the screen of a bot', () => {
-  it('lists the last things done on its computer, with their time, and nothing else', async () => {
-    const { ScreenSteps } = await import('../components/ScreenSteps')
-    const call = (id: number, tool: string, args: string, result = 'ok'): unknown[] => [
-      { id, agentId: 'n', kind: 'tool-call', role: 'assistant', content: tool, meta: { id: `c${id}`, arguments: args }, createdAt: id * 1000 },
-      { id: id + 1, agentId: 'n', kind: 'tool-result', role: 'tool', content: result, meta: { callId: `c${id}` }, createdAt: id * 1000 }]
-    show({ conversations: {}, entries: [...call(1, 'browser_open', '{"url":"https://esempio.it"}', '- button "Cerca" [ref=e1]'), ...call(3, 'recall_memory', '{}'), ...call(5, 'browser_click', '{"ref":"e1"}')] })
-    const list = parseHtml(renderHtml(createElement(ScreenSteps, { agentId: 'n', active: true })))
-    expect(findAll(list, (n) => n.tag === 'li').map((n) => textOf(n.children[0]!))).toEqual(['Ha aperto esempio.it', 'Ha cliccato «Cerca»'])
+  it('there is the job it is for, and nothing about single commands', () => {
+    const text = textOf(show({ panelTab: 'computer', panelTabs: ['computer'] }))
+    expect(text).toContain('Prezzi dell’olio')
+    expect(text).not.toContain('esempio.it')
   })
 })
 

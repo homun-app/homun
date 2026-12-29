@@ -75,6 +75,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--spacing-item-pad` | 9px | vertical padding of a list row that opens (hover, no hairline) and of a table cell |
 | `--spacing-menu-pad` | 5px | the padding of a menu |
 | `--spacing-seg-pad` | 3px | the padding of a segmented control, and the inset of the switch knob |
+| `--spacing-hair` | 2px | between two rows of the right column, and around the views of its computer |
 | `--spacing-card-inset` | 18px | side padding of a card, and the distance between blocks of a dialog |
 | `--spacing-empty` | 96px | the air above and below an empty state |
 | `--spacing-col-head` | 46px | the row at the top of every column: the drag strip |
@@ -401,7 +402,15 @@ The popup menu (Radix): radius 12, thin border, 5 px of padding, items 34 px hig
 Gallery: chat (the «Ragiona» menu — “Reason”).
 
 ### side-panel
-The right column, whatever it shows. `PanelColumn` is the frame with one line of tabs and commands (`PanelEnd`), and `PanelBody` scrolls: 12 px at the sides for lists, 24 when it is read like a chat (`reading`; `PanelBleed` gives a piece its own margins back). `PanelGroup` is a title that folds, or that leads to the whole list when it has no `open`. `PanelStrip` holds the `PanelSheet`s side by side and fades under its arrow; `PanelList` holds the `PanelRow`s, each with a mark, a name, one line of detail and the time, a menu that shows with the pointer or the keyboard, and a live screen (`PanelScreen`) hanging below. Inside a bot: `PanelBack`, `PanelAsk` for what was asked and by whom, `PanelNow` for what happens now with `WorkingDots`, `PanelSteps` for the steps of a job (one line that sums them up, then the `PanelStep`s in sight; a step that failed always says so), `PanelLink` for a deeper place, `PanelFoot` with the field and a `PanelNote`. `WorkChip` stands in the chat for a bot that works or worked, and opens it here. Do not use it for the detail beside a page (PageShell `panel`).
+The right column, whatever it shows. `PanelColumn` is the frame: one line of tabs (`panel-tabs`), one line under it (`PanelSearch` for a list, `PanelSegments` for the views of one place, `PanelBack` inside a thing) and `PanelBody`, which scrolls: 8 px at the sides for lists, 16 when it is read (`reading`). `PanelGroup` is a title that folds, or that leads to the whole list when it has no `open`; `PanelTitle` is only a title, with a `PanelToggle` at its end. `PanelList` holds the `PanelRow`s: two lines for what is alive (name, detail, time), one line for what is over, a menu that takes the place of the time, and a live screen (`PanelScreen`) hanging below. `PanelStrip` shows two `PanelSheet`s and the way to all of them. Inside a job: `PanelAsk` for what was asked, `PanelSteps` and `PanelStep` for what it did (a step that failed always says so), `PanelFacts` for name and value, `PanelStatus` at the foot with the one thing you can do, or `PanelFoot` with the field and a `PanelNote`. `PanelAlert` is the only shape for what is wrong or going on, `PanelEmpty` the only one for nothing, `PanelWaiting` for what is still being read. Never two of them for the same fact. `WorkChip` stands in the chat for a bot that works or worked, and opens it here. Do not use it for the detail beside a page (PageShell `panel`).
+Gallery: colonna-destra.
+
+### panel-tabs
+The first line of the right column. `PanelTabs` shows the open tabs, each with its icon: the active one has a thin ring, and from the third tab on the others keep only the icon. Under the pointer the icon of a tab that can be closed becomes its ✕, in the same place, so nothing moves; Delete closes it from the keyboard. A `PanelCount` says how many wait for you, a dot says if the computer is on. The plus adds what is not open. `PanelTabsEnd` widens the column and closes it.
+Gallery: colonna-destra.
+
+### job-sign
+The one sign of a job, 16 px, wherever a job is listed: `waiting` amber, `running` turning (still with reduced motion), `queued` dashed, `done` a grey tick, `failed` red, `cancelled` a grey dash, `alone` done with a permission of yours, `unsure` to be checked. Every state has a shape of its own, so colour is never the only difference, and `useSignNames` gives the words.
 Gallery: colonna-destra.
 
 ### chat-head
@@ -409,7 +418,7 @@ The line on top of a chat, 46 px: the mark and the name on the left, the command
 Gallery: colonna-destra.
 
 ### screen
-`ScreenFrame` holds the remote desktop in a 12 px frame. The primary border and ring indicate control. `ScreenBar` puts the live indicator, takeover request, control status or last frame label before the actions. `ScreenStill` marks a disconnected view in greyscale. `ScreenPlace` reserves at least 200 px for a message, optional explanation, a 13 px `ScreenSpinner` and actions while the desktop is unavailable. The detached window uses the same spinner in its smaller viewport.
+`ScreenFrame` holds the picture and nothing else, always 4:3 like the real desktop (1280 by 960): any other shape draws black bars. The primary border and ring indicate control. `ScreenBar` is the line under it: a dot, the state in words, then the actions. `ScreenStill` marks a disconnected view in greyscale. `ScreenPlace` takes the place of the picture in the same shape, with a title, a line and one action, or a `ScreenSpinner`. The detached window uses the same spinner in its smaller viewport.
 Gallery: schermo.
 
 ### card

@@ -3,14 +3,10 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import { api } from '../store'
+import { api, useStore } from '../store'
 import { ipcErrorMessage } from '../lib/ipc-error'
-import { Button } from './ui/button'
-import { Stack } from './ui/stack'
-import { Row } from './ui/row'
-import { Card } from './ui/card'
-import { Notice } from './ui/notice'
 import { encodeTerminalInput, encodeTerminalResize } from '../../../shared/terminal-frames'
+import { PanelButton, PanelStatus } from './ui/side-panel'
 import { Text } from './ui/text'
 
 const CONNECT_TIMEOUT_MS = 15_000
@@ -19,8 +15,10 @@ const IDLE_CLOSE_CODE = 4002
 
 type Phase = 'idle' | 'opening' | 'connecting' | 'connected' | 'closed' | 'idle-closed' | 'error'
 
-export function ComputerTerminal({ agentId, footer }: { agentId: string; footer?: React.ReactNode }) {
+/** It fills the column; the line at its foot says who writes here, or what happened. */
+export function ComputerTerminal({ agentId }: { agentId: string }) {
   const { t } = useLingui()
+  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name) ?? t`Bot`
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState('')
   const holder = useRef<HTMLDivElement | null>(null)
@@ -146,41 +144,20 @@ export function ComputerTerminal({ agentId, footer }: { agentId: string; footer?
     return () => ro.disconnect()
   }, [])
 
-  const statusLine = () => {
-    switch (phase) {
-      case 'opening':
-      case 'connecting':
-        return <Trans>Connessione al terminale…</Trans>
-      case 'closed':
-        return <Trans>Sessione chiusa.</Trans>
-      case 'idle-closed':
-        return <Trans>Sessione chiusa per inattività.</Trans>
-      default:
-        return null
-    }
-  }
-
-  const status = statusLine()
+  const again = <PanelButton onClick={() => void open()}>{phase === 'error' ? <Trans>Riprova</Trans> : <Trans>Riapri</Trans>}</PanelButton>
+  const over = phase === 'closed' || phase === 'idle-closed'
   return (
-    <Stack gap="none" className="panel-edge h-full gap-3 pb-5">
-      <Card soft className="dark min-h-65 flex-1 overflow-hidden rounded-menu bg-background font-mono text-foreground" testId="computer-terminal">
-        <div ref={holder} className="h-full" />
-      </Card>
-      {status && (
-        <Row className="justify-between">
-          <Text size="small" tone="muted" role="status">{status}</Text>
-          {(phase === 'closed' || phase === 'idle-closed') && (
-            <Button variant="secondary" size="sm" onClick={() => void open()}><Trans>Riapri</Trans></Button>
-          )}
-        </Row>
-      )}
-      {phase === 'error' && (
-        <Notice tone="destructive" action={<Button variant="secondary" onClick={() => void open()}><Trans>Riprova</Trans></Button>}>
-          {error || t`Errore di connessione.`}
-        </Notice>
-      )}
-      <Text size="small" tone="muted"><Trans>Per chi sa usarlo. Hai gli stessi permessi del bot.</Trans></Text>
-      {footer}
-    </Stack>
+    <div className="flex h-full flex-col">
+      <div data-testid="computer-terminal" className="dark min-h-0 flex-1 overflow-hidden bg-background px-4 py-3 font-mono text-foreground">
+        <div ref={holder} className={over ? 'h-full opacity-50' : 'h-full'} />
+      </div>
+      <PanelStatus small end={(over || phase === 'error') && again}>
+        {phase === 'error' ? <Text as="span" size="small" tone="destructive" role="alert">{error || t`Il terminale non risponde.`}</Text>
+          : phase === 'closed' ? <Trans>Sessione chiusa.</Trans>
+            : phase === 'idle-closed' ? <Trans>Chiusa perché non la usavi.</Trans>
+              : phase === 'connected' ? <Trans>Qui scrivi tu, con gli stessi permessi di {name}.</Trans>
+                : <Trans>Mi collego al terminale</Trans>}
+      </PanelStatus>
+    </div>
   )
 }

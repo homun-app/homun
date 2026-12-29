@@ -1,362 +1,220 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
-import { Download, RefreshCw, ArrowUp, Eye, EyeOff, Folder, FileText, Link2, AlertCircle } from 'lucide-react'
-import { api, useStore } from '../store'
-import { useComputerSize } from '../lib/use-computer-size'
+// The files on the computer of a bot, one thing at a time: a folder, or one file (mockups approved on
+// 29 December 2026). Every question and every answer stays in the column, never in a window of its own.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import type { FileEntry, FilesReadResult } from '../../../shared/types'
 import { ipcErrorMessage } from '../lib/ipc-error'
+import { useComputerSize } from '../lib/use-computer-size'
+import { useWhen } from '../lib/use-when'
 import { cn } from '../lib/utils'
-import { Button } from './ui/button'
-import { Notice } from './ui/notice'
-import { PageColumn } from './ui/page-shell'
-import { ListGroup } from './ui/list-group'
-import { ListRow } from './ui/list-row'
+import { api, useStore } from '../store'
 import { Code } from './ui/code'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { ArrowUpFromLine, ChevronLeft, Download, Eye, File, Folder, Link2, RefreshCw } from './ui/glyphs'
 import { Icon } from './ui/icon'
-import type { FileEntry, FilesListResult, FilesReadResult } from '../../../shared/types'
+import { PanelAlert, PanelBack, PanelBody, PanelButton, PanelDrop, PanelEmpty, PanelIcon, PanelList, PanelNote, PanelRow, PanelToggle, PanelWaiting } from './ui/side-panel'
 import { Text } from './ui/text'
 
 const AUTO_REFRESH_MS = 5_000
-
 const PREVIEW_MAX_LINES = 5_000
+const SAID_MS = 6_000
 
-export function ComputerFiles({ agentId, active, footer }: { agentId: string; active: boolean; footer?: React.ReactNode }) {
+const under = (path: string, name: string): string => path === '' ? name : `${path}/${name}`
+
+export function ComputerFiles({ agentId, active }: { agentId: string; active: boolean }): ReactNode {
   const { t } = useLingui()
-  const formatSize = useComputerSize()
-  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name)
+  const name = useStore((s) => s.agents.find((a) => a.id === agentId)?.name) ?? t`Bot`
   const [path, setPath] = useState('')
   const [home, setHome] = useState<string | null>(null)
-  const [entries, setEntries] = useState<FileEntry[]>([])
-  // until the first answer nothing is known: an empty list would read as «no files»
-  const [listed, setListed] = useState(false)
+  // null until the first answer: an empty list would read as «no files»
+  const [entries, setEntries] = useState<FileEntry[] | null>(null)
   const [truncated, setTruncated] = useState(false)
-  const [error, setError] = useState('')
-  const [showHidden, setShowHidden] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [preview, setPreview] = useState<{ name: string; result: FilesReadResult } | null>(null)
-  const [previewError, setPreviewError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState('')
-  const [narrow, setNarrow] = useState(false)
-  const holder = useRef<HTMLDivElement | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  const [file, setFile] = useState<string | null>(null)
+  const [busy, setBusy] = useState('')
+  const [said, setSaid] = useState('')
+  const [wrong, setWrong] = useState<{ text: string; again?: () => void } | null>(null)
+  const [question, setQuestion] = useState<{ name: string; answer(yes: boolean): void } | null>(null)
+  const [over, setOver] = useState(false)
   const owner = useRef<string | null>(null)
   const pathRef = useRef(path)
   pathRef.current = path
-  const selectedRef = useRef(selected)
-  selectedRef.current = selected
 
-  const load = useCallback(
-    async (target: string) => {
-      try {
-        const r: FilesListResult = await api.filesList(agentId, target)
-        setError('')
-        setEntries(r.entries)
-        setListed(true)
-        setTruncated(r.truncated)
-        if (r.home !== undefined && home === null) {
-          setHome(r.home)
-          owner.current = r.home.startsWith('home/') ? r.home.slice(5) : null
-        }
-        const keep = selectedRef.current
-        if (keep && !r.entries.some((e) => e.name === keep)) {
-          setSelected(null)
-          setPreview(null)
-        }
-        return r
-      } catch (e) {
-        setError(ipcErrorMessage(e))
-        return null
-      }
-    },
-    [agentId, home]
-  )
-
-  useEffect(() => {
-    void (async () => {
-      const root = await load('')
-      if (root?.home) {
-        setPath(root.home)
-        await load(root.home)
-      }
-    })()
+  const load = useCallback(async (target: string) => {
+    try {
+      const r = await api.filesList(agentId, target)
+      if (target !== pathRef.current) return r
+      setFailed(false)
+      setEntries(r.entries)
+      setTruncated(r.truncated)
+      return r
+    } catch {
+      if (target === pathRef.current) setFailed(true)
+      return null
+    }
   }, [agentId])
+  const go = (next: string): void => {
+    pathRef.current = next
+    setPath(next); setEntries(null); setFile(null); setWrong(null)
+    void load(next)
+  }
+  // the first answer says where the folder of this bot is: it opens there
+  const start = useCallback(async () => {
+    const root = await load('')
+    if (root?.home === undefined) return
+    owner.current = root.home.startsWith('home/') ? root.home.slice(5) : null
+    setHome(root.home); setPath(root.home)
+    pathRef.current = root.home
+    await load(root.home)
+  }, [load])
+  useEffect(() => { void start() }, [start])
 
   useEffect(() => {
     if (!active) return
     const timer = setInterval(() => void load(pathRef.current), AUTO_REFRESH_MS)
     const off = api.onEvent((e) => {
-      if (e.type === 'computer-activity' && owner.current !== null && e.ownerId === owner.current) {
-        void load(pathRef.current)
-      }
+      if (e.type === 'computer-activity' && owner.current !== null && e.ownerId === owner.current) void load(pathRef.current)
     })
-    return () => {
-      clearInterval(timer)
-      off()
-    }
+    return () => { clearInterval(timer); off() }
   }, [active, load])
-
   useEffect(() => {
-    const el = holder.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setNarrow(el.offsetWidth < 620))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+    if (!said) return
+    const timer = setTimeout(() => setSaid(''), SAID_MS)
+    return () => clearTimeout(timer)
+  }, [said])
 
-  const crumbs = useMemo(() => (path === '' ? [] : path.split('/')), [path])
-
-  const inHome = home && (path === home || path.startsWith(`${home}/`))
-  const openDir = (next: string) => {
-    setPreviewError('')
-    setPath(next)
-    setSelected(null)
-    setPreview(null)
-    void load(next)
+  const during = async (what: string, run: () => Promise<void>, again?: () => void): Promise<void> => {
+    setBusy(what); setSaid(''); setWrong(null)
+    try { await run() } catch (e) { setWrong({ text: ipcErrorMessage(e), again }) } finally { setBusy('') }
   }
-
-  const openFile = async (entry: FileEntry) => {
-    setSelected(entry.name)
-    setPreview(null)
-    setPreviewError('')
-    const p = path === '' ? entry.name : `${path}/${entry.name}`
-    try {
-      const result = await api.filesRead(agentId, p)
-      setPreview({ name: entry.name, result })
-    } catch (e) {
-      setPreviewError(ipcErrorMessage(e))
-    }
+  const loaded = (ok: number, skipped: number): string => {
+    const files = ok === 1 ? t`1 file caricato` : t`${ok} file caricati`
+    return skipped === 0 ? files : skipped === 1 ? t`${files}, 1 saltato` : t`${files}, ${skipped} saltati`
   }
-
-  const download = async () => {
-    if (!selected) return
-    setBusy(true)
-    setToast('')
-    try {
-      const p = path === '' ? selected : `${path}/${selected}`
-      const r = await api.filesDownload(agentId, p)
-      if (r?.ok) setToast(t`Scaricato: ${r.name ?? selected}`)
-    } catch (e) {
-      setToast(ipcErrorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const upload = async () => {
-    setBusy(true)
-    setToast('')
-    try {
-      const results = await api.filesUpload(agentId, path)
-      const ok = results.filter((r) => r.ok).length
-      const skipped = results.filter((r) => r.skipped).length
-      if (ok) setToast(skipped > 0 ? t`Caricati ${ok} file, ${skipped} saltati.` : t`Caricati ${ok} file.`)
-      else if (results.length) setToast(t`Nessun file caricato.`)
-      await load(pathRef.current)
-    } catch (e) {
-      setToast(ipcErrorMessage(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const onDrop = async (e: React.DragEvent) => {
-    e.preventDefault()
-    const dropped = Array.from(e.dataTransfer?.files ?? [])
-    if (!dropped.length) return
-    setBusy(true)
-    setToast('')
-    try {
-      for (const file of dropped) {
-        const name = file.name
-        let r = await api.filesImportDropped(agentId, path, file)
-        if (!r.ok && r.reason === 'exists') {
-          if (window.confirm(t`Sostituire «${name}»?`)) {
-            r = await api.filesImportDropped(agentId, path, file, true)
-          } else {
-            continue
-          }
-        }
-        if (r.ok) setToast(t`Caricato: ${r.name}`)
+  const upload = (): void => void during(t`Carico i file`, async () => {
+    const results = await api.filesUpload(agentId, path)
+    const ok = results.filter((r) => r.ok).length
+    if (ok) setSaid(loaded(ok, results.filter((r) => r.skipped).length))
+    else if (results.length) setWrong({ text: t`Nessun file caricato`, again: upload })
+    await load(pathRef.current)
+  }, upload)
+  const drop = (files: File[]): void => void during(files.length === 1 ? t`Carico 1 file` : t`Carico ${files.length} file`, async () => {
+    let ok = 0, skipped = 0
+    for (const one of files) {
+      let r = await api.filesImportDropped(agentId, path, one)
+      if (!r.ok && r.reason === 'exists') {
+        const yes = await new Promise<boolean>((answer) => setQuestion({ name: one.name, answer }))
+        setQuestion(null)
+        if (yes) r = await api.filesImportDropped(agentId, path, one, true)
       }
-      await load(pathRef.current)
-    } catch (err) {
-      setToast(ipcErrorMessage(err))
-    } finally {
-      setBusy(false)
+      if (r.ok) ok++; else skipped++
     }
-  }
+    if (ok || skipped) setSaid(loaded(ok, skipped))
+    await load(pathRef.current)
+  })
+  const download = (one: string): void => void during(t`Scarico il file`, async () => {
+    const r = await api.filesDownload(agentId, under(path, one))
+    if (r?.ok) setSaid(t`«${r.name ?? one}» scaricato sul Mac`)
+  }, () => download(one))
 
-  const visible = entries.filter((e) => showHidden || !e.name.startsWith('.'))
+  const news = <>
+    {question && <PanelAlert tone="care" testId="computer-files-replace" end={<>
+      <PanelButton onClick={() => question.answer(false)}><Trans>Tieni quello che c’è</Trans></PanelButton>
+      <PanelButton onClick={() => question.answer(true)}><Trans>Sostituisci</Trans></PanelButton>
+    </>}><Trans>«{question.name}» c’è già. Vuoi sostituirlo?</Trans></PanelAlert>}
+    {!question && busy && <PanelAlert sign="running">{busy}</PanelAlert>}
+    {wrong && <PanelAlert tone="bad" end={wrong.again && <PanelButton onClick={wrong.again}><Trans>Riprova</Trans></PanelButton>}>{wrong.text}</PanelAlert>}
+    {!busy && said && <PanelAlert sign="done">{said}</PanelAlert>}
+  </>
 
-  const previewPane = (
-    <div className={cn('flex min-h-0 flex-col', narrow ? 'h-2/5 border-t' : 'w-1/2 border-l')}>
-      <div className="shrink-0 border-b">
-        <PageColumn inset="panel" className="flex min-h-10 items-center gap-1">
-          <Text weight="medium" truncate className="flex-1">{preview?.name ?? selected ?? <Trans>Anteprima</Trans>}</Text>
-          <Button variant="ghost" size="sm" icon aria-label={t`Scarica sul Mac`} title={t`Scarica sul Mac`} disabled={!selected || busy} onClick={() => void download()}>
-            <Download className="size-4" />
-          </Button>
-        </PageColumn>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto scroll-thin [scrollbar-gutter:stable]">
-        <PageColumn inset="panel-scroll" className="py-2">
-          {previewError && <Notice tone="destructive">{previewError}</Notice>}
-          {!previewError && preview === null && (
-            <Notice>
-              <Trans>Caricamento…</Trans>
-            </Notice>
-          )}
-          {preview?.result.kind === 'text' && (
-            <Code aCapo>
-              {preview.result.content
-                .split('\n')
-                .slice(0, PREVIEW_MAX_LINES)
-                .map((line, i) => (
-                  <div key={i} className="whitespace-pre-wrap">
-                    <Text as="span" size="inherit" tone="muted" className="mr-2 inline-block w-8 select-none text-right">{i + 1}</Text>
-                    {line || ' '}
-                  </div>
-                ))}
-              {preview.result.content.split('\n').length > PREVIEW_MAX_LINES && (
-                <Text as="div" size="inherit" tone="muted" shrink={false}><Trans>…</Trans></Text>
-              )}
-            </Code>
-          )}
-          {preview?.result.kind === 'image' && (
-            <div className="flex items-center justify-center p-3">
-              <img src={`data:${preview.result.mime};base64,${preview.result.base64}`} alt={preview.name} className="max-h-full max-w-full object-contain" />
-            </div>
-          )}
-          {preview?.result.kind === 'binary' && (
-            <Notice>
-              <Trans>File binario ({formatSize(preview.result.size)})</Trans>
-            </Notice>
-          )}
-          {preview?.result.kind === 'too-large' && (
-            <Notice>
-              <Trans>Troppo grande per l'anteprima ({formatSize(preview.result.size)})</Trans>
-            </Notice>
-          )}
-        </PageColumn>
-      </div>
-    </div>
-  )
+  if (file !== null) return <FileView key={file} agentId={agentId} path={under(path, file)} name={file} onBack={() => setFile(null)} onDownload={() => download(file)} busy={!!busy}>{news}</FileView>
 
+  const top = path === (home ?? '')
+  const places = [{ path: home ?? '', label: t`Cartella principale` }, ...(home?.startsWith('home/') ? [{ path: 'home', label: t`Utenti` }] : []), ...(home ? [{ path: '', label: t`Tutto il computer` }] : [])]
+  const title = places.find((p) => p.path === path)?.label ?? path.split('/').at(-1)!
+  const shown = (entries ?? []).filter((e) => hidden || !e.name.startsWith('.'))
   return (
-    <div
-      className="flex h-full flex-col gap-3"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => void onDrop(e)}
-    >
-      <div className="shrink-0">
-        <PageColumn inset="panel" className="flex items-center gap-1">
-          <nav aria-label={t`Percorso`} className="flex min-w-0 flex-1 items-center overflow-x-auto scroll-thin">
-            <Button variant="ghost" className="border-0 px-0 text-muted-foreground" title={t`Cartella principale`} onClick={() => openDir('')}>
-              {name ? t`Computer di ${name}` : t`Computer del bot`}
-            </Button>
-            {crumbs.map((crumb, i) => {
-              if (inHome && i === 0) return null
-              const next = crumbs.slice(0, i + 1).join('/')
-              const label = next === home ? t`Lavoro` : crumb
-              return (
-                <Button key={next} variant="ghost" className="border-0 px-0 text-muted-foreground"
-                  title={next} onClick={() => openDir(next)}>
-                  <Text as="span" truncate className="max-w-40">{t`, ${label}`}</Text>
-                </Button>
-              )
-            })}
-          </nav>
-          <div className="flex shrink-0 items-center gap-1">
-            {inHome && (
-              <Button variant="ghost" size="sm" icon aria-label={t`Vai alla cartella home`} title={t`Vai alla cartella home`} onClick={() => openDir('home')}>
-                <ArrowUp className="size-4" />
-              </Button>
-            )}
-            <Button
-              variant={showHidden ? 'secondary' : 'ghost'}
-              size="sm"
-              icon aria-label={showHidden ? t`Nascondi i file nascosti` : t`Mostra i file nascosti`}
-              title={showHidden ? t`Nascondi i file nascosti` : t`Mostra i file nascosti`}
-              onClick={() => setShowHidden(!showHidden)}
-            >
-              {showHidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </Button>
-            <Button variant="ghost" size="sm" icon aria-label={t`Aggiorna`} title={t`Aggiorna`} onClick={() => void load(path)}>
-              <RefreshCw className="size-4" />
-            </Button>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void upload()}>
-              <Trans>Carica qui</Trans>
-            </Button>
+    <div className="relative flex h-full flex-col"
+      onDragOver={(e) => { e.preventDefault(); setOver(true) }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false) }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); const files = Array.from(e.dataTransfer?.files ?? []); if (files.length) drop(files) }}>
+      <PanelBody testId="computer-files" tight>
+        {news}
+        <div className="flex h-control items-center gap-hair">
+          {!top && path !== '' && <PanelIcon icon={ChevronLeft} label={t`Torna su`} onClick={() => go(path.split('/').slice(0, -1).join('/'))} />}
+          <div className="min-w-0 flex-1">
+            {places.length > 1 && places.some((p) => p.path === path) ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <PanelToggle caret testId="computer-files-place" aria-label={t`Percorso`}>{title}</PanelToggle>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup value={path} onValueChange={go}>
+                    {places.map((p) => <DropdownMenuRadioItem key={p.path} value={p.path}>{p.label}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : <Text size={top ? 'small' : 'body'} weight={top ? undefined : 'medium'} tone={top ? 'muted' : undefined} truncate title={path} className={top ? 'px-row-inset' : 'px-1'}>{title}</Text>}
           </div>
-        </PageColumn>
-      </div>
-
-      {error && (
-        <div className="shrink-0 border-b">
-          <PageColumn inset="panel">
-            <Notice
-              tone="destructive"
-              icon={<AlertCircle className="size-4" aria-hidden="true" />}
-              action={<Button variant="secondary" onClick={() => void load(path)}><Trans>Riprova</Trans></Button>}
-            >
-              {error}
-            </Notice>
-          </PageColumn>
+          <PanelIcon icon={Eye} label={hidden ? t`Nascondi i file nascosti` : t`Mostra i file nascosti`} aria-pressed={hidden} on={hidden} onClick={() => setHidden(!hidden)} />
+          <PanelIcon icon={RefreshCw} label={t`Aggiorna`} onClick={() => void (entries || home ? load(path) : start())} />
+          <PanelIcon icon={ArrowUpFromLine} label={t`Carica un file qui`} disabled={!!busy} onClick={upload} />
         </div>
-      )}
-      {toast && (
-        <div className="shrink-0 border-b py-1">
-          <PageColumn inset="panel">
-            <Notice>{toast}</Notice>
-          </PageColumn>
-        </div>
-      )}
-      {truncated && (
-        <div className="shrink-0 border-b py-1">
-          <PageColumn inset="panel">
-            <Notice>
-              <Trans>Sono mostrate solo le prime {entries.length} voci.</Trans>
-            </Notice>
-          </PageColumn>
-        </div>
-      )}
-
-      <div ref={holder} className={cn('flex min-h-0 flex-1', narrow ? 'flex-col' : 'flex-row')}>
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin [scrollbar-gutter:stable]">
-          <PageColumn inset="panel-scroll" className="flex flex-col gap-3 pb-5">
-            {visible.length === 0 && !error && (
-              <Text size="small" tone="muted" className="py-6 text-center">
-                {listed ? <Trans>Cartella vuota.</Trans> : <Trans>Caricamento…</Trans>}
-              </Text>
-            )}
-            <ListGroup>
-              {visible.map((e) => (
-                <ComputerFileRow key={e.name} entry={e} selected={selected === e.name}
-                  onClick={() => e.kind === 'dir' ? openDir(path ? `${path}/${e.name}` : e.name) : void openFile(e)} />
-              ))}
-            </ListGroup>
-            {footer}
-          </PageColumn>
-        </div>
-        {(selected !== null || preview !== null || previewError !== '') && previewPane}
-      </div>
+        {failed ? <PanelAlert tone="bad" end={<PanelButton onClick={() => void (home === null ? start() : load(path))}><Trans>Riprova</Trans></PanelButton>}><Trans>Non riesco a leggere la cartella</Trans></PanelAlert>
+          : entries === null ? <PanelWaiting label={t`Caricamento…`} />
+          : shown.length === 0 ? <PanelEmpty><Trans>Cartella vuota. Trascina qui un file, o premi la freccia in alto.</Trans></PanelEmpty>
+          : <PanelList>{shown.map((e) => <ComputerFileRow key={e.name} entry={e} onClick={() => e.kind === 'dir' ? go(under(path, e.name)) : (setWrong(null), setFile(e.name))} />)}</PanelList>}
+        {truncated && !failed && <PanelNote row><Trans>Vedi i primi {entries?.length ?? 0}. Gli altri sono nel terminale.</Trans></PanelNote>}
+        {top && !truncated && shown.length > 0 && <PanelNote row><Trans>Un solo computer per tutte le chat di {name}.</Trans></PanelNote>}
+      </PanelBody>
+      {over && <PanelDrop><Trans>Lascia qui per caricare</Trans></PanelDrop>}
     </div>
   )
 }
 
-export function ComputerFileRow({ entry, selected, onClick }: { entry: FileEntry; selected: boolean; onClick(): void }) {
-  const { i18n } = useLingui()
+export function ComputerFileRow({ entry, onClick }: { entry: FileEntry; onClick(): void }): ReactNode {
   const formatSize = useComputerSize()
-  const icon = entry.kind === 'dir' ? Folder : entry.kind === 'link' ? Link2 : FileText
+  const when = useWhen()
+  const icon = entry.kind === 'dir' ? Folder : entry.kind === 'link' ? Link2 : File
   return (
-    <ListRow
-      className={selected ? 'bg-muted' : undefined}
-      onClick={onClick}
-      segno={<Icon icon={icon} className="text-muted-foreground" />}
-      titolo={(
-        <Text as="span" size="chat" className="block truncate font-normal"
-          title={entry.mtime ? new Date(entry.mtime).toLocaleString(i18n.locale) : undefined}>{entry.name}</Text>
-      )}
-      metadato={entry.kind === 'dir' ? undefined : <Text as="span" size="small" className="tabular-nums">{formatSize(entry.size)}</Text>}
-    />
+    <div className={cn(entry.name.startsWith('.') && 'opacity-60')}>
+      <PanelRow testId="computer-file" mark={<Icon icon={icon} className="size-4 text-muted-foreground" />} name={entry.name} hint={entry.name} onClick={onClick}
+        when={<span className="flex gap-nav-inset tabular-nums">{entry.kind !== 'dir' && <span>{formatSize(entry.size)}</span>}<span className="min-w-12 text-right">{entry.mtime > 0 && when(entry.mtime)}</span></span>} />
+    </div>
+  )
+}
+
+/** One file: what is in it when it can be read here, and the way to have it on the Mac. */
+function FileView({ agentId, path, name, onBack, onDownload, busy, children }: { agentId: string; path: string; name: string; onBack(): void; onDownload(): void; busy: boolean; children: ReactNode }): ReactNode {
+  const { t } = useLingui()
+  const formatSize = useComputerSize()
+  const [result, setResult] = useState<FilesReadResult | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    let live = true
+    setFailed(false)
+    void api.filesRead(agentId, path).then((r) => { if (live) setResult(r) }).catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [agentId, path, again])
+  const lines = result?.kind === 'text' ? result.content.split('\n') : []
+  const save = <PanelButton disabled={busy} onClick={onDownload}><Trans>Scarica sul Mac</Trans></PanelButton>
+  return (
+    <div className="flex h-full flex-col">
+      <PanelBack name={name} label={t`Torna ai file`} onBack={onBack}><PanelIcon icon={Download} label={t`Scarica sul Mac`} disabled={busy} onClick={onDownload} /></PanelBack>
+      <PanelBody reading testId="computer-file-view">
+        {children}
+        {failed ? <PanelAlert tone="bad" end={<PanelButton onClick={() => setAgain(again + 1)}><Trans>Riprova</Trans></PanelButton>}><Trans>Non riesco a leggere il file</Trans></PanelAlert>
+          : result === null ? <PanelWaiting label={t`Caricamento…`} />
+          : result.kind === 'text' ? <Code aCapo className="border-0 bg-transparent p-0">
+            {lines.slice(0, PREVIEW_MAX_LINES).map((line, i) => <div key={i} className="flex gap-row-gap"><Text as="span" size="inherit" tone="muted" shrink={false} className="w-6 select-none text-right">{i + 1}</Text><span className="min-w-0 flex-1">{line || ' '}</span></div>)}
+            {lines.length > PREVIEW_MAX_LINES && '…'}
+          </Code>
+          : result.kind === 'image' ? <img src={`data:${result.mime};base64,${result.base64}`} alt={name} className="w-full rounded-field border border-border object-contain" />
+          : result.kind === 'binary' ? <PanelEmpty end={save}><Trans>Questo file non si può leggere qui. {formatSize(result.size)}.</Trans></PanelEmpty>
+          : <PanelEmpty end={save}><Trans>Troppo grande per l’anteprima. {formatSize(result.size)}.</Trans></PanelEmpty>}
+      </PanelBody>
+    </div>
   )
 }

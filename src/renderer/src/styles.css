@@ -180,6 +180,7 @@
   --spacing-choice-pad: 11px;
   --spacing-menu-pad: 5px;
   --spacing-seg-pad: 3px;
+  --spacing-hair: 2px;
   --spacing-card-inset: 18px;
   --spacing-empty: 96px;
   --spacing-col-head: 46px;
@@ -793,9 +794,12 @@
 .guide-todo { box-sizing: border-box; width: 13px; height: 13px; border: 1.5px dashed var(--muted-foreground); border-radius: 50% }
 .guide-bubble-pop { animation: guide-pop .32s cubic-bezier(.2,.7,.2,1) both }
 
-/* the right column: the strip fades under its arrow, a live screen hangs from its row, three dots breathe */
-.panel-strip-fade { mask: linear-gradient(90deg, #000 calc(100% - 72px), transparent calc(100% - 28px)) }
-.panel-branch::before { content: ''; position: absolute; left: -24px; top: -10px; width: 16px; height: 52px; border: solid var(--input); border-width: 0 0 1px 1px; border-bottom-left-radius: 9px }
+/* the right column: its bar shows only under the pointer, a live screen hangs from its row, who works turns */
+.panel-scroll > * { flex-shrink: 0; }
+.panel-scroll { scrollbar-gutter: stable }
+.panel-scroll:not(:hover)::-webkit-scrollbar-thumb { background: transparent }
+.panel-branch::before { content: ''; position: absolute; left: -18px; top: -8px; width: 12px; height: 52px; border: solid var(--input); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px }
+.job-sign-turn { transform-origin: 50% 50%; animation: state-slot-rotate 1.6s linear infinite }
 @keyframes working-dots { 0%, 60%, 100% { opacity: .35 } 30% { opacity: 1 } }
 .working-dots { display: inline-flex; flex: none; gap: 3px }
 .working-dots i { width: 4px; height: 4px; border-radius: 9px; background: var(--primary); animation: working-dots 1.4s infinite }
@@ -805,7 +809,7 @@
 /* con il movimento ridotto la scena della guida sta ferma */
 @media (prefers-reduced-motion: reduce) {
   .guide-stepin, .guide-bubble-pop, .guide-spin { animation: none }
-  .working-dots i { animation: none }
+  .working-dots i, .job-sign-turn { animation: none }
 }
 
 /*

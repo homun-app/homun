@@ -448,75 +448,16 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
   }
 })
 
-describe('SV2: ScreenThumb nel render statico della card', () => {
-  beforeEach(() => {
-    setStoreStateForRender(useStore, { panelTab: 'activity', pipAgentId: null, activeId: 'bot-1' })
-  })
-
+describe('the small live picture under the row of who is at work', () => {
   const renderThumb = (props: Record<string, unknown> = {}) => {
     capture.els.length = 0
-    const html = renderHtml(createElement(ScreenThumb, { agentId: 'bot-1', browserRunning: false, ...props }))
-    return parseHtml(html)
+    return parseHtml(renderHtml(createElement(ScreenThumb, { agentId: 'bot-1', browserRunning: false, onOpen: () => undefined, onDetach: () => undefined, ...props })))
   }
 
-  it('browser spento: il messaggio di attesa senza canvas', () => {
-    const tree = renderThumb()
-    const zone = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-thumb')[0]!
-    expect(zone).toBeTruthy()
-    expect(zone.attrs['style']).toBeUndefined() // niente aspect-ratio da spenti
-    expect(textOf(zone)).toBe('Il bot non ha uno schermo apertoApri lo schermo')
-    expect(findAll(zone, (n) => n.tag === 'canvas')).toHaveLength(0)
-    expect(findAll(zone, (n) => n.attrs.class?.includes('border-dashed') ?? false)).toHaveLength(1)
-  })
-
-  it('Apri lo schermo seleziona la vista in sola lettura anche dopo un controllo', () => {
-    setStoreStateForRender(useStore, { computerPanel: { open: false, tab: 'activity', mode: 'control' } })
-    renderThumb()
-    const open = capture.els.find((e) => e.props['data-testid'] === 'bot-computer-thumb-open')!
-    ;(open.props.onClick as () => void)()
-    expect(useStore.getState().computerPanel).toEqual({ open: true, tab: 'screen', mode: 'view' })
-    expect(useStore.getState().panelTab).toBe('computer')
-    useStore.setState({ panelTab: 'activity' })
-  })
-
-  it('con la finestra staccata l’anteprima offre soltanto Riporta qui', () => {
-    setStoreStateForRender(useStore, { pipAgentId: 'bot-1' })
-    const tree = renderThumb()
-    expect(findAll(tree, (n) => n.tag === 'button').map(textOf)).toEqual(['Riporta qui'])
-    expect(textOf(tree)).toContain('Lo schermo è in una finestra a parte')
-  })
-
-  it('il contenitore del canvas NON riceve il puntatore (nessun input al box)', () => {
-    const tree = renderThumb()
-    const zone = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-thumb')[0]!
-    const holder = (zone.children ?? []).find((c) => c.tag === 'div')
-    expect(holder).toBeTruthy()
-    expect((holder!.attrs['style'] ?? '')).toContain('pointer-events:none')
-  })
-
-  it('il bottone «Stacca» c\'è, con aria-label e titolo, visibile al passaggio e da tastiera', () => {
-    const tree = renderThumb()
-    const btn = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-thumb-detach')[0]!
-    expect(btn).toBeTruthy()
-    expect(btn.attrs['aria-label']).toBe('Stacca in una finestra')
-    expect(btn.attrs['title']).toBe('Stacca in una finestra')
-    expect(btn.tag).toBe('button')
-    expect(btn.attrs.class).not.toContain('opacity-0')
-    expect(btn.attrs.class).toContain('focus-visible:outline-ring')
-    expect(btn.attrs.class).toContain('hover:bg-accent')
-  })
-
-  it('il clic sul bottone «Stacca» NON apre la scheda Computer: ferma la propagazione e chiama solo onDetach', () => {
-    const detached: string[] = []
-    let stopped = false
-    renderThumb({ onDetach: () => detached.push('bot-1') })
-    // il VERO handler del bottone, catturato dal runtime JSX
-    const btn = capture.els.filter((e) => (e.props as Record<string, unknown>)['data-testid'] === 'bot-computer-thumb-detach')[0]!
-    expect(btn).toBeTruthy()
-    ;(btn.props.onClick as (e: { stopPropagation(): void }) => void)({ stopPropagation: () => { stopped = true } })
-    expect(stopped).toBe(true)
-    expect(detached).toEqual(['bot-1'])
-    expect(useStore.getState().panelTab).toBe('activity') // nessuno ha aperto niente
+  it('the picture never takes the pointer: nothing reaches the computer of the bot from here', () => {
+    const holder = findAll(renderThumb(), (n) => (n.attrs.style ?? '').includes('pointer-events'))[0]!
+    expect(holder.attrs.style).toContain('pointer-events:none')
+    expect(holder.attrs['aria-hidden']).toBe('true')
   })
 
   it('nessuna immagine salvata da nessuna parte: né localStorage né storage', () => {

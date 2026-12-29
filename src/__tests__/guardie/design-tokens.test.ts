@@ -54,6 +54,7 @@ export const NAMED_SPACING: Readonly<Record<string, number>> = {
   'item-pad': 9,
   'menu-pad': 5,
   'seg-pad': 3,
+  hair: 2,
   'card-inset': 18,
   empty: 96,
   'side-section': 20,
