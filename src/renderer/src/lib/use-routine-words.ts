@@ -28,7 +28,8 @@ export function useRoutineWords(): {
       const day = new Date(at).toDateString()
       if (day === new Date().toDateString()) return t`oggi`
       if (day === new Date(Date.now() + 86_400_000).toDateString()) return t`domani`
-      return t`il ${formatDate(at, { day: 'numeric', month: 'long' })}`
+      const date = formatDate(at, { day: 'numeric', month: 'long' })
+      return t`il ${date}`
     },
     trouble: (r) => {
       if (r.priceIssues) return t`Ultima lettura con dati mancanti, discordanti o oltre il limite. Verifica il listino.`

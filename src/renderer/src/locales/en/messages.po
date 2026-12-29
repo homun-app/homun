@@ -6941,13 +6941,15 @@ msgstr "Ignore"
 msgid "Ignora il suggerimento"
 msgstr "Dismiss the suggestion"
 
-#. placeholder {0}: formatDate(at, { day: 'numeric', month: 'long' })
 #. placeholder {0}: i + 1
-#: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/Settings.tsx
-#: src/renderer/src/lib/use-routine-words.ts
 msgid "il {0}"
 msgstr "on day {0}"
+
+#: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/lib/use-routine-words.ts
+msgid "il {date}"
+msgstr "on {date}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -14329,6 +14331,7 @@ msgstr "Teams"
 
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Squadre"
 msgstr "Teams"
 
