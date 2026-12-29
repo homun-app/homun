@@ -858,8 +858,8 @@ msgid "composio.reconnect"
 msgstr "{name} non è più attiva: ricollegalamente per usare di nuovo i suoi strumenti."
 
 #: src/renderer/src/components/ComputerActivity.tsx
-msgid "{name} non ha ancora usato il suo computer."
-msgstr "{name} non ha ancora usato il suo computer."
+msgid "{name} non ha ancora eseguito comandi."
+msgstr "{name} non ha ancora eseguito comandi."
 
 #: src/renderer/src/components/BotScreen.tsx
 msgid "{name} non ha niente aperto"

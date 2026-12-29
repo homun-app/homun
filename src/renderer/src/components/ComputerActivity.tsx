@@ -121,7 +121,7 @@ export function ComputerActivity({ agentId, active, filter, notice, onFilter, in
       {notice}
       {failed && <PanelAlert tone="bad" end={<PanelButton onClick={() => void load()}><Trans>Riprova</Trans></PanelButton>}><Trans>Non riesco a leggere i comandi</Trans></PanelAlert>}
       {!failed && items === null && <PanelWaiting label={t`Caricamento…`} />}
-      {items?.length === 0 && <PanelEmpty><Trans>{name} non ha ancora usato il suo computer.</Trans></PanelEmpty>}
+      {items?.length === 0 && <PanelEmpty><Trans>{name} non ha ancora eseguito comandi.</Trans></PanelEmpty>}
       {groups.map((g, i) => (
         <section key={g.key}>
           <PanelTitle end={i === 0 && errorCount > 0 && <PanelToggle pressed={only} testId="computer-activity-errors" onClick={() => onFilter(only ? 'all' : 'errors')}><Trans>Solo errori</Trans> · {errorCount}</PanelToggle>}>
