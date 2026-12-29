@@ -47,6 +47,15 @@ describe('the jobs of a bot', () => {
     expect(jobs({ entries: alone }).map((j) => j.key)).toEqual(jobs({ entries: alone, state: 'working' }).map((j) => j.key))
   })
 
+  it('keeps one job when you add something while it works, with the name it had', () => {
+    id = 0
+    const first = you('Confronta treno e pullman')
+    const entries = [first, entry('tool-call', 'assistant', 'web_fetch', { id: 'a' }), entry('tool-result', 'tool', 'x', { callId: 'a' }), you('Non prima delle 8', { revisionOf: first.id }), entry('tool-call', 'assistant', 'web_fetch', { id: 'b' })]
+    const all = jobs({ entries, state: 'working' })
+    expect(all.map((j) => [j.title, j.now, j.entries.length])).toEqual([['Confronta treno e pullman', true, 5]])
+    expect(jobTalk(all[0]!.entries).map((e) => e.content)).toEqual(['Confronta treno e pullman', 'Non prima delle 8'])
+  })
+
   it('ties a run of a routine to what was written then, once', () => {
     id = 0
     const entries = [you('Fai il riepilogo', { initiator: 'ROUTINE', routineTitle: 'Novità' }), says('Tre novità'), you('Grazie')]

@@ -37,6 +37,9 @@ function starts(e: TranscriptEntry): boolean {
   return e.meta?.initiator === 'ROUTINE' || kind === 'agent' || (kind === 'user' && e.meta?.respondedTo === undefined)
 }
 
+/** What you add while the bot works belongs to the job in its hands: it does not close it, and does not rename it. */
+const opens = (e: TranscriptEntry): boolean => starts(e) && typeof e.meta?.revisionOf !== 'number'
+
 const elsewhere = (e: TranscriptEntry): boolean => [e.meta?.groupId, e.meta?.squadId, e.meta?.missionRoot].some((v) => v !== undefined && v !== null)
 const taskOf = (e: TranscriptEntry): number | null => typeof e.meta?.taskId === 'number' ? e.meta.taskId : null
 
@@ -84,7 +87,7 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
     waiting: []
   }, 'all', '')
   const chat = entries.filter((e) => taskOf(e) === null && !elsewhere(e))
-  const opened = chat.flatMap((e, i) => starts(e) ? [i] : [])
+  const opened = chat.flatMap((e, i) => opens(e) ? [i] : [])
   const from = (at: number): TranscriptEntry[] => chat.slice(at, opened.find((i) => i > at) ?? chat.length)
   const last = entries.findLast((e) => e.kind === 'message' && e.role === 'user')
   const busy = state !== 'still' && last !== undefined && !elsewhere(last)
