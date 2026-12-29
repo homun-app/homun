@@ -61,6 +61,10 @@ export function approvalsFilterCounts(rows: ApprovalsCenterRow[]): Record<Approv
   return c
 }
 
+/** The request that stays open: the one you picked, or the one you are reading, whatever arrives meanwhile. The most urgent only when neither waits any more. */
+export const openRequest = (waiting: readonly ApprovalsCenterRow[], chosen: string | null, reading: string | null): ApprovalsCenterRow | undefined =>
+  waiting.find((r) => r.approvalId === chosen) ?? waiting.find((r) => r.approvalId === reading) ?? waiting[0]
+
 export const REGISTRO_FILTERS: Array<{ id: 'approve' | 'deny' | 'expired' | 'auto' | 'revoked'; label: MessageDescriptor }> = [
   { id: 'approve', label: msg`Consentite` },
   { id: 'deny', label: msg`Rifiutate` },

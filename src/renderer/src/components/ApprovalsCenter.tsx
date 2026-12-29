@@ -6,7 +6,7 @@ import { defaultAvatar } from '../../../shared/avatar'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import type { ApprovalLogRow, ApprovalsCenterRow } from '../../../shared/types'
 import { useBotInfo } from '../bot/use-bot'
-import { byUrgency, expiredToResume, visibleApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, REGISTRO_FILTERS, type ApprovalType, type ApprovalsTab, type RegistroFilter } from '../lib/approvals-center'
+import { byUrgency, expiredToResume, openRequest, visibleApprovalsRows, approvalsFilterCounts, APPROVALS_FILTERS, REGISTRO_FILTERS, type ApprovalType, type ApprovalsTab, type RegistroFilter } from '../lib/approvals-center'
 import { decisionRows } from '../lib/decisions'
 import { checkGrants } from '../lib/grant-check'
 import { useAgo } from '../lib/use-ago'
@@ -122,7 +122,9 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const now = Date.now()
   const rows = visibleApprovalsRows(approvalsAll, approvalsSnoozed, now)
   const waitingRows = byUrgency(kind === 'all' ? rows : rows.filter((r) => r.category === kind))
-  const first = waitingRows.find((r) => r.approvalId === chosen) ?? waitingRows[0]
+  const held = useRef<string | null>(null)
+  const first = openRequest(waitingRows, chosen, held.current)
+  useEffect(() => { held.current = first?.approvalId ?? null })
   const expired = expiredToResume(log ?? [], now)
   const putOff = approvalsAll.length - rows.length
 

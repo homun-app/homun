@@ -1,13 +1,14 @@
 // One request that waits for your yes, with the same choices as in the chat (mockups approved on 29 December
 // 2026). It stands in «To approve» and in the page of one team. Deciding always goes through the same way.
 import { useLingui, Trans } from '@lingui/react/macro'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, type ReactNode } from 'react'
 import { defaultAvatar } from '../../../shared/avatar'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import type { ApprovalsCenterRow, GrantScope, SendMessagePayload } from '../../../shared/types'
 import { useBotInfo } from '../bot/use-bot'
 import { siteOf } from '../lib/activity'
 import { approvalAskTitle, approvalChoiceId, approvalChoiceReason, approvalChoicesOf, type ApprovalChoice } from '../lib/approval-app'
+import { requestsMoved } from '../lib/request-clicks'
 import { requestText } from '../lib/ui-text'
 import { useAgo } from '../lib/use-ago'
 import { useAnswer } from '../lib/use-answer'
@@ -76,6 +77,8 @@ export function CenterCard({ r, now, team = false }: {
   const draft = draftOf(r)
   const actions = useDraftActions(r.agentId, r.entryId, draft?.body ?? '')
   const { editing, body, setBody, busy } = actions
+  // «Send» comes back where «Save» was
+  useLayoutEffect(requestsMoved, [editing])
   const change = changeOf(r)
   const commit = commitOf(r)
   const command = (r.meta?.input as { command?: unknown } | undefined)?.command

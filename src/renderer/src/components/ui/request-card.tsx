@@ -1,6 +1,7 @@
 // One request that waits for your yes, open in «To approve» (mockups approved on 29 December 2026): who asks
 // and from where, the exact thing in a grey box, what to watch out for, and the answers on one line.
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
+import { isStrayClick, requestsMoved } from '../../lib/request-clicks'
 import { cn } from '../../lib/utils'
 import { Code } from './code'
 import { PanelButton, PanelToggle } from './side-panel'
@@ -19,8 +20,10 @@ export function RequestCard({ mark, title, place, children, alert, actions, id, 
   id?: string
   testId?: string
 }): ReactNode {
+  useLayoutEffect(() => { requestsMoved(); return requestsMoved }, [id])
   return (
-    <article data-testid={testId} data-approval-id={id} className="flex flex-col gap-3 rounded-surface border border-input p-4 wrap-anywhere">
+    <article data-testid={testId} data-approval-id={id} onClickCapture={(e) => { if (isStrayClick(e.detail)) { e.preventDefault(); e.stopPropagation() } }}
+      className="flex flex-col gap-3 rounded-surface border border-input p-4 wrap-anywhere">
       <div className="flex items-center gap-nav-inset">
         {mark}
         <Text as="h2" size="chat" weight="semibold" shrink={false} className="min-w-0 flex-1">{title}</Text>
