@@ -68,6 +68,16 @@ const ACTION_VERBS: Readonly<Record<string, string>> = {
   watch: 'Osserva'
 }
 
+/** The same verbs, for a sentence that says what was done: «Leggere…», «Inviare…». */
+const VERB_SENTENCES: Readonly<Record<string, string>> = {
+  Invia: 'Inviare', Crea: 'Creare', Aggiorna: 'Aggiornare', Elimina: 'Eliminare', Elenca: 'Elencare', Leggi: 'Leggere', Cerca: 'Cercare',
+  Aggiungi: 'Aggiungere', Rimuovi: 'Rimuovere', Rispondi: 'Rispondere', Inoltra: 'Inoltrare', Sposta: 'Spostare', Archivia: 'Archiviare',
+  Carica: 'Caricare', Scarica: 'Scaricare', Pianifica: 'Pianificare', Invita: 'Invitare', Pubblica: 'Pubblicare', Condividi: 'Condividere',
+  Modifica: 'Modificare', Annulla: 'Annullare', Chiudi: 'Chiudere', Apri: 'Aprire', Avvia: 'Avviare', Ferma: 'Fermare', Assegna: 'Assegnare',
+  Approva: 'Approvare', Rifiuta: 'Rifiutare', Accetta: 'Accettare', Contrassegna: 'Contrassegnare', Imposta: 'Impostare', Esporta: 'Esportare',
+  Importa: 'Importare', Rinomina: 'Rinominare', Reimposta: 'Reimpostare', Sincronizza: 'Sincronizzare', Duplica: 'Duplicare', Clona: 'Clonare', Osserva: 'Osservare'
+}
+
 /** Il glossario degli oggetti (i segmenti DOPO il verbo), in italiano.
  *  I plurali inglesi hanno una voce loro: la mappa deve essere esplicita. */
 const ACTION_OBJECTS: Readonly<Record<string, string>> = {
@@ -193,6 +203,20 @@ export function localizedActionName(actionSlug: string, uiLang: UiLanguage): str
     parts.push(it)
   }
   return `${verb} ${parts.join(' ')}`
+}
+
+/**
+ * An action of a connected app as a sentence: «Leggere i messaggi di Gmail», «Creare evento con Google Calendar».
+ * Null when a word is not in the tables: never half a translation.
+ */
+export function connectorActionSentence(actionSlug: string, app: string, uiLang: UiLanguage): string | null {
+  const segs = segmentsOf(bareActionSlug(actionSlug))
+  const name = localizedActionName(segs.join('_'), 'it')
+  if (!name) return null
+  if (/^(get|fetch|read)$/.test(segs[0]!) && segs.length === 2 && /^(messages|emails|mail)$/.test(segs[1]!)) return uiLang === 'it' ? `Leggere i messaggi di ${app}` : `Read the messages in ${app}`
+  if (uiLang !== 'it') return `${segs[0]!.charAt(0).toUpperCase()}${segs.join(' ').slice(1)} with ${app}`
+  const [verb, ...what] = name.split(' ')
+  return `${VERB_SENTENCES[verb!]} ${what.join(' ')} con ${app}`
 }
 
 // ---- fase Composio OAuth (C5): i toolkit comuni ----

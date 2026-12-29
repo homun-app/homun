@@ -14,7 +14,7 @@
 // tabella; Composio, MCP e nomi sconosciuti non ne hanno (null).
 import type { Localized } from './types'
 import type { UiLanguage } from './ui-language'
-import { composioToolkitName, bareActionSlug } from './composio-names'
+import { composioToolkitName, bareActionSlug, connectorActionSentence } from './composio-names'
 
 /** Una voce della tabella: il nome umano e (U1) la frase verbale del titolo. */
 type ToolNameEntry = { it: string; en: string; action?: { it: string; en: string } }
@@ -167,6 +167,14 @@ export function toolDisplayName(tool: string, ctx: ToolDisplayCtx | UiLanguage =
   if (family) return typeof family === 'string' ? family : family[lang]
   // P2: nome sconosciuto → il nome tecnico, come oggi
   return tool
+}
+
+/** What a tool of a connected app does, as a sentence. Null when it is not one, or its words are not known. */
+export function connectorSentence(tool: string, lang: UiLanguage, about?: { mcpApp?: unknown }): string | null {
+  const [kind, app, ...rest] = tool.split('__')
+  if (!app || !rest.length || (kind !== 'mcp' && kind !== 'composio')) return null
+  const known = kind === 'mcp' && typeof about?.mcpApp === 'string' ? about.mcpApp.trim() : ''
+  return connectorActionSentence(rest.join('__'), known || composioToolkitName(app), lang)
 }
 
 /**

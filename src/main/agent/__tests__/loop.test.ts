@@ -38,6 +38,7 @@ const h = vi.hoisted(() => {
       nextGroupId: 1,
       nextMsgId: 1
     },
+    alone: [] as Array<{ entryId: number; tool: string; allowedBy: string }>,
     floor: 0,
     nextId: 1,
     nextRoutineId: 1,
@@ -287,7 +288,7 @@ vi.mock('../../store/approvals-center', () => ({
     const r = approvalsIndex.rows.find((x) => x.id === id)
     if (r) Object.assign(r, { status, decision, mode, via })
   },
-  recordAutoAllow: () => undefined
+  recordAutoAllow: (_db: unknown, row: { entryId: number; tool: string; allowedBy: string }) => { h.db.alone.push(row) }
 }))
 
 vi.mock('../../store/jobs', () => ({
@@ -3727,6 +3728,7 @@ describe('fase impostazioni (I4): i tre modi nel gate del turno', () => {
     expect(h.sandboxMock.exec.calls).toBe(1)
     const appr = h.db.entries.findLast((e) => e.kind === 'approval')!
     expect(appr.meta).toMatchObject({ autoApproved: true, ruleMatched: AR_RULE, status: 'allowed' })
+    expect(h.db.alone.at(-1)).toMatchObject({ tool: 'run-command', allowedBy: 'rules', entryId: h.db.entries.findLast((e) => e.kind === 'tool-call')!.id })
     expect(appr.meta?.autoNever).toBeUndefined()
   })
 
@@ -3778,6 +3780,7 @@ describe('fase impostazioni (I4): i tre modi nel gate del turno', () => {
     expect(h.sandboxMock.exec.calls).toBe(1)
     const appr = h.db.entries.findLast((e) => e.kind === 'approval')!
     expect(appr.meta).toMatchObject({ autoApproved: true, autoNever: true, status: 'allowed' })
+    expect(h.db.alone.at(-1)).toMatchObject({ tool: 'run-command', allowedBy: 'mode' })
     expect(appr.meta?.ruleMatched).toBeUndefined()
     // niente revisore: l'allow è sintetico
     expect(h.llm.calls.some((c) => c.length === 1 && c[0]!.role === 'user' && c[0]!.content.includes('<azione>'))).toBe(false)

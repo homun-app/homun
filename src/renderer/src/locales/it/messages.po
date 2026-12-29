@@ -5034,6 +5034,10 @@ msgid "Da sola, controllata dal revisore"
 msgstr "Da sola, controllata dal revisore"
 
 #: src/renderer/src/lib/decisions.ts
+msgid "Da sola, hai scelto di non farti chiedere"
+msgstr "Da sola, hai scelto di non farti chiedere"
+
+#: src/renderer/src/lib/decisions.ts
 msgid "Da sola, il servizio l’ha rifiutata"
 msgstr "Da sola, il servizio l’ha rifiutata"
 

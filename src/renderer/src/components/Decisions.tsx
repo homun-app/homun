@@ -5,7 +5,7 @@ import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import type { ApprovalCardInfo, ApprovalLogRow } from '../../../shared/types'
-import { toolDisplayName } from '../../../shared/tool-names'
+import { connectorSentence, toolDisplayName } from '../../../shared/tool-names'
 import { Bot } from '../bot/Bot'
 import { useBotInfo } from '../bot/use-bot'
 import { activityDayGroups } from '../lib/activity-row'
@@ -95,12 +95,13 @@ export function DecisionColumn({ decision: r, name, card, grants, onRevoke, onCl
   const from = decisionFrom(r)
   const who = i18n._(decisionWho(r))
   const bot = r.botName
-  const permission = grant && markHiddenCharacters(grantDisplayName(grant, lang))
+  const permission = grant && markHiddenCharacters(connectorSentence(grant.tool, lang) ?? grantDisplayName(grant, lang))
   const host = grant?.tool === 'use-app' && grant.target.startsWith('url:') ? grant.target.slice(4) : null
   const rule = r.kind === 'auto' && r.allowedBy?.startsWith('rule ') ? toolDisplayName(r.allowedBy.slice(5), lang) : null
   const says = host ? /^a/i.test(bot) ? t`È passata da sola, perché hai consentito ad ${bot} di aprire ${host}.` : t`È passata da sola, perché hai consentito a ${bot} di aprire ${host}.`
     : permission ? t`È passata da sola, con il permesso «${permission}».`
     : rule ? t`È passata da sola, per la tua regola su «${rule}».`
+    : r.kind === 'auto' && /^(review|rules|mode)$/.test(r.allowedBy ?? '') ? `${who}.`
     : r.kind === 'auto' ? t`È passata da sola, con un permesso che non c’è più.`
     : unconfirmed(r) ? t`${who}. Controlla nell’app prima di ripetere.` : `${who}.`
   const day = new Date(r.at).toDateString()

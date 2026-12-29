@@ -83,7 +83,8 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
   }>
   const autos = r.prepare(
     'SELECT entry_id, tool, agent_id, at, allowed_by FROM tool_use WHERE allowed_by IS NOT NULL ORDER BY at DESC, entry_id DESC LIMIT ?'
-  ).all(limit) as Array<{ entry_id: number; tool: string; agent_id: string; at: number; allowed_by: string }>
+    // half at most: in a busy day they never push out what the person decided, nor a request to take up again
+  ).all(Math.ceil(limit / 2)) as Array<{ entry_id: number; tool: string; agent_id: string; at: number; allowed_by: string }>
   // i nomi dei bot (il PADRE per i sottoagenti, come nel centro)
   const agents = new Map<string, { name: string; parentId: string | null }>()
   for (const a of r.prepare('SELECT id, name, parent_id FROM agents').all() as Array<{ id: string; name: string; parent_id: string | null }>) {

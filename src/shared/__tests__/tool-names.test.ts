@@ -6,7 +6,7 @@
 // («Notion · <nome dello strumento>»). Il nome tecnico resta il ripiego
 // finale (e vive nei «Dettagli tecnici» della card).
 import { describe, expect, it } from 'vitest'
-import { toolDisplayName, toolActionPhrase, readableToolName, mcpToolPresentation } from '../tool-names'
+import { connectorSentence, toolDisplayName, toolActionPhrase, readableToolName, mcpToolPresentation } from '../tool-names'
 import { getPermissions } from '../../main/store/db'
 import type { PermissionRule } from '../types'
 
@@ -79,6 +79,17 @@ describe('toolDisplayName — azioni Composio e server MCP (P2)', () => {
     expect(toolDisplayName('mcp__*', { lang: 'it' })).toBe('Strumenti delle app collegate')
     expect(toolDisplayName('browser_wait', { lang: 'en' })).toBe('Bot browser actions')
     expect(toolDisplayName('computer_click', { lang: 'it' })).toBe('Azioni al computer del bot')
+  })
+})
+
+describe('connectorSentence', () => {
+  it('says what a connected app was used for, and nothing when a word is not known', () => {
+    expect(connectorSentence('composio__gmail__GMAIL_FETCH_EMAILS', 'it')).toBe('Leggere i messaggi di Gmail')
+    expect(connectorSentence('composio__gmail__GMAIL_FETCH_EMAILS', 'en')).toBe('Read the messages in Gmail')
+    expect(connectorSentence('composio__googlecalendar__GOOGLECALENDAR_CREATE_EVENT', 'it')).toBe('Creare evento con Google Calendar')
+    expect(connectorSentence('mcp__gmail__search_emails', 'it')).toBe('Cercare email con Gmail')
+    expect(connectorSentence('mcp__mio__search_pages', 'en', { mcpApp: 'Notion' })).toBe('Search pages with Notion')
+    for (const tool of ['composio__gmail__GMAIL_FETCH_MESSAGE_BY_THREAD_ID', 'mcp__gmail__read', 'mcp__*', 'run-command']) expect(connectorSentence(tool, 'it'), tool).toBeNull()
   })
 })
 

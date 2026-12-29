@@ -170,6 +170,18 @@ describe('A2: le chiamate passate da sole (grant o regola) nel registro', () => 
     expect(approvalLog(100).some((r) => r.kind === 'auto' && r.allowedBy === 'rule run-command')).toBe(true)
   })
 
+  it('a busy day of the reviewer never pushes out what the person decided', () => {
+    const a = createAgent('Revisore', '')
+    decide(a.id, 'ap-prima', pendingCard(a.id, 'ap-prima'), 'deny', 'once', 'center')
+    for (let i = 0; i < 30; i++) {
+      const e = appendEntry({ agentId: a.id, kind: 'tool-call', role: 'assistant', content: 'browser_click', meta: { id: `r${i}`, name: 'browser_click' } })
+      recordAutoAllow(db(), { entryId: e.id, tool: 'browser_click', agentId: a.id, at: Date.now() + 1000 + i, allowedBy: 'review' })
+    }
+    const log = approvalLog(20)
+    expect(log.filter((r) => r.allowedBy === 'review')).toHaveLength(10)
+    expect(log.some((r) => r.approvalId === 'ap-prima')).toBe(true)
+  })
+
   it('gli usi SENZA allowed_by (le letture innocue) NON compare nel registro', () => {
     const a = createAgent('Letture', '')
     const e = appendEntry({ agentId: a.id, kind: 'tool-call', role: 'assistant', content: 'recall_memory', meta: { id: 'c3', name: 'recall_memory' } })

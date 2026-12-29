@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
+import { connectorSentence } from '../../../shared/tool-names'
 import { grantDisplayName, groupGrantsByBot, type GrantLike } from '../lib/approval-app'
 import { capital } from '../lib/use-when'
 import { useStore } from '../store'
@@ -21,7 +22,8 @@ const NAMED_BY_TARGET = ['run-command', 'read-file', 'write-file', 'list-directo
 function usePermissionName(): (g: Permission) => string {
   const { i18n } = useLingui()
   return (g) => {
-    const name = grantDisplayName(g, i18n.locale === 'en' ? 'en' : 'it')
+    const lang = i18n.locale === 'en' ? 'en' : 'it'
+    const name = connectorSentence(g.tool, lang) ?? grantDisplayName(g, lang)
     return markHiddenCharacters(NAMED_BY_TARGET.includes(g.tool) ? `${name}: ${g.target}` : name)
   }
 }

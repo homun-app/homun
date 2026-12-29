@@ -124,6 +124,13 @@ function nextBrowserAction(calls: readonly ToolCall[], id: string): string {
   try { return FACADES.browser!.actions[String(JSON.parse(next.arguments).action)]?.internal ?? '' } catch { return '' }
 }
 
+/** What went through without asking, and why, for «Already decided». Only the name of the tool is written. */
+function noteAlone(agentId: string, entryId: number, tool: string, why: { basis: 'rule' | 'request'; ruleMatched?: string }): void {
+  try {
+    recordAutoAllow(db(), { entryId, tool, agentId, at: Date.now(), allowedBy: why.basis === 'request' ? 'review' : why.ruleMatched === '' ? 'mode' : 'rules' })
+  } catch { /* the log never stops the turn */ }
+}
+
 const routinesLine = async (agentId: string) => { const own = await ownRoutines(agentId); return own && own + '\n' }
 
 export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
@@ -2197,7 +2204,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
               'then click the search button next to it. If there is no such button, call it again with submit: the person will be asked.', { notRun: true, searchHint: true })
             continue
           }
-          if (!autoAllowed) {
+          if (autoAllowed) noteAlone(agentId, bEntry.id, call.name, autoAllowed)
+          else {
             // la card mostra URL corrente, elemento (ruolo e nome dallo
             // snapshot) e testo da scrivere. Fase 12 (0d): press_key dice il
             // TASTO, non "su ref ?" (il tasto non ha ref).
@@ -2636,7 +2644,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
                 }
               }
             }
-            if (!autoAllowed) {
+            if (autoAllowed) noteAlone(agentId, cEntry.id, call.name, autoAllowed)
+            else {
               const url = browser.lastUrlOf(agentId) ?? formatUi(ui(UI.cardNoPageOpen), loopUiLanguage())
               // L3: la sonda del punto è un'unione — l'etichetta della card
               // mostra l'elemento solo quando c'è davvero (outside, frame e
@@ -4228,6 +4237,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: 'Unavailable during a presence check.' })
         continue
       }
+      let alone: Parameters<typeof noteAlone>[3] | null = null
       if (verdict.kind === 'ask') {
         // The tool refuses these paths whatever the person answers: no approval card for them.
         if (call.name === 'read-file' || call.name === 'list-directory' || call.name === 'write-file') {
@@ -4355,6 +4365,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           }
         }
         if (autoAllowed) {
+          alone = autoAllowed
           // tracciabilità: entry approval chiusa, la UI la mostra compressa
           // come "Approvato automaticamente dalla regola: …" ed espandibile
           const reasonText = verdictReasonText(verdict)
@@ -4536,6 +4547,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           })
         } catch { /* il registro non deve mai fermare il turno */ }
       }
+
+      if (alone) noteAlone(agentId, callEntry.id, call.name, alone)
 
       // C4: la chiamata autorizzata (dal gate, dall'utente o dall'auto-review)
       // rende fidati i suoi toolkit per il resto del turno — «elenca poi

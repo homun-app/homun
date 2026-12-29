@@ -118,6 +118,12 @@ describe('Already decided: the rows', () => {
     expect(keys([logRow({ key: 'x', at: noon }), logRow({ key: 'y', at: noon - 1 })])).toEqual(['x', 'y'])
   })
 
+  it('what went through by itself says who let it through', () => {
+    expect(['grant 1', 'rule run-command', 'rules', 'review', 'mode'].map((allowedBy) => words(decisionWho(logRow({ kind: 'auto', decision: 'auto', allowedBy }) as never)))).toEqual([
+      'Da sola, con un tuo permesso', 'Da sola, per una tua regola', 'Da sola, per una tua regola', 'Da sola, controllata dal revisore', 'Da sola, hai scelto di non farti chiedere'
+    ])
+  })
+
   it('a draft tells your yes from what the service did with it', () => {
     const at = new Date().setHours(10, 0, 0, 0)
     const log = ['manual', 'rule', 'request', 'unknown'].map((basis, i) => logRow({

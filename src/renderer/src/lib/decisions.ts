@@ -3,7 +3,7 @@
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { ApprovalCardInfo, ApprovalLogRow } from '../../../shared/types'
-import { toolActionPhrase, toolDisplayName } from '../../../shared/tool-names'
+import { connectorSentence, toolActionPhrase, toolDisplayName } from '../../../shared/tool-names'
 import type { JobState } from '../components/ui/job-sign'
 import { dayKeyOf } from './activity-row'
 import { fileNameOf, siteOf } from './activity'
@@ -52,7 +52,9 @@ export function decisionWho(r: ApprovalLogRow): MessageDescriptor {
       default: return msg`Non so chi l’ha consentita`
     }
   }
-  if (r.kind === 'auto') return r.allowedBy?.startsWith('rule ') ? msg`Da sola, per una tua regola` : msg`Da sola, con un tuo permesso`
+  if (r.kind === 'auto') return r.allowedBy === 'review' ? msg`Da sola, controllata dal revisore`
+    : r.allowedBy === 'mode' ? msg`Da sola, hai scelto di non farti chiedere`
+    : r.allowedBy === 'rules' || r.allowedBy?.startsWith('rule ') ? msg`Da sola, per una tua regola` : msg`Da sola, con un tuo permesso`
   if (r.legacy || r.decision === null) return msg`Decisa prima che si tenesse il registro`
   if (r.decision === 'deny') return msg`Rifiutata da te`
   if (r.decision === 'expired') return msg`Scaduta, non eseguita`
@@ -117,7 +119,7 @@ export function decisionName(r: ApprovalLogRow, card: ApprovalCardInfo | undefin
   if (file && (r.tool === 'read-file' || r.tool === 'leggi_file')) return msg`Leggere «${file}»`
   if (file && r.tool === 'write-file') return msg`Scrivere «${file}»`
   if (r.kind !== 'auto' && (about?.ui || (r.phrase && !r.phrase.startsWith(r.tool)))) return null
-  const action = toolActionPhrase(r.tool, lang)
+  const action = connectorSentence(r.tool, lang, about) ?? toolActionPhrase(r.tool, lang)
   if (action) return action.charAt(0).toUpperCase() + action.slice(1)
   return toolDisplayName(r.tool, { lang, ...(about?.mcpApp ? { mcpServer: about.mcpApp } : {}), ...(about?.composioAction ? { composio: about.composioAction as { app?: string; action?: string } } : {}) })
 }

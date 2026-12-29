@@ -136,7 +136,7 @@ export interface ApprovalLogRow {
   mode: 'once' | 'turn' | 'always' | 'site' | 'server-reads' | 'mission' | 'minutes10' | null
   /** chat | center | notification | expired; null per le righe vecchie */
   via: string | null
-  /** grant <id> | rule <tool> — solo le passate da sole */
+  /** Only what went through by itself: grant <id> | rule <tool> | review (the reviewer, on your request) | rules (the reviewer, on a rule of yours) | mode (you chose not to be asked) */
   allowedBy: string | null
   at: number
   /** an expired request that can still be taken up again: its card, and what it was about */
