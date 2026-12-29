@@ -30,7 +30,10 @@ export function BotRoutines({ agentId, name, jobs, onJob, initial }: { agentId: 
   const [open, setOpen] = useState<number | null>(null)
   const [removing, setRemoving] = useState(false)
   const read = (): Promise<void> => api.listRoutines(agentId).then((all) => { setRows(all); setFailed(false) }).catch(() => setFailed(true))
-  useEffect(() => { void read() }, [agentId, jobs[0]?.key])
+  // a routine also changes from the chat, and from its own window in Settings
+  const changed = useStore((s) => s.entries.findLast((e) => e.agentId === agentId && !!e.meta?.automation)?.id)
+  const settings = useStore((s) => s.settingsOpen)
+  useEffect(() => { if (!settings) void read() }, [agentId, jobs[0]?.key, changed, settings])
   const write = (): void => useStore.getState().editRoutine('new')
   const turn = (r: RoutineInfo): void => {
     setUnsaved(null)
