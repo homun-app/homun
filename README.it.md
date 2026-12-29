@@ -83,7 +83,7 @@ flowchart LR
   D --> E["Engramma<br/>memoria"]
 ```
 
-- Il **daemon** fa lavorare i bot in background, anche a finestra chiusa.
+- Il **daemon** fa lavorare i bot in background, anche a finestra chiusa. Uscire da Homun ferma bot, routine e il loro computer. Se un bot lavora Homun chiede prima, e il lavoro può riprendere alla riapertura.
 - Ogni chiamata a uno strumento passa dal **controllo dei permessi**: i comandi del terminale sono analizzati con tree-sitter, quindi consentire `git status` non consente mai `git push`.
 - Le conversazioni sono salvate come **eventi** in un database SQLite locale. Dal tuo Mac escono le richieste ai modelli e alle app che configuri tu, le pagine che i bot aprono, le ricerche web (i servizi gratuiti sono accesi di partenza e si possono spegnere), il controllo degli aggiornamenti e i download che avvii tu.
 
