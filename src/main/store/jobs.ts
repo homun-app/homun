@@ -328,9 +328,11 @@ export function renewLease(db: DatabaseSync, job: Job, now: number, leaseMs: num
 }
 
 const freshMessage = "agent_id=? AND kind='user-message' AND status='queued' AND attempts=0"
+// what a bot tells its helper at work is delivered the same way
+const freshDelivery = "agent_id=? AND kind IN ('user-message','subagent-run') AND status='queued' AND attempts=0"
 
 export function consumeQueuedMessage(db: DatabaseSync, id: number, agent: string): boolean {
-  const match = 'id=? AND ' + freshMessage
+  const match = 'id=? AND ' + freshDelivery
   if (db.prepare(`UPDATE jobs SET status='done', payload_json='{}' WHERE ${match}`).run(id, agent).changes) return true
   // A stale delivery can be ignored. A failed write must stop the old turn.
   if (db.prepare(`SELECT 1 FROM jobs WHERE ${match}`).get(id, agent)) throw Error('Correction was not claimed')

@@ -14,7 +14,8 @@ import { isNeverAuto, commandKey } from '../permission-rules'
 import { proxyReadTurnKey, COMPOSIO_PROXY_EXECUTE_TOOL, toolBatchOf, batchActions, composioActionKey } from '../../connectors/tool-batch'
 import { type TurnRetry, type UiText } from '../../../shared/types'
 import { formatUi, ui } from '../../../shared/ui-text'
-import { loopUiLanguage, running } from './shared'
+import { formatSubagentParentMessage } from '../../../shared/agent-message'
+import { deliverToRunningTurn, loopUiLanguage, running } from './shared'
 import type { EmptyReplyWhy, RunTurnOptions, SubagentToolDeps, SubagentToolResult } from '../loop'
 
 /**
@@ -369,11 +370,18 @@ export async function runSubagentTool(
       })
     }
     const { enqueueJob } = await import('../../store/jobs')
-    enqueueJob(database, {
+    const job = enqueueJob(database, {
       agentId: row.id, kind: 'subagent-run',
       payload: { subagentId: row.id, message: text },
       runAt: now, now
     })
+    // At work it reads it at its next step, like a message of yours. The queued copy is used up there,
+    // and starts a turn of its own only if this one ends first.
+    if (!reopened && job && deliverToRunningTurn(row.id, {
+      jobId: job.id, text: formatSubagentParentMessage(getAgent(agentId)?.name ?? agentId, text)
+    }, database)) {
+      return { output: `"${row.title}" (id ${row.id}) is at work and reads this message at its next step, without starting over. Tell the user in one sentence what changes.`, changed: true }
+    }
     return {
       output: reopened
         ? `Subagent "${row.title}" (id ${row.id}) REOPENED on this message: it works and the result arrives when this turn's batch has closed.`

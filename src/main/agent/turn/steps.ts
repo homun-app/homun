@@ -703,7 +703,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       break
     }
     const pendingRevision = midTurnDeliveries.get(agentId)
-    if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
+    if (pendingRevision?.length && (opts.subagent || started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
       updateEntryContent(entry.id,'')
       if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
       startWork()

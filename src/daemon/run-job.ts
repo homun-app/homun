@@ -220,7 +220,15 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
       const p = job.payload as { subagentId: string; first?: boolean; message?: string; entryId?: number; squadId?: number; language?: 'it' | 'en' }
       const { getSubagent, updateSubagent, isTerminalStatus } = await import('../main/store/subagents')
       const row = getSubagent(db, p.subagentId, currentMission() ?? null)
-      if (!row || row.id !== job.agent_id || isTerminalStatus(row.status)) return
+      if (!row || row.id !== job.agent_id) return
+      if (isTerminalStatus(row.status)) {
+        // What the parent added arrived after the last step: the work opens again on it, as a batch of its own.
+        if (p.message === undefined || (row.status !== 'done' && row.status !== 'failed')) return
+        const { newSubagentBatchId } = await import('../main/store/subagents')
+        const now = Date.now()
+        updateSubagent(db, row.id, { status: 'queued', batch_id: newSubagentBatchId(), parent_entry_id: row.parent_entry_id ?? undefined, woken: false, sealed: true, deadline_at: now + Math.max(60_000, row.deadline_at - row.created_at) })
+        row.status = 'queued'
+      }
       if (row.status === 'queued') {
         updateSubagent(db, row.id, { status: 'running', started_at: Date.now() })
         const { subagentsChanged } = await import('./subagent-ops')

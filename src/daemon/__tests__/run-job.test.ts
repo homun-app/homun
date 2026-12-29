@@ -473,6 +473,25 @@ describe('makeJobRunner: subagent-run', () => {
     expect(log).toHaveLength(0)
   })
 
+  it('a message that arrives after the last step opens the work again, as a batch of its own', async () => {
+    db.prepare("UPDATE subagents SET status = 'done', woken = 1 WHERE id = 'sub_k1'").run()
+    const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi' }, runAt: 0, now: 0 })!
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(job, emit)
+    expect(log[0]!.text).toContain('anche i prezzi')
+    const row = db.prepare('SELECT status, batch_id, woken, sealed FROM subagents WHERE id = ?').get('sub_k1') as Record<string, unknown>
+    expect(row).toMatchObject({ status: 'running', woken: 0, sealed: 1 })
+    expect(row.batch_id).not.toBe('b1')
+  })
+
+  it('a message does not open again a work the person stopped', async () => {
+    db.prepare("UPDATE subagents SET status = 'stopped' WHERE id = 'sub_k1'").run()
+    const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi' }, runAt: 0, now: 0 })!
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(job, emit)
+    expect(log).toHaveLength(0)
+  })
+
   it('ripresa R1: payload.entryId → resume, senza riscrivere il brief', async () => {
     const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', first: true, entryId: 7 }, runAt: 0, now: 0 })!
     const log: Seen[] = []
