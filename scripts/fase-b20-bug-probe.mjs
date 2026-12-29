@@ -158,6 +158,7 @@ const provider = createServer((req, res) => {
 await new Promise((r) => provider.listen(0, '127.0.0.1', r))
 const providerPort = provider.address().port
 const NUDGE_RECOVERY = 'Your reply was empty: write your answer to the user now, as plain text.'
+const NUDGE_CONTINUE = 'Your reply was empty. If the request is not finished, continue it now with a tool call.'
 const NUDGE_AUTOMATIC = 'Your reply was empty: write your answer now, as plain text.'
 
 // ---- il Composio FINTO di B3: l'AS (l'authorization server, la forma dei metadati veri) e il server MCP «For You» ----
@@ -595,7 +596,8 @@ try {
     await sendMessage('E le novità di ieri?')
     const userNotice = await sonda.attendi(`(await window.sandbot.getEntries(${JSON.stringify(bot.id)})).find((e) => e.id > ${(notices ?? []).at(-1)?.id ?? 0} && e.kind === 'notice' && e.meta?.ui?.id === 'notice.modelEmpty') ?? null`, { entro: 30_000, motivo: 'l’avviso di risposta vuota della domanda' }).catch(() => null)
     const userCalls = requests.slice(beforeUser)
-    check('B2: la domanda dell’utente col modello muto → UN avviso col motivo (dopo l’unico tentativo)', userNotice !== null && userCalls.length === 2 && userCalls[1]?.lastUser.includes(NUDGE_RECOVERY) && userCalls[1]?.tools.length === 0,
+    // since 25 December a person's question gets one more try with the tools, then the one without
+    check('B2: la domanda dell’utente col modello muto → UN avviso col motivo (dopo un tentativo con gli strumenti e uno senza)', userNotice !== null && userCalls.length === 3 && userCalls[1]?.lastUser.includes(NUDGE_CONTINUE) && userCalls[1]?.tools.length > 0 && userCalls[2]?.lastUser.includes(NUDGE_RECOVERY) && userCalls[2]?.tools.length === 0,
       `${userCalls.length} chiamate · ${JSON.stringify(userNotice?.meta?.ui ?? null)}`)
     // l’avviso della domanda sta in pagina, dopo la bolla, fuori dal gruppo col suo «Riprova»: la condizione vera al posto del tempo fisso
     // (CE7: l’avviso «· 4 volte» di prima, se sta nel gruppo, non ha bottone — due «Riprova» non ci saranno più)
@@ -622,20 +624,20 @@ try {
     const beforeRetry = requests.length
     const doubleClick = await sonda.eval(`const b = [...document.querySelectorAll('[data-testid="notice-retry"]')].at(-1); if (!b) return null; const id = ${userNotice?.id}; const first = await window.sandbot.turnRetry(${JSON.stringify(bot.id)}, id); const second = await window.sandbot.turnRetry(${JSON.stringify(bot.id)}, id); return { first, second }`)
     check('B2: «Riprova» riaccoda lo stesso turno; un secondo clic subito non lo raddoppia (alreadyQueued)', doubleClick?.first?.ok === true && doubleClick?.second?.ok === false && doubleClick?.second?.error === 'alreadyQueued', JSON.stringify(doubleClick))
-    // il turno rifatto parte dal worker del daemon (il poke arriva con l'RPC): si aspetta la SUA apertura (l'entry con retryOf), non un tempo fisso
-    await sonda.attendi(`(await window.sandbot.getEntries(${JSON.stringify(bot.id)})).some((e) => e.kind === 'message' && e.role === 'user' && e.meta?.retryOf === ${JSON.stringify(userNotice?.id)})`, { entro: 20_000, motivo: 'l’apertura del turno rifatto (retryOf)' }).catch(() => undefined)
+    // the same heading may already be on the page: first the model is called again, and the turn closes
+    for (let i = 0; i < 100 && requests.length === beforeRetry; i++) await new Promise((r) => setTimeout(r, 200))
+    await sonda.attendi(`(await window.sandbot.listAgents()).find((a) => a.id === ${JSON.stringify(bot.id)})?.status === 'idle'`, { entro: 30_000, motivo: 'la fine del turno ripreso' }).catch(() => undefined)
     const answer = await sonda.attendi(`[...document.querySelectorAll('main h2')].some((h) => h.textContent?.trim() === 'Le novità')`, { entro: 40_000, motivo: 'la risposta rifatta in markdown' }).catch(() => false)
-    // CE7 (fase chat-eventi): dopo la risposta rifatta, l’avviso della domanda e la riga «Riprovo» sono righe di sistema seguite da un contenuto:
-    // stanno nel gruppo CHIUSO — si apre e si cerca anche lì dentro (la riga «Riprovo» sta nella lista del gruppo)
+    // «Riprova» goes on with the same turn (function 3, 27 December): no new opening, no «Riprovo» row, and the notice steps aside
     const gruppiApertiDopo = await apriGruppiEventi()
     const testoDopo = await chatText()
-    const riprovoNelGruppo = await sonda.eval(`return [...document.querySelectorAll('[data-testid="system-events-list"]')].some((l) => (l.textContent ?? '').includes('Riprovo'))`).catch(() => false)
-    log('dopo «Riprova» (gruppi aperti):', JSON.stringify({ gruppiApertiDopo, riprovoNelGruppo, '«Riprovo» in chat': testoDopo.includes('Riprovo') }))
-    check('B2: il turno rifatto arriva al modello: la riga «Riprovo» e la risposta in markdown', answer && gruppiApertiDopo && testoDopo.includes('Riprovo'),
-      `risposta in markdown: ${answer} · gruppi aperti: ${gruppiApertiDopo} · «Riprovo» ${riprovoNelGruppo ? 'nella lista del gruppo' : 'non nella lista del gruppo'}`)
+    const bottoniDopo = await sonda.eval(`return document.querySelectorAll('[data-testid="notice-retry"]').length`)
     const after = await entriesOf(bot.id)
-    const retried = after.find((e) => e.kind === 'message' && e.role === 'user' && e.meta?.retryOf === userNotice?.id)
-    check('B2: l’apertura del turno rifatto porta retryOf (l’id dell’avviso) e lo stesso testo della domanda', retried !== undefined && retried.content === 'E le novità di ieri?', JSON.stringify(retried ? { retryOf: retried.meta.retryOf, content: retried.content } : null))
+    const domande = after.filter((e) => e.kind === 'message' && e.role === 'user' && e.content === 'E le novità di ieri?')
+    const avviso = after.find((e) => e.id === userNotice?.id)
+    check('B2: «Riprova» riprende la stessa domanda e porta la risposta in markdown, senza una seconda apertura', answer && gruppiApertiDopo && domande.length === 1 && !after.some((e) => e.meta?.retryOf !== undefined) && !testoDopo.includes('Riprovo'),
+      `risposta: ${answer} · gruppi aperti: ${gruppiApertiDopo} · domande: ${domande.length}`)
+    check('B2: l’avviso già usato si ritira, col suo «Riprova»', avviso?.meta?.retried === true && bottoniDopo === 0, JSON.stringify({ retried: avviso?.meta?.retried, bottoniDopo }))
     const bubblesAfter = await sonda.eval(`return [...document.querySelectorAll('main [class*="--bubble-user"]')].length`)
     check('B2: dopo «Riprova» la bolla dell’utente è ancora una sola', bubblesAfter === 1, `${bubblesAfter} bolle`)
     const retryCalls = requests.slice(beforeRetry)
