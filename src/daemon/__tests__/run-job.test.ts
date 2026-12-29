@@ -838,11 +838,11 @@ it('allows the normal retry when there is no receipt or terminal', async () => {
   const run = makeJobRunner(db, async (_agent, _text, _emit, _images, opts) => {
     if (++calls === 1) {
       opts?.onTurnEntry?.(1)
-      db.prepare("INSERT INTO entries VALUES(1,'a2','message','user',?)").run(JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Alfa' }))
+      db.prepare("INSERT INTO entries(id,agent_id,kind,role,meta) VALUES(1,'a2','message','user',?)").run(JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Alfa' }))
       throw Error('timeout')
     }
     expect(opts?.resume?.entryId).toBe(1)
-    db.prepare("INSERT INTO entries VALUES(2,'a2','event','system',?)").run(JSON.stringify({ turnEnd: 'FINISHED' }))
+    db.prepare("INSERT INTO entries(id,agent_id,kind,role,meta) VALUES(2,'a2','event','system',?)").run(JSON.stringify({ turnEnd: 'FINISHED' }))
   })
   for (const now of [10, 100000]) {
     const worker = new JobWorker(db, { now: () => now, runJob: run }, emit)
