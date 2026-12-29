@@ -162,7 +162,7 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
         requests: store.listAgents().filter((a) => !a.parentId && !a.archivedAt && !a.deletedAt).flatMap((a) => store.latestRequests(a.id, 600)),
         teams: teams.listGroups().filter((g) => !g.archived_at && !g.deleted_at).map((g) => ({
           id: g.id, name: g.name, coordinatorId: g.coordinator_id, busy: teams.activeGroupTurnCount(g.id) > 0,
-          messages: teams.groupMessages(g.id).slice(-200).map((m) => ({ id: m.id, own: m.author_kind === 'user', text: m.text.slice(0, 600), at: m.created_at }))
+          messages: teams.latestGroupMessages(g.id, 200).map((m) => ({ id: m.id, own: m.author_kind === 'user', text: m.text.slice(0, 600), at: m.created_at }))
         }))
       }
     },

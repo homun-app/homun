@@ -521,6 +521,11 @@ export function groupMessages(groupId: number, afterId = 0): GroupMessage[] {
   return (db().prepare(`SELECT ${MESSAGE} WHERE m.group_id = ? AND m.id > ? ORDER BY m.id`).all(groupId, afterId) as unknown as GroupMessageRow[]).map(rowToMessage)
 }
 
+/** The last messages of a team, oldest first. */
+export function latestGroupMessages(groupId: number, limit: number): GroupMessage[] {
+  return (db().prepare(`SELECT ${MESSAGE} WHERE m.group_id = ? ORDER BY m.id DESC LIMIT ?`).all(groupId, limit) as unknown as GroupMessageRow[]).map(rowToMessage).reverse()
+}
+
 export function lastGroupMessageId(groupId: number): number {
   const r = db().prepare('SELECT MAX(id) AS max FROM group_messages WHERE group_id = ?').get(groupId) as { max: number | null }
   return r.max ?? 0

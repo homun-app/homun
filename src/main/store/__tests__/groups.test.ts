@@ -247,4 +247,14 @@ describe('correzioni fase 10: instradamento C4 e sospensione C5', () => {
       expect(row?.reason).toContain('rate limit')
     }
   })
+
+  it('reads the last messages of a team alone, oldest first', async () => {
+    const { latestGroupMessages } = await import('../groups')
+    const a = createAgent('Bot11', ''), g = createGroup('G11', 'd', a.id, []), other = createGroup('G12', 'd', a.id, [])
+    const say = (groupId: number, text: string): number => addGroupMessage({ groupId, authorKind: 'user', authorId: null, authorName: 'utente', text, depth: 0 }).id
+    say(g.id, 'uno')
+    const last = [say(g.id, 'due'), say(g.id, 'tre')]
+    say(other.id, 'altrove')
+    expect(latestGroupMessages(g.id, 2).map((m) => m.id)).toEqual(last)
+  })
 })
