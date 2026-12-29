@@ -108,7 +108,7 @@ describe('fase locale (L2.2): avvio su richiesta', () => {
     expect(d.spawned[0]!.cmd).toBe(SERVER_BIN)
     expect(d.spawned[0]!.args).toEqual([
       '--host', '127.0.0.1', '--port', '8431', '--jinja', '-c', '32768',
-      '-ngl', '99', '--parallel', '1', '--reasoning', 'off', '-m', MODEL_FILE
+      '-ngl', '99', '--parallel', '1', '--reasoning', 'on', '--reasoning-budget', '4096', '-m', MODEL_FILE
     ])
     // ha aspettato /health su 127.0.0.1
     expect(d.healthCalls.every((u) => u.startsWith('http://127.0.0.1:'))).toBe(true)
