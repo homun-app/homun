@@ -18,6 +18,7 @@ import { readDaemonInfo, removeDaemonInfo, pidAlive, releaseDaemonLock, daemonMa
 import { parseMessage, serializeRpcRequest, serializeRpcOk, serializeRpcError, serializeHello } from '../daemon/rpc'
 import { daemonSpawnSpec, isDaemonCommandLine, isLegacyDaemonCommandLine, daemonRunsFromExecutable, DAEMON_FLAG } from './mode'
 import { daemonSpawnContext } from './daemon-context'
+import type { WorkNow } from './quit-flow'
 import { dataDir } from './store/db'
 import type { SandbotEvent } from '../shared/types'
 // P1 (fase primo-avvio): le connessioni al daemon nel registro del ciclo di vita
@@ -94,6 +95,22 @@ export async function askDaemonToRestart(dir: string, info: DaemonInfo, timeoutM
     }
     await waitDaemonPidGone(dir, info.pid, 5000)
   }
+}
+
+/** How long a quit waits to hear who is working. */
+const WORK_ANSWER_MS = 3_000
+
+/**
+ * Who is working, for the question before a quit. null: the engine is alive and does not
+ * say, also because the link has dropped for a moment. With no engine nobody works.
+ */
+export async function workOfDaemon(client: Pick<DaemonClient, 'connected' | 'call'> | null, dir?: string): Promise<WorkNow | null> {
+  if (client?.connected) {
+    const answer = client.call('daemon:work') as Promise<WorkNow>
+    return Promise.race([answer, new Promise<null>((r) => setTimeout(() => r(null), WORK_ANSWER_MS))])
+  }
+  const info = client && readDaemonInfo(dir ?? dataDir())
+  return info && pidAlive(info.pid) ? null : { working: false, names: [] }
 }
 
 /** How long the window waits for the engine, once the person has quit: commands, browsers and the bots' computer. */

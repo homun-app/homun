@@ -4,7 +4,11 @@
 // nessuna socket reale, nessun processo.
 import { describe, expect, it, afterEach } from 'vitest'
 import { vi } from 'vitest'
-import { DaemonClient, ChatRecoveryCancelled, type WsLike } from '../daemon-client'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { TEST_TMP_BASE } from '../../test-tmp'
+import { writeDaemonInfo } from '../../daemon/daemon-files'
+import { DaemonClient, ChatRecoveryCancelled, workOfDaemon, type WsLike } from '../daemon-client'
 import { serializeHelloOk } from '../../daemon/rpc'
 import type { DaemonInfo } from '../../daemon/daemon-files'
 
@@ -92,4 +96,31 @@ it('waits for explicit retry after cancelling recovery, even when the renderer r
   await expect(client.start()).rejects.toThrow(ChatRecoveryCancelled)
   expect(ensure).toHaveBeenCalledTimes(2)
   client.stop()
+})
+
+describe('who is working, before a quit', () => {
+  const idle = { working: false, names: [] }
+  const busy = { working: true, names: ['Marta'] }
+  it('a link that dropped with the engine alive is not «nobody works»', async () => {
+    const dir = mkdtempSync(join(TEST_TMP_BASE, 'sandbot-work-'))
+    try {
+      const down = { connected: false, call: vi.fn() }
+      expect(await workOfDaemon(down, dir)).toEqual(idle)
+      writeDaemonInfo(dir, { pid: process.pid, port: 1, token: 't', startedAt: 1 })
+      expect(await workOfDaemon(down, dir)).toBeNull()
+      writeDaemonInfo(dir, { pid: 999_999_999, port: 1, token: 't', startedAt: 1 })
+      expect(await workOfDaemon(down, dir)).toEqual(idle)
+      expect(down.call).not.toHaveBeenCalled()
+      expect(await workOfDaemon({ connected: true, call: async () => busy }, dir)).toEqual(busy)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('an engine that hangs does not hold the quit', async () => {
+    vi.useFakeTimers()
+    const asked = workOfDaemon({ connected: true, call: () => new Promise(() => undefined) })
+    await vi.advanceTimersByTimeAsync(3_000)
+    expect(await asked).toBeNull()
+  })
 })

@@ -39,7 +39,7 @@ import { findLegacyHomun2Dir, legacyNoticeMarkerPath } from './legacy-homun2'
 import { initUpdater, setUpdaterDaemonStopper, setUpdaterLifecycleLog, shouldAutoCheckUpdates, hasUpdateConfig, openTestUpdateWindowIfRequested } from './updater'
 // RV1 (fase beta.2): l'app fuori da Applicazioni o translocata (sola lettura)
 import { appLocationAction, proposeMoveToApplications, setAppNeedsMove, appNeedsMove, isMovingApp } from './app-location'
-import { stopRunningDaemon, quitRunningDaemon, isInstallingUpdate, setDaemonRestartListener, setRecoveryFinishedListener } from './daemon-client'
+import { stopRunningDaemon, quitRunningDaemon, workOfDaemon, isInstallingUpdate, setDaemonRestartListener, setRecoveryFinishedListener } from './daemon-client'
 // SV4 (fase schermo-vivo): la finestra PiP
 import { PipManager, type PipWindowHandle } from './pip'
 // W1 (fase avvio-finestra): la porta UNICA della finestra principale
@@ -65,7 +65,7 @@ import { onScreenBounds } from './window-placement'
 // P3.4 (fase primo-avvio): il cane da guardia del renderer (1 reload, 1 ricreazione, poi si ferma)
 import { createRendererWatchdog } from './renderer-watchdog'
 import { secondInstanceWhileQuitting } from './quit-behavior'
-import { createQuitFlow, type WorkNow } from './quit-flow'
+import { createQuitFlow } from './quit-flow'
 import { askBeforeQuit } from './quit-dialog'
 // U6: il tray si distrugge all'uscita
 import { createTray, refreshTray, destroyTray } from './tray'
@@ -303,16 +303,12 @@ if (isDaemonMode(process.argv)) {
     // the engine's client, born after ready: before that there is nothing to stop
     let engine: DaemonClient | null = null
     const quitFlow = createQuitFlow({
-      work: async () => {
-        if (!engine?.connected) return { working: false, names: [] }
-        const answer = engine.call('daemon:work') as Promise<WorkNow>
-        return Promise.race([answer, new Promise<null>((r) => setTimeout(() => r(null), 3_000))])
-      },
+      work: () => workOfDaemon(engine),
       ask: async (question) => askBeforeQuit(showMainWindow(), question),
       toBackground: () => {
         for (const w of BrowserWindow.getAllWindows()) w.close()
-        void engine?.call('daemon:stay').catch(() => undefined)
       },
+      stay: () => { void engine?.call('daemon:stay').catch(() => undefined) },
       leaving: () => {
         startQuitting()
         for (const w of BrowserWindow.getAllWindows()) w.close()

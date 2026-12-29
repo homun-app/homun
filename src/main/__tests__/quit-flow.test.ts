@@ -8,6 +8,7 @@ const settle = () => new Promise((r) => setImmediate(r))
 
 function setup(work: WorkNow | null | Error, answers: Array<QuitAnswer | 'wait' | Error> = []) {
   const done: string[] = []
+  const stays = { n: 0 }
   const questions: QuitQuestion[] = []
   const timers: Array<{ fn: () => void; ms: number; live: boolean }> = []
   const event = { preventDefault: vi.fn() }
@@ -23,6 +24,7 @@ function setup(work: WorkNow | null | Error, answers: Array<QuitAnswer | 'wait' 
       return new Promise((resolve) => q.signal.addEventListener('abort', () => resolve('cancel')))
     },
     toBackground: () => done.push('background'),
+    stay: () => { stays.n++ },
     leaving: () => done.push('leaving'),
     stopEverything: async () => { done.push('stop'); if (state.stopFails) throw Error('stuck') },
     quit: () => { done.push('quit'); expect(flow.beforeQuit(event)).toBe(true) },
@@ -32,7 +34,7 @@ function setup(work: WorkNow | null | Error, answers: Array<QuitAnswer | 'wait' 
     clearTimeout: (h) => { timers[h as number]!.live = false },
     log: () => undefined
   })
-  return { flow, done, questions, timers, event, state }
+  return { flow, done, stays, questions, timers, event, state }
 }
 const everything = ['leaving', 'stop', 'quit']
 
@@ -134,6 +136,14 @@ describe('turning the Mac off with a bot at work', () => {
     await settle()
     expect(t.questions.map((q) => q.poweringOff)).toEqual([true, false])
     expect(t.done).toEqual([])
+  })
+
+  it.each([['cancel', 1], ['background', 1], ['quit', 0]] as Array<[QuitAnswer, number]>)('answer «%s»: the engine is told to stay %i times', async (answer, times) => {
+    const t = setup(busy, [answer])
+    t.flow.powerOff()
+    t.flow.beforeQuit(t.event)
+    await settle()
+    expect(t.stays.n).toBe(times)
   })
 
   it('a question already open is asked again with the clock, or it would hold the Mac forever', async () => {

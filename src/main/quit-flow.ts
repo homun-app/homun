@@ -22,6 +22,8 @@ export interface QuitFlowDeps {
   ask(question: QuitQuestion): Promise<QuitAnswer>
   /** closes the windows and leaves the icon in the menu bar */
   toBackground(): void
+  /** the person did not quit: the engine forgets that the Mac was turning off */
+  stay(): void
   /** the decision is made: windows and icon go away while the engine stops */
   leaving(): void
   /** stops bots, routines and the bots' computer */
@@ -76,6 +78,7 @@ export function createQuitFlow(deps: QuitFlowDeps) {
       deps.log('quit-answer', { answer, 'power-off': poweringOff() })
       if (answer !== 'quit') {
         powerOffAt = null
+        deps.stay()
         if (answer === 'background') deps.toBackground()
         return
       }
