@@ -1,7 +1,7 @@
 import { reviewRoute } from '../../mcp/draft-route'
+import { unreadPageNote } from '../unread-page'
 import { chooseScreen, readScreen, screenMessage, screenCurrent, screenRoutes } from '../screen-reader'
 import { ConnectorPages, readResultTool } from '../tools/mcp'
-import { unreadPageNote } from '../tools/web'
 import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'

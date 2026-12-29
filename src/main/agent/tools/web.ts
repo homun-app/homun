@@ -58,13 +58,6 @@ export async function webSearchTool(
   }
 }
 
-/** What Homun adds after a page that web_fetch could not read: our words, so they stay out of the block of page data. */
-export async function unreadPageNote(): Promise<string> {
-  const { browserAvailable, browserUnavailable } = await import('../browser')
-  const { JS_PAGE_HINT, JS_PAGE_NO_BROWSER } = await import('../web-guard')
-  return browserAvailable() ? JS_PAGE_HINT : `${JS_PAGE_NO_BROWSER} ${browserUnavailable()}`
-}
-
 export async function webFetchTool(
   agentId: string,
   tool: string,
