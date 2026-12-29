@@ -44,6 +44,7 @@ function renderPanel(over: Record<string, unknown> = {}) {
   setStoreStateForRender(useStore, {
     rightPanel: true,
     panelTab: 'computer',
+    panelTabs: ['computer'],
     openGroupId: null,
     activeId: 'bot-1',
     agents: [agent()],
@@ -56,9 +57,9 @@ function renderPanel(over: Record<string, unknown> = {}) {
   return { html, tree: parseHtml(html) }
 }
 
-/** Il nome dello stato del computer (il pallino bot-computer-status lo dice al passaggio e a voce), o null. */
+/** Il nome dello stato del computer, o null. Dalle colonne approvate il 29 dicembre 2026 lo dice, al passaggio e a voce, il pallino sulla scheda «Computer». */
 const cardStatusOf = (tree: ReturnType<typeof parseHtml>): string | null => {
-  const el = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-computer-status')[0] ?? null
+  const el = findAll(tree, (n) => n.attrs['data-testid'] === 'bot-tab-computer-dot')[0] ?? null
   return el ? el.attrs['aria-label']! : null
 }
 
