@@ -35,6 +35,6 @@ describe('nel renderer lo stato del computer del bot si legge solo dal motore (b
   it('il pannello del bot legge api.boxEngineStatus() e l’avviso lo decide computerNotice (pura, in lib/)', () => {
     const pannello = file.find((f) => f.rel === 'src/renderer/src/components/ComputerPanel.tsx')?.testo ?? ''
     expect(pannello).toContain('api.boxEngineStatus()')
-    expect(pannello).toContain('computerNotice(engine, boxSetup?.phase ?? null)')
+    expect(pannello).toContain('computerNotice(engine, boxSetup?.phase ?? null, running)')
   })
 })
