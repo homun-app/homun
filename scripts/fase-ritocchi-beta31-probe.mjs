@@ -1124,11 +1124,13 @@ try {
       await sleep(220)
     }
     const chiudiSovraPagine = async () => {
+      // «Da approvare» and the Library close from the entry of the bar that opened them
+      if (await s.eval(`return !!document.querySelector('[data-testid="approvals-center"], [data-testid="library-panel"]')`)) await apriBarraOCassetto()
       await s.eval(`
         document.querySelector('[data-testid="page-close"]')?.click()
-        document.querySelector('[data-testid="approvals-center-close"]')?.click()
+        if (document.querySelector('[data-testid="approvals-center"]')) document.querySelector('[data-testid="sidebar-approvals"]')?.click()
         document.querySelector('[data-testid="plugin-page"] button[aria-label*="Torna"]')?.click()
-        document.querySelector('[data-testid="library-panel"] button[aria-label*="Torna"]')?.click()
+        if (document.querySelector('[data-testid="library-panel"]')) [...document.querySelector('[data-testid="sidebar-approvals"]').closest('nav').querySelectorAll('button')].find((b) => (b.textContent ?? '').trim() === 'Libreria')?.click()
         return true
       `)
       await sleep(150)
@@ -1137,7 +1139,7 @@ try {
       const floatEl = document.querySelector('[data-testid="top-new"]')?.parentElement
       if (!floatEl) return { label: ${JSON.stringify(label)}, error: 'fila sospesa non trovata' }
       const fr = floatEl.getBoundingClientRect()
-      const heads = [...document.querySelectorAll('[data-col-head]')].filter((el) => {
+      const heads = [...document.querySelectorAll('[data-col-head], [data-page-shell="root"] .wide-head')].filter((el) => {
         const r = el.getBoundingClientRect()
         if (r.width <= 0 || r.height <= 0 || getComputedStyle(el).visibility === 'hidden') return false
         const top = document.elementFromPoint(Math.round(r.right - 20), Math.round(r.top + r.height / 2))
@@ -1178,7 +1180,7 @@ try {
             textCount++
             if (r.left < fr.right + 4 && r.right > fr.left - 4 && r.top < fr.bottom && r.bottom > fr.top) {
               hits.push({
-                head: h.getAttribute('data-col-head'),
+                head: h.getAttribute('data-col-head') ?? 'pagina larga',
                 text: txt.slice(0, 36),
                 tL: Number(r.left.toFixed(1)),
                 fR: Number(fr.right.toFixed(1))
@@ -1251,7 +1253,7 @@ try {
         // 5) Da approvare
         await apriBarraOCassetto()
         await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
-        await s.attendi(`!!document.querySelector('[data-testid="approvals-center"] [data-col-head="pagina"]')`, { entro: 8_000, motivo: 'Da approvare aperto' })
+        await s.attendi(`!!document.querySelector('[data-testid="approvals-center"] .wide-head h1')`, { entro: 8_000, motivo: 'Da approvare aperto' })
         await chiudiBarraOCassetto()
         const mAppr = await misuraTestata(`${tag}/${w}/da-approvare`)
         checked++

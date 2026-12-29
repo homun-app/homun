@@ -522,19 +522,20 @@ async function runOnce(run, shots) {
     await clickTestid('page-version')
     // the page of the Library opens with its history already unfolded
     check('G2q lo storico si apre nella pagina della Libreria (Versioni, v1)', await waitDom(
-      `[...document.querySelectorAll('p, span')].some((x) => x.textContent.trim() === 'Versioni') && [...document.querySelectorAll('button[aria-pressed]')].some((b) => b.textContent.trim() === 'v1')`, 10_000))
+      `[...document.querySelectorAll('[role="group"][aria-label="Versioni"] button[aria-pressed]')].some((b) => b.textContent.trim() === 'v1')`, 10_000))
     await pageEval(`
       document.querySelector('[data-testid="page-view"] [aria-label="Chiudi il pannello"]')?.click()
       return 'lista'
     `)
     await sleep(400)
     await pageEval(`
-      const back = [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? '') === 'Torna alla chat')
-      back?.click()
+      // the page has no way back of its own: the entry of the bar that opened it closes it
+      const entry = [...document.querySelectorAll('aside button')].find((b) => b.textContent.trim() === 'Libreria')
+      entry?.click()
       return 'chat'
     `)
     check('G2r dalla lista della libreria si torna alla chat', await waitDom(
-      `!document.body.textContent.includes('Cerca per titolo') && !!document.querySelector('form textarea')`, 5_000))
+      `!document.querySelector('[data-testid="library-panel"]') && !!document.querySelector('form textarea')`, 5_000))
 
     // ============ G3: la scheda Artefatti del bot (la colonna parte da «Lavori» sola: le altre si aggiungono da «+») ============
     check('G3a la colonna ha la scheda Lavori e il «+» per aggiungere le altre (Artefatti non c\'è ancora)',
@@ -547,9 +548,9 @@ async function runOnce(run, shots) {
     await waitDom(`!!document.querySelector('[data-testid="bot-tab-library"]') && !!document.querySelector('[data-testid="bot-library"]')`, 10_000)
     check('G3b la scheda Artefatti del bot mostra la pagina fra le sue righe', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-library"] button')].some((b) => b.textContent.includes('Brief della settimana'))`, 10_000))
-    // i filtri Tutti / Pagine / Media non ci sono più: la scheda elenca ciò che il bot ha fatto, con i nomi delle colonne
-    check('G3c la lista ha i nomi delle colonne Nome · Ultima modifica', await waitDom(
-      `[...document.querySelectorAll('[data-testid="bot-library"] p > span')].map((s) => s.textContent.trim()).join('|') === 'Nome|Ultima modifica'`, 5_000))
+    // i filtri Tutti / Pagine / Media non ci sono più: la scheda elenca ciò che il bot ha fatto: nome, tipo e quando
+    check('G3c ogni riga dice nome, tipo e quando', await waitDom(
+      `(() => { const rows = [...document.querySelectorAll('[data-testid="bot-library"] [data-testid="bot-artifact"]')]; return rows.length > 0 && rows.every((r) => { const [, text, when] = r.querySelector('button').children; return text.children.length === 2 && [...text.children, when].every((x) => x.textContent.trim() !== '') }) })()`, 5_000))
     await sleep(300)
     // P4 (ritocchi): la scheda evidenziata è quella con aria-selected — la
     // pillola col fondo è a transizione FINITA (lo scatto passa da

@@ -111,8 +111,7 @@ try {
       const titles = []
       const monoRows = []
       for (const row of rows) {
-        const textCol = row.querySelector('.min-w-0.flex-1')
-        const titleEl = textCol?.firstElementChild ?? row
+        const titleEl = row.querySelector('button > span:nth-child(2)') ?? row
         const txt = (titleEl?.textContent ?? '').trim()
         titles.push(txt)
         let hasMono = false
@@ -156,7 +155,7 @@ try {
       (c1.sampleMono ? ` (es. «${c1.sampleMono.txt}» ${c1.sampleMono.ff.split(',')[0]})` : '')
     )
 
-    // ---- Controllo 2: niente spunta sulle riuscite; riga fallita mostra «Non riuscito» destructive ----
+    // ---- Controllo 2: every row carries the sign of how it went: the tick on what succeeded, «Non riuscito» in the destructive colour on what failed ----
     const c2 = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const probe = document.createElement('span')
@@ -166,7 +165,7 @@ try {
       probe.remove()
 
       const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
-      let checkIconsInSucceeded = 0
+      const senzaSpunta = []
       let failedFound = false
       let failedStatusText = ''
       let failedHasErrore = false
@@ -182,21 +181,19 @@ try {
         const isRunning = runNeedles.some((k) => full.includes(k))
         if (isFailed) {
           failedFound = true
-          const status = row.querySelector('.min-w-0.flex-1 > span:nth-child(2)')
-          const errEl = [...status.querySelectorAll('span')].find((el) => el.children.length === 0 && el.textContent.trim() === 'Non riuscito')
-          failedStatusText = status.textContent.trim()
-          if (errEl) {
+          const errEl = row.querySelector('[role="img"][data-sign="failed"]')
+          failedStatusText = errEl?.getAttribute('aria-label') ?? ''
+          if (failedStatusText === 'Non riuscito') {
             failedHasErrore = true
             failedColor = getComputedStyle(errEl).color
             failedColorOk = failedColor === destructiveColor
           }
         } else if (!isRunning) {
-          const checkSvgs = row.querySelectorAll('svg')
-          if (checkSvgs.length > 0) checkIconsInSucceeded++
+          if (row.querySelector('[role="img"][data-sign="done"]')?.getAttribute('aria-label') !== 'Finito') senzaSpunta.push(full.trim().slice(0, 40))
         }
       }
       return {
-        checkIconsInSucceeded,
+        senzaSpunta,
         failedFound,
         failedStatusText,
         failedHasErrore,
@@ -206,18 +203,18 @@ try {
       }
     `)
     const c2Ok = Boolean(
-      c2.checkIconsInSucceeded === 0 &&
+      c2.senzaSpunta.length === 0 &&
       c2.failedFound &&
       c2.failedHasErrore &&
       c2.failedColorOk
     )
     check(
-      `2. niente spunta riuscite e «Non riuscito» destructive (${tema})`,
+      `2. la spunta sulle riuscite e il segno «Non riuscito» destructive (${tema})`,
       c2Ok,
-      `spunteRiuscite=${c2.checkIconsInSucceeded} · fallita=«${c2.failedStatusText || '(nessuno)'}» · errore=${c2.failedHasErrore} · colore=${c2.failedColor ?? 'n/a'} (atteso ${c2.destructiveColor})`
+      `riusciteSenzaSpunta=${JSON.stringify(c2.senzaSpunta)} · fallita=«${c2.failedStatusText || '(nessuno)'}» · errore=${c2.failedHasErrore} · colore=${c2.failedColor ?? 'n/a'} (atteso ${c2.destructiveColor})`
     )
 
-    // ---- Controllo 3: aiutante su seconda riga e nessuna pillola con sfondo ----
+    // ---- Controllo 3: the helper is said on the same line, before the time, in grey and without a pill ----
     const c3 = await s.eval(`
       const alphaOf = (bg) => {
         if (!bg || bg === 'transparent') return 0
@@ -232,15 +229,15 @@ try {
       const row = rows.find((r) => (r.textContent ?? '').includes(helperName))
       if (!row) return { found: false }
 
-      const textCol = row.querySelector('.min-w-0.flex-1')
-      const titleEl = textCol?.firstElementChild
+      const titleEl = row.querySelector('button > span:nth-child(2)')
+      const whenEl = row.querySelector('button > span:nth-child(3)')
       const titleRect = titleEl?.getBoundingClientRect()
 
       const helperEl = row.querySelector('[data-testid="activity-author"]')
-      if (helperEl?.textContent.trim() !== '· ' + helperName) return { found: true, helperEl: false }
+      if (helperEl?.textContent.trim() !== helperName + ',') return { found: true, helperEl: false }
       const hr = helperEl.getBoundingClientRect()
-      const inTextCol = Boolean(textCol && textCol.contains(helperEl))
-      const belowTitle = Boolean(titleRect && hr.top >= titleRect.bottom - 2)
+      const inWhen = Boolean(whenEl && whenEl.contains(helperEl) && /\\d/.test(whenEl.textContent.replace(helperEl.textContent, '')))
+      const sameLine = Boolean(titleRect && hr.left >= titleRect.right && Math.abs((hr.top + hr.bottom) / 2 - (titleRect.top + titleRect.bottom) / 2) <= 1.5)
       // verifica nessuna pillola con sfondo non trasparente sugli antenati del nome dentro la riga
       let pillBg = null
       let cur = helperEl
@@ -252,20 +249,18 @@ try {
       return {
         found: true,
         helperEl: true,
-        inTextCol,
-        belowTitle,
-        titleBottom: titleRect ? Math.round(titleRect.bottom) : null,
-        helperTop: Math.round(hr.top),
+        inWhen,
+        sameLine,
         pillBg
       }
     `)
-    const c3Ok = Boolean(c3.found && c3.helperEl && c3.inTextCol && c3.belowTitle && !c3.pillBg)
+    const c3Ok = Boolean(c3.found && c3.helperEl && c3.inWhen && c3.sameLine && !c3.pillBg)
     check(
-      `3. aiutante su seconda riga senza pillola (${tema})`,
+      `3. aiutante sulla stessa riga, prima dell'ora, senza pillola (${tema})`,
       c3Ok,
       !c3.found
         ? 'riga aiutante non trovata'
-        : `inTextCol=${c3.inTextCol} · sottoTitolo=${c3.belowTitle} (titleBottom=${c3.titleBottom}, helperTop=${c3.helperTop}) · pillBg=${c3.pillBg ?? 'nessuno'}`
+        : `primaDellOra=${c3.inWhen} · stessaRiga=${c3.sameLine} · pillBg=${c3.pillBg ?? 'nessuno'}`
     )
 
     // ---- Controllo 4: gruppi «Oggi», «Ieri» e la data con le stesse misure della Libreria ----
@@ -312,7 +307,7 @@ try {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
       })
-      target?.click()
+      target?.querySelector('button')?.click()
       return !!target
     `)
     await sleep(350)
@@ -325,7 +320,7 @@ try {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
       })
-      const detail = target?.nextElementSibling ?? null
+      const detail = target?.querySelector('pre') ?? null
       const fullCmd = ${JSON.stringify(D.longCommand)}
       const detailText = detail ? (detail.textContent ?? '') : ''
       const hasFullCmd = detailText.includes(fullCmd)
@@ -374,24 +369,26 @@ try {
     const c9 = await s.eval(`
       const rows = [...document.querySelectorAll('[data-testid="computer-panel"] [data-testid="activity-row"]')]
       return rows.map((row) => {
-        const col = row.querySelector(':scope > span.min-w-0.flex-1')
-        const title = col.children[0].firstElementChild
-        const status = col.children[1]
+        // the open one has its words below: the line is its button
+        const line = row.querySelector('button')
+        const title = line.querySelector(':scope > span:nth-child(2)')
+        const when = line.querySelector(':scope > span:nth-child(3)')
         const cs = getComputedStyle(title)
-        const rr = row.getBoundingClientRect()
+        const rr = line.getBoundingClientRect()
+        const tr = title.getBoundingClientRect()
         return {
           h: rr.height,
-          top: col.getBoundingClientRect().top - rr.top,
-          bottom: rr.bottom - col.getBoundingClientRect().bottom,
-          fw: cs.fontWeight, fs: parseFloat(cs.fontSize), sub: parseFloat(getComputedStyle(status).fontSize),
-          helper: status.textContent.includes(${JSON.stringify(D.helperName)})
+          top: tr.top - rr.top,
+          bottom: rr.bottom - tr.bottom,
+          fw: cs.fontWeight, fs: parseFloat(cs.fontSize), sub: parseFloat(getComputedStyle(when).fontSize),
+          helper: when.textContent.includes(${JSON.stringify(D.helperName)})
         }
       })
     `)
     const c9Ok = c9.length >= 10 && c9.filter((r) => r.helper).length === 1 && c9.every((r) =>
-      vicino(r.h, 68, 0.5) && vicino(r.top, 13, 0.5) && vicino(r.bottom, 13, 0.5) &&
-      r.fw === '400' && vicino(r.fs, 15, 0.5) && vicino(r.sub, 13, 0.5))
-    check(`9. Comandi, due righe con titolo 15/400 e stato 13 (${tema})`, c9Ok, JSON.stringify(c9))
+      vicino(r.h, 32, 0.5) && vicino(r.top, 6, 0.5) && vicino(r.bottom, 6, 0.5) &&
+      r.fw === '400' && vicino(r.fs, 14, 0.5) && vicino(r.sub, 13, 0.5))
+    check(`9. Comandi, una riga da 32 con titolo 14/400 e ora 13 (${tema})`, c9Ok, JSON.stringify(c9))
 
     const c10 = await s.eval(`
       const botPanel = document.querySelector('[data-testid="bot-panel"]')
@@ -399,9 +396,9 @@ try {
       const rows = [...(panel?.querySelectorAll('[data-testid="activity-row"]') ?? [])]
       const r = botPanel.getBoundingClientRect()
       const cs = getComputedStyle(botPanel)
-      const L = r.left + (parseFloat(cs.borderLeftWidth) || 0) + 20
+      const L = r.left + (parseFloat(cs.borderLeftWidth) || 0) + 16
       // glifo di riferimento su L (G1): il primo carattere del titolo di giorno «Oggi»
-      const oggi = [...(panel?.querySelectorAll('[role="tabpanel"]:not([hidden]) p') ?? [])].find((el) => !el.closest('[data-testid="activity-row"]') && (el.textContent ?? '').trim() === 'Oggi') ?? null
+      const oggi = [...(panel?.querySelectorAll('[role="tabpanel"]:not([hidden]) section > div:first-child > span') ?? [])].find((el) => !el.closest('[data-testid="activity-row"]') && (el.textContent ?? '').trim() === 'Oggi') ?? null
       let refX = null
       if (oggi) {
         const w = document.createTreeWalker(oggi, NodeFilter.SHOW_TEXT)
@@ -419,8 +416,8 @@ try {
       const out = []
       let maxD = 0
       rows.forEach((row, i) => {
-        const title = row.querySelector(':scope > span.flex-1 > span:first-child')
-        const x = title.getBoundingClientRect().left
+        const sign = row.querySelector('button > span:first-child')
+        const x = sign.getBoundingClientRect().left
         const d = x - L
         maxD = Math.max(maxD, Math.abs(d))
         if (Math.abs(d) > 0.5 && out.length < 4) out.push({ i, x: Math.round(x * 10) / 10, d: Math.round(d * 10) / 10 })
@@ -429,15 +426,15 @@ try {
     `)
     const c10Ok = Boolean(c10.count >= 10 && c10.maxD <= 0.5 && (c10.refX === null || Math.abs(c10.refX - c10.L) <= 0.5))
     check(
-      `10. titolo delle righe su L (${tema})`,
+      `10. segno delle righe su L (${tema})`,
       c10Ok,
       `L=${c10.L} · titolo «Oggi» x=${c10.refX} · righe=${c10.count} · max |ΔL|=${c10.maxD}` +
       (c10.out.length ? ` · fuori: ${c10.out.map((o) => `#${o.i} x=${o.x}(Δ${o.d})`).join(', ')}` : '')
     )
 
     // ---- Controllo 6: l'interruttore «Errori» filtra la voce fallita; con 0 errori non c'è ----
-    // (dal 28/12 sta sopra l'elenco, allineato a destra su R: nella riga delle sotto-schede ne tagliava
-    // l'ultima. La riga «Tutto · Errori» non c'è più. Le misure geometriche servono anche al controllo 11)
+    // (dal 29/12 si chiama «Solo errori» e sta alla fine della riga del primo giorno, su R.
+    // Le misure geometriche servono anche al controllo 11)
     const c6Main = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const botPanel = document.querySelector('[data-testid="bot-panel"]')
@@ -449,14 +446,15 @@ try {
       const errBtn = tabpane?.querySelector('[data-testid="computer-activity-errors"]') ?? null
       const pills = headBtns.map((b) => b.getBoundingClientRect())
       const comandiBtn = headBtns.find((b) => (b.textContent ?? '').trim() === 'Comandi') ?? null
-      // R = bordo destro del pannello − 20 (G1); il primo contenuto della scheda è il titolo di giorno «Oggi»
+      // R = bordo destro delle righe: il pannello meno il posto della barra di scorrimento e gli 8 del corpo; il primo contenuto della scheda è il titolo di giorno «Oggi»
       const bpRect = botPanel?.getBoundingClientRect() ?? null
       const bpCs = botPanel ? getComputedStyle(botPanel) : null
+      const scorre = tabpane?.querySelector('.panel-scroll') ?? null
       const innerRight = bpRect && bpCs ? bpRect.right - (parseFloat(bpCs.borderRightWidth) || 0) : null
-      const R = innerRight !== null ? innerRight - 20 : null
+      const R = innerRight !== null ? innerRight - 8 - (scorre ? scorre.offsetWidth - scorre.clientWidth : 0) : null
       const eRect = errBtn?.getBoundingClientRect() ?? null
       const cRect = comandiBtn?.closest('[role="radiogroup"]')?.getBoundingClientRect() ?? null
-      const oggi = [...(tabpane?.querySelectorAll('p') ?? [])].find((el) => !el.closest('[data-testid="activity-row"]') && !el.closest('button') && (el.textContent ?? '').trim() === 'Oggi') ?? null
+      const oggi = [...(tabpane?.querySelectorAll('section > div:first-child > span') ?? [])].find((el) => !el.closest('[data-testid="activity-row"]') && !el.closest('button') && (el.textContent ?? '').trim() === 'Oggi') ?? null
       const oRect = oggi?.getBoundingClientRect() ?? null
       const rd = (v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : null)
       const geom = {
@@ -464,12 +462,12 @@ try {
         thirdRowTexts: thirdRow.map((b) => (b.textContent ?? '').trim()),
         headTexts: headBtns.map((b) => (b.textContent ?? '').trim()),
         errBtn: errBtn ? (errBtn.textContent ?? '').trim() : null,
-        // sotto le sotto-schede, che restano intere dentro il pannello
-        below: rd(eRect && cRect ? eRect.top - cRect.bottom : null),
-        whole: R !== null && pills.length > 0 && pills.every((b) => b.right <= R + 0.5),
+        // sulla riga del primo giorno; le sotto-schede restano intere dentro il pannello
+        dyDay: rd(eRect && oRect ? (eRect.top + eRect.bottom - oRect.top - oRect.bottom) / 2 : null),
+        whole: innerRight !== null && pills.length > 0 && pills.every((b) => b.right <= innerRight + 0.5),
         // bordo destro su R
         dR: rd(eRect && R !== null ? eRect.right - R : null),
-        // dalle sotto-schede al primo titolo di giorno, con l'interruttore in mezzo
+        // dalle sotto-schede al primo titolo di giorno
         gapPillsDay: rd(cRect && oRect ? oRect.top - cRect.bottom : null)
       }
       if (!errBtn) return { hasErrBtn: false, totalBefore, geom }
@@ -500,7 +498,7 @@ try {
     const c6Zero = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const rowCount = panel?.querySelectorAll('[data-testid="activity-row"]').length ?? 0
-      const errBtn = [...(panel?.querySelectorAll('button') ?? [])].find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
+      const errBtn = [...(panel?.querySelectorAll('button') ?? [])].find((b) => /^Solo errori\\b/i.test((b.textContent ?? '').trim()))
       return { rowCount, errBtnPresentWhenZero: Boolean(errBtn) }
     `)
     // Torna al bot principale per il controllo 7 (Riepilogo)
@@ -521,28 +519,28 @@ try {
         : `interruttore=«${c6Main.errBtnText}» · acceso: righe=${c6Filtered?.countAfterFilter}/${c6Main.totalBefore} (fallita=${c6Filtered?.hasFailed}) · 0errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )
 
-    // ---- Controllo 11 (C8): sotto-schede intere; sopra l'elenco solo l'interruttore «Errori · 1»,
+    // ---- Controllo 11 (C8): sotto-schede intere; sulla riga del primo giorno solo l'interruttore «Solo errori · 1»,
     // col bordo destro su R; acceso lascia 1 riga; con 0 errori non c'è ----
     const g11 = c6Main.geom ?? {}
     const c11Ok = Boolean(
       c6Main.hasErrBtn &&
       g11.thirdRowCount === 0 &&
-      g11.errBtn === 'Errori · 1' &&
-      g11.whole && vicino(g11.below, 12, 0.5) &&
+      g11.errBtn === 'Solo errori · 1' &&
+      g11.whole && vicino(g11.dyDay, 0, 1) &&
       g11.dR !== null && Math.abs(g11.dR) <= 0.5 &&
-      vicino(g11.gapPillsDay, 48, 0.5) &&
+      vicino(g11.gapPillsDay, 17, 1) &&
       c6Filtered?.countAfterFilter === 1 &&
       c6Zero.rowCount >= 1 &&
       !c6Zero.errBtnPresentWhenZero
     )
     check(
-      `11. sotto-schede intere · sopra l'elenco solo l'interruttore «Errori · 1», bordo destro su R (${tema})`,
+      `11. sotto-schede intere · sulla riga del primo giorno solo l'interruttore «Solo errori · 1», bordo destro su R (${tema})`,
       c11Ok,
       `altri bottoni sopra l'elenco=${g11.thirdRowCount}${g11.thirdRowTexts?.length ? ` [${g11.thirdRowTexts.join(' · ')}]` : ''}` +
       ` · header=[${(g11.headTexts ?? []).join(' · ')}] · interruttore=${g11.errBtn ?? 'assente'}` +
-      ` · sotto-schede intere=${g11.whole} · sotto-schede→interruttore=${g11.below}(12)` +
+      ` · sotto-schede intere=${g11.whole} · interruttore−giorno=${g11.dyDay}(0)` +
       ` · bordo destro−R=${g11.dR}(±0,5)` +
-      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(48)` +
+      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(17)` +
       ` · acceso: righe=${c6Filtered?.countAfterFilter}/${c6Main.totalBefore} (aria-pressed=${c6Filtered?.pressed})` +
       ` · 0 errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )

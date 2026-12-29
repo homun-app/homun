@@ -57,7 +57,8 @@ try {
   await wait("!!document.querySelector('main form textarea')",'chat ready')
   const library = async () => {
     await s.eval(`[...document.querySelectorAll('button')].find(x=>x.innerText.trim()==='Libreria').click();return true`)
-    await wait("!!document.querySelector('section[aria-label=\"File della chat\"]')",'library files')
+    await s.clic('library-tab-artifacts')
+    await wait("!!document.querySelector('[data-testid=library-uploads]')",'library files')
   }
   const action = async (index,label='Altre azioni · Ordini.txt') => {
     const selector=`button[aria-label="${label}"]`

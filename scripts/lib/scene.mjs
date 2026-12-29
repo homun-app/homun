@@ -212,7 +212,8 @@ export const openOverlay = async (s, page) => {
 export const openPage = async (s, page, ctx) => {
   await closeOverlays(s)
   if (await s.eval(`return !!document.querySelector('[data-testid="approvals-center"]')`)) {
-    await s.clic('approvals-center-close')
+    await ensureSidebarNav(s)
+    await s.clic('sidebar-approvals')
     await s.attendi(`return !document.querySelector('[data-testid="approvals-center"]')`, { entro: 4_000, motivo: 'il centro approvazioni si chiuda' }).catch(() => undefined)
   }
   for (let i = 0; i < 3 && (await s.eval(`return !!document.querySelector('[data-testid="plugin-card"]')`).catch(() => false)); i++) {
@@ -224,12 +225,9 @@ export const openPage = async (s, page, ctx) => {
     await s.attendi(`return !document.querySelector('[data-testid="plugin-page"]')`, { entro: 4_000, motivo: 'la pagina Plugin si chiuda' }).catch(() => undefined)
   }
   if (await s.eval(`return !!document.querySelector('[data-testid="library-panel"]')`)) {
-    await s.clic('library-back')
+    await ensureSidebarNav(s)
+    await s.clicAria('Libreria')
     await s.attendi(`!document.querySelector('[data-testid="library-panel"]')`, { entro: 4_000, motivo: 'la Libreria si chiuda' })
-  }
-  for (const label of ['Attività']) {
-    const on = await s.eval(`const b = [...document.querySelectorAll('aside button')].find((x) => (x.getAttribute('aria-label') ?? '') === ${JSON.stringify(label)}); return b ? b.classList.contains('bg-muted') : false`).catch(() => false)
-    if (on) { await s.clicAria(label); await s.attendi(`(() => { const b = [...document.querySelectorAll('aside button')].find((x) => (x.getAttribute('aria-label') ?? '') === ${JSON.stringify(label)}); return b ? !b.classList.contains('bg-muted') : true })()`, { entro: 4_000, motivo: `${label} si spenga` }).catch(() => undefined) }
   }
   if (await s.eval(`return !!document.querySelector('[data-testid="page-view"]')`).catch(() => false)) {
     await s.clic('page-close')
@@ -292,6 +290,7 @@ export const openPage = async (s, page, ctx) => {
     case 'libreria': case 'libreria-lista': case 'documento':
       await s.clicAria('Libreria')
       await ok(`!!document.querySelector('[data-testid="library-panel"]')`, 'la Libreria')
+      await s.clic('library-tab-artifacts')
       await s.clic('library-grid')
       await s.attendi(`!!document.querySelector('[data-testid="library-card"]')`, { entro: 5_000, motivo: 'la griglia della Libreria compaia' })
       if (page.open !== 'libreria') {
@@ -311,16 +310,16 @@ export const openPage = async (s, page, ctx) => {
     case 'registro': {
       await s.clic('sidebar-approvals')
       await ok(`!!document.querySelector('[data-testid="approvals-center"]')`, 'Da approvare')
-      const tab = await s.eval(`return !!document.querySelector('[data-testid="approvals-tab-registro"]')`)
-      await s.clic(tab ? 'approvals-tab-registro' : 'approvals-open-registro')
-      await ok(`!!document.querySelector('[data-testid="approvals-registro"]')`, 'il Registro')
+      await s.clic('approvals-tab-registro')
+      await ok(`document.querySelector('[data-testid="approvals-tab-registro"]')?.getAttribute('aria-selected') === 'true' && !!document.querySelector('[data-testid="approvals-registro-row"], [data-testid="approvals-no-log"]')`, 'Già decise')
       break
     }
     case 'attivita':
-      await s.clicAria('Attività')
-      // sulla base la vista non ha il testid: la si marca QUI (la fase lo mette nel prodotto)
-      await s.eval(`const d = [...document.querySelectorAll('div.no-drag.absolute.inset-0')].find((x) => x.getClientRects().length > 0 && !x.querySelector('[data-testid="plugin-page"], [data-testid="plugin-card"]') && !x.closest('[data-testid]')); if (d && !d.dataset.testid) d.dataset.testid = 'activity-panel'; return !!d`)
-      await ok(`!!document.querySelector('[data-testid="activity-panel"]')`, 'Attività')
+      // the page Attività is the tab «Lavori» of the Library (mockups approved on 29 December 2026)
+      await s.clicAria('Libreria')
+      await ok(`!!document.querySelector('[data-testid="library-panel"]')`, 'la Libreria')
+      await s.clic('library-tab-jobs')
+      await ok(`!!document.querySelector('[data-testid="library-job"], [data-testid="library-no-jobs"]')`, 'i lavori')
       break
     default:
       if (page.overlay) {
@@ -372,9 +371,9 @@ export const PAGES = [
   { id: 'libreria-griglia', label: 'Libreria › griglia', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'libreria-lista', label: 'Libreria › lista', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'libreria-lista', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'documento', label: 'Documento aperto', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"] aside[data-testid="page-view"]')`, sizes: 'all', scroll: 'reading', open: 'documento', focus: `document.querySelector('[data-testid="page-view"] [data-col-head="colonna"] > button')` },
-  { id: 'da-approvare', label: 'Da approvare', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'approvazioni', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
-  { id: 'registro', label: 'Registro', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center-close"]')` },
-  { id: 'attivita', label: 'Attività', group: 'Attività', root: `document.querySelector('[data-testid="activity-panel"]')`, sizes: 'all', scroll: 'wide', open: 'attivita', focus: `document.querySelector('[data-testid="activity-panel"] input, [data-testid="activity-panel"] button')` },
+  { id: 'da-approvare', label: 'Da approvare', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'approvazioni', focus: `document.querySelector('[data-testid="approvals-center"] [role="tab"][aria-selected="true"]')` },
+  { id: 'registro', label: 'Da approvare › Già decise', group: 'Approvazioni', root: `document.querySelector('[data-testid="approvals-center"]')`, sizes: 'all', scroll: 'page', open: 'registro', focus: `document.querySelector('[data-testid="approvals-center"] [role="tab"][aria-selected="true"]')` },
+  { id: 'attivita', label: 'Libreria › Lavori', group: 'Libreria', root: `document.querySelector('[data-testid="library-panel"]')`, sizes: 'all', scroll: 'wide', open: 'attivita', focus: `document.querySelector('[data-testid="library-panel"] button')` },
   { id: 'impostazioni-generali', label: 'Impostazioni › Generali', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Generali'), focus: `[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => b.getClientRects().length > 0) ?? null` },
   { id: 'impostazioni-dati', label: 'Impostazioni › Dati e computer', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Dati e computer'), focus: null },
   { id: 'impostazioni-modelli', label: 'Impostazioni › Modelli', group: 'Impostazioni', root: SETTINGS_ROOT, sizes: 'all', scroll: 'wide', overlay: impostazioni('Modelli'), focus: null },
@@ -604,7 +603,7 @@ const servizioInDueTempi = async (s, ctx) => {
     indicizza()
     await s.clic('sidebar-approvals')
     await s.attendi(`!!document.querySelector('[data-testid="approvals-center-card"]')`, { entro: 5000, motivo: 'richiesta nel centro' })
-    await s.clic('approvals-center-close')
+    await s.clic('sidebar-approvals')
     await s.attendi(`!document.querySelector('[data-testid="approvals-center"]') && !!document.querySelector('[data-testid="composer-approval-card"]')`, { entro: 5000, motivo: 'decisione sopra il compositore' })
     for (const tema of ['chiaro', 'scuro']) {
       await s.tema(tema)

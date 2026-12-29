@@ -316,9 +316,9 @@ try {
   // il tasto destro sul TEAM: lo stesso menu, con anche le impostazioni
   await closeMenus()
   check('K2: il tasto destro sulla riga del team apre il menu', await contextMenuOn(moreTeam) &&
-    await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Apri impostazioni della squadra')`, 5_000))
+    await waitDom(`[...document.querySelectorAll('[role="menuitem"]')].some((x) => x.textContent.trim() === 'Impostazioni della squadra')`, 5_000))
   const teamItems = await menuItems()
-  check('K2: il menu del team ha anche «Apri impostazioni della squadra»', teamItems.includes('Apri impostazioni della squadra') && teamItems.includes('Archivia'), JSON.stringify(teamItems))
+  check('K2: il menu del team ha anche «Impostazioni della squadra»', teamItems.includes('Impostazioni della squadra') && teamItems.includes('Archivia'), JSON.stringify(teamItems))
   await closeMenus()
 
   // =========== 2. Rinomina (dal menu): campo in linea, Invio salva ===========

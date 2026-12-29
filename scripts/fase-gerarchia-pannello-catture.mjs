@@ -183,7 +183,7 @@ try {
     await OVERLAYS['pannello-attivita'](s)
     await s.attendi(`!!document.querySelector('[data-testid="bot-jobs"]')`, { entro: 6_000, motivo: 'i lavori del bot' })
     await s.attendiStabile('[data-testid="bot-jobs"]', { entro: 4_000 }).catch(() => undefined)
-    await scatto('riepilogo', tema, { conLinee: true, inset: 24 })
+    await scatto('riepilogo', tema, { conLinee: true, inset: 16 })
 
     // 2. computer-comandi («Computer» è una scheda che si aggiunge da «+»)
     await aggiungiScheda(s, 'computer')
@@ -194,13 +194,13 @@ try {
     await scatto('computer-comandi', tema, { conLinee: true })
 
     // 3. voce-aperta (prima voce dei Comandi espansa)
-    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="activity-row"] button')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) pre')`, { entro: 6_000, motivo: 'voce aperta' })
     await scatto('voce-aperta', tema, { conLinee: true })
 
     // 4. computer-file
     await s.eval(`const b = [...document.querySelectorAll('[data-testid="computer-panel"] header button')].find((x) => (x.textContent ?? '').trim() === 'File'); b?.click(); return !!b`)
-    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [role="button"]').length >= 1`, { entro: 6_000, motivo: 'File' })
+    await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] [role="tabpanel"]:not([hidden]) [data-testid="computer-file"]').length >= 1`, { entro: 6_000, motivo: 'File' })
     await scatto('computer-file', tema, { conLinee: true })
 
     // 4b. computer-terminale (G7.2): il terminale (xterm) con i bordi su L e R

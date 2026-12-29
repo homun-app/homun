@@ -145,18 +145,18 @@ try {
         const t = r.textContent ?? ''
         return t.includes(${JSON.stringify(D.longDescription)}) || t.includes('ricerca-subito-v7-special.html')
       })
-      target?.click()
+      target?.querySelector('button')?.click()
       return !!target
     `)
     await sleep(350)
     await scatto('comandi-aperto', tema)
 
-    // 3. comandi-errori (l'interruttore «Errori» acceso — C8.3: è nella riga delle sotto-schede,
+    // 3. comandi-errori (l'interruttore «Solo errori» acceso — C8.3: è nella riga delle sotto-schede,
     //    l'header del Computer; prima della correzione era la pillola di una terza riga, nel corpo)
     await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const btn = [...(panel?.querySelectorAll('button') ?? [])]
-        .find((b) => !b.closest('[data-testid="activity-row"]') && /^Errori\\b/i.test((b.textContent ?? '').trim()))
+        .find((b) => !b.closest('[data-testid="activity-row"]') && /^Solo errori\\b/i.test((b.textContent ?? '').trim()))
       btn?.click()
       return !!btn
     `)
@@ -168,7 +168,7 @@ try {
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const btns = [...(panel?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('[data-testid="activity-row"]'))
       const allBtn = btns.find((b) => /^Tutto\\b/i.test((b.textContent ?? '').trim()))
-      const errBtn = btns.find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
+      const errBtn = btns.find((b) => /^Solo errori\\b/i.test((b.textContent ?? '').trim()))
       if (allBtn) allBtn.click()
       else if (errBtn?.getAttribute('aria-pressed') === 'true') errBtn.click()
       return Boolean(allBtn ?? errBtn)

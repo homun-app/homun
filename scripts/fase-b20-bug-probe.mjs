@@ -415,7 +415,7 @@ const ringOf = () => sonda.eval(`
   if (!el || el === document.body) return null
   const cs = getComputedStyle(el)
   return {
-    tag: el.tagName.toLowerCase(), testid: el.dataset?.testid ?? null, text: (el.textContent ?? '').trim().slice(0, 30),
+    tag: el.tagName.toLowerCase(), testid: el.dataset?.testid ?? null, text: ((el.textContent ?? '').trim() || (el.getAttribute('aria-label') ?? '')).slice(0, 30),
     outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, shadow: cs.boxShadow,
     focusVisible: el.matches(':focus-visible'), focusFrom: document.documentElement.dataset.focusFrom ?? document.documentElement.getAttribute('data-focus-from')
   }
@@ -772,6 +772,7 @@ try {
     check('B4: la Libreria si apre dalla barra', opened)
     if (!opened) return
     // se la vista è quella a lista, si torna alla griglia (il pulsante «Griglia»)
+    await clic('library-tab-artifacts')
     await sonda.eval(`document.querySelector('[data-testid="library-grid"]')?.click(); return true`)
     await sonda.attendi(`!!document.querySelector('[data-testid="library-card"]')`, { entro: 5_000, motivo: 'la vista a griglia' }).catch(() => undefined)
     const cards = await sonda.eval(`return [...document.querySelectorAll('[data-testid="library-card"]')].length`)
@@ -786,6 +787,9 @@ try {
     await sonda.tema('scuro')
     await shot('4-b4-libreria-griglia-1280x800-scuro')
     await sonda.tema('chiaro')
+
+    /** The archived ones are behind the «⋯» of the page: the same entry shows them and goes back. */
+    const archivedView = async () => await clic('library-more') && await clic('library-filter-archived')
 
     // ---- il menu ⋯: le sei voci nell'ordine della spec ----
     const openMenu = async (where, id) => {
@@ -815,7 +819,7 @@ try {
     check('B4: Archivia — è sotto «Archiviati» con archived = true (la RPC library:archive)', archRow?.archived === true, JSON.stringify(archRow ? { title: archRow.title, archived: archRow.archived } : inArchive).slice(0, 160))
     const cardsAfterArchive = await sonda.eval(`return [...document.querySelectorAll('[data-testid="library-card"]')].length`)
     check('B4: in griglia c’è una scheda in meno', cardsAfterArchive === cards - 1, `${cardsAfterArchive} schede (erano ${cards})`)
-    const filterOn = await clic('library-filter-archived')
+    const filterOn = await archivedView()
     const archivedShown = await sonda.attendi(`!!document.querySelector('[data-testid="library-card"][data-id="${ricette?.id ?? ''}"], [data-testid="library-menu-grid-${ricette?.id ?? ''}"]')`, { entro: 6_000, motivo: 'il documento archiviato compaia' }).catch(() => false)
     check('B4: il filtro «Archiviati» mostra il documento archiviato', filterOn && archivedShown, filterOn ? 'scheda non trovata' : 'filtro assente')
     await shot('7-b4-archiviati-1280x800-chiaro')
@@ -825,7 +829,7 @@ try {
     const restored = ricette ? await clic(`library-menu-restore-${ricette.id}`) : false
     const backInView = await sonda.attendi(`(async () => { const all = await window.sandbot.libraryList(); const d = all.find((x) => x.id === ${JSON.stringify(ricette?.id ?? '')}); return d && d.archived === false ? d : null })()`, { entro: 10_000, motivo: 'il documento torni nella vista normale' }).catch(() => null)
     check('B4: Ripristina — il documento torna nella vista normale (archived = false)', restored && backInView !== null, restored ? 'non è tornato' : 'voce Ripristina assente')
-    await clic('library-filter-archived')
+    await archivedView()
 
     // ---- Elimina: la conferma dice il titolo e «Non si può annullare» ----
     const delMenu = fornitori ? await openMenu('grid', fornitori.id) : false
@@ -861,14 +865,14 @@ try {
     const allArchived = await sonda.attendi(`(async () => { const all = await window.sandbot.libraryList(undefined, undefined, 'all'); return ${JSON.stringify(rest.map((d) => d.id))}.every((id) => all.find((x) => x.id === id)?.archived === true) ? true : null })()`, { entro: 10_000, motivo: 'tutti i selezionati siano archiviati' }).catch(() => null)
     check('B4: «Archivia» della barra archivia TUTTI i selezionati', bulkArchived && allArchived === true, allArchived === true ? '' : 'non tutti archiviati')
     // si ripristinano dal filtro, così la Libreria resta com'era
-    await clic('library-filter-archived')
+    await archivedView()
     for (const d of rest) {
       await sonda.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
       await openMenu('list', d.id)
       await clic(`library-menu-restore-${d.id}`)
       await sonda.attendi(`(await window.sandbot.libraryList()).find((x) => x.id === ${JSON.stringify(d.id)})?.archived === false`, { entro: 5_000, motivo: 'il documento torni in vista' }).catch(() => false)
     }
-    await clic('library-filter-archived')
+    await archivedView()
     await sonda.eval(`document.querySelector('[data-testid="library-grid"]')?.click(); return true`)
     // la Libreria si chiude: si torna alla chat per B5
     await clicAria('Libreria')
@@ -915,7 +919,7 @@ try {
     }
     await ringChecks('la riga «Novità AI» della barra di sinistra', `[...document.querySelectorAll('aside button')].find((b) => (b.querySelector('span.truncate')?.textContent ?? '').trim() === 'Novità AI')`, 'Novità AI')
     // i bottoni griglia/lista della Libreria (l'altro posto del sintomo)
-    if (await clicAria('Libreria') && await sonda.attendi(`!!document.querySelector('[data-testid="library-list"]')`, { entro: 8_000, motivo: 'la Libreria con i suoi bottoni' }).catch(() => false)) {
+    if (await clicAria('Libreria') && await clic('library-tab-artifacts') && await sonda.attendi(`!!document.querySelector('[data-testid="library-list"]')`, { entro: 8_000, motivo: 'la Libreria con i suoi bottoni' }).catch(() => false)) {
       await ringChecks('il bottone «Elenco» della Libreria', `document.querySelector('[data-testid="library-list"]')`, 'Elenco')
       await ringChecks('il bottone «Griglia» della Libreria', `document.querySelector('[data-testid="library-grid"]')`, 'Griglia')
       await clicAria('Libreria')

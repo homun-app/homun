@@ -24,9 +24,10 @@ const shot = async name => {
   }
   await s.eval("document.documentElement.classList.remove('dark'); return true")
 }
-const open = async () => {
-  await s.clic('sidebar-approvals')
-  await s.clic('approvals-open-registro')
+/** «Permessi» keeps what is always allowed; what was taken away is among «Già decise». */
+const open = async tab => {
+  if (!(await s.eval("return !!document.querySelector('[data-testid=approvals-center]')"))) await s.clic('sidebar-approvals')
+  await s.clic('approvals-tab-' + tab)
 }
 try {
   await wait('!!window.sandbot', 'preload')
@@ -44,14 +45,14 @@ try {
   }
   await wait("!!document.querySelector('[data-testid=sidebar-approvals]')", 'sidebar')
   await s.rpc("grantServerReads('esempio')")
-  await open()
+  await open('permessi')
   await wait("!!document.querySelector('[data-testid=grant-revoke]')", 'active grant')
   const db = new DatabaseSync(join(s.data, 'data', 'sandbot.db'))
   db.exec('PRAGMA busy_timeout = 5000')
   try {
     db.exec("CREATE TRIGGER fail_delete BEFORE DELETE ON grants BEGIN SELECT RAISE(ABORT, 'synthetic'); END")
     await s.clic('grant-revoke')
-    await wait("document.querySelector('[data-testid=approvals-registro] [role=alert]')?.textContent.includes('Revoca non confermata')", 'visible error')
+    await wait("document.querySelector('[data-testid=approvals-center]')?.innerText.includes('Il permesso potrebbe essere ancora attivo. Riprova.')", 'visible error')
     assert.equal((await s.rpc('grantsList()')).length, 1)
     assert.equal((await s.rpc('approvalsLog(200)')).length, 0)
     await shot('revoca-errore')
@@ -60,20 +61,23 @@ try {
     for (const type of ['keyDown', 'keyUp']) {
       await s.tasto({ type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : '' })
     }
-    const visible = "document.querySelector('[data-testid=approvals-registro-row]')?.textContent.includes('Consenso revocato') && !document.querySelector('[data-testid=grant-revoke]')"
-    await wait(visible, 'revocation')
+    await wait("!document.querySelector('[data-testid=grant-revoke]')", 'permission gone from the list')
     assert.equal((await s.rpc('grantsList()')).length, 0)
-    await s.clic('approvals-tab-richieste')
+    // the list of the decisions is read before the tab opens: the page opens again to read it from nothing
+    await s.clic('sidebar-approvals')
+    await wait("!document.querySelector('[data-testid=approvals-center]')", 'page closed')
     db.exec('ALTER TABLE grant_revocations RENAME TO inaccessible')
-    await s.clic('approvals-open-registro')
-    await wait("document.body.innerText.includes('Impossibile caricare il registro')", 'read failure')
+    await open('registro')
+    const visible = "document.querySelector('[data-testid=approvals-registro-row]')?.textContent.includes('Permesso tolto')"
+    await wait("document.querySelector('[data-testid=approvals-failed]')?.innerText.includes('Non riesco a leggere le decisioni')", 'read failure')
     await shot('registro-errore')
     db.exec('ALTER TABLE inaccessible RENAME TO grant_revocations')
     await s.clicTesto('Riprova', 'document', { esatto: true, entro: 5000 })
     await wait(visible, 'restored history')
-    const text = await s.eval("return document.querySelector('[data-testid=approvals-registro]').innerText")
+    const text = await s.eval("return document.querySelector('[data-testid=approvals-center]').innerText")
     assert.match(text, /Tutti i bot/)
-    assert.match(text, /Sola lettura/)
+    assert.match(text, /Permesso tolto per le letture di un’app/)
+    assert.match(text, /La volta dopo torna a chiedere/)
     assert.doesNotMatch(text, /esempio/)
     await shot('revoca')
     console.log(text)

@@ -2,8 +2,8 @@
 // C5 (fase linguaggio): la sonda che CONFRONTA LE PAGINE FRA LORO. Il
 // linguaggio grafico è UNO: due pagine dello stesso modello non possono
 // differire di un pixel. In 1280×800 e 900×640, chiaro e scuro, su Plugin
-// (ogni scheda), la scheda di un plugin, Attività, Libreria (griglia e
-// lista), Da approvare, Registro e le Impostazioni (le sezioni con elenco),
+// (ogni scheda), la scheda di un plugin, Libreria (lavori, griglia e
+// lista), Da approvare, Già decise e le Impostazioni (le sezioni con elenco),
 // misura:
 //   · il bordo sinistro e la larghezza del CONTENUTO;
 //   · la y e l'altezza della BARRA degli strumenti;
@@ -25,11 +25,12 @@ const MISURATE = [
   { id: 'plugin-connettori', modello: 'elenco' },
   { id: 'plugin-skill', modello: 'elenco' },
   { id: 'plugin-collegati', modello: 'elenco' },
-  { id: 'attivita', modello: 'elenco' },
-  { id: 'libreria-griglia', modello: 'elenco' },
-  { id: 'libreria-lista', modello: 'elenco' },
-  { id: 'da-approvare', modello: 'elenco' },
-  { id: 'registro', modello: 'elenco' },
+  // the wide pages (mockups approved on 29 December 2026): one column, a title, a line of tabs
+  { id: 'attivita', modello: 'larga' },
+  { id: 'libreria-griglia', modello: 'larga' },
+  { id: 'libreria-lista', modello: 'larga' },
+  { id: 'da-approvare', modello: 'larga' },
+  { id: 'registro', modello: 'larga' },
   { id: 'plugin-scheda', modello: 'scheda' },
   { id: 'impostazioni-generali', modello: 'dialogo' },
   { id: 'impostazioni-approvazioni', modello: 'dialogo' },
@@ -44,19 +45,21 @@ const MISURA_JS = `return (() => {
   const scorre = pagina?.querySelector('[data-page-shell="scroll"]')
     ?? [...document.querySelectorAll('[role="dialog"] [data-page-content]')].find((e) => e.getClientRects().length > 0)?.parentElement
     ?? null
-  const contenuto = scorre?.querySelector('[data-page-content]')
+  const contenuto = scorre?.querySelector('[data-page-content], .wide-body')
     ?? [...document.querySelectorAll('[role="dialog"] [data-page-content]')].find((e) => e.getClientRects().length > 0)
     ?? null
   const out = { contenuto: null, barra: null, ricerca: null, pillole: null, righe: null, azione: null }
   if (!contenuto) return out
   const rc = contenuto.getBoundingClientRect()
   out.contenuto = { sx: tondo(rc.left), larghezza: tondo(rc.width) }
+  const schede = pagina?.querySelector('.wide-tabs')
   const barra = [...document.querySelectorAll('[data-page-shell="toolbar"]')].find((e) => e.getClientRects().length > 0)
+    ?? schede?.parentElement
     ?? [...document.querySelectorAll('[role="dialog"] nav')].find((e) => e.getClientRects().length > 0)?.closest('div[class*="min-h-10"]') ?? null
   if (barra) {
     const rb = barra.getBoundingClientRect()
     out.barra = { y: tondo(rb.top), altezza: tondo(rb.height) }
-    const campo = [...barra.querySelectorAll('input')].find((i) => i.type === 'search' || /-search$/.test(i.dataset.testid ?? ''))
+    const campo = [...(schede ? pagina.querySelector('.wide-head') : barra).querySelectorAll('input')].find((i) => i.type === 'search' || /-search$/.test(i.dataset.testid ?? ''))
     if (campo) {
       const casa = campo.closest('label') ?? campo
       const rr = casa.getBoundingClientRect()
@@ -138,7 +141,7 @@ const run = async () => {
         // diversi non possono coincidere nella x della ricerca — il confronto
         // è fra pagine dello stesso modello E della stessa composizione
         const composizione = [
-          misure.barra && await s.eval(`return !!document.querySelector('[data-page-shell="toolbar"] [role="tablist"], [role="dialog"] nav + * [role="tablist"]')`) ? 'schede' : '',
+          misure.barra && await s.eval(`return !!document.querySelector('[data-page-shell="toolbar"] [role="tablist"], [data-page-shell="root"] .wide-tabs, [role="dialog"] nav + * [role="tablist"]')`) ? 'schede' : '',
           misure.ricerca ? 'ricerca' : '',
           misure.pillole ? 'pillole' : ''
         ].filter(Boolean).join('+') || 'nuda'

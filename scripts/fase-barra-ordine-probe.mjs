@@ -578,7 +578,7 @@ try {
   {
     const countBefore = Number(sqliteRead(`SELECT COUNT(*) FROM agents;`))
     await apriMenuSu(s, '[data-section-head="s:Lavoro"]')
-    await clicVoceMenu(s, 'Elimina sezione (i bot restano)')
+    await clicVoceMenu(s, 'Elimina sezione')
     await s.attendi(`!document.querySelector('[data-section="s:Lavoro"]')`, { entro: 6_000, motivo: 'sezione Lavoro eliminata' })
     // Espande «Bot» se troncato con «Altri N»
     await s.eval(`(() => { const b = document.querySelector('[data-section="bots"] > [data-testid="sidebar-more"][aria-expanded="false"]'); b?.click(); return !!b })()`)
@@ -891,7 +891,7 @@ try {
     // Apri e chiudi Da approvare una volta così approvalsAll è caricato con certezza, poi torna su Appunti e chiudi barra
     await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
     await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 8_000, motivo: 'centro approvazioni caricato' })
-    await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+    await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
     await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro approvazioni chiuso' })
     await s.eval(`document.querySelector('[data-agent="agent_bo_appunti"] button')?.click(); return true`)
     await s.attendi(`document.querySelector('[data-agent="agent_bo_appunti"]')?.className.includes('bg-sidebar-accent')`, { entro: 5_000, motivo: 'Appunti selezionato (18)' })
@@ -943,7 +943,7 @@ try {
     await clicReale(s, '[data-testid="attention-menu-approvals"]')
     const centerOpened = await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 6_000, motivo: 'centro Da approvare aperto dal riquadro' }).then(() => true).catch(() => false)
     if (centerOpened) {
-      await s.eval(`document.querySelector('[data-testid="approvals-center-close"]')?.click(); return true`)
+      await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
       await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro Da approvare richiuso' })
     }
 

@@ -454,11 +454,11 @@ try {
   const fixedOrder = await pageEval(`
     const texts = [...document.querySelectorAll('aside button')].map((b) => b.textContent.trim())
     const idx = (t) => texts.findIndex((x) => x.includes(t))
-    return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), att: texts.findIndex((x) => x === 'Attività'), lib: texts.findIndex((x) => x === 'Libreria') }
+    return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), lib: texts.findIndex((x) => x === 'Libreria') }
   `)
   // la navigazione fissa sta tutta in alto, nell'ordine dei mockup approvati, e le chat vengono dopo
-  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, Attività, poi le chat (la tua chat)',
-    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.lib > fixedOrder.appr && fixedOrder.plugin > fixedOrder.lib && fixedOrder.att > fixedOrder.plugin && fixedOrder.bot > fixedOrder.att,
+  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, poi le chat (la tua chat)',
+    fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.lib > fixedOrder.appr && fixedOrder.plugin > fixedOrder.lib && fixedOrder.bot > fixedOrder.plugin,
     JSON.stringify(fixedOrder))
 
   // =========== 2. TOLTO (fase aspetto A2.2) ===========

@@ -110,7 +110,7 @@ try {
   await verify(s, original)
   await s.clic('sidebar-approvals')
   await edit('approvals-center-card', original, 'Seconda versione Alfa')
-  await s.clic('approvals-center-close')
+  await s.clic('sidebar-approvals')
   await s.clicRigaBarra(ctx.botName)
   await s.attendi('document.body.innerText.includes("Musei: alla GAM")')
   await s.clicRigaBarra(ctx.mainName)

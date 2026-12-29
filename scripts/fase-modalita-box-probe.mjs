@@ -361,13 +361,13 @@ const apriComputer = async () => {
     if (!(await pointerClick('[data-testid="bot-tab-add-computer"]'))) return false
   }
   await pageEval(`document.querySelector('[data-testid="bot-tab-computer"]')?.click(); return true`)
-  return waitDom(`!!document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')`, 10_000)
+  return waitDom(`!!document.querySelector('[data-testid="bot-panel"] [data-testid="bot-tab-computer-dot"]')`, 10_000)
 }
 /** Lo stato del computer del bot, dalla scheda Computer: una riga sola (la riga sotto della card non c'è più). */
 const cardFacts = async () => {
   if (!(await apriComputer())) return null
   return pageEval(`return (() => {
-    const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
+    const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-tab-computer-dot"]')
     if (!status) return null
     const testo = status.getAttribute('aria-label') ?? ''
     return { all: testo, status: testo, line: '' }

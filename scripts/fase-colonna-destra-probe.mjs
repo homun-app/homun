@@ -198,8 +198,8 @@ try {
   const c2Ok = c2.tablistsCount === 1 && c2.tabLabels.join('|') === 'Lavori' && c2addOk && c2inner.topTabs.join('|') === 'Lavori|Computer' && c2inner.dups.length === 0
   check('2. un solo tablist fuori da Computer: «Lavori», e «Computer» arriva da «+» (con Artefatti e Routine); 0 nomi duplicati', c2Ok, JSON.stringify({ ...c2, menu: c2menu, topTabs: c2inner.topTabs, innerTabs: c2inner.innerTabs, dups: c2inner.dups }))
 
-  // ---- Controllo 3: what the bot is doing now is said by its jobs. The helper at work is under «In corso · 1» with «adesso», the finished ones
-  // (two tasks and the helper that ended) under «Finiti · 3», folded until asked. The status box of the old summary is gone ----
+  // ---- Controllo 3: what the bot is doing now is said by its jobs. The helper at work is under «In corso · 1» with how long it has been going, the finished ones
+  // (two tasks and the helper that ended) under «Finiti · 3», open. The status box of the old summary is gone ----
   const c3 = await s.eval(`
     const body = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-jobs"]')
     if (!body) return { ok: false, motivo: 'manca [data-testid="bot-jobs"]' }
@@ -209,17 +209,17 @@ try {
     const alLavoro = [...(working?.querySelectorAll('[data-testid="bot-job"]') ?? [])].map((r) => ({ stato: r.getAttribute('data-state'), testo: (r.textContent ?? '').trim() }))
     return { vecchi, gruppi, alLavoro }
   `)
-  // «Finiti» starts folded: one asks for it
+  // whoever folded it, the finished ones are read open
   await s.eval(`const b = document.querySelector('[data-testid="bot-group-done"] button[aria-expanded]'); if (b?.getAttribute('aria-expanded') === 'false') b.click(); return true`)
   await sleep(150)
   const c3done = await s.eval(`
     const g = document.querySelector('[data-testid="bot-group-done"]')
     return { titolo: (g?.querySelector('button[aria-expanded]')?.textContent ?? '').trim(), righe: [...(g?.querySelectorAll('[data-testid="bot-job"]') ?? [])].map((r) => ({ stato: r.getAttribute('data-state'), testo: (r.textContent ?? '').trim() })) }
   `)
-  const c3Ok = !c3.vecchi && c3.gruppi.map((g) => g.id).join('|') === 'bot-group-working|bot-group-done' && c3.gruppi.find((g) => g.id === 'bot-group-done')?.aperto === 'false' &&
-    c3.alLavoro.length === 1 && c3.alLavoro[0].stato === 'running' && c3.alLavoro[0].testo.includes('Controllo orari musei') && c3.alLavoro[0].testo.includes('adesso') &&
+  const c3Ok = !c3.vecchi && c3.gruppi.map((g) => g.id).join('|') === 'bot-group-working|bot-group-done' && c3.gruppi.find((g) => g.id === 'bot-group-done')?.aperto === 'true' &&
+    c3.alLavoro.length === 1 && c3.alLavoro[0].stato === 'running' && c3.alLavoro[0].testo.includes('Controllo orari musei') && /adesso|\d+ (min|h)/.test(c3.alLavoro[0].testo) &&
     c3done.titolo === 'Finiti · 3' && c3done.righe.length === 3 && c3done.righe.every((r) => r.stato === 'done') && c3done.righe.some((r) => r.testo.includes('Confronto tariffe treni'))
-  check('3. i lavori dicono cosa fa il bot: «In corso · 1» (l’aiutante al lavoro, «adesso»), «Finiti · 3» piegati; niente riquadro di stato', c3Ok, JSON.stringify({ ...c3, finiti: c3done }))
+  check('3. i lavori dicono cosa fa il bot: «In corso · 1» (l’aiutante al lavoro, da quanto), «Finiti · 3» aperti; niente riquadro di stato', c3Ok, JSON.stringify({ ...c3, finiti: c3done }))
 
   // ---- Controllo 4: the commands are no longer listed in the column: they are all in Computer › Comandi, that opens from its tab ----
   const c4colonna = await s.eval(`const t = document.querySelector('[data-testid="bot-jobs"]')?.textContent ?? ''; return { comandi: ['git status', 'npm run build', 'estrai_prezzi'].some((c) => t.includes(c)) }`)
@@ -231,18 +231,14 @@ try {
   const c4 = { ok: !c4colonna.comandi && Array.isArray(c4righe) && c4righe.length === 6 && ['git', 'estrai_prezzi.py', 'npm'].every((c) => c4righe.some((t) => t.includes(c))) }
   check('4. i comandi non stanno più nella colonna: in Computer › Comandi ci sono tutti e 6', c4.ok, JSON.stringify({ colonna: c4colonna, righe: c4righe }))
 
-  // ---- Controllo 5: every job row is as tall as its two lines and their padding (2 × item-pad + 2 × the line of the body, from the tokens), all the same ----
+  // ---- Controllo 5: a job that is alive has two lines (54), a finished one has one (32) ----
   const c5 = await s.eval(`
-    const root = getComputedStyle(document.documentElement)
-    const px = (name) => Number.parseFloat(root.getPropertyValue(name)) || 0
-    const atteso = 2 * px('--spacing-item-pad') + 2 * px('--text-body--line-height')
     const righe = [...document.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"]')]
-    const heights = righe.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    if (heights.length === 0) return { ok: false, motivo: 'nessuna riga di lavoro' }
-    const out = heights.filter((h) => Math.abs(h - atteso) > 1)
-    return { ok: out.length === 0 && Math.max(...heights) - Math.min(...heights) <= 1, count: heights.length, atteso, min: Math.min(...heights), max: Math.max(...heights), out }
+    const misure = righe.map((r) => ({ h: Math.round(r.getBoundingClientRect().height * 10) / 10, atteso: r.closest('[data-testid="bot-group-done"]') ? 32 : 54 }))
+    const out = misure.filter((m) => Math.abs(m.h - m.atteso) > 1)
+    return { ok: out.length === 0 && [32, 54].every((h) => misure.some((m) => m.atteso === h)), count: misure.length, out }
   `)
-  check('5. ogni riga di lavoro è alta come le sue due righe e il loro padding (dai token, ±1), tutte uguali', c5.ok, JSON.stringify(c5))
+  check('5. un lavoro vivo ha due linee (54 ±1), uno finito una sola (32 ±1)', c5.ok, JSON.stringify(c5))
 
   // ---- Controllo 6: a group folds and unfolds — closed, its rows are gone; open, the three finished ones are there.
   // The choice does not survive a reload any more: the column keeps it while it stays open (nothing in the store remembers it) ----
@@ -284,7 +280,7 @@ try {
   }
   check('7. la pillola del modello sotto il testo apre il selettore; la rotella in testa alla chat apre la pagina del bot in Impostazioni', c7Ok, c7Detail)
 
-  // ---- Controllo 8: inside Computer the sub-tab is called «Comandi» and its rows are 68 px ----
+  // ---- Controllo 8: inside Computer the sub-tab is called «Comandi» and its rows are one line of 32 px ----
   await apriComputer()
   await sleep(250)
   const c8 = await s.eval(`
@@ -300,17 +296,16 @@ try {
   const c8rows = await s.eval(`
     const cp = document.querySelector('[data-testid="computer-panel"]')
     const rows = [...cp.querySelectorAll('[role="tabpanel"]:not([hidden]) [data-testid="activity-row"]')]
-    const twoLine = rows.filter((r) => r.querySelector('.min-w-0.flex-1')?.children.length === 2).length
     const heights = rows.map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
-    const out = heights.filter((h) => Math.abs(h - 68) > 0.5)
+    const out = heights.filter((h) => Math.abs(h - 32) > 0.5)
     document.querySelector('[data-testid="bot-tab-activity"]')?.click()
-    return { count: heights.length, heights, twoLine, out }
+    return { count: heights.length, heights, out }
   `)
   await sleep(200)
-  const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.twoLine === c8rows.count && c8rows.out.length === 0
-  check('8. dentro Computer la sotto-scheda «Comandi» e le righe di 68 px', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
+  const c8Ok = c8.hasComandi && c8rows.count >= 6 && c8rows.out.length === 0
+  check('8. dentro Computer la sotto-scheda «Comandi» e le righe di 32 px, una linea', c8Ok, JSON.stringify({ ...c8, ...c8rows }))
 
-  // ---- Controllo 9: nothing stands between the head of the column and its jobs: the first block begins right under the head, at the padding of the body ----
+  // ---- Controllo 9: between the head of the column and its jobs stands only the line of the search (48): then the first block, at the padding of the body ----
   const c9 = await s.eval(`
     const aside = document.querySelector('[data-testid="bot-panel"]')
     const head = aside?.querySelector('[data-col-head="pannello"]')
@@ -319,9 +314,10 @@ try {
     if (!head || !body || !primo) return { ok: false, motivo: 'manca la colonna dei lavori' }
     const y = Math.round((primo.getBoundingClientRect().top - head.getBoundingClientRect().bottom) * 10) / 10
     const padding = Number.parseFloat(getComputedStyle(body).paddingTop) || 0
-    return { ok: Math.abs(y - padding) <= 1, y, atteso: padding, primo: primo.getAttribute('data-testid') ?? primo.tagName }
+    const cerca = aside.querySelector('[data-testid="bot-jobs-search"]')?.getBoundingClientRect() ?? null
+    return { ok: !!cerca && Math.abs(y - 48 - padding) <= 1, y, atteso: 48 + padding, primo: primo.getAttribute('data-testid') ?? primo.tagName }
   `)
-  check('9. niente sopra i lavori: il primo blocco sta subito sotto la testata, al padding del corpo (±1)', c9.ok, JSON.stringify(c9))
+  check('9. sopra i lavori solo la ricerca (48): poi il primo blocco, al padding del corpo (±1)', c9.ok, JSON.stringify(c9))
 
   // ---- Controllo 10: zoneDiTrascinamento nel pannello (chiaro e scuro): 0 violazioni ----
   const zChiaro = await zoneDiTrascinamento(s)

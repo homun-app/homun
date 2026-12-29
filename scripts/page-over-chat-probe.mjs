@@ -100,8 +100,7 @@ try {
     await s.attendi(`!document.querySelector('[data-testid="approvals-center-card"]')`, { entro: 10_000, motivo: 'the request gone' })
   })
   await check('back in the chat: the text half written is there, and the bot went on', async () => {
-    await s.eval(`document.querySelector('[data-testid="approvals-center"] [data-testid="page-back"], [data-testid="approvals-center"] header button')?.click(); return true`)
-    await s.attendi(`!${covers}`, { entro: 3_000, motivo: 'back' }).catch(() => nav(ctx.mainName))
+    await nav('Da approvare')
     await s.attendi(`!${covers}`, { entro: 8_000, motivo: 'the chat free again' })
     assert.equal(await s.eval(`return document.querySelector(${JSON.stringify(FIELD)}).value`), 'Bozza a metà')
     // the scripted model never proves the booking: the chat may say so instead of its words

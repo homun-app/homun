@@ -1084,7 +1084,7 @@ try {
     const cardFacts = async (page) => {
       if (!(await apriComputer(page))) return null
       return pageEval(page, `return (() => {
-        const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-computer-status"]')
+        const status = document.querySelector('[data-testid="bot-panel"] [data-testid="bot-tab-computer-dot"]')
         if (!status) return null
         const testo = status.getAttribute('aria-label') ?? ''
         return { all: testo, status: testo, line: '' }

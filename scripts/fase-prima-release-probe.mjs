@@ -835,16 +835,26 @@ try {
   await clickText('Consenti', { exact: true })
   await sleep(1500)
 
-  // — pausa (non scatta più), riprendi, elimina —
+  // — pausa (non scatta più), riprendi, elimina: the switch of its row, in the tab Routine of the column —
+  const clickSwitch = async (title, on) => {
+    const row = `[...document.querySelectorAll('[data-testid="bot-routine"]')].find((x) => x.textContent.includes(${JSON.stringify(title)}))`
+    if (!(await waitDom(`!!${row}?.querySelector('[role="switch"]')`, 8_000))) return false
+    return pageEval(`
+      const b = ${row}?.querySelector('[role="switch"]')
+      if (!b || (b.getAttribute('aria-checked') === 'true') === ${on}) return false
+      b.click()
+      return true
+    `)
+  }
   await reopenBotSheet()
-  check('Routine: «Metti in pausa» (non scatta più)', await clickText('Metti in pausa', { exact: true }) &&
+  check('Routine: l\'interruttore la mette in pausa (non scatta più)', await clickSwitch('Zampillo', false) &&
     await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && el.textContent.includes('in pausa') })()`, 8_000))
   const beforePause = await countMarker()
   const pausedAt = Date.now()
   await sleep(75_000)
   const afterPause = await countMarker()
   check('Routine: in PAUSA non scatta (un minuto intero senza run)', afterPause === beforePause, `${Math.round((Date.now() - pausedAt) / 1000)} s in pausa, marker ${beforePause}→${afterPause}`)
-  check('Routine: «Riprendi» la riattiva', await clickText('Riprendi', { exact: true }) &&
+  check('Routine: l\'interruttore la riattiva', await clickSwitch('Zampillo', true) &&
     await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && !el.textContent.includes('in pausa') })()`, 8_000))
   // elimina: le Impostazioni › Routine — si ripuliscono le card pendenti, si
   // chiude quel che c'è aperto, si aprono le Impostazioni e si clicca la loro voce Routine

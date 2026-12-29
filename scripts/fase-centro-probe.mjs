@@ -194,13 +194,46 @@ const sendMessage = async (text) => {
 /** il clic per testid: il loop di retry è nel motore (sonda.clic); qui resta
  * solo la semantica della sonda — false, non throw, se non riesce (≤ 5 s) */
 const clickTestid = async (testid, entro = 5_000) => sonda.clic(testid, { entro }).catch(() => false)
-const selectType = (value) => sonda.eval(`
-  const filter = document.querySelector('select[data-testid="approvals-filters"]')
-  if (!filter) return false
-  filter.value = ${JSON.stringify(value)}
-  filter.dispatchEvent(new Event('change', { bubbles: true }))
-  return filter.value === ${JSON.stringify(value)}
-`)
+/** The menu of the filter: what it offers, and the choice of one entry by the words it starts with. */
+const filterOptions = async (testid) => {
+  if (!(await clickTestid(testid))) return []
+  await sonda.attendi(`document.querySelectorAll('[role="menuitemradio"]').length > 0`, { entro: 4_000, motivo: 'il menu del filtro' }).catch(() => false)
+  return sonda.eval(`return [...document.querySelectorAll('[role="menuitemradio"]')].map((x) => x.textContent.trim())`).catch(() => [])
+}
+const pickOption = async (start) => await sonda.eval(`
+  const b = [...document.querySelectorAll('[role="menuitemradio"]')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(start)}))
+  if (!b) return false
+  b.click()
+  return true
+`).catch(() => false) && sonda.attendi(`document.querySelectorAll('[role="menuitemradio"]').length === 0`, { entro: 4_000, motivo: 'il menu si chiuda' }).catch(() => false)
+const selectType = async (start) => (await filterOptions('approvals-filters')).some((x) => x.startsWith(start)) && pickOption(start)
+/** What waits in the centre: the open request and the ones after it. */
+const WAITING = `document.querySelectorAll('[data-testid="approvals-center-card"], [data-testid="approvals-next-row"]').length`
+/** Only one request is open: this opens the one that says the text, going through the others if its row does not say it. */
+const openRequest = async (text, entro = 5_000) => {
+  const says = `(document.querySelector('[data-testid="approvals-center-card"]')?.textContent ?? '').toLowerCase().includes(${JSON.stringify(text.toLowerCase())})`
+  const fine = Date.now() + entro
+  for (;;) {
+    if (await sonda.eval(`return ${says}`).catch(() => false)) return true
+    const ids = await sonda.eval(`
+      const rows = [...document.querySelectorAll('[data-testid="approvals-next-row"]')]
+      const says = (r) => r.textContent.toLowerCase().includes(${JSON.stringify(text.toLowerCase())})
+      return [...rows.filter(says), ...rows.filter((r) => !says(r))].map((r) => r.dataset.id)
+    `).catch(() => [])
+    for (const id of ids) {
+      const opened = await sonda.eval(`
+        const b = [...document.querySelectorAll('[data-testid="approvals-next-row"]')].find((r) => r.dataset.id === ${JSON.stringify(id)})?.querySelector('button')
+        b?.click()
+        return !!b
+      `).catch(() => false)
+      if (!opened) continue
+      await sonda.attendi(`![...document.querySelectorAll('[data-testid="approvals-next-row"]')].some((r) => r.dataset.id === ${JSON.stringify(id)})`, { entro: 2_000, motivo: 'la richiesta si apra' }).catch(() => false)
+      if (await sonda.eval(`return ${says}`).catch(() => false)) return true
+    }
+    if (Date.now() > fine) return false
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
 const shot = async (name) => { await sonda.cattura(join(SHOTS, name)); log('cattura', name) }
 /** la cattura della fase approvazioni-chiare (cartella della fase) */
 const shot2 = async (name) => { await sonda.cattura(join(SHOTS2, name)); log('cattura (fase approvazioni-chiare)', name) }
@@ -210,11 +243,12 @@ const shot3 = async (name) => { await sonda.cattura(join(SHOTS3, name)); log('ca
  *  lezione di fase uso-permessi) e aspettare le voci */
 /** click su un bottone dentro la CARD che contiene il testo cercato (per decidere LA richiesta giusta) — si RIPETE: la lista si remonta a ogni decisione */
 const clickInCard = async (cardText, testid, entro = 5_000) => {
+  if (!(await openRequest(cardText, entro))) return false
   const fine = Date.now() + entro
   for (;;) {
     const ok = await sonda.eval(`
       const cards = [...document.querySelectorAll('[data-testid="approvals-center-card"]')]
-      const card = cards.find((c) => c.textContent.includes(${JSON.stringify(cardText)}))
+      const card = cards.find((c) => c.textContent.toLowerCase().includes(${JSON.stringify(cardText.toLowerCase())}))
       if (!card) return false
       const b = card.querySelector('[data-testid=${JSON.stringify(testid)}]')
       if (!b) return false
@@ -409,7 +443,7 @@ try {
   check('il centro si apre dalla voce della barra', await clickTestid('sidebar-approvals') &&
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'il centro delle approvazioni' }).catch(() => false))
   check('la richiesta del sottoagente mostra il PADRE e «tramite un sottoagente»',
-    await sonda.attendi(`[...document.querySelectorAll('[data-testid="approvals-center-card"]')].some((c) => c.textContent.includes('tramite un sottoagente') && c.textContent.includes('Ricerche'))`, { entro: 5_000, motivo: 'la card del sottoagente col padre' }).catch(() => false))
+    await openRequest('tramite un sottoagente') && await sonda.eval(`return document.querySelector('[data-testid="approvals-center-card"]').textContent.includes('Ricerche')`))
   check('si RIFIUTA dal centro la richiesta del sottoagente', await clickInCard('tramite un sottoagente', 'approval-deny'))
   const figlioChiuso = await sonda.attendi(`(await window.sandbot.listSubagents(${JSON.stringify(ricerche.id)})).every((s) => s.status !== 'running')`, { entro: 30_000, passo: 500, motivo: 'il turno del sottoagente si chiuda' }).catch(() => false)
   check('rifiutata dal centro, il turno del sottoagente si chiude', figlioChiuso)
@@ -444,11 +478,11 @@ try {
     rows.map((r) => `${r.botName}:${r.category}`).join(','))
 
   // =========== 6 (prima delle decisioni). il riquadro nella chat principale ===========
-  // B1 (fase beta10-correzioni): «Chiudi» deve chiudere DAVVERO il centro e
+  // B1 (fase beta10-correzioni): la voce della barra che l'ha aperto deve chiudere DAVVERO il centro e
   // riportare la chat. Prima qui c'era un waitDom il cui risultato veniva
   // ignorato: la beta.10 disegnava il centro per sempre e la cattura 5
   // mostrava il centro al posto della chat
-  check('«Chiudi» chiude il centro e torna alla chat (composer visibile)', await clickTestid('approvals-center-close') &&
+  check('la voce della barra chiude il centro e torna alla chat (composer visibile)', await clickTestid('sidebar-approvals') &&
     await sonda.attendi(`!document.querySelector('[data-testid="approvals-center"]') && !!document.querySelector('form textarea')`, { entro: 5_000, motivo: 'il centro chiuso e il composer' }).catch(() => false))
   // B1: dal centro RIAPERTO, il clic su un bot della barra laterale porta alla
   // SUA chat: composer di quel bot e centro assente
@@ -468,7 +502,7 @@ try {
   check('la cattura 5 mostra la chat col riquadro: il centro NON c\'è al momento dello shot', banner && !(await sonda.eval(`return document.querySelector('[data-testid="approvals-center"]') !== null`).catch(() => true)))
   await shot('5-chat-principale-riquadro.png')
 
-  // =========== 2/3. il centro: gruppi e filtri ===========
+  // =========== 2/3. il centro: una richiesta aperta, le altre in fila, il filtro per tipo ===========
   // A3: il riquadro ridotto É il bottone («+N altrove · Apri "Da approvare"»)
   const bannerOpened = await sonda.eval(`
     const b = document.querySelector('[data-testid="approvals-banner"] button')
@@ -477,36 +511,38 @@ try {
   `).catch(() => false)
   check('«Apri «Da approvare»» del riquadro apre il centro', bannerOpened === true &&
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'il centro dal riquadro' }).catch(() => false))
-  const centerText = () => sonda.eval(`return document.querySelector('[data-testid="approvals-center"]').textContent`)
-  let text = await centerText()
-  const groups = await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-group"]')]
-    .map(g => [g.getAttribute('aria-label'), g.getAttribute('aria-description')])`)
-  check('i gruppi giusti: Weekend Torino · 2, Fatture marzo · 2, Ricerche · 1',
-    groups.length === 3 && ['Weekend Torino', 'Fatture marzo'].every(name =>
-      groups.some(([label, count]) => label === name && count === 'squadra · 2')) &&
-      groups.some(([label, count]) => label === 'Ricerche' && count === 'bot · 1'),
-    JSON.stringify(groups))
-  check('i filtri con i conteggi e il totale nelle richieste',
-    text.includes('Richieste, 5') && text.includes('I tuoi dati · 2') && text.includes('Invii verso fuori · 1') && text.includes('Siti web · 2'))
-  check('la bozza ha i bottoni di oggi: Invia, Modifica, Rifiuta',
-    (await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-card"]')].filter((c) => c.textContent.includes('sollecito') || c.textContent.includes('Fattura 214')).map((c) => [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join('|')).join(' ; ')`)).includes('Invia'))
+  const centro = await sonda.eval(`return {
+    aperte: document.querySelectorAll('[data-testid="approvals-center-card"]').length,
+    dopo: document.querySelectorAll('[data-testid="approvals-next-row"]').length,
+    posti: [...document.querySelectorAll('[data-testid="approvals-center-card"], [data-testid="approvals-next-row"]')].map((x) => ['Weekend Torino', 'Fatture marzo', 'La tua chat'].find((p) => x.textContent.includes(p)) ?? '?').sort(),
+    scheda: document.querySelector('[data-testid="approvals-tab-richieste"]').textContent.trim(),
+    nome: document.querySelector('[data-testid="approvals-tab-richieste"]').innerHTML.includes('5 da approvare')
+  }`)
+  check('una richiesta aperta e quattro in fila, ognuna col suo posto: due per squadra, una della chat',
+    centro.aperte === 1 && centro.dopo === 4 && centro.posti.join('|') === 'Fatture marzo|Fatture marzo|La tua chat|Weekend Torino|Weekend Torino', JSON.stringify(centro))
+  check('la scheda «Aspettano te» porta il totale', centro.scheda.startsWith('Aspettano te') && centro.scheda.includes('5'), centro.scheda)
+  const tipi = await filterOptions('approvals-filters')
+  check('il filtro per tipo con i conteggi', tipi.join('|') === 'Ogni tipo|I tuoi dati (2)|Invii verso fuori (1)|Siti web (2)', tipi.join('|'))
+  await pickOption('Ogni tipo')
+  check('la bozza ha i bottoni di oggi: Invia, Modifica, Rifiuta', await openRequest('Solleciti') &&
+    (await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-center-card"] button')].map((b) => b.textContent.trim()).join('|')`)).includes('Invia|Modifica|Rifiuta'))
   await shot('4-da-approvare-centro.png')
   await sonda.tema('scuro'); await sonda.assesta()
   await shot('4-da-approvare-centro-scuro.png')
   await sonda.tema('chiaro'); await sonda.assesta()
-  check('il filtro «Siti web · 2» lascia solo i siti', await selectType('sito-interattivo') &&
-    await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 2`, { entro: 5_000, motivo: 'solo le 2 card dei siti' }).catch(() => false))
-  check('«Tutti i tipi» torna tutto', await selectType('all') &&
-    await sonda.attendi(`document.querySelectorAll('[data-testid="approvals-center-card"]').length === 5`, { entro: 5_000, motivo: 'tutte le 5 card' }).catch(() => false))
+  check('il filtro «Siti web (2)» lascia solo i siti', await selectType('Siti web') &&
+    await sonda.attendi(`${WAITING} === 2`, { entro: 5_000, motivo: 'solo le 2 card dei siti' }).catch(() => false))
+  check('«Ogni tipo» torna tutto', await selectType('Ogni tipo') &&
+    await sonda.attendi(`${WAITING} === 5`, { entro: 5_000, motivo: 'tutte le 5 card' }).catch(() => false))
 
   // =========== A1: il menu «Altre scelte ▾» del centro — le scelte del modello unico ===========
   // asked in the private chat of the bot, a form to send has no other choice: neither «always» nor the mission
-  check('A1: per un modulo da inviare il centro non offre altre scelte',
+  check('A1: per un modulo da inviare il centro non offre altre scelte', await openRequest('Alloggio') &&
     await sonda.eval(`const c = [...document.querySelectorAll('[data-testid="approvals-center-card"]')].find((x) => x.textContent.includes('Alloggio')); return !!c && !c.querySelector('[data-testid="approval-altre-scelte"]')`))
 
   // =========== 8. «Rimanda» (solo la vista: il conteggio resta 5) ===========
   check('«Rimanda» toglie LA richiesta dalla vista', await clickInCard('Archivio', 'approval-snooze') &&
-    await sonda.attendi(`![...document.querySelectorAll('[data-testid="approvals-center-card"]')].some((c) => c.textContent.includes('Archivio'))`, { entro: 5_000, motivo: 'la card di Archivio via dalla vista' }).catch(() => false))
+    await sonda.attendi(`${WAITING} === 4 && ![...document.querySelectorAll('[data-testid="approvals-center-card"], [data-testid="approvals-next-row"]')].some((c) => c.textContent.includes('Archivio'))`, { entro: 5_000, motivo: 'la card di Archivio via dalla vista' }).catch(() => false))
   check('«Rimanda» è solo vista: la barra conta ancora 5', await sonda.attendi(`(document.querySelector('[data-testid="sidebar-approvals"]')?.textContent ?? '').includes('5')`, { entro: 5_000, motivo: 'la barra conta ancora 5' }).catch(() => false))
 
   // =========== 4/5. la decisione dal centro sblocca il turno e chiude la card ===========
@@ -557,24 +593,20 @@ try {
   // =========== A2: il REGISTRO nel centro ===========
   check('A2: il centro si riapre', await clickTestid('sidebar-approvals') &&
     await sonda.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'il centro riaperto' }).catch(() => false))
-  check('A2: le schede «Richieste | Registro»', await sonda.attendi(`!!document.querySelector('[data-testid="approvals-tab-registro"]')`, { entro: 5_000, motivo: 'la scheda Registro' }).catch(() => false))
-  check('A2: la linguetta Registro apre il registro', await clickTestid('approvals-tab-registro') &&
-    await sonda.attendi(`!!document.querySelector('[data-testid="approvals-registro"]')`, { entro: 5_000, motivo: 'il Registro aperto' }).catch(() => false))
+  check('A2: le schede «Aspettano te | Già decise | Permessi»', await sonda.attendi(`['richieste', 'registro', 'permessi'].every((x) => !!document.querySelector('[data-testid="approvals-tab-' + x + '"]'))`, { entro: 5_000, motivo: 'le tre schede' }).catch(() => false))
+  check('A2: la scheda «Già decise» apre le decisioni', await clickTestid('approvals-tab-registro') &&
+    await sonda.attendi(`!!document.querySelector('[data-testid="approvals-registro-row"]')`, { entro: 5_000, motivo: 'le decisioni' }).catch(() => false))
   // (era sleep(600)) le righe delle decisioni entrano in un attimo: si
   // aspetta che il pannello sia FERMO, poi si legge il testo
-  await sonda.attendiStabile('[data-testid="approvals-registro"]', { entro: 4_000 }).catch(() => undefined)
-  // C3 (fase linguaggio): i filtri del registro stanno nella BARRA del centro (approvals-filters), non più nel corpo
-  const registroText = await sonda.eval(`return document.querySelector('[data-testid="approvals-registro"]')?.textContent ?? ''`)
-  const barraFiltriText = await sonda.eval(`return document.querySelector('[data-testid="approvals-filters"]')?.textContent ?? ''`)
-  check('A2: le decisioni complete — chi, scelta, da dove (Rifiutato, Consentito una volta, tutte tue)',
-    registroText.includes('Rifiutato') && registroText.includes('Consentito una volta') && registroText.includes('Tu') && registroText.includes('Alloggio'),
+  await sonda.attendiStabile('[data-testid="approvals-center"]', { entro: 4_000 }).catch(() => undefined)
+  const registroText = await sonda.eval(`return [...document.querySelectorAll('[data-testid="approvals-registro-row"]')].map((x) => x.textContent + ' ' + [...x.querySelectorAll('[aria-label]')].map((y) => y.getAttribute('aria-label')).join(' ')).join(' ¶ ')`)
+  check('A2: le decisioni complete — quale bot e chi ha scelto (Rifiutata da te, Consentita da te)',
+    registroText.includes('Rifiutata da te') && registroText.includes('Consentita da te') && registroText.includes('Alloggio'),
     registroText.slice(0, 260))
-  // i filtri con le righe (come il centro: gli a zero restano nascosti —
-  // Scadute e Passate da sole nascono quando succedono, i loro modelli sono
-  // nei test)
-  check('A2: i filtri del registro (Approvate · N, Rifiutate · 1)',
-    barraFiltriText.includes('Approvate') && barraFiltriText.includes('Rifiutate'),
-    registroText.slice(0, 160))
+  const esiti = await filterOptions('approvals-filters')
+  check('A2: il filtro per esito lascia solo le rifiutate', esiti[0] === 'Ogni esito' && esiti.includes('Consentite') && await pickOption('Rifiutate') &&
+    await sonda.attendi(`(() => { const rows = [...document.querySelectorAll('[data-testid="approvals-registro-row"]')]; return rows.length === 1 && rows[0].innerHTML.includes('Rifiutata da te') })()`, { entro: 5_000, motivo: 'solo la rifiutata' }).catch(() => false),
+    esiti.join('|'))
   // the consents and «Revoca» are in registro-revoca-probe.mjs
   await shot2('2-centro-registro.png')
 

@@ -107,6 +107,7 @@ const misuraRigaPillole = async (selettoreBottoni, idxAttiva, idxInattiva) => {
       padRight: parseFloat(cs0.paddingRight),
       gapBetween: r1.left - r0.right,
       activeBg: csAct.backgroundColor,
+      inactiveColor: csInact.color,
       inactiveBg: csInact.backgroundColor,
       actPt: { x: rAct.left + rAct.width / 2, y: rAct.top + rAct.height / 2 },
       inactPt: { x: rInact.left + rInact.width / 2, y: rInact.top + rInact.height / 2 }
@@ -114,10 +115,10 @@ const misuraRigaPillole = async (selettoreBottoni, idxAttiva, idxInattiva) => {
   `)
   if (base.motivo) return base
   await muoviMouse(base.inactPt.x, base.inactPt.y)
-  const inactiveHoverBg = await s.eval(`
+  const inactiveHoverColor = await s.eval(`
     const btns = [...document.querySelectorAll(${JSON.stringify(selettoreBottoni)})]
     const inact = btns[${idxInattiva}] ?? btns[1]
-    return inact ? getComputedStyle(inact).backgroundColor : null
+    return inact ? getComputedStyle(inact).color : null
   `)
   await muoviMouse(base.actPt.x, base.actPt.y)
   const activeHoverBg = await s.eval(`
@@ -127,7 +128,7 @@ const misuraRigaPillole = async (selettoreBottoni, idxAttiva, idxInattiva) => {
   `)
   await s.puntatoreNeutro()
   await sleep(180)
-  return { ...base, inactiveHoverBg, activeHoverBg }
+  return { ...base, inactiveHoverColor, activeHoverBg }
 }
 
 let porta = null
@@ -205,8 +206,8 @@ try {
     )
 
     // ---- Controllo 2 (L2): i segmenti di Computer. Le pillole della Libreria non ci sono più (la scheda Artefatti è una
-    // lista senza filtri): restano le misure dei segmenti, la selezione e l'hover. «Computer» si aggiunge da «+», e fra le
-    // schede della colonna e i segmenti sta la riga «Torna indietro»: la distanza dalle schede non si misura più ----
+    // lista senza filtri): restano le misure dei segmenti, la selezione e l'hover. «Computer» si aggiunge da «+», e i
+    // segmenti si dividono la riga in parti uguali: il passaggio del mouse schiarisce la scritta, non il fondo ----
     await OVERLAYS['pannello-computer'](s)
     await s.attendi(`document.querySelectorAll('[data-testid="computer-panel"] header button').length >= 2`, { entro: 6_000, motivo: 'sotto-schede Computer' })
     await sleep(250)
@@ -219,18 +220,18 @@ try {
     if (compPills.motivo) {
       l2Diffs.push(`mancanti: comp=${compPills.motivo}`)
     } else {
-      const expected = { firstLeftRel: 24, height: 26, frameHeight: 34, radius: 8, fontSize: 14, fontWeight: 400, padLeft: 12, padRight: 12, gapBetween: 4 }
+      const expected = { firstLeftRel: 10, height: 28, frameHeight: 32, radius: 8, fontSize: 14, fontWeight: 400, gapBetween: 2 }
       for (const [key, value] of Object.entries(expected)) {
         if (!vicino(compPills[key], value, 0.5)) l2Diffs.push(`${key}: ${compPills[key]} ≠ ${value}`)
       }
       if (compPills.labels.join('|') !== 'Schermo|File|Comandi|Terminale') l2Diffs.push(compPills.labels.join('|'))
       if (compPills.checked !== 'true' || compPills.activeBg === compPills.inactiveBg || compPills.activeBg !== compPills.activeHoverBg) l2Diffs.push('selezione')
-      if (compPills.inactiveHoverBg === compPills.inactiveBg) l2Diffs.push('hover')
+      if (compPills.inactiveHoverColor === compPills.inactiveColor) l2Diffs.push('hover')
     }
     check(`2. L2 segmenti di Computer: misure, selezione e hover (${tema})`, l2Diffs.length === 0, JSON.stringify({ compPills, l2Diffs }))
 
-    // ---- Controllo 3 (L3): l'hover delle righe. 3a. Artefatti: la riga è un PanelRow (DESIGN.md, side-panel) — l'hover copre la
-    // riga per intero (niente inset), col raggio dei campi, e il foglio sta a 12 px dal bordo della riga ----
+    // ---- Controllo 3 (L3): l'hover delle righe. Le righe delle due liste sono la stessa PanelRow (DESIGN.md, side-panel): l'hover
+    // copre la riga per intero, col raggio dei comandi, e il segno sta a 8 px dal suo bordo. 3a. Artefatti ----
     await OVERLAYS['pannello-libreria'](s)
     await s.attendi(`document.querySelectorAll('[data-testid="bot-library"] button').length >= 1`, { entro: 6_000, motivo: 'righe Artefatti' })
     await sleep(250)
@@ -249,21 +250,23 @@ try {
         const lib = document.querySelector('[data-testid="bot-library"]')
         const rowBtn = lib?.querySelector('button')
         if (!panel || !lib || !rowBtn) return { motivo: 'elementi Artefatti mancanti' }
-        const csRow = getComputedStyle(rowBtn)
-        const hr = rowBtn.getBoundingClientRect()
+        const riga = rowBtn.parentElement
+        const csRow = getComputedStyle(riga)
+        const hr = riga.getBoundingClientRect()
         const pr = panel.getBoundingClientRect()
-        const lista = rowBtn.parentElement.getBoundingClientRect()
+        const lista = rowBtn.closest('[data-testid="bot-artifact"]').getBoundingClientRect()
         const thumb = rowBtn.querySelector(':scope > span:first-child span')
         return {
           bg: csRow.backgroundColor,
           radius: parseFloat(csRow.borderTopLeftRadius),
-          radiusAtteso: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--radius-field')) || 0,
-          // the hover is the whole row: no inset from the list (12 px of the body + 12 px of the row = the line of the lists)
+          radiusAtteso: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--radius-control')) || 0,
+          // the hover is the whole row: no inset from the list (8 px of the body + 8 px of the row = the line of the lists)
           insetLeft: hr.left - lista.left,
           insetRight: lista.right - hr.right,
           dxThumb: thumb ? thumb.getBoundingClientRect().left - hr.left : null,
           marginPanelLeft: hr.left - (pr.left + parseFloat(getComputedStyle(panel).borderLeftWidth)),
-          marginPanelRight: pr.right - hr.right
+          // the bar of what scrolls keeps its own place at the right end
+          marginPanelRight: pr.right - hr.right - (lib.offsetWidth - lib.clientWidth)
         }
       `)
       await s.puntatoreNeutro()
@@ -293,15 +296,14 @@ try {
         const panel = document.querySelector('[data-testid="bot-panel"]')
         const flat = document.querySelector('[data-testid="computer-panel"] [data-testid="activity-row"]')
         if (!panel || !flat) return { motivo: 'riga Comandi mancante' }
-        const btn = flat.closest('button')
-        const csFlat = getComputedStyle(flat)
-        const csBtn = btn ? getComputedStyle(btn) : null
-        const hoverEl = csFlat.backgroundColor !== 'rgba(0, 0, 0, 0)' ? flat : (csBtn && csBtn.backgroundColor !== 'rgba(0, 0, 0, 0)' ? btn : (btn ?? flat))
+        const btn = flat.querySelector('button')
+        const hoverEl = btn.parentElement
+        const corpo = flat.closest('.panel-scroll')
         const csH = getComputedStyle(hoverEl)
         const hr = hoverEl.getBoundingClientRect()
         const pr = panel.getBoundingClientRect()
-        const firstChild = flat.firstElementChild
-        const lastChild = flat.lastElementChild
+        const firstChild = btn.firstElementChild
+        const lastChild = btn.lastElementChild
         const rFirst = firstChild ? firstChild.getBoundingClientRect() : flat.getBoundingClientRect()
         const rLast = lastChild ? lastChild.getBoundingClientRect() : flat.getBoundingClientRect()
         return {
@@ -310,7 +312,7 @@ try {
           insetLeft: rFirst.left - hr.left,
           insetRight: hr.right - rLast.right,
           marginPanelLeft: hr.left - (pr.left + parseFloat(getComputedStyle(panel).borderLeftWidth)),
-          marginPanelRight: pr.right - hr.right
+          marginPanelRight: pr.right - hr.right - (corpo.offsetWidth - corpo.clientWidth)
         }
       `)
       await s.puntatoreNeutro()
@@ -322,18 +324,18 @@ try {
       l3Lib.bg !== 'rgba(0, 0, 0, 0)' &&
       vicino(l3Lib.insetLeft, 0, 0.5) && vicino(l3Lib.insetRight, 0, 0.5) &&
       l3Lib.radiusAtteso > 0 && vicino(l3Lib.radius, l3Lib.radiusAtteso, 0.5) &&
-      l3Lib.dxThumb !== null && vicino(l3Lib.dxThumb, 12, 0.5) &&
-      vicino(l3Lib.marginPanelLeft, 12, 0.5) && vicino(l3Lib.marginPanelRight, 12, 0.5)
+      l3Lib.dxThumb !== null && vicino(l3Lib.dxThumb, 8, 0.5) &&
+      vicino(l3Lib.marginPanelLeft, 8, 0.5) && vicino(l3Lib.marginPanelRight, 8, 0.5)
     )
     const l3CmdOk = Boolean(
       !l3Cmd.motivo &&
       l3Cmd.bg !== 'rgba(0, 0, 0, 0)' &&
       vicino(l3Cmd.insetLeft, 8, 0.5) && vicino(l3Cmd.insetRight, 8, 0.5) &&
       vicino(l3Cmd.radius, 8, 0.5) &&
-      l3Cmd.marginPanelLeft >= 8 && l3Cmd.marginPanelRight >= 8
+      vicino(l3Cmd.marginPanelLeft, 8, 0.5) && vicino(l3Cmd.marginPanelRight, 8, 0.5)
     )
     check(
-      `3. L3 hover righe: Artefatti (la riga intera, raggio dei campi, foglio a 12) · Comandi (inset 8/8, rounded-control) (${tema})`,
+      `3. L3 hover righe: Artefatti (la riga intera, foglio a 8) · Comandi (inset 8/8), raggio dei comandi (${tema})`,
       l3LibOk && l3CmdOk,
       `Lib[in=${f1(l3Lib.insetLeft)}/${f1(l3Lib.insetRight)} r=${f1(l3Lib.radius)}(${f1(l3Lib.radiusAtteso)}) Δfoglio=${f1(l3Lib.dxThumb)} pad=${f1(l3Lib.marginPanelLeft)}/${f1(l3Lib.marginPanelRight)} bg=${l3Lib.bg}] · Cmd[in=${f1(l3Cmd.insetLeft)}/${f1(l3Cmd.insetRight)} r=${f1(l3Cmd.radius)} pad=${f1(l3Cmd.marginPanelLeft)}/${f1(l3Cmd.marginPanelRight)} bg=${l3Cmd.bg}]`
     )

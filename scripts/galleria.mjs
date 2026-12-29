@@ -108,7 +108,7 @@ const RIPRODUCI_FOCUS = argv.includes('--riproduci-focus')
 if (argv.includes('--foglio')) {
   const idDi = (nome) => nome.replace(/\.png$/, '').replace(/-(chiaro|scuro)(-900)?$/, '')
   const gruppoDi = (id) => id === 'guida' ? 'Guida' : id.startsWith('componenti-') ? 'Componenti' : [...PAGES, ...GALLERIA_PAGES].find((p) => p.id === id)?.group ?? 'Altre'
-  const ordine = ['Guida', 'Chat', 'Menu', 'Dialoghi', 'Barra', 'Plugin', 'Libreria', 'Approvazioni', 'Attività', 'Impostazioni', 'Componenti', 'Altre']
+  const ordine = ['Guida', 'Chat', 'Menu', 'Dialoghi', 'Barra', 'Plugin', 'Libreria', 'Approvazioni', 'Impostazioni', 'Componenti', 'Altre']
   const gruppi = new Map()
   for (const f of readdirSync(APPROVATE).filter((f) => f.endsWith('.png')).sort()) {
     const g = gruppoDi(idDi(f))
@@ -297,7 +297,7 @@ const CONTROLLO_TAGLI = `return (() => {
   // chiuso sta nel DOM sopra lo schermo, e le voci scorse fuori da una lista
   // non si vedono — un controllo che non si vede non è tagliato
   // la barra delle pagine di elenco non scorre in orizzontale
-  for (const barra of document.querySelectorAll('[data-page-shell="toolbar"]')) {
+  for (const barra of document.querySelectorAll('[data-page-shell="toolbar"], [data-page-shell="root"] .wide-tabs')) {
     const riga = barra.querySelector(':scope > div') ?? barra
     for (const el of [barra, riga]) {
       if (el.scrollWidth > el.clientWidth + TOL) {
