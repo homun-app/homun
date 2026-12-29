@@ -160,8 +160,11 @@ export function PageThumb({ children }: { children: ReactNode }): ReactNode {
   return <span className="flex h-9 w-13 shrink-0 items-center overflow-hidden rounded-badge border border-border">{children}</span>
 }
 
+/** The square that starts a choice: seen under the pointer, with the keyboard, and always where there is no pointer. */
+const TICK_HIDDEN = 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+
 /** One thing, on two lines. The row is one button; what acts on it (`end`, `menu`) stands beside it. */
-export function PageRow({ ref, mark, name, detail, tone = 'muted', note, when, picture, on, hint, onClick, menu, end, lead, onMouseDown, openTestId, testId, dataId, state }: {
+export function PageRow({ ref, mark, name, detail, tone = 'muted', note, when, picture, on, hint, onClick, menu, end, lead, choosing, onMouseDown, openTestId, testId, dataId, state }: {
   ref?: Ref<HTMLButtonElement>
   mark?: ReactNode
   name: ReactNode
@@ -179,8 +182,9 @@ export function PageRow({ ref, mark, name, detail, tone = 'muted', note, when, p
   /** shown under the pointer, in place of the time */
   menu?: ReactNode
   end?: ReactNode
-  /** a square to choose it, before the row */
+  /** a square to choose it: on the picture under the pointer, before the row once something is chosen */
   lead?: ReactNode
+  choosing?: boolean
   onMouseDown?(e: React.MouseEvent): void
   openTestId?: string
   testId?: string
@@ -200,7 +204,7 @@ export function PageRow({ ref, mark, name, detail, tone = 'muted', note, when, p
   const box = cn('flex min-w-0 flex-1 items-center gap-3 rounded-field px-nav-inset text-left', detail ? 'min-h-13 py-2' : 'min-h-field py-1')
   return (
     <div data-testid={testId} data-id={dataId} data-state={state} className={cn('group relative -mx-nav-inset flex items-center rounded-field', on ? 'bg-secondary' : onClick && 'hover:bg-accent')}>
-      {lead && <span className="flex shrink-0 pl-nav-inset">{lead}</span>}
+      {lead && <span className={cn('flex shrink-0', choosing ? 'pl-nav-inset' : cn('absolute left-3 top-1/2 -translate-y-1/2', TICK_HIDDEN))}>{lead}</span>}
       {onClick ? <button ref={ref} type="button" title={hint} data-testid={openTestId} aria-expanded={on} onClick={onClick} onMouseDown={onMouseDown} className={cn(box, 'cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring')}>{inside}</button> : <div className={box}>{inside}</div>}
       {menu && <span className={cn(end ? 'shrink-0' : 'absolute right-1.5 top-1/2 -translate-y-1/2', 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100')}>{menu}</span>}
       {end && <span className="flex shrink-0 items-center gap-2 pr-nav-inset">{end}</span>}
@@ -213,7 +217,7 @@ export function PageGrid({ children }: { children: ReactNode }): ReactNode {
   return <div className="grid grid-cols-2 gap-x-4 gap-y-5 @min-[560px]:grid-cols-4">{children}</div>
 }
 
-export function PageCard({ picture, name, detail, on, chosen, hint, onClick, onMouseDown, corner, tick, testId, dataId, openTestId }: {
+export function PageCard({ picture, name, detail, on, chosen, hint, onClick, onMouseDown, corner, tick, choosing, testId, dataId, openTestId }: {
   picture: ReactNode
   name: ReactNode
   detail: ReactNode
@@ -225,8 +229,9 @@ export function PageCard({ picture, name, detail, on, chosen, hint, onClick, onM
   onMouseDown?(e: React.MouseEvent): void
   /** its menu, on the picture under the pointer */
   corner?: ReactNode
-  /** the square to choose it, on the picture */
+  /** the square to choose it, on the picture: under the pointer, always there once something is chosen */
   tick?: ReactNode
+  choosing?: boolean
   testId?: string
   dataId?: string
   openTestId?: string
@@ -238,7 +243,7 @@ export function PageCard({ picture, name, detail, on, chosen, hint, onClick, onM
         <Text as="span" weight="medium" truncate className="block">{name}</Text>
         <Text as="span" size="small" tone="muted" truncate className="block">{detail}</Text>
       </button>
-      {tick && <span className="absolute left-2 top-2 flex">{tick}</span>}
+      {tick && <span className={cn('absolute left-2 top-2 flex', !choosing && TICK_HIDDEN)}>{tick}</span>}
       {corner && <span className="absolute right-1.5 top-1.5 rounded-control border border-input bg-popover opacity-0 [&_button]:size-7 group-hover:opacity-100 group-focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100">{corner}</span>}
     </div>
   )

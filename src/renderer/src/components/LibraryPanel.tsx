@@ -398,11 +398,11 @@ function LibraryList({ id, initial }: { id: string; initial?: LibraryPanelInitia
   const choosing = live.selected.size > 0
   const card = (i: LibraryItemInfo): React.ReactNode => (
     <PageCard key={i.id} testId="library-card" dataId={i.id} openTestId={`library-open-${i.id}`} picture={<LibraryPreview item={i} />} name={nameWith(i)} hint={hintOf(i)}
-      detail={`${nameOf(i.authorAgentId)} · ${when(i.updatedAt)}`} on={id === i.id} chosen={live.selected.has(i.id)} tick={choosing && tick(i)} corner={menuOf(i, 'grid')}
+      detail={`${nameOf(i.authorAgentId)} · ${when(i.updatedAt)}`} on={id === i.id} chosen={live.selected.has(i.id)} tick={tick(i)} choosing={choosing} corner={menuOf(i, 'grid')}
       onClick={(e) => onItemOpen(e, i)} onMouseDown={(e) => { if (libraryClickIntent(e) !== 'open') e.preventDefault() }} />
   )
   const row = (i: LibraryItemInfo): React.ReactNode => (
-    <PageRow key={i.id} testId="library-row" dataId={i.id} openTestId={`library-open-${i.id}`} lead={choosing && tick(i)} mark={<PageThumb><LibraryPreview item={i} /></PageThumb>} name={nameWith(i)} hint={hintOf(i)}
+    <PageRow key={i.id} testId="library-row" dataId={i.id} openTestId={`library-open-${i.id}`} lead={tick(i)} choosing={choosing} mark={<PageThumb><LibraryPreview item={i} /></PageThumb>} name={nameWith(i)} hint={hintOf(i)}
       detail={<><KindWord item={i} /> · {nameOf(i.authorAgentId)}</>} when={when(i.updatedAt)} on={id === i.id || live.selected.has(i.id)}
       onClick={(e) => onItemOpen(e, i)} onMouseDown={(e) => { if (libraryClickIntent(e) !== 'open') e.preventDefault() }}
       {...(archived ? { end: <PanelButton data-testid={`library-restore-${i.id}`} onClick={() => void runBulk('restore', [i.id])}><Trans>Ripristina</Trans></PanelButton>, menu: menuOf(i, 'list') } : { menu: menuOf(i, 'list') })} />

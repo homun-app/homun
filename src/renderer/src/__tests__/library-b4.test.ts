@@ -391,9 +391,11 @@ describe('B4 render: Rinomina', () => {
 })
 
 describe('B4 render: la selezione multipla', () => {
-  it('le caselle («Seleziona <titolo>») compaiono quando si comincia a scegliere, in griglia e in lista', () => {
+  it('le caselle («Seleziona <titolo>») stanno sotto il puntatore, e restano in vista quando si comincia a scegliere, in griglia e in lista', () => {
     for (const view of ['grid', 'list']) {
-      expect(findAll(renderLibrary({ items: [DOC, DOC2], view }), (n) => n.attrs.type === 'checkbox'), view).toHaveLength(0)
+      // before the first choice each square waits under the pointer: the mouse alone must be able to start one
+      const waiting = findAll(renderLibrary({ items: [DOC, DOC2], view }), (n) => String(n.attrs.class ?? '').includes('group-hover:opacity-100') && findAll(n, (c) => c.attrs.type === 'checkbox').length === 1)
+      expect(waiting, view).toHaveLength(2)
       const boxes = findAll(renderLibrary({ items: [DOC, DOC2], view, selected: ['lib_1'] }), (n) => n.attrs.type === 'checkbox')
       expect(boxes.map((b) => [b.attrs['data-testid'], b.attrs['aria-label'], b.attrs.checked !== undefined]), view).toEqual([
         ['library-select-lib_2', 'Seleziona Ricettario — indice', false], ['library-select-lib_1', 'Seleziona Pastiera napoletana', true]
