@@ -2,7 +2,7 @@
 // Sonda Electron della fase «schermo vivo» (SV1–SV8). L'app VERA (build di
 // sviluppo in out/) su cartella dati TEMPORANEA, NESSUN container/Docker, rete
 // solo su 127.0.0.1. Lo schermo è un SERVER RFB MINIMO scritto qui (handshake
-// RFB 003.008, nessuna sicurezza, ServerInit 1280×800, poi FramebufferUpdate
+// RFB 003.008, nessuna sicurezza, ServerInit 1280×960, poi FramebufferUpdate
 // RAW con un riquadro colorato al centro che cambia colore ogni secondo) dietro
 // il flag di test SANDBOT_TEST_FAKE_SCREEN_SOCKET; il browser acceso è quello
 // finto delle sonde di fase pagine/use-app (SANDBOT_TEST_FAKE_BROWSER_MCP).
@@ -58,7 +58,7 @@ const withTimeout = (p, ms, what) =>
 
 /** Un framebuffer RAW BGRA (little-endian, shift r16/g8/b0, 32 bpp). */
 const W = 1280
-const H = 800
+const H = 960
 /** Il riquadro che cambia colore: al centro, 320×200. */
 const RECT = { x: 480, y: 300, w: 320, h: 200 }
 const PALETTE = [
@@ -72,7 +72,7 @@ const PALETTE = [
 const BACKGROUND = [24, 24, 28]
 
 /** Il server RFB minimo: handshake 003.008 senza sicurezza, ServerInit
- * 1280×800, poi FramebufferUpdate RAW. In 'changing' il riquadro cambia
+ * 1280×960, poi FramebufferUpdate RAW. In 'changing' il riquadro cambia
  * colore ogni secondo; in 'frozen' niente dopo il primo fotogramma. */
 function rfbChildMain(sockPath) {
   const createServer = createNetServer

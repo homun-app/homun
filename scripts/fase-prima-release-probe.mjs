@@ -92,7 +92,7 @@ const rfbChildMain = (sockPath) => {
   // bloccava su 537 MB e il fotogramma non partiva mai. Un client che sparisce
   // (il ponte SIGKILLato dal daemon) non uccide il server: l'errore del socket
   // si ingoia (x11vnc sopravvive ai client morti).
-  const W = 1280, H = 800
+  const W = 1280, H = 960
   const createServer = createNetServer
   const server = createServer((sock) => {
     sock.write(Buffer.from('RFB 003.008\n'))
@@ -102,7 +102,7 @@ const rfbChildMain = (sockPath) => {
     let lastFrame = 0
     let frameTimer = null
     // un rettangolo PICCOLO (320×200), come la sonda schermo-vivo: un
-    // fotogramma intero 1280×800 (4 MB) a ogni richiesta soffocherebbe il
+    // fotogramma intero 1280×960 (5 MB) a ogni richiesta soffocherebbe il
     // renderer principale (l'anteprima lo riceve a raffica)
     const sendFullFrame = () => {
       const w = 320, h = 200
