@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"101b621d5","data":"2026-12-29T14:25:27.219Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"2df988f3b","data":"2026-12-29T15:25:31.754Z"},
   "totale": 813,
   "cifre": {"classiVisive":755,"classiStatiche":628,"classiDinamiche":127,"tagAMano":58,"inCommento":0,"file":120,"elementi":366,"combinazioni":199,"copertura":{"10":101,"20":187,"40":300},"nonContate":0,"nonViste":115},
   "aree": [
@@ -818,7 +818,7 @@
     {"nome":"PageGroup","file":"wide-page.tsx","stato":"senza classi","motivo":null,"tag":"section","prodotti":[]},
     {"nome":"PageMark","file":"wide-page.tsx","stato":"letto","motivo":null,"tag":"span","prodotti":[{"classi":["bg-muted","grid","place-items-center","rounded-badge","shrink-0","size-7","text-muted-foreground"],"etichetta":"","props":{},"tag":"span","tags":["span"]}]},
     {"nome":"PageThumb","file":"wide-page.tsx","stato":"letto","motivo":null,"tag":"span","prodotti":[{"classi":["border","border-border","flex","h-9","items-center","overflow-hidden","rounded-badge","shrink-0","w-13"],"etichetta":"","props":{},"tag":"span","tags":["span"]}]},
-    {"nome":"PageRow","file":"wide-page.tsx","stato":"parziale","motivo":"«onClick» non ha un valore leggibile (in 1 prodotti letti su 9 combinazioni)","tag":"div","prodotti":[{"classi":["-mx-nav-inset","bg-secondary","flex","group","items-center","relative","rounded-field"],"etichetta":"on","props":{"on":true},"tag":"div","tags":["div"]}]},
+    {"nome":"PageRow","file":"wide-page.tsx","stato":"parziale","motivo":"«onClick» non ha un valore leggibile (in 1 prodotti letti su 27 combinazioni)","tag":"div","prodotti":[{"classi":["-mx-nav-inset","bg-secondary","flex","group","items-center","relative","rounded-field"],"etichetta":"on","props":{"on":true},"tag":"div","tags":["div"]}]},
     {"nome":"PageGrid","file":"wide-page.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["@min-[560px]:grid-cols-4","gap-x-4","gap-y-5","grid","grid-cols-2"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
     {"nome":"PageCard","file":"wide-page.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["group","min-w-0","relative"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
     {"nome":"PageEmpty","file":"wide-page.tsx","stato":"letto","motivo":null,"tag":"div","prodotti":[{"classi":["flex","flex-col","gap-label-gap","items-center","pb-5","pt-16","text-center"],"etichetta":"","props":{},"tag":"div","tags":["div"]}]},
