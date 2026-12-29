@@ -220,6 +220,8 @@ export async function runSubagentTool(
     return { output: 'not available to subagents: no subagents inside subagents' }
   }
   const deadlineMin = getSetting<number>('subagents.deadlineMin', DEFAULT_SUBAGENT_DEADLINE_MIN)
+  // Words written after reading outside content carry that mark into the job: they are not the person's own.
+  const origin = { ...(deps.contaminated ? { contaminated: true } : {}), ...(deps.untrustedTurn ? { untrusted: true } : {}) }
 
   if (call.name === 'spawn_subagent') {
     if (deps.inGroupTurn) {
@@ -258,7 +260,7 @@ export async function runSubagentTool(
     enqueueJob(database, {
       agentId: childId, kind: 'subagent-run',
       payload: {
-        subagentId: childId, first: true,
+        subagentId: childId, first: true, ...origin,
         ...(deps.squadId !== undefined ? { squadId: deps.squadId } : {}),
         // Q7: il brief del figlio porta la lingua della conversazione
         ...(deps.language ? { language: deps.language } : {})
@@ -373,13 +375,13 @@ export async function runSubagentTool(
     const { enqueueJob } = await import('../../store/jobs')
     const job = enqueueJob(database, {
       agentId: row.id, kind: 'subagent-run',
-      payload: { subagentId: row.id, message: text },
+      payload: { subagentId: row.id, message: text, ...origin },
       runAt: now, now
     })
     // At work it reads it at its next step, like a message of yours. The queued copy is used up there,
     // and starts a turn of its own only if this one ends first.
     if (!reopened && job && deliverToRunningTurn(row.id, {
-      jobId: job.id, text: formatSubagentParentMessage(getAgent(agentId)?.name ?? agentId, text)
+      jobId: job.id, text: formatSubagentParentMessage(getAgent(agentId)?.name ?? agentId, text), ...origin
     }, database)) {
       return { output: `"${row.title}" (id ${row.id}) is at work and reads this message at its next step, without starting over. Tell the user in one sentence what changes.`, changed: true }
     }

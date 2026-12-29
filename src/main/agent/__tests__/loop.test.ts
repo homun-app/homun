@@ -678,6 +678,7 @@ vi.mock('../../store/library', () => {
     },
     listLibraryItems: () => [...items] as never,
     allLibraryItems: () => [...items] as never,
+    documentsBy: (by: ReadonlyMap<string, number>) => items.filter((i) => i.kind === 'document' && !i.archived && Number(i.updatedAt) >= (by.get(String(i.authorAgentId)) ?? Infinity)) as never,
     deleteLibraryItem: (id: string) => {
       const i = items.findIndex((x) => x.id === id)
       if (i < 0) return false
@@ -6383,6 +6384,34 @@ describe('fase 11 (punto 2): web_search e web_fetch nel loop', () => {
     resolveApproval(AGENT, String(appr.meta?.approvalId), 'deny', 'once')
     await turn
     expect(h.sandboxMock.exec.calls).toBe(0) // negato: mai eseguito
+  })
+
+  it('a job asks where its bot would ask: words written after reading the web carry the mark into the job', async () => {
+    const HELPER = 'sub_mark'
+    h.db.agents.set(HELPER, { id: HELPER, name: 'Nanna · Ricerca', description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 1, parentId: AGENT })
+    enableAutoReview()
+    for (const contaminated of [false, true]) {
+      subagentsState.rows.length = 0
+      subagentsState.rows.push({ id: HELPER, parent_id: AGENT, parent_task_id: null, batch_id: 'b-mark', title: 'Ricerca', brief: 'b', status: 'running', created_at: 1, started_at: 1, finished_at: null, deadline_at: Date.now() + 60_000, contaminated: 0, untrusted: 0, automatic: 0, woken: 0, sealed: 0 } as never)
+      h.db.entries.length = 0
+      reviewerAllow(AR_RULE)
+      h.llm.queue = [
+        async () => {
+          await runTurn(AGENT, 'aggiungi', emit, undefined, { source: 'user', contaminated })
+          return { toolCalls: [{ id: 'k0', name: 'update_job', arguments: JSON.stringify({ steps: ['Uno', 'Due'] }) }] }
+        },
+        { text: 'Lo aggiungo.', toolCalls: [{ id: 'k1', name: 'message_subagent', arguments: JSON.stringify({ id: HELPER, text: 'guarda anche i file' }) }] },
+        { toolCalls: [{ id: 'k2', name: 'run-command', arguments: JSON.stringify({ command: 'ls -la' }) }] },
+        { toolCalls: [{ id: 'k3', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+      ]
+      const turn = runTurn(HELPER, 'brief', emit, undefined, { source: 'user', subagent: { id: HELPER, parentId: AGENT } })
+      await vi.waitFor(() => { expect(h.db.entries.find((e) => e.kind === 'approval' && e.agentId === HELPER)).toBeTruthy() })
+      const asked = h.db.entries.find((e) => e.kind === 'approval' && e.agentId === HELPER)!
+      expect(!!asked.meta?.autoApproved, String(contaminated)).toBe(!contaminated)
+      if (contaminated) resolveApproval(HELPER, String(asked.meta?.approvalId), 'deny', 'once')
+      await turn
+      expect(subagentsState.rows[0]!.contaminated).toBe(contaminated ? 1 : 0)
+    }
   })
 
   it('CONTAMINAZIONE: send_to_agent dopo web_fetch chiede la card all\'utente; con allow la delega parte', async () => {

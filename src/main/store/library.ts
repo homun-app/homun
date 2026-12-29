@@ -177,6 +177,14 @@ export function allLibraryItems(): LibraryItem[] {
   return (db().prepare('SELECT * FROM library_items ORDER BY updated_at DESC').all() as unknown as LibraryRow[]).map(rowToItem)
 }
 
+/** The documents these agents wrote, in view and changed since then. */
+export function documentsBy(authors: ReadonlyMap<string, number>): LibraryItem[] {
+  if (!authors.size) return []
+  const ids = [...authors.keys()]
+  return (db().prepare(`SELECT * FROM library_items WHERE kind = 'document' AND archived = 0 AND author_agent_id IN (${ids.map(() => '?').join()}) ORDER BY updated_at DESC`).all(...ids) as unknown as LibraryRow[])
+    .map(rowToItem).filter((i) => i.updatedAt >= authors.get(i.authorAgentId)!)
+}
+
 /**
  * Cancella una voce E la sua cartella (azione dell'utente dalla UI, mai dei
  * bot: nessun tool la chiama).

@@ -56,6 +56,25 @@ describe('punti 1-2: creazione documenti e VERSIONI mai sovrascritte', () => {
     expect(getLibraryItem(id)?.authorAgentId).toBe(AGENT)
   })
 
+  it('a job changes only the documents it made, and leaves the others as they are', async () => {
+    const { createAgent } = await import('../../store/db')
+    const parent = createAgent('Padre', '')
+    for (const id of ['sub_uno', 'sub_due']) createAgent(id, '', { parentId: parent.id, id })
+    const make = (who: string): string => { const r = lib.writeDocument(who, { title: `Di ${who}`, content: 'orari' }); return r.ok ? r.value.id : '' }
+    const own = make('sub_uno'), other = make('sub_due'), person = make(parent.id)
+    const edits = [{ old: 'orari', new: 'prezzi' }]
+    expect(lib.editDocument('sub_uno', { id: own, edits }).ok).toBe(true)
+    for (const id of [other, person]) {
+      expect(lib.editDocument('sub_uno', { id, edits })).toMatchObject({ ok: false, error: expect.stringContaining('not made in this job') })
+      expect(lib.writeDocument('sub_uno', { id, title: 'Nuovo', content: 'nuovo' }).ok).toBe(false)
+      expect(getLibraryItem(id)).toMatchObject({ currentVersion: 1 })
+    }
+    // the chat still changes any of them
+    expect(lib.editDocument(parent.id, { id: other, edits }).ok).toBe(true)
+    const { documentsBy } = await import('../../store/library')
+    expect(documentsBy(new Map([['sub_uno', 0], ['sub_due', Date.now() + 60_000]])).map((i) => i.id)).toEqual([own])
+  })
+
   it('limite: oltre 200 KB di Markdown la chiamata fallisce e NON crea nulla', () => {
     const before = listLibraryItems().length
     const r = lib.writeDocument(AGENT, { title: 'Troppo grande', content: 'x'.repeat(200 * 1024 + 1) })

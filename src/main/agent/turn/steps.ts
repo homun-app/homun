@@ -97,7 +97,7 @@ import { argGuardVerdict, redactGuardedArgs, userChatTextsOf } from '../arg-guar
 import { builtinGroupOf } from '../core-tools'
 import { type Approval, type SendMessagePayload } from '../../../shared/types'
 import { JOB_NEWS_MAX_CHARS, MAX_JOB_NEWS, subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
-import { allLibraryItems } from '../../store/library'
+import { documentsBy } from '../../store/library'
 import { closeSubagent, getSubagent, newSubagentBatchId, subagentsOfBatch } from '../../store/subagents'
 import { onSubagentNews, onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
@@ -234,8 +234,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     const batch = opts.extraMeta?.subagentBatch
     if (opts.initiator !== 'SUBAGENTS_DONE' || typeof batch !== 'string' || opts.extraMeta?.subagentNews || opts.taskId !== undefined) return
     const began = new Map(subagentsOfBatch(db(), batch).map(row => [row.id, row.started_at ?? row.created_at]))
-    for (const item of allLibraryItems()) {
-      if (item.kind !== 'document' || item.archived || item.updatedAt < (began.get(item.authorAgentId) ?? Infinity)) continue
+    for (const item of documentsBy(began)) {
       appendSend(agentId, { id: `job_${item.id}_${item.currentVersion}`, name: 'write_document', arguments: '{}' },
         { type: 'document', id: item.id, title: item.title, version: item.currentVersion }, emit)
     }
@@ -478,6 +477,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const delivered = store && d.jobId !== null ? deliveryTransaction(store,append) : append()
         if (!delivered) continue
+        // the grants of the turn go away just below, as after any outside content
+        if (d.contaminated) st.contaminated = true
+        if (d.untrusted) ctx.untrustedTurn = true
         reading = d.readingPage
         pages?.clear()
         if (pages) turnPrep.turnTools = turnPrep.turnTools.filter(t => t !== readResultTool)
@@ -3663,6 +3665,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           inSubagent: opts.subagent !== undefined,
           parentTaskId: opts.taskId,
           untrustedTurn: ctx.untrustedTurn,
+          contaminated: st.contaminated,
           automatic: ctx.automatic,
           // the person is in the chat: it never stands still to watch a job
           atOnce: ctx.liveReplyTurn,

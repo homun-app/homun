@@ -194,6 +194,9 @@ export interface MidTurnDelivery {
   images?: string[]
   /** fase pagine (G2/G6): la pagina che l'utente sta leggendo (meta dell'entry) */
   readingPage?: ReadingPageMeta
+  /** written by a bot whose turn had read outside content, or was not opened by its person: the turn that takes it is no freer */
+  contaminated?: boolean
+  untrusted?: boolean
 }
 export const midTurnDeliveries = new Map<string, MidTurnDelivery[]>()
 

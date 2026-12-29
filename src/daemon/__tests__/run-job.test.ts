@@ -30,7 +30,7 @@ beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(JOBS_DDL)
   db.exec(ROUTINE_RUNS_DDL)
-  db.exec('CREATE TABLE entries(id INTEGER PRIMARY KEY, agent_id TEXT, kind TEXT, role TEXT, meta TEXT)')
+  db.exec('CREATE TABLE entries(id INTEGER PRIMARY KEY, agent_id TEXT, kind TEXT, role TEXT, meta TEXT, created_at INTEGER)')
   db.exec('CREATE TABLE effect_receipts(root INTEGER, operation TEXT, state TEXT, PRIMARY KEY(root, operation))')
   // fase 8: il runner legge titolo e ORIGINE del task (correzione B1) dalla
   // propria connessione
@@ -482,6 +482,19 @@ describe('makeJobRunner: subagent-run', () => {
     const row = db.prepare('SELECT status, batch_id, woken, sealed FROM subagents WHERE id = ?').get('sub_k1') as Record<string, unknown>
     expect(row).toMatchObject({ status: 'running', woken: 0, sealed: 1 })
     expect(row.batch_id).not.toBe('b1')
+  })
+
+  it('a message left behind does not start again after the person pressed Stop in the chat, and keeps the mark of outside content', async () => {
+    const left = (at: number) => enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi', contaminated: true }, runAt: 0, now: at })!
+    const parent = (db.prepare("SELECT parent_id FROM subagents WHERE id = 'sub_k1'").get() as { parent_id: string }).parent_id
+    db.prepare("INSERT INTO entries(agent_id, kind, role, meta, created_at) VALUES (?, 'event', 'system', ?, 50)").run(parent, JSON.stringify({ turnEnd: 'STOPPED', stopReason: 'interrupt', stoppedByUser: true }))
+    db.prepare("UPDATE subagents SET status = 'done', woken = 1 WHERE id = 'sub_k1'").run()
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(left(40), emit)
+    expect(log).toHaveLength(0)
+    await makeJobRunner(db, fakeTurn(log))(left(60), emit)
+    expect(log).toHaveLength(1)
+    expect(log[0]!.opts).toMatchObject({ contaminated: true })
   })
 
   it('a message does not open again a work the person stopped', async () => {

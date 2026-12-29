@@ -307,6 +307,8 @@ export interface SubagentToolDeps {
   /** se il turno gira in un task, i risultati del figlio tornano al task */
   parentTaskId?: number
   untrustedTurn: boolean
+  /** the turn has read outside content: what it hands over carries the mark */
+  contaminated?: boolean
   automatic: boolean
   /** a person is in the chat: nothing here may keep it waiting */
   atOnce?: boolean
