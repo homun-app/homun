@@ -397,7 +397,7 @@ try {
   // il registro del ciclo di vita: le righe attese, MAI dati dell'utente
   await sleep(500)
   const c5log = existsSync(MAINLOG) ? readFileSync(MAINLOG, 'utf8') : ''
-  const righeAttese = [/boot pid=\d+ version=\S+ mode=ui/, / lock\n/, /window-created/, /window-shown/, /window-closed/, /before-quit/, /will-quit/, /quit exit-ms=\d+/]
+  const righeAttese = [/boot pid=\d+ version=\S+ mode=ui/, / lock(?: session=\S+)?\n/, /window-created/, /window-shown/, /window-closed/, /before-quit/, /will-quit/, /quit exit-ms=\d+/]
   const righeOk = righeAttese.every((re) => re.test(c5log))
   const exitMsLog = Number(/quit exit-ms=(\d+)/.exec(c5log)?.[1] ?? -1)
   check('C5: il registro del ciclo di vita (temporaneo) ha le righe attese con l\'uscita misurata',
