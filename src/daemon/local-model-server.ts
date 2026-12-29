@@ -320,7 +320,8 @@ export function createLocalModelServer(opts: {
       }
     },
     maybeShutdownIdle() {
-      if (!child || answering > 0) return false
+      // a model still loading has had no request yet: the minutes count from when it is ready
+      if (!child || starting || answering > 0) return false
       if (deps.now() - lastRequestAt < idleMs) return false
       writeLog('[local-model] idle shutdown (10 minutes without requests)')
       killChild()

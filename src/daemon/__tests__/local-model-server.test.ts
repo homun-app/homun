@@ -177,6 +177,19 @@ describe('fase locale (L2.3): spegnimento per inattività (10 minuti)', () => {
     expect(d.spawned).toHaveLength(2)
   })
 
+  it('a model that is still loading is never shut down for inactivity', async () => {
+    const d = makeDeps()
+    let polls = 0
+    const s: LocalModelServer = makeServer(d, { deps: { ...d.deps, fetch: async () => {
+      // the periodic check of the daemon falls in the middle of a slow load
+      expect(s.maybeShutdownIdle()).toBe(false)
+      return { ok: ++polls > 3, status: 200 }
+    } } })
+    await s.ensureRunning()
+    expect(d.spawned).toHaveLength(1)
+    expect(d.spawned[0]!.killed).toEqual([])
+  })
+
   it('una richiesta posticipa lo spegnimento (come il keep_alive di Ollama)', async () => {
     const d = makeDeps()
     const s = makeServer(d)
