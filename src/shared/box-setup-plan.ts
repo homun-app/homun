@@ -24,12 +24,15 @@ export type BoxSetupRowId = (typeof BOX_SETUP_ROW_IDS)[number]
 export const KERNEL_ESTIMATED_BYTES = 1_000_000_000
 
 /**
- * La stima dell'immagine con la sua cache di build (1,5 GB: immagine ~1,18 GB
- * + cache ~1,15 GB — i numeri del df della CLI finta nel REPORT di
- * box-container). Il valore è QUELLO di sempre (disk-space lo re-esporta):
- * qui ci sta la COPIA per la stima del piano, mai un secondo numero.
+ * The free space a build needs at its highest point, measured on 29 December
+ * 2026 with a real build by the Apple tool: 11.5 GB with the base image already
+ * there, plus 1 GB to download the base. Most of it goes back at the end, when
+ * the builder is removed.
  */
-export const BOX_BUILD_ESTIMATED_BYTES = 1_500_000_000
+export const BOX_BUILD_ESTIMATED_BYTES = 12_500_000_000
+
+/** What stays on the disk after the build, from the same measure: 3.8 GB plus the base image. */
+export const BOX_IMAGE_KEPT_BYTES = 4_800_000_000
 
 /**
  * Il piano (PURa): i passi che la preparazione FARÀ da qui alla fine, nello
@@ -51,7 +54,8 @@ export function boxSetupPlan(appleState: AppleEngineState, hasImage: boolean): B
  * La stima dei byte del PIANO (PURa): solo i passi che succederanno — il
  * consenso dice «circa N GB» col numero del piano, mai la stima intera
  * quando servirà solo l'immagine. Il pacchetto conta DUE volte (si scarica E
- * si installa), come nella stima di sempre.
+ * si installa). The image counts for what stays: the space needed while it is
+ * built is checked apart (boxSetupNeededBytes).
  */
 export function boxSetupPlanBytes(steps: readonly BoxSetupRowId[]): number {
   const per: Record<BoxSetupRowId, number> = {
@@ -60,7 +64,7 @@ export function boxSetupPlanBytes(steps: readonly BoxSetupRowId[]): number {
     installer: APPLE_CONTAINER_PKG_BYTES,
     service: 0,
     kernel: KERNEL_ESTIMATED_BYTES,
-    image: BOX_BUILD_ESTIMATED_BYTES
+    image: BOX_IMAGE_KEPT_BYTES
   }
   return steps.reduce((n, s) => n + per[s], 0)
 }

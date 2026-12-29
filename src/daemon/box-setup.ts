@@ -52,16 +52,14 @@ export const BOX_SETUP_SETTING = 'box.setup'
 // i test e i chiamanti di sempre lo importano da box-setup
 export {
   boxSetupPlan, boxSetupPlanBytes, boxSetupSkippedRows,
-  BOX_SETUP_ROW_IDS, KERNEL_ESTIMATED_BYTES, BOX_BUILD_ESTIMATED_BYTES
+  BOX_SETUP_ROW_IDS, KERNEL_ESTIMATED_BYTES, BOX_BUILD_ESTIMATED_BYTES, BOX_IMAGE_KEPT_BYTES
 } from '../shared/box-setup-plan'
 
 /**
  * La stima dello spazio che serve (PURa): pacchetto + installazione (il
  * pacchetto si scarica E si installa in /usr/local, circa la stessa
- * dimensione) + kernel + immagine. L'immagine con la sua cache di build è
- * BOX_BUILD_ESTIMATED_BYTES (1,5 GB: immagine ~1,18 GB + cache ~1,15 GB — i
- * numeri del df della CLI finta nel REPORT di box-container). NIENTE
- * numeri inventati: i «circa N GB» dei testi si calcolano da qui.
+ * dimensione) + kernel + the highest point of the image build (measured, see
+ * BOX_BUILD_ESTIMATED_BYTES). It is what must be free, more than what stays.
  */
 export function boxSetupNeededBytes(): number {
   return APPLE_CONTAINER_PKG_BYTES * 2 + KERNEL_ESTIMATED_BYTES + BOX_BUILD_ESTIMATED_BYTES

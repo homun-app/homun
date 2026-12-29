@@ -27,7 +27,7 @@ import {
 } from '../box-setup'
 // OBD2: il piano vive in shared (lo usano daemon e UI)
 import { BOX_SETUP_ROW_IDS } from '../../shared/box-setup-plan'
-import { BOX_BUILD_ESTIMATED_BYTES } from '../../main/sandbox/disk-space'
+import { BOX_IMAGE_KEPT_BYTES } from '../../shared/box-setup-plan'
 
 // T2 (fase prima-release): l'harness registra ogni cartella che crea e un
 // afterEach la cancella — ogni temporanea si cancella a fine test (il
@@ -166,10 +166,10 @@ describe('OBD2 boxSetupPlan: il piano è i passi che succederanno (PURa, dagli s
     expect(boxSetupStartFrom('ready', false)).toBe('building-image')
   })
 
-  it('la stima dei byte del piano: il piano intero è la stima di sempre; solo l\'immagine è solo la sua parte', () => {
-    expect(boxSetupPlanBytes(BOX_SETUP_ROW_IDS)).toBe(boxSetupNeededBytes())
-    expect(boxSetupPlanBytes(['image'])).toBe(BOX_BUILD_ESTIMATED_BYTES)
-    expect(boxSetupPlanBytes(['service', 'kernel', 'image'])).toBe(KERNEL_ESTIMATED_BYTES + BOX_BUILD_ESTIMATED_BYTES)
+  it('the plan says what stays on the disk, less than what must be free while the image is built', () => {
+    expect(boxSetupPlanBytes(BOX_SETUP_ROW_IDS)).toBeLessThan(boxSetupNeededBytes())
+    expect(boxSetupPlanBytes(['image'])).toBe(BOX_IMAGE_KEPT_BYTES)
+    expect(boxSetupPlanBytes(['service', 'kernel', 'image'])).toBe(KERNEL_ESTIMATED_BYTES + BOX_IMAGE_KEPT_BYTES)
   })
 })
 
@@ -296,11 +296,8 @@ describe('OB1 boxSetupNeededBytes: la stima in byte', () => {
   it('pacchetto + installazione + kernel + immagine: nessun numero inventato', () => {
     const n = boxSetupNeededBytes()
     // pacchetto scaricato E installato (circa la stessa dimensione),
-    // kernel ~1 GB (il consenso di BX4 lo dice), immagine+cache 1,5 GB
-    // (BOX_BUILD_ESTIMATED_BYTES, dal REPORT di box-container)
-    expect(n).toBe(169_630_704 * 2 + 1_000_000_000 + 1_500_000_000)
-    expect(n).toBeGreaterThan(2_500_000_000)
-    expect(n).toBeLessThan(3_500_000_000)
+    // kernel ~1 GB (il consenso di BX4 lo dice), and the highest point of a real build
+    expect(n).toBe(169_630_704 * 2 + 1_000_000_000 + 12_500_000_000)
   })
 })
 

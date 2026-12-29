@@ -26,7 +26,8 @@ import { getSetting, dataDir, getAgent } from '../store/db'
 import { resolveBoxPath } from './box-paths'
 // fase box-container (BX3): lo spazio su disco — margine prima della build,
 // pulizia della cache dopo, immagine vecchia eliminata dopo l'aggiornamento
-import { enoughDiskSpace, freeDiskBytesOf, BOX_BUILD_ESTIMATED_BYTES } from './disk-space'
+import { enoughDiskSpace, freeDiskBytesOf, DOCKER_BUILD_ESTIMATED_BYTES } from './disk-space'
+import { BOX_BUILD_ESTIMATED_BYTES } from '../../shared/box-setup-plan'
 // fase box-container (BX1): il MOTORE del box (docker o apple-container)
 import { activeBoxEngine, requireBoxEngine, resolveBoxEngine, ensureAppleServiceRunning, refreshAutoEngine, sandboxEngineSetting, BoxEngineError } from './engine'
 import { boxShellEgress } from './box-egress'
@@ -614,10 +615,11 @@ export function ensureBoxImage(
       // BX3: prima della build si guarda lo spazio libero — servono la stima
       // PIÙ 5 GB di margine; senza, errore chiaro (quanto manca) e NESSUNA
       // build: «Spazio su disco» nelle Impostazioni dice cosa liberare
-      const space = enoughDiskSpace(freeDiskBytesOf(dataDir()), BOX_BUILD_ESTIMATED_BYTES)
+      const needed = e.id === 'apple-container' ? BOX_BUILD_ESTIMATED_BYTES : DOCKER_BUILD_ESTIMATED_BYTES
+      const space = enoughDiskSpace(freeDiskBytesOf(dataDir()), needed)
       if (!space.ok) {
-        lastBoxImageBuildError = `not enough free disk space for the box image: ${(space.missingBytes / 1e9).toFixed(1)} GB missing (the build needs ~${(BOX_BUILD_ESTIMATED_BYTES / 1e9).toFixed(1)} GB plus 5 GB of margin) — free some space in Settings › Disk space`
-        console.error(`[sandbox] spazio insufficiente per la build del box: mancano ${(space.missingBytes / 1e9).toFixed(1)} GB (stima ${(BOX_BUILD_ESTIMATED_BYTES / 1e9).toFixed(1)} GB + 5 GB di margine) — Impostazioni › Spazio su disco`)
+        lastBoxImageBuildError = `not enough free disk space for the box image: ${(space.missingBytes / 1e9).toFixed(1)} GB missing (the build needs ~${(needed / 1e9).toFixed(1)} GB plus 5 GB of margin) — free some space in Settings › Disk space`
+        console.error(`[sandbox] spazio insufficiente per la build del box: mancano ${(space.missingBytes / 1e9).toFixed(1)} GB (stima ${(needed / 1e9).toFixed(1)} GB + 5 GB di margine) — Impostazioni › Spazio su disco`)
         return false
       }
       notifyBoxImageBuild()

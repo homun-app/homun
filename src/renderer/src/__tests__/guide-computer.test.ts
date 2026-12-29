@@ -71,8 +71,8 @@ describe('OB2: il pannello del passo Computer', () => {
     expect(consent).toContain('170 MB')
     expect(consent).toContain('password del Mac')
     expect(consent).toContain('sistema Linux consigliato')
-    // i GB CALCOLATI dalla stima del piano (2,84 GB → 3 per eccesso), mai inventati
-    expect(consent).toContain('3 GB')
+    // i GB CALCOLATI dalla stima del piano (6,14 GB → 7 per eccesso), mai inventati
+    expect(consent).toContain('7 GB')
   })
 
   // OBD2: il consenso elenca SOLO quello che succederà — le righe sono i
@@ -86,9 +86,9 @@ describe('OB2: il pannello del passo Computer', () => {
     expect(consent).not.toContain('sistema Linux')
     // la riga in più che dice la verità: niente password stavolta
     expect(consent).toContain('Non serve la password del Mac.')
-    // solo la riga dell'immagine, coi GB del piano (1,5 GB → 2 per eccesso)
+    // solo la riga dell'immagine, coi GB del piano (4,8 GB → 5 per eccesso)
     expect(findAll(byTestId(tree, 'guide-computer-consent')[0]!, (n) => n.tag === 'li').length).toBe(2)
-    expect(consent).toContain('Preparo il computer del bot, circa 2 GB.')
+    expect(consent).toContain('Preparo il computer del bot, circa 5 GB.')
   })
 
   it('OBD2: con l\'Installer nel piano la riga della password RESTA (e niente «non serve la password»)', () => {
@@ -96,8 +96,8 @@ describe('OB2: il pannello del passo Computer', () => {
     const consent = textOf(byTestId(tree, 'guide-computer-consent')[0]!)
     expect(consent).toContain('ti chiede la password del Mac')
     expect(consent).not.toMatch(/non serve la password/i)
-    // e i GB sono della stima intera (2,84 GB → 3)
-    expect(consent).toContain('3 GB')
+    // e i GB sono della stima intera (6,14 GB → 7)
+    expect(consent).toContain('7 GB')
   })
 
   it('senza sapere che cosa succede non si può dire di sì: il bottone è spento finché il piano non c\'è', () => {

@@ -190,5 +190,5 @@ export function freeDiskBytesOf(dir: string): number | null {
   }
 }
 
-/** La stima della dimensione della build del box (immagine ~1,2 GB + cache). */
-export const BOX_BUILD_ESTIMATED_BYTES = 1_500_000_000
+/** The space a build with Docker needs. Not measured again: Docker keeps its cache inside its own disk. */
+export const DOCKER_BUILD_ESTIMATED_BYTES = 1_500_000_000
