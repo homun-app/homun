@@ -415,7 +415,7 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
         { working, debugSteps, transcript: entries }
       )).map((item) =>
         item.kind === 'decisions' ? (
-          <DecisionHistory key={`decisions-${agentId}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
+          <DecisionHistory key={`decisions-${agentId}-${item.entries[0]!.id}`} rows={item.entries} refused={item.refused} showReasoning={showReasoning} debugSteps={debugSteps} />
         ) : item.kind === 'system-group' ? (
           <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
         ) : jump && (jump.state === 'ready' || jump.state === 'shown') && jump.entryId === item.entry.id && jump.agentId === item.entry.agentId ? (
@@ -1250,8 +1250,9 @@ function SystemEventCategoryLabel({ kind, count }: { kind: SystemEventCategory; 
   }
 }
 
-function DecisionHistory({ rows, showReasoning, debugSteps }: {
+function DecisionHistory({ rows, refused, showReasoning, debugSteps }: {
   rows: TranscriptEntry[]
+  refused?: boolean
   showReasoning: boolean
   debugSteps: boolean
 }) {
@@ -1260,7 +1261,7 @@ function DecisionHistory({ rows, showReasoning, debugSteps }: {
     <div className={cn('min-w-0', BOLLA_BOT_LARGA)}>
       <Disclosure
         tone="muted"
-        testo={<Plural value={rows.length} one="# passo" other="# passaggi" />}
+        testo={refused ? <Plural value={rows.length} one="# richiesta rifiutata" other="# richieste rifiutate" /> : <Plural value={rows.length} one="# passo" other="# passaggi" />}
         aperto={open}
         onClick={() => setOpen(v => !v)}
         testId="decision-history-toggle"

@@ -206,6 +206,11 @@ msgstr "{0, plural, one {# model} other {# models}}"
 msgid "{0, plural, one {# passo} other {# passaggi}}"
 msgstr "{0, plural, one {# step} other {# steps}}"
 
+#. placeholder {0}: rows.length
+#: src/renderer/src/components/Chat.tsx
+msgid "{0, plural, one {# richiesta rifiutata} other {# richieste rifiutate}}"
+msgstr "{0, plural, one {# request refused} other {# requests refused}}"
+
 #. placeholder {0}: found.length
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "{0, plural, one {# risultato} other {# risultati}}"
@@ -9021,6 +9026,10 @@ msgstr "The screen works only when the bot computer is on and connected to the i
 #: src/renderer/src/components/PipView.tsx
 msgid "Lo schermo non risponde"
 msgstr "The screen does not answer"
+
+#: src/renderer/src/components/BotScreen.tsx
+msgid "Lo schermo non si è aperto"
+msgstr "The screen did not open"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
