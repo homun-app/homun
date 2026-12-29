@@ -673,7 +673,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
             // fase cartelle-mac (CM7): con le cartelle collegate gli strumenti dei file servono subito
             if (opts.subagent === undefined && macFolders.length > 0 && !groups.includes('mac')) groups.push('mac')
             // A small model asked for "the reminder" does not look for the tool first, it tries a command.
-            if (ctx.userDelegationTurn && currentMission() === undefined && !groups.includes('tasks') && listRoutines(agentId).some(r => r.agent_id === agentId)) groups.push('tasks')
+            if (ctx.userDelegationTurn && currentMission() === undefined && !groups.includes('tasks') && (turnPrep.activeProvider.kind === 'homun-local' || listRoutines(agentId).some(r => r.agent_id === agentId))) groups.push('tasks')
             return groups
           })(),
           ...(opts.subagent !== undefined ? { subagent: true } : {}),

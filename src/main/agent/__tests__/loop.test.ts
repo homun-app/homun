@@ -1948,6 +1948,14 @@ describe('fase 3 → fase risposta: message_user per i progressi, il testo final
     expect([sent('Parto dalla pagina.'), sent('Letta la pagina.')]).toEqual([true, true])
   })
 
+  it.each([['homun-local', true], ['openai', false]] as const)('the routine tool is there from the first step for %s: %s', async (kind, there) => {
+    h.virtualGroupsOff.off = true
+    h.db.providers = [{ id: 'prov', enabled: true, kind }]
+    h.llm.queue = [{ text: 'ok' }]
+    await runTurn(AGENT, 'ogni mattina alle 8 mandami un riassunto', emit)
+    expect((h.llm.toolsList[0] as { name: string }[]).some(t => t.name === 'update_state')).toBe(there)
+  })
+
   it('a direct request opens with the reminders and the library the bot already has, an automatic one does not', async () => {
     const items = (h as unknown as { libraryItems: Array<Record<string, unknown>> }).libraryItems
     h.virtualGroupsOff.off = true
