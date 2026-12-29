@@ -308,6 +308,8 @@ export interface SubagentToolDeps {
   parentTaskId?: number
   untrustedTurn: boolean
   automatic: boolean
+  /** a person is in the chat: nothing here may keep it waiting */
+  atOnce?: boolean
   /** Q1 (fase squadra): la squadra del turno (il figlio eredita l'autonomia) */
   squadId?: number
   /** Q7 (fase squadra): la lingua della conversazione (il brief la porta) */

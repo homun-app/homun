@@ -55,6 +55,7 @@ const NAMES: Record<string, ToolNameEntry> = {
   check_subagent: { it: 'Controllare un aiutante', en: 'Check a helper', action: { it: 'controllare un aiutante', en: 'check on a helper' } },
   message_subagent: { it: 'Scrivere a un aiutante', en: 'Message a helper', action: { it: 'scrivere a un aiutante', en: 'message a helper' } },
   stop_subagent: { it: 'Fermare un aiutante', en: 'Stop a helper', action: { it: 'fermare un aiutante', en: 'stop a helper' } },
+  update_job: { it: 'Aggiornare il lavoro', en: 'Update the job', action: { it: 'aggiornare il lavoro', en: 'update the job' } },
   wake_parent: { it: 'Svegliare il bot padre', en: 'Wake the parent bot', action: { it: 'svegliare il bot padre', en: 'wake the parent bot' } },
   create_agent: { it: 'Creare un bot', en: 'Create a bot', action: { it: 'creare un bot', en: 'create a bot' } },
   create_group: { it: 'Creare squadre', en: 'Create teams', action: { it: 'creare una squadra', en: 'create a team' } },

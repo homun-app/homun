@@ -50,6 +50,7 @@ import { getSubagent, openSubagentsOf } from '../../store/subagents'
 import { currentUserLanguage } from '../user-language'
 import { ui } from '../../../shared/ui-text'
 import { UI } from '../../../shared/ui-messages'
+import { isLocalProvider } from '../../../shared/network-host'
 import { appendSend, cooledNotices, uiSystemEntry, setApprovalStatus, hhmmOf, setStatus, emitLastEntry, endTurn } from './shared'
 
 export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
@@ -818,7 +819,10 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
     // fase token · nucleo (R8.2): i punti 1-3 della guida sono nel prompt
     // del bot NORMALE (spawn_subagent sta nel suo nucleo)
     // fase cartelle-mac (CM7): la sezione «I file del Mac» solo con il gruppo mac attivo (cartelle collegate o find_tools)
-    systemText = systemPrompt(agent, { main: isMain, mission, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined, groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
+    // a small model on this Mac has one lane and little room: there the bot keeps working in the chat
+    const jobs = (ctx.userDelegationTurn || (wake && !ctx.automatic)) && opts.taskId === undefined && !ctx.squad && !mission &&
+      !isLocalProvider(turnPrep.activeProvider)
+    systemText = systemPrompt(agent, { main: isMain, mission, teams: opts.groupTurn !== undefined, subagents: opts.groupTurn === undefined && (jobs ? 'jobs' : true), groups: turnCatalog.map((g) => g.id), mac: assembledActiveGroups.includes('mac') }) +
         // l'ELENCO delle cartelle collegate (variabile, cambia solo quando l'utente le cambia): prima delle sezioni che cambiano più spesso
       (macFolders.length ? `\n${macFoldersBlock(macFolders.map((f) => ({ shortPath: f.shortPath, mode: f.mode })))}` : '') +
       mainSection + buildSkillsSection(agentId) + connectorsSection +

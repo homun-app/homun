@@ -268,7 +268,7 @@ export async function runSubagentTool(
     return {
       // R8.2: il result riuscito chiude col richiamo a spawnare SUBITO gli
       // altri pezzi indipendenti, nello stesso turno
-      output: `Subagent "${title}" launched (id ${childId}): it works in parallel; the batch results all arrive together when the last one finishes. Do not wait for it in a loop.\n${SPAWN_SIBLINGS_RULE}`,
+      output: `Subagent "${title}" launched (id ${childId}): it works in parallel; the batch results all arrive together when the last one finishes. Do not wait for it in a loop.\n${deps.atOnce ? HANDED_OVER_RULE : SPAWN_SIBLINGS_RULE}`,
       card: { type: 'subagent', subagentId: childId, title },
       changed: true
     }
@@ -331,6 +331,7 @@ export async function runSubagentTool(
       subagentEmptyWaits.delete(`${agentId}:${row.id}`)
       return { output: render() }
     }
+    if (deps.atOnce) return { output: `${render()}\nIt goes on by itself: answer the user now with what is above.`, meta: { subagentNews: true } }
     const wait = await waitForSubagentChange({
       snapshot,
       sleep: subagentWaitSleep,
@@ -536,6 +537,8 @@ export const toolStuckNudge = (tool: string): string =>
  * Il simulatore dell'eval la usa per lo stesso result.
  */
 export const SPAWN_SIBLINGS_RULE = 'Spawn the other independent pieces now, in this same turn; do not research them yourself.'
+/** In the chat of a person one request is one job, and the chat is theirs again at once. */
+export const HANDED_OVER_RULE = 'If the request has other independent pieces, spawn them now. Otherwise close with ONE sentence to the user: what you understood and what will be ready. Do not research it yourself.'
 
 /**
  * T1: le attese di check_subagent SENZA novità, CONSECUTIVE per figlio (chiave

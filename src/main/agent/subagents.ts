@@ -16,6 +16,10 @@ export const MAX_OPEN_SUBAGENTS = 6
 /** Punto 3: il summary di wake_parent al massimo 2.000 caratteri (condensato). */
 export const WAKE_SUMMARY_MAX_CHARS = 2_000
 
+/** How many times a job can bring something useful to the chat before its end: the chat stays quiet. */
+export const MAX_JOB_NEWS = 2
+export const JOB_NEWS_MAX_CHARS = 1_200
+
 /** La nota della chiusura automatica (il figlio non ha chiamato wake_parent). */
 export const AUTO_CLOSE_NOTE = '(automatic close: the subagent did not deliver with wake_parent)'
 
@@ -106,7 +110,9 @@ const SUBAGENT_BASE_TOOLS = new Set([
   // fase token (T2): la ricerca dei gruppi è del figlio come del padre
   // (browser e tasks si trovano; i gruppi esclusi dalla whitelist no)
   'find_tools',
-  'wake_parent'
+  // the work carries its own document to the end, in the same library
+  'write_document', 'read_document', 'edit_document',
+  'update_job', 'wake_parent'
 ])
 
 /** I motivi dei rifiuti, per gruppo: al modello arriva "non disponibile ai sottoagenti: <motivo>". */

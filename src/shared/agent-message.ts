@@ -500,6 +500,21 @@ export const SUBAGENTS_DONE_RULE =
  */
 export const SUBAGENT_LOOP_STOPPED_LINE = 'interrupted by the loop guard: the result is partial'
 
+/** What a job has already found, while it goes on: one short message to the person, or silence. */
+export function formatSubagentNews(row: { id: string; title: string }, news: string): string {
+  return [
+    '<risultati_sottoagenti>',
+    neutralizeClosingTag([
+      `<sottoagente id="${row.id}" titolo="${row.title.replace(/"/g, "'")}" esito="running">`,
+      neutralizeClosingTag(news, 'sottoagente'),
+      '</sottoagente>'
+    ].join('\n'), 'risultati_sottoagenti'),
+    '</risultati_sottoagenti>',
+    'This job is STILL GOING ON and has a first result. Tell the user in one or two sentences what they can already use and what is still being checked. Do not research, do not relaunch, do not call tools. If you have already told them the same, reply NO_RESPONSE.',
+    SUBAGENTS_DONE_RULE
+  ].join('\n')
+}
+
 /**
  * Punto 5: il testo dell'UNICO turno di risveglio del padre — un blocco
  * evidenza <risultati_sottoagenti> con un <sottoagente> per figlio (summary e

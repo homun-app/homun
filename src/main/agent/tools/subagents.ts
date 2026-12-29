@@ -49,6 +49,20 @@ export const subagentsDefs: ToolDef[] = [
   },
 ]
 
+/** Like wake_parent, only in the turn of a helper: how the person follows the work without reading it. */
+export const updateJobToolDef: ToolDef = {
+  name: 'update_job',
+  description: 'Keeps the job readable for the user. steps: 3-6 short planned steps, once, together with your first action. done: how many of them are finished, as you finish them. news: ONCE, as soon as you have a first result the user could already use. Always call it together with your next action, never alone.',
+  parameters: {
+    type: 'object',
+    properties: {
+      steps: { type: 'array', items: { type: 'string' }, description: 'The planned steps, a few words each, in the language of the user' },
+      done: { type: 'integer', description: 'How many planned steps are finished' },
+      news: { type: 'string', description: 'The first useful result, condensed, with what is still to be checked' }
+    }
+  }
+}
+
 /**
  * Fase 12 (punto 3): wake_parent NON sta in toolDefs — esiste solo nel turno
  * del FIGLIO (il loop lo aggiunge alla lista del figlio; nel padre non

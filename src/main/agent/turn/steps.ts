@@ -96,9 +96,10 @@ import { ensureLocalTurnProvider } from '../../../daemon/local-model'
 import { argGuardVerdict, redactGuardedArgs, userChatTextsOf } from '../arg-guard'
 import { builtinGroupOf } from '../core-tools'
 import { type Approval, type SendMessagePayload } from '../../../shared/types'
-import { subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
-import { closeSubagent, newSubagentBatchId } from '../../store/subagents'
-import { onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
+import { JOB_NEWS_MAX_CHARS, MAX_JOB_NEWS, subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
+import { allLibraryItems } from '../../store/library'
+import { closeSubagent, getSubagent, newSubagentBatchId, subagentsOfBatch } from '../../store/subagents'
+import { onSubagentNews, onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
 import { keepEnds, TOOL_RESULT_MAX_CHARS } from '../../../shared/keep-ends'
 import { UI } from '../../../shared/ui-messages'
@@ -228,6 +229,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   doneBefore = new Map(opts.resume ? doneActions(turnPrep.scopedEntries(), st.turnEntryId).filter(a => !a.name.startsWith('browser_')).flatMap(a => {
     try { return [[refusedCallKey(a.name, JSON.parse(a.arguments)), { once: onlyOnce(a.name), unknown: a.unknown }] as const] } catch { return [] }
   }) : [])
+  // What a job leaves is in reach where you read that it is ready: the last version of each document, once.
+  const showJobDocuments = () => {
+    const batch = opts.extraMeta?.subagentBatch
+    if (opts.initiator !== 'SUBAGENTS_DONE' || typeof batch !== 'string' || opts.extraMeta?.subagentNews || opts.taskId !== undefined) return
+    const began = new Map(subagentsOfBatch(db(), batch).map(row => [row.id, row.started_at ?? row.created_at]))
+    for (const item of allLibraryItems()) {
+      if (item.kind !== 'document' || item.archived || item.updatedAt < (began.get(item.authorAgentId) ?? Infinity)) continue
+      appendSend(agentId, { id: `job_${item.id}_${item.currentVersion}`, name: 'write_document', arguments: '{}' },
+        { type: 'document', id: item.id, title: item.title, version: item.currentVersion }, emit)
+    }
+  }
   let started = false
   const startWork = () => {
     if (!work || started) return
@@ -912,7 +924,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry
           await turnPrep.access.check()
-          if (ctx.deliverFinalText(reply, entry)) reportSources(reply)
+          if (ctx.deliverFinalText(reply, entry)) {
+            reportSources(reply)
+            showJobDocuments()
+          }
           else updateEntryContent(entry.id, text)
           // Q3 (fase squadra): il testo finale di un turno aperto da un
           // altro bot torna da solo al mittente del filo (a fine turno)
@@ -1060,6 +1075,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let seriesStopped = false
     // The browser shows one page: a second one opened in the same message replaces the first
     let openedPage = false
+    // calls that gave the work to a helper, or told one what changes
+    let handedOver = 0
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
@@ -3570,6 +3587,24 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // fase 12 (punto 3): la CONSEGNA del figlio — chiude il sottoagente
       // (status, summary, report_path) e passa al controllo del lotto (punto
       // 5). Il turno del figlio termina lì, come pass
+      if (call.name === 'update_job') {
+        const news = typeof input.news === 'string' ? input.news.trim().slice(0, JOB_NEWS_MAX_CHARS) : ''
+        const told = news ? turnPrep.scopedEntries().filter(e => e.kind === 'tool-call' && e.content === 'update_job' && e.meta?.news === true).length : 0
+        const send = !!opts.subagent && !!news && told < MAX_JOB_NEWS
+        const jobEntry = ctx.add({
+          agentId, kind: 'tool-call', role: 'assistant', content: 'update_job',
+          meta: { id: call.id, name: 'update_job', arguments: call.arguments, ...(send ? { news: true } : {}) }
+        })
+        emit({ type: 'entries', agentId, entries: [jobEntry] })
+        const row = opts.subagent && send ? getSubagent(db(), opts.subagent.id) : null
+        if (row) onSubagentNews(db(), { ...row, contaminated: st.contaminated || row.contaminated === 1 ? 1 : 0 }, news)
+        const output = !opts.subagent ? 'update_job is only valid inside a job.'
+          : news && !send ? 'Already told: go on, the rest arrives at the end with wake_parent.' : 'ok, go on with the work'
+        const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: output, meta: { callId: call.id } })
+        emit({ type: 'entries', agentId, entries: [res] })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: output })
+        continue
+      }
       if (call.name === 'wake_parent') {
         const wakeEntry = ctx.add({
           agentId, kind: 'tool-call', role: 'assistant', content: 'wake_parent',
@@ -3626,6 +3661,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           parentTaskId: opts.taskId,
           untrustedTurn: ctx.untrustedTurn,
           automatic: ctx.automatic,
+          // the person is in the chat: it never stands still to watch a job
+          atOnce: ctx.liveReplyTurn,
           // Q1 (fase squadra): il figlio di un turno di squadra ne eredita la squadra
           ...(squad ? { squadId: squad.id } : {}),
           language: turnPrep.userLang,
@@ -3647,6 +3684,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           st.spawnSucceededThisTurn = true
         }
         if (result.changed) subagentsChanged(agentId, emit)
+        if (result.changed && call.name !== 'stop_subagent') handedOver++
         // T1: il meta del result (subagentNews) attraversa e alimenta la
         // serie del loop-guard (l'attesa su un figlio che avanza non conta)
         const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: result.output, meta: { callId: call.id, ...(result.meta ?? {}) } })
@@ -5044,6 +5082,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     }
     // SV7: una protezione della serie ha fermato il turno in questo passo
     if (st.streakStop) break
+    // The work is in other hands and the sentence for the person is already written: the chat is free again
+    // now, without asking the model for the same sentence once more.
+    if (ctx.userDelegationTurn && text.trim() && handedOver === final.toolCalls.length && !midTurnDeliveries.get(agentId)?.length &&
+        ctx.deliverFinalText(text, entry)) {
+      turnPrep.finished = true
+      break
+    }
     // correzione C1: pass ha chiuso il turno di gruppo (niente altre chiamate).
     // fase 12: anche wake_parent chiude il turno del FIGLIO lì
     if (turnPrep.awaitingUser || st.passedSilence || st.wakeDone || ctx.controller.signal.aborted) break

@@ -8768,8 +8768,8 @@ describe('fase 12: il FIGLIO — tool, prompt, whitelist e consegna', () => {
     // del padre segue il gate e wake_parent CHIUDE l'elenco
     expect(seen).toEqual([
       'run-command', 'read-file', 'write-file', 'list-directory',
-      'web_search', 'web_fetch', 'memory', 'skill', 'find_tools',
-      'mcp__gmail__send_message', 'wake_parent'
+      'web_search', 'web_fetch', 'memory', 'document', 'skill', 'find_tools',
+      'mcp__gmail__send_message', 'update_job', 'wake_parent'
     ])
     // la facciata memory del figlio ha SOLO recall (update_memory è del padre)
     const memoryTool = seen.includes('memory')
@@ -9046,6 +9046,27 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     expect(res).toBeTruthy()
   })
 
+  it('a helper at work reads what its bot adds at its next step, without a second turn', async () => {
+    seedOpen()
+    let read = ''
+    h.llm.queue = [
+      async () => {
+        // the person writes in the chat while the helper is thinking
+        await runTurn(AGENT, 'parto dopo le 8', emit)
+        return { toolCalls: [{ id: 'w1', name: 'update_job', arguments: JSON.stringify({ done: 1 }) }] }
+      },
+      { text: 'Lo aggiungo: solo partenze dopo le 8.', toolCalls: [{ id: 'm9', name: 'message_subagent', arguments: JSON.stringify({ id: CHILD, text: 'parte dopo le 8' }) }] },
+      async (msgs: Array<{ role: string; content: string }>) => {
+        read = msgs.filter((m) => m.role === 'user').map((m) => String(m.content)).join('\n')
+        return { toolCalls: [{ id: 'w2', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+      }
+    ]
+    await runTurn(CHILD, 'brief', emit, undefined, { source: 'user', subagent: { id: CHILD, parentId: AGENT } })
+    expect(read).toContain('<messaggio_dal_padre')
+    expect(read).toContain('parte dopo le 8')
+    expect(h.db.entries.some((e) => e.agentId === AGENT && String(e.content).includes('solo partenze dopo le 8'))).toBe(true)
+  })
+
   it('message_subagent a un figlio STOPPED o EXPIRED → rifiuto', async () => {
     seedOpen('stopped')
     h.llm.queue = [
@@ -9153,6 +9174,24 @@ describe('T1 (fase web-strategia): check_subagent è un\'attesa VERA, non un cic
     })
   }
 
+  it('in the chat of a person it answers at once: the chat never stands still to watch a job', async () => {
+    const { setCheckSubagentWaitForTests } = await import('../loop')
+    setCheckSubagentWaitForTests({ maxMs: 60_000, pollMs: 10 })
+    try {
+      seedRunning()
+      const start = Date.now()
+      h.llm.queue = [
+        { toolCalls: [{ id: 't0a', name: 'check_subagent', arguments: JSON.stringify({ id: CHILD }) }] },
+        { text: 'Sta leggendo i siti.' }
+      ]
+      await runTurn(AGENT, 'a che punto è?', emit)
+      expect(Date.now() - start).toBeLessThan(5_000)
+      expect(String(h.llm.calls[1]!.find((m) => m.role === 'tool')!.content)).toContain('status running')
+    } finally {
+      setCheckSubagentWaitForTests(null)
+    }
+  })
+
   it('figlio che AVANZA durante l\'attesa: il result torna SUBITO col passo nuovo, senza «nessuna novità»', async () => {
     const { setCheckSubagentWaitForTests } = await import('../loop')
     setCheckSubagentWaitForTests({ maxMs: 5_000, pollMs: 5 })
@@ -9162,7 +9201,7 @@ describe('T1 (fase web-strategia): check_subagent è un\'attesa VERA, non un cic
         { toolCalls: [{ id: 't1a', name: 'check_subagent', arguments: JSON.stringify({ id: CHILD }) }] },
         { toolCalls: [{ id: 't1b', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
       ]
-      const turn = runTurn(AGENT, 'come va la ricerca', emit)
+      const turn = runTurn(AGENT, 'come va la ricerca', emit, undefined, { source: 'routine', title: 'Ricerca' })
       // il figlio fa un passo in più SOLO DOPO che l'attesa è partita (la
       // tool-call di check è nel transcript del padre)
       await vi.waitFor(() => {
@@ -9196,7 +9235,7 @@ describe('T1 (fase web-strategia): check_subagent è un\'attesa VERA, non un cic
         { toolCalls: [{ id: 't2b', name: 'check_subagent', arguments: JSON.stringify({ id: CHILD }) }] },
         { toolCalls: [{ id: 't2c', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
       ]
-      await runTurn(AGENT, 'come va', emit)
+      await runTurn(AGENT, 'come va', emit, undefined, { source: 'routine', title: 'Ricerca' })
       const results = h.llm.calls[h.llm.calls.length - 1]!.filter((m) => m.role === 'tool').map((m) => String(m.content))
       expect(results[0]).toMatch(/nothing new/i)
       expect(results[0]).not.toMatch(/close your turn/i)
@@ -11882,7 +11921,21 @@ describe('fase token·nucleo (R8): le righe fisse nei result e il gruppo subagen
     await runTurn(AGENT, 'cerca su X', emit)
     const res = h.db.entries.find((e) => e.kind === 'tool-result' && e.meta?.callId === 'sx1')!
     expect(String(res.content)).toContain('launched')
-    expect(String(res.content).trimEnd().endsWith('Spawn the other independent pieces now, in this same turn; do not research them yourself.')).toBe(true)
+    // a person is in the chat: the other pieces go too, then one sentence and the chat is free
+    expect(String(res.content)).toContain('spawn them now')
+    expect(String(res.content)).toContain('close with ONE sentence')
+  })
+
+  it('a request handed over with its sentence closes the turn in one call: sentence, job, chat free', async () => {
+    h.llm.queue = [
+      { text: 'Cerco treni e pullman del 4 gennaio e ti preparo il documento.', toolCalls: [{ id: 'sy1', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Viaggio del 4 gennaio', brief: LONG_BRIEF }) }] },
+      { text: 'non deve servire' }
+    ]
+    await runTurn(AGENT, 'come torno a Napoli?', emit)
+    expect(h.llm.calls).toHaveLength(1)
+    const mine = h.db.entries.filter((e) => e.agentId === AGENT)
+    expect(mine.some((e) => e.role === 'assistant' && String(e.content).includes('Cerco treni e pullman del 4 gennaio'))).toBe(true)
+    expect(subagentsState.rows.filter((r) => r.title === 'Viaggio del 4 gennaio')).toHaveLength(1)
   })
 
   it('R8.2: il gruppo subagents si attiva DA SOLO quando il bot ha un figlio APERTO', async () => {
