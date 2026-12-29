@@ -63,6 +63,7 @@ import { ChatHead } from '../components/ui/chat-head'
 import { File as FileIcon, ListChecks } from '../components/ui/glyphs'
 import { JobSign } from '../components/ui/job-sign'
 import { PanelTabs, PanelTabsEnd } from '../components/ui/panel-tabs'
+import { SideAction, SideEdit, SideSection, SideUndo } from '../components/ui/side-list'
 import { PanelAlert, PanelAsk, PanelBack, PanelBody, PanelButton, PanelColumn, PanelFoot, PanelGroup, PanelList, PanelNote, PanelRow, PanelScreen, PanelSearch, PanelSheet, PanelStatus, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
@@ -215,7 +216,8 @@ export const SEZIONI = [
   { id: 'elenchi', titolo: 'flat-list, list-row e list-group', componenti: ['flat-list', 'list-row', 'list-group'] },
   { id: 'passi', titolo: 'step-row', componenti: ['step-row'] },
   { id: 'testate', titolo: 'section, page-header, column-head', componenti: ['section', 'page-header', 'column-head'] },
-  { id: 'colonna-destra', titolo: <Trans>Colonna a destra</Trans>, componenti: ['side-panel', 'chat-head'] },
+  { id: 'colonna-destra', titolo: <Trans>Colonna a destra</Trans>, componenti: ['side-panel', 'panel-tabs', 'job-sign', 'chat-head'] },
+  { id: 'colonna-sinistra', titolo: <Trans>Colonna a sinistra</Trans>, componenti: ['side-list'] },
   { id: 'schermo', titolo: <Trans>Schermo</Trans>, componenti: ['screen'] },
   { id: 'team-board', titolo: 'Mappa del team', componenti: ['team-board'] },
   { id: 'ricerca', titolo: 'search-field, filter-chips e page-toolbar', componenti: ['search-field', 'filter-chips', 'page-toolbar'] },
@@ -623,6 +625,11 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'colonna-sinistra' && <div className="flex w-60 flex-col bg-sidebar p-2 text-body">
+        <SideSection first><SideEdit title><Trans>Nome della sezione</Trans></SideEdit></SideSection>
+        <SideSection><div className="flex h-control items-center"><span className="flex-1">Offerte clienti</span><SideAction shown><Trans>Ripristina</Trans></SideAction></div></SideSection>
+        <SideSection><SideUndo text="Eliminato: Conti" action="Annulla" onAction={() => undefined} /></SideSection>
+      </div>}
       {id === 'colonna-destra' && <div className="grid grid-cols-2 items-start gap-4">
         <div className="relative flex h-150">
           <PanelColumn label="Pannello" overlay={false} width={380} head={<>

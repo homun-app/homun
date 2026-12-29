@@ -714,10 +714,10 @@
 
 /* Il segno di stato delle righe della barra (StateSign variant="slot"): fermo, 12 px; il punto verde è solo per chi aspetta te */
 /* nel livello dei componenti: al passaggio le utility della riga lo nascondono, e il «⋯» prende il suo posto */
-@layer components { .side-slot-sign { display: grid; flex: none; place-items: center; width: 12px; height: 12px; } }
+@layer components { .side-slot-sign { display: grid; flex: none; place-items: center; width: 16px; height: 16px; } }
 .state-slot-dot { display: block; width: 7px; height: 7px; border-radius: 9999px; }
-.state-slot-dot--waiting { background: var(--primary); }
-.state-slot-work { box-sizing: border-box; width: 8px; height: 8px; border: 1.5px solid var(--muted-foreground); border-radius: 9999px; opacity: .7; }
+.state-slot-dot--waiting { background: var(--waiting); }
+.state-slot-work { box-sizing: border-box; width: 9px; height: 9px; border: 1.5px solid var(--muted-foreground); border-radius: 9999px; opacity: .7; }
 /* le chat della barra: la barra di scorrimento ha sempre il suo posto, le righe non si spostano quando compare */
 .side-scroll { scrollbar-gutter: stable; padding-right: 2px; }
 

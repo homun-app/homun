@@ -230,14 +230,14 @@ describe('BR3 — «Squadre» e «Bot» si chiudono e si riaprono dal titolo', (
     expect(rowNames(tree)).toContain('Weekend Torino')
   })
 
-  it('sezione chiusa con un bot che aspetta te → il conteggio è sul titolo (in primary, A2.5); aperta non c’è: lo dicono le righe', () => {
+  it('sezione chiusa con un bot che aspetta te → il conteggio è sul titolo (in ambra); aperta non c’è: lo dicono le righe', () => {
     lsStore.set(GROUP_BOTS, '0')
     const chiusa = renderSidebar()
     const title = byTestid(chiusa, 'sidebar-section-bots')[0]!
     const count = findAll(title, (n) => n.tag === 'span' && textOf(n) === '1')[0]
     expect(count, 'il conteggio sul titolo').toBeTruthy()
     expect(count!.attrs['aria-label']).toBe('1 ti aspettano')
-    expect(has(count!, 'text-primary')).toBe(true)
+    expect(has(count!, 'text-waiting')).toBe(true)
     expect(has(count!, 'tabular-nums')).toBe(true)
     expect(textOf(title)).toBe('Bot1')
     // aperta: niente conteggio sul titolo — il segno sta sulla riga di «Ricerche»

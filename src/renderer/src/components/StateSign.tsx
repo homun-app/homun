@@ -43,7 +43,7 @@ export type StateSignVariant = 'default' | 'slot'
  * - `default`: le card in chat e la pillola di attenzione (tre puntini blu,
  *   pallino arancio con onda, arco verde felice);
  * - `slot`: a destra del nome nelle righe della barra, fermo: `aspetta-te` =
- *   punto verde 7 px; `lavora` = cerchietto grigio 8 px; `finito` = nessun
+ *   punto ambra 7 px; `lavora` = cerchietto grigio 9 px; `finito` = nessun
  *   segno a vista, perché lo dice il nome in evidenza (resta per chi ascolta);
  *   `fermo` = null. `aria-label` col nome dello stato.
  */

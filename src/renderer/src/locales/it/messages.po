@@ -362,6 +362,16 @@ msgstr "{0} min"
 msgid "{0} min fa"
 msgstr "{0} min fa"
 
+#. placeholder {0}: problem.name
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{0} non è stata ripristinata. Riprova."
+msgstr "{0} non è stata ripristinata. Riprova."
+
+#. placeholder {0}: problem.name
+#: src/renderer/src/components/Sidebar.tsx
+msgid "{0} non è stato ripristinato. Riprova."
+msgstr "{0} non è stato ripristinato. Riprova."
+
 #. placeholder {0}: message.service
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "{0} non è tra le app del catalogo. "
@@ -1989,10 +1999,6 @@ msgstr "Apri il suo computer"
 msgid "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 msgstr "Apri Impostazioni → Approvazione automatica con una regola precompilata"
 
-#: src/renderer/src/components/Sidebar.tsx
-msgid "Apri impostazioni della squadra"
-msgstr "Apri impostazioni della squadra"
-
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Apri l’installazione"
 msgstr "Apri l’installazione"
@@ -2300,7 +2306,6 @@ msgid "Attive, {active}"
 msgstr "Attive, {active}"
 
 #: src/renderer/src/components/ActivityPanel.tsx
-#: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "Attività"
 msgstr "Attività"
@@ -3601,6 +3606,10 @@ msgstr "Colonna"
 #: src/renderer/src/galleria/componenti.tsx
 msgid "Colonna a destra"
 msgstr "Colonna a destra"
+
+#: src/renderer/src/galleria/componenti.tsx
+msgid "Colonna a sinistra"
+msgstr "Colonna a sinistra"
 
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/ui/team-look.tsx
@@ -5402,8 +5411,8 @@ msgid "Elimina la squadra {0}?"
 msgstr "Elimina la squadra {0}?"
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Elimina sezione (i bot restano)"
-msgstr "Elimina sezione (i bot restano)"
+msgid "Elimina sezione"
+msgstr "Elimina sezione"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Eliminare «{title}»?"
@@ -5427,12 +5436,13 @@ msgid "Eliminate"
 msgstr "Eliminate"
 
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Eliminati, si recuperano per 30 giorni"
-msgstr "Eliminati, si recuperano per 30 giorni"
+msgid "Eliminati, per 30 giorni"
+msgstr "Eliminati, per 30 giorni"
 
+#. placeholder {0}: undo.name
 #: src/renderer/src/components/Sidebar.tsx
-msgid "Eliminato"
-msgstr "Eliminato"
+msgid "Eliminato: {0}"
+msgstr "Eliminato: {0}"
 
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/VaultSettings.tsx
@@ -6626,6 +6636,10 @@ msgstr "I bot li usano quando non c’è un servizio con chiave. Ricevono le ric
 msgid "I bot li vedono, perché servono a scrivere le bozze. Sul Mac sono cifrati."
 msgstr "I bot li vedono, perché servono a scrivere le bozze. Sul Mac sono cifrati."
 
+#: src/renderer/src/components/Sidebar.tsx
+msgid "I bot restano"
+msgstr "I bot restano"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "I bot restano attivi anche a finestra chiusa."
 msgstr "I bot restano attivi anche a finestra chiusa."
@@ -7564,6 +7578,7 @@ msgid "Impostazioni del bot"
 msgstr "Impostazioni del bot"
 
 #: src/renderer/src/components/Settings.tsx
+#: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Impostazioni della squadra"
 msgstr "Impostazioni della squadra"
@@ -8401,7 +8416,6 @@ msgid "La sto ripristinando."
 msgstr "La sto ripristinando."
 
 #: src/renderer/src/components/SearchDialog.tsx
-#: src/renderer/src/components/Sidebar.tsx
 msgid "la tua chat"
 msgstr "la tua chat"
 
@@ -9839,6 +9853,7 @@ msgid "rpc.invalidServerSlug"
 msgstr "Nome del server non valido"
 
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Nome della sezione"
 msgstr "Nome della sezione"
 
@@ -12215,6 +12230,7 @@ msgstr "Riprendo la richiesta scaduta"
 #: src/renderer/src/components/PageView.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/galleria/componenti.tsx
 msgid "Ripristina"
 msgstr "Ripristina"
 
@@ -12254,11 +12270,6 @@ msgstr "Ripristino da verificare. Aggiorna l’elenco."
 #: src/renderer/src/components/Sidebar.tsx
 msgid "archive.refresh"
 msgstr "Ripristino eseguito. Aggiorna l’elenco."
-
-#. js-lingui-explicit-id
-#: src/renderer/src/components/Sidebar.tsx
-msgid "archive.failed"
-msgstr "Ripristino non riuscito. Riprova."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts

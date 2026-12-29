@@ -1,10 +1,10 @@
-// Sidebar — la barra laterale, com'è nei mockup approvati il 27 dicembre 2026.
-// In alto le voci fisse (Nuovo, Cerca, Da approvare, Libreria, Plugin, Attività), ferme; sotto
+// Sidebar — la barra laterale, com'è nei mockup approvati il 29 dicembre 2026.
+// In alto le voci fisse (Nuovo, Cerca, Da approvare, Libreria, Plugin), ferme; sotto
 // scorrono le chat: i fissati, poi le sezioni (Team, Bot, quelle con un nome) nell'ordine scelto,
 // poi «Archiviati». In fondo il tuo nome e le Impostazioni.
 //
 // Una riga è [icona 18] [nome] [segno]. La barra resta quieta anche con molti progetti:
-//   - un punto verde solo per chi aspetta te;
+//   - un solo colore può accendersi, l'ambra: un punto per chi aspetta te, un numero dove li conta;
 //   - un cerchietto grigio fermo per chi lavora: niente gira;
 //   - il nome in evidenza per chi ha finito e non hai ancora guardato;
 //   - cinque righe per sezione, il resto dietro una sola voce, che dice quanti lì dentro ti aspettano.
@@ -18,7 +18,7 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { LayoutGrid, type LucideIcon } from 'lucide-react'
-import { Settings, Plus, Search, Library as LibraryIcon, ChevronRight, Activity as ActivityIcon, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
+import { Settings, Plus, Search, Library as LibraryIcon, ChevronDown, ChevronRight, PanelLeft, ShieldCheck, Ellipsis, Plug } from './ui/glyphs'
 import { SearchDialog } from './SearchDialog'
 import { usePageOpen } from '../lib/page-open'
 import { useStore, api } from '../store'
@@ -26,7 +26,7 @@ import {
   buildSidebarModel, attentionSummary, orderRows, cutRows, memberCut,
   rowStateOf, SIDEBAR_ROW_LIMIT, TEAM_MEMBER_LIMIT,
   agentKey, groupKey, sectionOfKey, visibleSectionOrder, resolveSidebarDrop, dropTargetId, sidebarDropVisual,
-  type RowState, type SidebarModel, type SidebarTeam, type SidebarBot, type AttentionState,
+  type RowState, type SidebarModel, type SidebarTeam, type SidebarBot, type SidebarPinnedItem, type AttentionState,
   type SidebarDropItem, type SidebarDropTarget, type SidebarDropEffect, type SidebarDropVisual
 } from '../sidebar-utils'
 // P6 (fase uso-permessi): il segno di stato condiviso con le card della chat
@@ -52,6 +52,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger
 } from './ui/dropdown-menu'
+import { PanelCount } from './ui/panel-tabs'
+import { SideAction, SideEdit, SideSection, SideUndo } from './ui/side-list'
 import { TeamMark } from './ui/team-look'
 import { Text } from './ui/text'
 
@@ -196,37 +198,35 @@ const writeLS = (key: string, value: string): void => {
   }
 }
 
-/** La riga: alta 34, rientro 10, icona 18, nome. Il fondo della riga attiva e quello del passaggio sono della barra. */
-const ROW = 'flex h-row-side w-full shrink-0 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body transition-colors'
+/** La riga: alta 32, rientro 8, icona 18, nome. Il fondo della riga attiva e quello del passaggio sono della barra. */
+const ROW = 'flex h-control w-full shrink-0 items-center gap-nav-inset rounded-control px-row-inset text-left text-body transition-colors'
 const ROW_ON = 'bg-sidebar-accent'
 const ROW_OFF = 'hover:bg-sidebar-hover'
 /** Le righe col menu: l'involucro porta il fondo e il menu, il bottone del nome prende tutta la riga, il «⋯» gli sta sopra a destra. */
-const ROW_SHELL = 'group relative flex h-row-side w-full shrink-0 items-center rounded-control transition-colors'
+const ROW_SHELL = 'group relative flex h-control w-full shrink-0 items-center rounded-control transition-colors'
 /** Al passaggio, da tastiera e a menu aperto il nome lascia il posto al «⋯». Col segno in riga non si sposta niente: il segno esce e il «⋯» occupa il suo posto. */
-const ROW_BODY = 'flex h-full min-w-0 flex-1 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body group-hover:pr-8 group-has-focus-visible:pr-8'
+const ROW_BODY = 'flex h-full min-w-0 flex-1 items-center gap-nav-inset rounded-control px-row-inset text-left text-body group-hover:pr-8 group-has-focus-visible:pr-8'
 const ROW_BODY_OPEN = 'pr-8'
 const ROW_SIGN = 'group-hover:hidden group-has-focus-visible:hidden'
 /** Il «⋯» delle righe e delle sezioni: a riposo non si vede e non prende il clic. */
 const ROW_MORE = 'absolute right-1 grid size-6 place-items-center rounded-control text-muted-foreground transition-colors hover:text-foreground pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100'
 const ROW_MORE_OPEN = 'pointer-events-auto opacity-100'
+/** Il titolo di una sezione: una riga bassa e grigia, senza fondo; al passaggio si fa più scura. */
+const HEAD = 'group relative flex h-7 w-full shrink-0 items-center rounded-control text-small text-muted-foreground transition-colors hover:text-foreground'
 /** Fase barra-ordine (BO3): la linea di inserimento (2 px, bg-primary) e lo sfondo attenuato sull'intestazione bersaglio. */
 const DROP_LINE = 'pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-primary'
 const DROP_HEAD = 'rounded-control bg-sidebar-hover'
 
-/** Quanti ti aspettano: verde, come il punto. Senza nessuno non c'è. */
+/** Quanti ti aspettano: ambra, come il punto. Senza nessuno non c'è. */
 function Count({ n, label, testid, className }: { n: number; label?: string; testid?: string; className?: string }): React.ReactNode {
   if (n === 0) return null
-  return <Text as="span" size="small" tone="primary" weight="medium" shrink={false} className={cn('min-w-3 text-center tabular-nums', className)} data-testid={testid} aria-label={label} title={label}>{n}</Text>
+  return <PanelCount className={className} data-testid={testid} aria-label={label} title={label}>{n}</PanelCount>
 }
 
 /** Il nome in una riga: in evidenza se c'è qualcosa di finito che non hai ancora guardato. */
 function RowName({ name, fresh = false, onRename }: { name: string; fresh?: boolean; onRename?(): void }): React.ReactNode {
   return <Text as="span" size="inherit" weight={fresh ? 'semibold' : 'normal'} truncate className="flex-1" data-testid="row-name" onDoubleClick={onRename}>{name}</Text>
 }
-
-/** Una sezione: 18 px sopra il titolo, 4 fra le righe. */
-const PINS = 'flex shrink-0 flex-col gap-1'
-const SECTION = 'flex shrink-0 flex-col gap-1 pt-side-group'
 
 /** Attributi e handler HTML5 di una riga o di un'intestazione trascinabile (BO3). */
 interface SidebarDragItem {
@@ -297,7 +297,7 @@ function Title(props: {
       onDragEnd={d?.onDragEnd}
       data-drop-head={d?.visual.head || undefined}
       data-drop-denied={d?.visual.denied || undefined}
-      className={cn(ROW_SHELL, ROW_OFF, d?.dragging && 'opacity-50', d?.visual.head && DROP_HEAD, d?.visual.denied && 'cursor-not-allowed')}
+      className={cn(HEAD, d?.dragging && 'opacity-50', d?.visual.head && DROP_HEAD, d?.visual.denied && 'cursor-not-allowed')}
       onContextMenu={props.onContextMenu}
     >
       {d?.visual.line && <DropLine side={d.visual.line} />}
@@ -306,9 +306,11 @@ function Title(props: {
         aria-label={sezione && attesa ? `${sezione}, ${attesa}` : sezione}
         data-testid={testid}
         onClick={onToggle}
-        className={ROW_BODY}
+        className="flex h-full min-w-0 flex-1 items-center gap-1 rounded-control px-row-inset text-left group-hover:pr-8 group-has-focus-visible:pr-8"
       >
-        <Text as="span" size="small" tone="muted" truncate className="flex-1" data-testid="section-title-text">{children}</Text>
+        <span className="truncate" data-testid="section-title-text">{children}</span>
+        <Icon icon={open ? ChevronDown : ChevronRight} className="size-3" />
+        <span className="flex-1" />
         <Count n={gruppo.waiting} label={attesa} testid="section-waiting-count" className={ROW_SIGN} />
       </button>
       {action}
@@ -370,12 +372,12 @@ function rowMoveTo(agent: Agent, sections: string[], onNewSection: () => void): 
 }
 
 /**
- * La riga del bot PRINCIPALE: accanto al nome dice «la tua chat». È un fissato come gli altri
+ * La riga del bot PRINCIPALE. È un fissato come gli altri
  * (fase barra-ordine, BO1): dal suo menu si toglie dai Fissati e si riporta. Rinomina, Archivia ed
  * Elimina non le ha mai avute da qui.
  */
-function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | null; sections: string[]; drag?: SidebarDrag }) {
-  const { t, i18n } = useLingui()
+function MainRow({ bot, pin, sections, drag, onNewSection }: { bot: SidebarBot; pin: Pin | null; sections: string[]; drag?: SidebarDrag; onNewSection(agentId: string): void }) {
+  const { i18n } = useLingui()
   const agent = bot.agent
   const info = useBotInfo(agent.id)
   const select = useStore((s) => s.select)
@@ -383,19 +385,13 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
   const activeId = useStore((s) => s.activeId)
   const openGroupId = useStore((s) => s.openGroupId)
   const state = bot.state
-  // fase barra-ordine (BO2): «Nuova sezione…» apre il campo al posto del nome
   const [menuOpen, setMenuOpen] = useState(false)
-  const [creating, setCreating] = useState(false)
-  const rowBtnRef = useRef<HTMLButtonElement>(null)
-  const restoreRowFocus = (restore?: boolean): void => {
-    if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
-  }
   if (!info) return null
   const childWaiting = bot.childWaiting
   const active = !covered && agent.id === activeId && openGroupId === null
   // A2.3: lo stato della riga (anche «finito» = una risposta da leggere quando non è aperta)
   const rs = rowStateOf(state, childWaiting, !active && agent.unread > 0)
-  const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null }, creating)
+  const d = drag?.item({ kind: 'agent', id: agent.id, pinned: pin !== null, section: agent.section ?? null })
   return (
     <div
       data-agent={agent.id}
@@ -410,16 +406,11 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       {d?.visual.line && <DropLine side={d.visual.line} />}
-      {creating
-        ? <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
-        : (
-          <button ref={rowBtnRef} onClick={() => void select(agent.id)} className={cn(ROW_BODY, menuOpen && ROW_BODY_OPEN)} title={i18n.t(rowStateTip(agent.name, rs))}>
-            <Portrait agent={agent} size={18} />
-            <RowName name={agent.name} fresh={rs === 'finito' && !active} />
-            <Text as="span" size="small" tone="muted" shrink={false}><Trans>la tua chat</Trans></Text>
-            <RowSign state={rs} hidden={menuOpen} />
-          </button>
-        )}
+      <button onClick={() => void select(agent.id)} className={cn(ROW_BODY, menuOpen && ROW_BODY_OPEN)} title={i18n.t(rowStateTip(agent.name, rs))}>
+        <Portrait agent={agent} size={18} />
+        <RowName name={agent.name} fresh={rs === 'finito' && !active} />
+        <RowSign state={rs} hidden={menuOpen} />
+      </button>
         <RowMenu
           main
           open={menuOpen}
@@ -428,7 +419,7 @@ function MainRow({ bot, pin, sections, drag }: { bot: SidebarBot; pin: Pin | nul
           pin={pin ?? NON_FISSATO}
           onTogglePin={() => { void useStore.getState().toggleSidebarPin(agentKey(agent.id)) }}
           onMovePin={pin ? pinMover(agentKey(agent.id), pin.total) : undefined}
-          {...(pin === null ? { moveTo: rowMoveTo(agent, sections, () => setCreating(true)) } : {})}
+          {...(pin === null ? { moveTo: rowMoveTo(agent, sections, () => onNewSection(agent.id)) } : {})}
         />
     </div>
   )
@@ -495,14 +486,11 @@ function InlineName({ name, testid, onCommit, onCancel, placeholder, ariaLabel, 
       }}
       // the window that loses the focus also blurs the field, which stays the active element: what is being written is kept
       onBlur={(e) => { if (document.activeElement !== e.currentTarget) onCancel(e.relatedTarget === null) }}
-      // fase design (DS4): un campo da 32 (h-control-sm), come ogni controllo
-      // piccolo. Fondo CARD col bordo, non fondo muted: la riga che si rinomina
-      // è quasi sempre quella attiva, che ha già il fondo muted — il campo ci
-      // spariva dentro e restava il solo cursore a dire che si stava scrivendo
-      className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"
+      // alto 24, dentro la riga da 32: bordo verde e fondo della pagina, così si vede che si sta scrivendo
+      className="no-drag h-6 min-w-0 flex-1 rounded-badge border border-primary bg-background px-label-gap text-body outline-none placeholder:text-muted-foreground"
     />
   )
-  // col suggerimento sotto: campo e riga stanno in una colonna (il campo resta alto 32)
+  // col suggerimento sotto: campo e riga stanno in una colonna (il campo resta alto 24)
   if (!hint) return campo
   return (
     <span className="flex min-w-0 flex-1 flex-col">
@@ -605,10 +593,9 @@ function SectionHead(props: {
             <DropdownMenuItem disabled={index < 0 || index >= order.length - 1} onClick={() => move('down')}><Trans>Sposta giù</Trans></DropdownMenuItem>
             {nome !== null && (
               <>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => { afterCloseRef.current = () => setRenaming(true) }}><Trans>Rinomina</Trans></DropdownMenuItem>
-                {/* niente conferma: non si perde niente — lo dice la voce stessa */}
-                <DropdownMenuItem onClick={() => void useStore.getState().dissolveSection(nome)}><Trans>Elimina sezione (i bot restano)</Trans></DropdownMenuItem>
+                {/* niente conferma: non si perde niente, i bot tornano in «Bot» */}
+                <DropdownMenuItem title={t`I bot restano`} onClick={() => void useStore.getState().dissolveSection(nome)}><Trans>Elimina sezione</Trans></DropdownMenuItem>
               </>
             )}
           </DropdownMenuContent>
@@ -625,13 +612,15 @@ function SectionHead(props: {
  * bottone «⋯» (visibile al passaggio del mouse, gruppo `group` sulla riga) e
  * con il TASTO DESTRO sulla riga stessa (onContextMenu del contenitore, che
  * comanda questo stato `open`). Voci: Rinomina · Archivia · Elimina; per i
- * team anche «Apri impostazioni della squadra» (autonomia e membri). Il bot
+ * team anche «Impostazioni della squadra» (autonomia e membri). Il bot
  * PRINCIPALE non lo riceve mai.
  * Il bottone compare al passaggio del mouse e da tastiera, e RESTA quando il
  * menu è aperto — anche quello aperto col tasto destro.
  */
 type RowMenuProps = {
   open: boolean
+  /** si sta scrivendo il nome: il «⋯» non sta sopra il campo */
+  busy?: boolean
   onOpenChange(v: boolean): void
   agentId?: string
   groupId?: number
@@ -672,7 +661,7 @@ function RowMenu(props: RowMenuProps) {
           data-testid="row-more"
           {...(props.agentId !== undefined ? { 'data-agent': props.agentId } : {})}
           {...(props.groupId !== undefined ? { 'data-group': String(props.groupId) } : {})}
-          className={cn(ROW_MORE, props.open && ROW_MORE_OPEN)}
+          className={cn(ROW_MORE, props.open && ROW_MORE_OPEN, props.busy && 'hidden')}
           aria-label={t`Altre azioni`}
           title={t`Altre azioni`}
           onClick={(e) => e.stopPropagation()}
@@ -722,24 +711,14 @@ function RowMenu(props: RowMenuProps) {
             </>
           )
         )}
-        {props.pin && props.groupId !== undefined && <DropdownMenuSeparator />}
-        {props.onSettings && (
-          <>
-            <DropdownMenuItem onClick={props.onSettings}><Trans>Apri impostazioni della squadra</Trans></DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
+        {props.onSettings && <DropdownMenuItem onClick={props.onSettings}><Trans>Impostazioni della squadra</Trans></DropdownMenuItem>}
         {!props.main && props.onRename && (
           <DropdownMenuItem onClick={() => { afterCloseRef.current = () => props.onRename?.() }}><Trans>Rinomina</Trans></DropdownMenuItem>
         )}
         {!props.main && props.onArchive && props.onDelete && (
           <>
             <DropdownMenuItem onClick={props.onArchive}><Trans>Archivia</Trans></DropdownMenuItem>
-            {/* la variante del pezzo, non le classi a mano: il menu sa già come si
-                vede una voce distruttiva (rossa, ed evidenziata in rosso quando la
-                si scorre col puntatore o con la tastiera). Prima stavano qui
-                `text-destructive` e la variante focus: della stessa cosa — e focus:
-                in questa base non si scrive (B5: l'anello del fuoco solo da tastiera) */}
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={props.onDelete}><Trans>Elimina</Trans></DropdownMenuItem>
           </>
         )}
@@ -882,10 +861,10 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
       >
         {d?.visual.line && <DropLine side={d.visual.line} />}
         {renaming ? (
-          <span className={ROW_BODY}>
+          <SideEdit>
             <TeamMark icon={team.group.icon} color={team.group.color} />
             <InlineName name={team.group.name} testid="team-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
-          </span>
+          </SideEdit>
         ) : (
           <button
             ref={rowBtnRef}
@@ -902,16 +881,17 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
         {!renaming && members.length > 0 && (
           // la freccia dei membri: al passaggio e da tastiera prende il posto dell'icona
           <button
-            className="absolute inset-y-0 left-1 grid w-7.5 place-items-center rounded-control text-muted-foreground opacity-0 transition-colors hover:text-foreground group-hover:opacity-100 group-has-focus-visible:opacity-100"
+            className="absolute inset-y-0 left-0 grid w-8.5 place-items-center rounded-control text-muted-foreground opacity-0 transition-colors hover:text-foreground group-hover:opacity-100 group-has-focus-visible:opacity-100"
             aria-expanded={open}
             aria-label={open ? i18n.t(msg`Chiudi i membri di ${team.group.name}`) : i18n.t(msg`Apri i membri di ${team.group.name}`)}
             onClick={toggleMembers}
           >
-            <Icon icon={ChevronRight} className={cn('transition-transform', open && 'rotate-90')} />
+            <Icon icon={open ? ChevronDown : ChevronRight} />
           </button>
         )}
         <RowMenu
           open={menuOpen}
+          busy={renaming}
           onOpenChange={setMenuOpen}
           groupId={team.group.id}
           onRename={() => setRenaming(true)}
@@ -925,7 +905,7 @@ function TeamRows({ team, mainId, states, lastSendAt, pin = null, drag }: { team
       </div>
       {deleting && <DeleteConfirmDialog target={{ kind: 'team', id: team.group.id, name: team.group.name }} onClose={() => setDeleting(false)} />}
       {open && members.length > 0 && (
-        <div className="flex shrink-0 flex-col gap-1 pl-6">
+        <div className="flex shrink-0 flex-col gap-hair pl-4">
           {cut.visible.map(({ member }) => (
             <MemberRow key={member.id} member={member} state={states[member.id] ?? 'idle'} lead={member === lead} />
           ))}
@@ -971,10 +951,10 @@ function MemberRow({ member, state, lead }: { member: Agent; state: BotState; le
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       {renaming ? (
-        <span className={ROW_BODY}>
+        <SideEdit>
           <Portrait agent={member} size={18} />
           <InlineName name={member.name} testid="member-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
-        </span>
+        </SideEdit>
       ) : (
         <button
           ref={rowBtnRef}
@@ -989,6 +969,7 @@ function MemberRow({ member, state, lead }: { member: Agent; state: BotState; le
       )}
       <RowMenu
         open={menuOpen}
+        busy={renaming}
         onOpenChange={setMenuOpen}
         agentId={member.id}
         onRename={() => setRenaming(true)}
@@ -1004,7 +985,7 @@ function MemberRow({ member, state, lead }: { member: Agent; state: BotState; le
  * Un bot singolo. `pin` è il suo posto fra i Fissati (BO1); `sections` le
  * sezioni con nome, per «Sposta in ›» e «Nuova sezione…» (BO2).
  */
-function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin?: Pin | null; sections?: string[]; drag?: SidebarDrag }) {
+function BotRow({ bot, pin = null, sections = [], drag, onNewSection }: { bot: SidebarBot; pin?: Pin | null; sections?: string[]; drag?: SidebarDrag; onNewSection(agentId: string): void }) {
   const info = useBotInfo(bot.agent.id)
   const select = useStore((s) => s.select)
   const activeId = useStore((s) => s.activeId)
@@ -1015,8 +996,6 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  // fase barra-ordine (BO2): «Nuova sezione…» apre il campo al posto del nome
-  const [creating, setCreating] = useState(false)
   const rowBtnRef = useRef<HTMLButtonElement>(null)
   const restoreRowFocus = (restore?: boolean): void => {
     if (restore) setTimeout(() => rowBtnRef.current?.focus(), 0)
@@ -1032,7 +1011,7 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
     }
     restoreRowFocus(true)
   }
-  const d = drag?.item({ kind: 'agent', id: bot.agent.id, pinned: pin !== null, section: bot.agent.section ?? null }, renaming || creating)
+  const d = drag?.item({ kind: 'agent', id: bot.agent.id, pinned: pin !== null, section: bot.agent.section ?? null }, renaming)
   return (
     <div
       data-agent={bot.agent.id}
@@ -1047,13 +1026,11 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
       onContextMenu={(e) => { e.preventDefault(); setMenuOpen(true) }}
     >
       {d?.visual.line && <DropLine side={d.visual.line} />}
-        {creating || renaming ? (
-          <span className={ROW_BODY}>
+        {renaming ? (
+          <SideEdit>
             <Portrait agent={bot.agent} size={18} />
-            {creating
-              ? <InlineName name="" testid="bot-new-section" placeholder={i18n.t(msg`Nome della sezione`)} ariaLabel={i18n.t(msg`Nome della sezione`)} onCommit={(v) => { setCreating(false); if (v) void useStore.getState().createSectionAndMove(bot.agent.id, v); restoreRowFocus(true) }} onCancel={(restore) => { setCreating(false); restoreRowFocus(restore) }} />
-              : <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />}
-          </span>
+            <InlineName name={bot.agent.name} testid="bot-rename" onCommit={commitRename} onCancel={(restore) => { setRenaming(false); restoreRowFocus(restore) }} />
+          </SideEdit>
         ) : (
           <button
             ref={rowBtnRef}
@@ -1068,6 +1045,7 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
         )}
         <RowMenu
           open={menuOpen}
+          busy={renaming}
           onOpenChange={setMenuOpen}
           agentId={bot.agent.id}
           onRename={() => setRenaming(true)}
@@ -1076,7 +1054,7 @@ function BotRow({ bot, pin = null, sections = [], drag }: { bot: SidebarBot; pin
           pin={pin ?? NON_FISSATO}
           onTogglePin={() => { void useStore.getState().toggleSidebarPin(agentKey(bot.agent.id)) }}
           onMovePin={pin ? pinMover(agentKey(bot.agent.id), pin.total) : undefined}
-          {...(pin === null ? { moveTo: rowMoveTo(bot.agent, sections, () => setCreating(true)) } : {})}
+          {...(pin === null ? { moveTo: rowMoveTo(bot.agent, sections, () => onNewSection(bot.agent.id)) } : {})}
         />
       {deleting && <DeleteConfirmDialog target={{ kind: 'bot', id: bot.agent.id, name: bot.agent.name }} onClose={() => setDeleting(false)} />}
     </div>
@@ -1128,34 +1106,29 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
   const total = r.archivedTeams.length + r.archivedBots.length + r.deletedTeams.length + r.deletedBots.length
   if (total === 0 && !problem) return null
   const restoreRow = (kind: 'agent' | 'group', id: string | number, name: string, deleted: boolean, face: React.ReactNode): React.ReactNode => (
-    <Text as="div" key={`${kind}-${id}`} tone="muted" className="flex h-row-side shrink-0 items-center gap-nav-inset pl-nav-inset">
+    <div key={`${kind}-${id}`} className={cn(ROW_SHELL, ROW_OFF, 'gap-nav-inset pl-row-inset text-body')}>
       {face}
       <Text as="span" truncate className="flex-1" title={name}>{name}</Text>
-      <Button variant="ghost" size="sm" className="px-nav-inset hover:bg-sidebar-hover" data-testid={`archived-restore-${kind}-${id}`}
+      <SideAction data-testid={`archived-restore-${kind}-${id}`} shown={problem?.id === id}
         disabled={busy || (problem?.id === id && problem.issue !== 'restore')}
         aria-label={t({ id: 'archive.restoreNamed', message: `Ripristina ${name}` })}
         onClick={() => void restore(kind, id, name, deleted)}
-      >
-        <Text as="span" tone="muted"><Trans>Ripristina</Trans></Text>
-      </Button>
-    </Text>
+      ><Trans>Ripristina</Trans></SideAction>
+    </div>
   )
   const team = (g: GroupInfo): React.ReactNode => <TeamMark icon={g.icon} color={g.color} />
   return (
-    <div className={SECTION}>
-      <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="archived-section"
-        className="justify-start rounded-control px-item-pad hover:bg-sidebar-hover">
-        <Text as="span" size="small" tone="muted" truncate testId="section-title-text"><Trans>Archiviati</Trans></Text>
-      </Button>
+    <SideSection>
+      <Title open={open} onToggle={() => setOpen(!open)} testid="archived-section"><Trans>Archiviati</Trans></Title>
       {open && (
         <>
           {problem && <div role="alert" data-testid="archive-error" className="mx-row-inset my-2 space-y-1">
             <Text size="small" tone="destructive" className="break-words">
-              <bdi>{problem.name}</bdi> · {problem.issue === 'restore'
-                ? <Trans id="archive.failed">Ripristino non riuscito. Riprova.</Trans>
-                : problem.issue === 'refresh'
+              {problem.issue === 'restore'
+                ? problem.kind === 'group' ? <Trans>{problem.name} non è stata ripristinata. Riprova.</Trans> : <Trans>{problem.name} non è stato ripristinato. Riprova.</Trans>
+                : <><bdi>{problem.name}</bdi> · {problem.issue === 'refresh'
                   ? <Trans id="archive.refresh">Ripristino eseguito. Aggiorna l’elenco.</Trans>
-                  : <Trans id="archive.unknown">Ripristino da verificare. Aggiorna l’elenco.</Trans>}
+                  : <Trans id="archive.unknown">Ripristino da verificare. Aggiorna l’elenco.</Trans>}</>}
             </Text>
             {problem.issue !== 'restore' && <Button size="sm" variant="ghost" disabled={busy}
               onClick={() => void restore(problem.kind, problem.id, problem.name, problem.deleted, true)}>
@@ -1165,53 +1138,24 @@ function ArchivedSection({ model }: { model: SidebarModel }) {
           {r.archivedTeams.map((g) => restoreRow('group', g.id, g.name, false, team(g)))}
           {r.archivedBots.map((a) => restoreRow('agent', a.id, a.name, false, <Portrait agent={a} size={18} />))}
           {(r.deletedTeams.length + r.deletedBots.length) > 0 && (
-            <div className={SECTION}>
-              <Text size="small" tone="muted" className="flex min-h-control shrink-0 items-center px-nav-inset py-label-gap"><Trans>Eliminati, si recuperano per 30 giorni</Trans></Text>
+            <SideSection first>
+              <Text size="small" tone="muted" className="flex h-7 shrink-0 items-center px-row-inset"><Trans>Eliminati, per 30 giorni</Trans></Text>
               {r.deletedTeams.map((g) => restoreRow('group', g.id, g.name, true, team(g)))}
               {r.deletedBots.map((a) => restoreRow('agent', a.id, a.name, true, <Portrait agent={a} size={18} />))}
-            </div>
+            </SideSection>
           )}
         </>
       )}
-    </div>
+    </SideSection>
   )
 }
 
-/**
- * K2 (fase team-bot): l'avviso dell'eliminazione — «Eliminato · <nome>» col
- * bottone «Annulla», per 10 secondi (lo spegne il timer dello store). Sta
- * in fondo alla barra, larga o stretta che sia.
- *
- * Fase design (DS4): una riga da 36 (h-control) col bottone da 32, text-body.
- * Sta sopra il blocco dell'account e non lo copre, in larga e in rotaia: 64
- * px dal fondo (bottom-16: la riga di 52 dell'account più il suo margine di
- * 12, in larga) e 16 ancora (mb-4) — 80 in tutto; in rotaia il blocco è alto
- * 68, e l'avviso gli resta 12 px sopra. Il bottone è INVERTITO
- * (chiaro su scuro): Button non ha questa variante, e qui si scrive a mano
- * con le sue stesse misure (32, pillola, text-body 500).
- *
- * In ROTAIa non può stare nella barra: 76 px meno i margini fanno 60, e il
- * solo bottone «Annulla» a 14 px ne misura circa 70 (prima, a 12 px, circa
- * 58: usciva già di qualche pixel). Largo quanto la ricerca sospesa (240),
- * sopra l'area accanto: si legge per intero e sparisce dopo 10 secondi.
- */
+/** «Eliminato: nome» con «Annulla», per 10 secondi (lo spegne il timer dello store): sopra il tuo nome, e non copre niente. */
 function RemovedUndoPill() {
+  const { t } = useLingui()
   const undo = useStore((s) => s.removedUndo)
   if (!undo) return null
-  return (
-    <div
-      data-testid="removed-undo"
-      className="absolute bottom-16 left-2 right-2 z-40 mb-4 flex h-control items-center gap-2 rounded-surface bg-foreground pl-3 pr-1 text-background shadow-soft"
-    >
-      <Text as="span" truncate className="flex-1"><Trans>Eliminato</Trans> · {undo.name}</Text>
-      <button
-        className="h-control-sm shrink-0 rounded-full bg-background/15 px-3 text-body font-medium transition hover:bg-background/25"
-        onClick={() => void useStore.getState().undoRemoved()}
-      >
-        <Trans>Annulla</Trans>
-      </button>
-    </div>
-  )
+  return <SideUndo testId="removed-undo" text={t`Eliminato: ${undo.name}`} action={t`Annulla`} onAction={() => void useStore.getState().undoRemoved()} />
 }
 
 /** PL1 (fase plugin): la voce «Plugin», la casa unica di connettori, server MCP e skill (tavola 8). */
@@ -1258,9 +1202,9 @@ function AccountRow() {
   const { t } = useLingui()
   const name = useAccountName()
   return (
-    <div className="flex shrink-0 items-center border-t border-sidebar-border px-2 py-btn-gap">
-      <Text as="span" truncate className="flex-1 pl-nav-inset" data-testid="account-name">{name}</Text>
-      <Button icon size="sm" variant="ghost" className="hover:bg-sidebar-hover" aria-label={t`Impostazioni` + ' · Homun'} title={t`Impostazioni`} data-testid="sidebar-settings"
+    <div className="flex h-col-head shrink-0 items-center border-t border-sidebar-border px-2">
+      <Text as="span" truncate className="flex-1 pl-row-inset" data-testid="account-name">{name}</Text>
+      <Button icon size="sm" variant="ghost" className="size-chip hover:bg-sidebar-hover" aria-label={t`Impostazioni` + ' · Homun'} title={t`Impostazioni`} data-testid="sidebar-settings"
         onClick={() => useStore.getState().setSettingsOpen(true)}><Icon icon={Settings} /></Button>
     </div>
   )
@@ -1517,8 +1461,6 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const subagents = useStore((s) => s.subagents)
   const openLibraryId = useStore((s) => s.openLibraryId)
   const openLibrary = useStore((s) => s.openLibrary)
-  const activityOpen = useStore((s) => s.activityOpen)
-  const setActivityOpen = useStore((s) => s.setActivityOpen)
   const turnEnds = useStore((s) => s.turnEnds)
   const lastDeltaAt = useStore((s) => s.lastDeltaAt)
   const typingAgentId = useStore((s) => s.typingAgentId)
@@ -1546,6 +1488,14 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   const closeDrawer = (): void => {
     setDrawerOpen(false)
     requestSidebarFocusRestore()
+  }
+
+  // «Nuova sezione…» di un bot: il campo sta dove starà il titolo, poi il bot ci entra e il fuoco torna alla sua riga
+  const [newSectionFor, setNewSectionFor] = useState<string | null>(null)
+  const closeNewSection = (restore?: boolean): void => {
+    const id = newSectionFor
+    setNewSectionFor(null)
+    if (restore) setTimeout(() => document.querySelector<HTMLElement>(`[data-agent="${CSS.escape(id ?? '')}"] button`)?.focus(), 0)
   }
 
   // R1: le sezioni espanse («Mostra tutti») si ricordano come teamOpen
@@ -1674,6 +1624,9 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   // l'intestazione «Fissati» si vede solo se serve: c'è più d'uno, oppure l'unico non è il principale
   const firstPin = model.pins[0]
   const pinsHead = model.pins.length > 1 || (firstPin !== undefined && !(firstPin.kind === 'agent' && firstPin.bot.agent.id === model.main?.id))
+  // il principale in cima sta da solo, senza titolo: sotto «Fissati» ci sono gli altri
+  const mainFirst = firstPin?.kind === 'agent' && firstPin.bot.agent.id === model.main?.id
+  const titled = mainFirst ? model.pins.slice(1) : model.pins
   // fase barra-ordine (BO3): il controllore del trascinamento HTML5 — usa resolveSidebarDrop sullo stato risolto di adesso
   const currentPins = model.pins.map((p) => p.key)
   const activeDrag = dragged && over ? { dragged, target: over.target, side: over.side, effect: over.effect } : null
@@ -1749,11 +1702,13 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
     })
   }
   const pinsDrop = drag.target({ kind: 'pins' })
-  /** La riga di un bot: del principale (mascotte e «la tua chat») o di un bot. */
+  /** La riga di un bot: del principale o di un bot. */
   const botRow = (b: SidebarBot): React.ReactNode =>
     b.agent.id === model.main?.id
-      ? <MainRow key={b.agent.id} bot={b} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
-      : <BotRow key={b.agent.id} bot={b} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} />
+      ? <MainRow key={b.agent.id} bot={b} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} onNewSection={setNewSectionFor} />
+      : <BotRow key={b.agent.id} bot={b} pin={pinOf(agentKey(b.agent.id))} sections={namedSections} drag={drag} onNewSection={setNewSectionFor} />
+  const pinRow = (pin: SidebarPinnedItem): React.ReactNode => pin.kind === 'agent' ? botRow(pin.bot)
+    : <TeamRows key={pin.key} mainId={model.main?.id} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(pin.key)} drag={drag} />
 
   const asideWidth = isDrawer ? Math.max(0, Math.min(sidebarWidthPref, windowWidth - 48)) : layout.sidebarWidth
   const aside = (
@@ -1773,16 +1728,15 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
       </div>
       <nav className="flex min-h-0 flex-1 flex-col">
         {/* le voci fisse non scorrono con le chat */}
-        <div data-testid="sidebar-nav-fixed" className="flex shrink-0 flex-col gap-1 px-2 pb-1">
+        <div data-testid="sidebar-nav-fixed" className="flex shrink-0 flex-col gap-hair px-2">
           <NavRow icon={Plus} onClick={() => setNewBotOpen(true)}><Trans>Nuovo</Trans></NavRow>
           <NavRow icon={Search} aria-haspopup="dialog" onClick={() => { setDrawerOpen(false); setSearchOpen(true) }}><Trans>Cerca</Trans></NavRow>
           <ApprovalsRow />
-          <NavRow icon={LibraryIcon} on={openLibraryId !== null} onClick={() => { openLibraryId === null ? openLibrary('') : openLibrary(null); if (openLibraryId === null) setActivityOpen(false) }}><Trans>Libreria</Trans></NavRow>
+          <NavRow icon={LibraryIcon} on={openLibraryId !== null} onClick={() => openLibrary(openLibraryId === null ? '' : null)}><Trans>Libreria</Trans></NavRow>
           <PluginRow />
-          <NavRow icon={ActivityIcon} on={activityOpen} onClick={() => { setActivityOpen(!activityOpen); if (!activityOpen) openLibrary(null) }}><Trans>Attività</Trans></NavRow>
         </div>
 
-        <div data-side-sections className="side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pl-2 pt-4" onDragLeave={(e) => {
+        <div data-side-sections className="side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-hair overflow-y-auto pb-3 pl-2 pt-side-group" onDragLeave={(e) => {
           if (overRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
             overRef.current = null
             setOver(null)
@@ -1793,36 +1747,30 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                 principale e la barra è quella di sempre (né gruppo né etichetta
                 visibile: il gruppo porta solo role="group" e aria-label) */}
             {model.pins.length > 0 && (
-              pinsHead ? (
-                <div
-                  role="group"
-                  aria-label={t`Fissati`}
-                  data-testid="sidebar-section-pins"
-                  data-drop-head={pinsDrop.visual.head || undefined}
-                  data-drop-denied={pinsDrop.visual.denied || undefined}
-                  onDragOver={pinsDrop.onDragOver}
-                  onDrop={pinsDrop.onDrop}
-                  className={cn(PINS, pinsDrop.visual.head && DROP_HEAD, pinsDrop.visual.denied && 'cursor-not-allowed')}
-                >
-                  {model.pins.map((pin) => {
-                    const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} mainId={model.main?.id} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
-                    return pin.bot.agent.id === model.main?.id
-                      ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
-                      : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
-                  })}
-                </div>
-              ) : (
-                <div className={PINS}>
-                  {model.pins.map((pin) => {
-                    const key = pin.key
-                    if (pin.kind === 'group') return <TeamRows key={key} mainId={model.main?.id} team={pin.team} states={states} lastSendAt={lastSendAtMap} pin={pinOf(key)} drag={drag} />
-                    return pin.bot.agent.id === model.main?.id
-                      ? <MainRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
-                      : <BotRow key={key} bot={pin.bot} pin={pinOf(key)} sections={namedSections} drag={drag} />
-                  })}
-                </div>
-              )
+              <SideSection
+                role={pinsHead ? 'group' : undefined}
+                aria-label={pinsHead ? t`Fissati` : undefined}
+                data-testid={pinsHead ? 'sidebar-section-pins' : undefined}
+                data-drop-head={(pinsHead && pinsDrop.visual.head) || undefined}
+                data-drop-denied={(pinsHead && pinsDrop.visual.denied) || undefined}
+                onDragOver={pinsHead ? pinsDrop.onDragOver : undefined}
+                onDrop={pinsHead ? pinsDrop.onDrop : undefined}
+                first className={cn(pinsHead && pinsDrop.visual.head && DROP_HEAD, pinsHead && pinsDrop.visual.denied && 'cursor-not-allowed')}
+              >
+                {mainFirst && pinRow(model.pins[0]!)}
+                {pinsHead && (
+                  <SideSection first={!mainFirst}>
+                    <Title open={groupShown('pins')} onToggle={() => toggleGroup('pins')} waiting={titled.filter((p) => (p.kind === 'group' ? p.team.state === 'aspetta-te' : p.bot.waiting)).length} label={t`Fissati`}><Trans>Fissati</Trans></Title>
+                    {groupShown('pins') && titled.map(pinRow)}
+                  </SideSection>
+                )}
+              </SideSection>
+            )}
+            {newSectionFor !== null && (
+              <SideEdit title>
+                <InlineName name="" testid="bot-new-section" placeholder={t`Nome della sezione`} ariaLabel={t`Nome della sezione`}
+                  onCommit={(v) => { closeNewSection(true); void useStore.getState().createSectionAndMove(newSectionFor, v) }} onCancel={closeNewSection} />
+              </SideEdit>
             )}
             {sectionsOrder.map((key) => {
               // fase barra-ordine (BO2): le sezioni dove le ha messe
@@ -1831,7 +1779,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               // «Rinomina» e «Elimina sezione»)
               if (key === 'teams') {
                 return (
-                  <div key="teams" data-section="teams" className={SECTION}>
+                  <SideSection key="teams" data-section="teams">
                     {/* BR2 (fase barra-ritocchi): niente «+» accanto a «Team» — si
                         leggeva come «nuovo team», e ripeteva «Nuovo» in cima; la
                         squadra NASCE IN CHAT, da «Nuovo» (B2, fase beta.4) */}
@@ -1856,12 +1804,12 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                         )}
                       </>
                     )}
-                  </div>
+                  </SideSection>
                 )
               }
               if (key === 'bots') {
                 return (
-                  <div key="bots" data-section="bots" className={SECTION}>
+                  <SideSection key="bots" data-section="bots">
                     <SectionHead
                       section="bots"
                       order={sectionsOrder}
@@ -1881,7 +1829,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                         )}
                       </>
                     )}
-                  </div>
+                  </SideSection>
                 )
               }
               const sec = sectionOfKey(key)
@@ -1890,7 +1838,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
               const rows = orderRows(model.bots.filter((b) => b.section === sec))
               const cut = cutRows(rows, sectionOpen(skey), isOpenBot)
               return (
-                <div key={key} data-section={key} className={SECTION}>
+                <SideSection key={key} data-section={key}>
                   <SectionHead
                     section={key}
                     order={sectionsOrder}
@@ -1910,7 +1858,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
                       )}
                     </>
                   )}
-                </div>
+                </SideSection>
               )
             })}
 
@@ -1918,10 +1866,8 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
             <ArchivedSection model={model} />
         </div>
       </nav>
-      <AccountRow />
-
-      {/* K2 (fase team-bot): l'avviso «Eliminato · Annulla» (10 secondi) */}
       <RemovedUndoPill />
+      <AccountRow />
     </aside>
   )
 

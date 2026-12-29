@@ -154,24 +154,24 @@ beforeEach(() => {
 })
 
 describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando serve', () => {
-  it('senza sidebar.pins il principale apre le chat, NIENTE intestazione «Fissati», solo testo e «la tua chat» (A2.1–A2.2)', () => {
+  it('senza sidebar.pins il principale apre le chat, NIENTE intestazione «Fissati», una mascotte e il nome', () => {
     const tree = renderSidebar()
     expect(byTestid(tree, 'sidebar-section-pins')).toEqual([])
     expect(textOf(tree)).not.toContain('Fissati')
     expect(rowsOf(tree)[0]).toBe('main+')
-    // A2.2: una mascotte nella riga del principale, resta «la tua chat»
-    const main = findAll(tree, (n) => n.tag === 'button' && textOf(n).includes('la tua chat'))[0]!
+    const main = findAll(findAll(tree, (n) => n.attrs['data-agent'] === 'main')[0]!, (n) => n.tag === 'button')[0]!
     expect(main.attrs['data-pinned']).toBeUndefined()
     expect(findAll(main, (n) => (n.attrs.class ?? '').includes('bot-svg')).length).toBe(1)
   })
 
-  it('con più fissati compare il gruppo Fissati (aria-label, nessuna scritta visibile, SENZA linea separatrice: A2.1); i fissati stanno dopo la navigazione fissa nell\'ordine dell\'array e non anche nella loro sezione', () => {
+  it('con più fissati compare il gruppo Fissati (aria-label, il principale in cima senza titolo e gli altri sotto «Fissati», SENZA linea separatrice); i fissati stanno dopo la navigazione fissa nell\'ordine dell\'array e non anche nella loro sezione', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:main', 'g:1', 'a:b3'] })
     const group = byTestid(tree, 'sidebar-section-pins')[0]
     expect(group, 'il gruppo Fissati').toBeTruthy()
     expect(group!.attrs.role).toBe('group')
     expect(group!.attrs['aria-label']).toBe('Fissati')
-    expect(textOf(tree)).not.toContain('Fissati')
+    // la prima riga del gruppo è il principale; il titolo viene dopo
+    expect(textOf(group!).indexOf('Fissati')).toBeGreaterThan(textOf(group!).indexOf('Bot'))
     // A2.1: nessuna linea sidebar-pins-separator (lo separa lo spazio)
     expect(byTestid(tree, 'sidebar-pins-separator')).toHaveLength(0)
     expect(findAll(tree, (n) => n.attrs.role === 'separator')).toHaveLength(0)
@@ -189,18 +189,17 @@ describe('BO1 vista: i Fissati nella barra larga, l\'intestazione solo quando se
     expect(textOf(pinnedRows[2]!)).toContain('Newsletter')
   })
 
-  it('il gruppo si vede anche con UN solo fissato (senza separatore: A2.1), se non è il principale; il principale scende fra i bot e tiene «la tua chat»', () => {
+  it('il gruppo si vede anche con UN solo fissato (senza separatore: A2.1), se non è il principale; il principale scende fra i bot', () => {
     const tree = renderSidebar(layoutFull, { sidebarPins: ['a:b1'] })
     const group = byTestid(tree, 'sidebar-section-pins')[0]!
     expect(group.attrs['aria-label']).toBe('Fissati')
     expect(byTestid(group, 'sidebar-pins-separator')).toHaveLength(0)
-    expect(textOf(tree)).not.toContain('Fissati')
+    expect(textOf(group).startsWith('Fissati')).toBe(true)
     expect(rowsOf(tree)[0]).toBe('b1+')
     expect(rowsOf(tree)).not.toContain('main+')
     const main = findAll(tree, (n) => n.tag === 'div' && n.attrs['data-agent'] === 'main')[0]!
-    // sta nel blocco «Bot», con «la tua chat» accanto al nome
+    // sta nel blocco «Bot»
     expect(hasAncestor(main, (a) => a.attrs['data-section'] === 'bots')).toBe(true)
-    expect(textOf(main)).toContain('la tua chat')
   })
 
   it('la ricerca filtra anche i Fissati; il principale resta', () => {
@@ -228,7 +227,7 @@ describe('BO1 vista: il menu della riga — Fissa in alto / Togli dai fissati / 
   })
   it('le squadre: Fissa in alto; da fissate Sposta su, Sposta giù, Togli dai fissati, poi le voci di oggi', () => {
     renderSidebar()
-    expect(labelsOf('data-group', '1')).toEqual(['Fissa in alto', 'Apri impostazioni della squadra', 'Rinomina', 'Archivia', 'Elimina'])
+    expect(labelsOf('data-group', '1')).toEqual(['Fissa in alto', 'Impostazioni della squadra', 'Rinomina', 'Archivia', 'Elimina'])
   })
 
   it('«Fissa in alto» su un bot: sidebar.pins = [a:main, a:bot], l\'intestazione compare e il bot esce dalla sua sezione', async () => {
@@ -244,7 +243,7 @@ describe('BO1 vista: il menu della riga — Fissa in alto / Togli dai fissati / 
 
   it('«Fissa in alto» su una squadra, e la squadra fissata: Sposta su / Sposta giù / Togli dai fissati', async () => {
     renderSidebar(layoutFull, { sidebarPins: ['a:main', 'g:1', 'a:b3'] })
-    expect(labelsOf('data-group', '1').slice(0, 5)).toEqual(['Sposta su', 'Sposta giù', 'Togli dai fissati', 'Apri impostazioni della squadra', 'Rinomina'])
+    expect(labelsOf('data-group', '1').slice(0, 5)).toEqual(['Sposta su', 'Sposta giù', 'Togli dai fissati', 'Impostazioni della squadra', 'Rinomina'])
     await click(item('data-group', '1', 'Sposta su'))
     expect(callsOf('settingsSet').map((c) => c.args)).toEqual([['sidebar.pins', ['g:1', 'a:main', 'a:b3']]])
   })
@@ -299,9 +298,9 @@ describe('BO2 vista: le sezioni in ordine stabile', () => {
 })
 
 describe('BO2 vista: il menu dell\'intestazione', () => {
-  it('una sezione con nome: Sposta su, Sposta giù, Rinomina, «Elimina sezione (i bot restano)»', () => {
+  it('una sezione con nome: Sposta su, Sposta giù, Rinomina, «Elimina sezione»', () => {
     renderSidebar()
-    expect(labelsOf('data-section', 's:Editoria')).toEqual(['Sposta su', 'Sposta giù', 'Rinomina', 'Elimina sezione (i bot restano)'])
+    expect(labelsOf('data-section', 's:Editoria')).toEqual(['Sposta su', 'Sposta giù', 'Rinomina', 'Elimina sezione'])
   })
   it('«Squadre» e «Bot»: solo Sposta su e Sposta giù — non si rinominano e non si eliminano', () => {
     renderSidebar()
@@ -318,7 +317,7 @@ describe('BO2 vista: il menu dell\'intestazione', () => {
   })
   it('«Elimina sezione»: i bot tornano in «Bot» (section = "") e nessun bot viene eliminato', async () => {
     renderSidebar()
-    await click(item('data-section', 's:Editoria', 'Elimina sezione (i bot restano)'))
+    await click(item('data-section', 's:Editoria', 'Elimina sezione'))
     expect(callsOf('updateAgent').map((c) => c.args)).toEqual([['b4', { section: '' }]])
     expect(callsOf('deleteAgent')).toEqual([])
     expect(callsOf('archiveAgent')).toEqual([])
@@ -335,7 +334,8 @@ describe('BO2 vista: «Sposta in ›» nel menu della riga del bot', () => {
     renderSidebar(layoutFull, { sidebarSectionOrder: ['s:Lavoro', 'teams', 'bots', 's:Editoria'] })
     // nell'ordine in cui si leggono: le voci del sottomenu stanno sotto il suo «Sposta in»
     expect(labelsOf('data-agent', 'b1')).toEqual(['Fissa in alto', 'Lavoro', 'Editoria', 'Nuova sezione…', 'Rinomina', 'Archivia', 'Elimina'])
-    expect(menuOf('data-agent', 'b1').filter(e => e.type === dd.DropdownMenuSeparator)).toHaveLength(0)
+    // l'unica linea sta prima di «Elimina»
+    expect(menuOf('data-agent', 'b1').filter(e => e.type === dd.DropdownMenuSeparator)).toHaveLength(1)
   })
   it('la sezione in cui il bot sta già è spenta; la voce scelta sposta il bot', async () => {
     renderSidebar()

@@ -1,5 +1,5 @@
-// La barra di sinistra com'è nei mockup approvati il 27 dicembre 2026, sul render VERO:
-//   - la riga: alta 34, rientro 10, icona o ritratto da 18, nome, segno; fondo della barra per la
+// La barra di sinistra com'è nei mockup approvati il 29 dicembre 2026, sul render VERO:
+//   - la riga: alta 32, rientro 8, icona o ritratto da 18, nome, segno; fondo della barra per la
 //     riga attiva e per il passaggio;
 //   - niente tempo e niente numeri accanto ai nomi: la barra resta quieta con molti progetti;
 //   - il «⋯» e la freccia dei membri compaiono al passaggio e da tastiera, senza spostare niente;
@@ -119,21 +119,21 @@ const ancestorOf = (node: HtmlNode, pred: (a: HtmlNode) => boolean): HtmlNode | 
 }
 const svgIn = (n: HtmlNode): HtmlNode => findAll(n, (s) => s.tag === 'svg')[0]!
 
-const RIGA = ['h-row-side', 'rounded-control', 'text-body']
+const RIGA = ['h-control', 'rounded-control', 'text-body']
 /** L'involucro di una riga col menu. */
-const shellOf = (n: HtmlNode): HtmlNode => ancestorOf(n, (a) => a.tag === 'div' && has(a, 'group') && has(a, 'h-row-side'))!
+const shellOf = (n: HtmlNode): HtmlNode => ancestorOf(n, (a) => a.tag === 'div' && has(a, 'group') && (has(a, 'h-control') || has(a, 'h-7')))!
 const chevronsOf = (tree: ReturnType<typeof parseHtml>): HtmlNode[] =>
   findAll(tree, (n) => n.tag === 'button' && /^(Apri|Chiudi) i membri di /.test(n.attrs['aria-label'] ?? ''))
 
 describe('barra: le righe', () => {
-  it('le voci fisse, in ordine: Nuovo, Cerca, Da approvare, Libreria, Plugin, Attività; alte 34, rientro 10, icona da 18, il nome tronca', () => {
+  it('le voci fisse, in ordine: Nuovo, Cerca, Da approvare, Libreria, Plugin; alte 32, rientro 8, icona da 18, il nome tronca', () => {
     const tree = renderSidebar(layoutFull)
     const nav = findAll(tree, (n) => n.attrs['data-testid'] === 'sidebar-nav-fixed')[0]!
-    expect(nav.children.map(textOf)).toEqual(['Nuovo', 'Cerca', 'Da approvare', 'Libreria', 'Plugin', 'Attività'])
+    expect(nav.children.map(textOf)).toEqual(['Nuovo', 'Cerca', 'Da approvare', 'Libreria', 'Plugin'])
     for (const row of nav.children) {
       const name = textOf(row)
       expect(row.tag).toBe('button')
-      for (const c of [...RIGA, 'px-nav-inset', 'gap-nav-inset', 'hover:bg-sidebar-hover']) expect(has(row, c), `${name}: ${c}`).toBe(true)
+      for (const c of [...RIGA, 'px-row-inset', 'gap-nav-inset', 'hover:bg-sidebar-hover']) expect(has(row, c), `${name}: ${c}`).toBe(true)
       expect(cls(row).filter((c) => /^(min-h|py|pt|pb)-/.test(c)), `${name}: l'altezza è la riga`).toEqual([])
       expect(has(row.children[0]!, 'size-icon') && has(row.children[0]!, 'shrink-0'), `${name}: icona`).toBe(true)
       expect(has(row.children[1]!, 'min-w-0') && has(row.children[1]!, 'truncate'), `${name}: tronca`).toBe(true)
@@ -146,12 +146,12 @@ describe('barra: le righe', () => {
     for (const under of [{ openGroupId: 2 }, { openGroupId: null, activeId: 'main' }, { openGroupId: null, activeId: 'b3' }]) {
       const lit = (patch: object): HtmlNode[] => findAll(renderSidebar(layoutFull, { ...under, ...patch }), (n) => has(n, 'bg-sidebar-accent'))
       expect(lit({}), JSON.stringify(under)).toHaveLength(1)
-      for (const [patch, name] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: 'd1' }, 'Libreria']] as const) expect(lit(patch).map(textOf), JSON.stringify(under)).toEqual([name])
+      for (const [patch, name] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ openLibraryId: 'd1' }, 'Libreria']] as const) expect(lit(patch).map(textOf), JSON.stringify(under)).toEqual([name])
     }
   })
 
   it('la voce aperta ha il fondo della riga attiva, e nessun altro peso o colore', () => {
-    for (const [patch, voce] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ activityOpen: true }, 'Attività'], [{ openLibraryId: '' }, 'Libreria'], [{ sidebarSearchOpen: true }, null]] as const) {
+    for (const [patch, voce] of [[{ approvalsOpen: true }, 'Da approvare'], [{ pluginOpen: true }, 'Plugin'], [{ openLibraryId: '' }, 'Libreria'], [{ sidebarSearchOpen: true }, null]] as const) {
       const tree = renderSidebar(layoutFull, { openGroupId: null, activeId: null, ...patch })
       const accese = findAll(tree, (n) => has(n, 'bg-sidebar-accent'))
       // «Cerca» is a window over the page, not a place: its row stays as it is
@@ -160,14 +160,14 @@ describe('barra: le righe', () => {
     }
   })
 
-  it('«Da approvare» dice quante richieste aspettano, in verde; senza richieste non c’è numero', () => {
+  it('«Da approvare» dice quante richieste aspettano, in ambra; senza richieste non c’è numero', () => {
     const voce = (n: number): HtmlNode => findAll(renderSidebar(layoutFull, { approvalsAll: Array.from({ length: n }, (_, i) => ({ id: i })) }), (x) => x.attrs['data-testid'] === 'sidebar-approvals')[0]!
     expect(textOf(voce(0))).toBe('Da approvare')
     const due = voce(2)
     expect(textOf(due)).toBe('Da approvare2')
     expect(due.attrs['aria-label']).toBe('Da approvare, 2 richieste')
     const n = findAll(due, (x) => textOf(x) === '2' && x.children.length === 0)[0]!
-    for (const c of ['text-small', 'text-primary', 'font-medium', 'tabular-nums']) expect(has(n, c), c).toBe(true)
+    for (const c of ['text-caption', 'text-waiting', 'bg-waiting/14', 'font-medium', 'tabular-nums']) expect(has(n, c), c).toBe(true)
   })
 
   it('bot, principale e squadre hanno la stessa riga: il ritratto da 18 per i bot, l’icona delle persone per le squadre, e il nome', () => {
@@ -178,7 +178,7 @@ describe('barra: le righe', () => {
       const shell = shellOf(name)
       const body = ancestorOf(name, (a) => a.tag === 'button')!
       expect(has(shell, 'rounded-control')).toBe(true)
-      for (const c of ['h-full', 'flex-1', 'min-w-0', 'px-nav-inset', 'gap-nav-inset', 'text-body']) expect(has(body, c), `${textOf(name)}: ${c}`).toBe(true)
+      for (const c of ['h-full', 'flex-1', 'min-w-0', 'px-row-inset', 'gap-nav-inset', 'text-body']) expect(has(body, c), `${textOf(name)}: ${c}`).toBe(true)
       expect(has(name, 'truncate') && has(name, 'min-w-0')).toBe(true)
       const icona = svgIn(body)
       if (shell.attrs['data-group']) expect(has(icona, 'size-icon') && has(icona, 'lucide-users'), textOf(name)).toBe(true)
@@ -196,16 +196,13 @@ describe('barra: le righe', () => {
     expect(tip('Bot')).toBe('Bot')
   })
 
-  it('la riga aperta: il fondo e basta. «la tua chat» è un metadato grigio', () => {
+  it('la riga aperta: il fondo e basta, e il principale ha solo il suo nome', () => {
     const tree = renderSidebar(layoutFull, { openGroupId: null })
     const accese = findAll(tree, (n) => has(n, 'bg-sidebar-accent'))
     expect(accese.map((n) => n.attrs['data-agent'])).toEqual(['main'])
     const name = findAll(accese[0]!, (n) => n.attrs['data-testid'] === 'row-name')[0]!
     expect(cls(name).filter((c) => /^font-|^text-primary$/.test(c))).toEqual([])
-    const meta = findAll(accese[0]!, (n) => n.tag === 'span' && textOf(n) === 'la tua chat')[0]!
-    for (const c of ['text-small', 'text-muted-foreground']) expect(has(meta, c), c).toBe(true)
-    // cede il nome, non lui
-    expect(has(meta, 'min-w-0')).toBe(false)
+    expect(textOf(tree)).not.toContain('la tua chat')
   })
 })
 
@@ -255,21 +252,18 @@ describe('barra: ciò che compare al passaggio', () => {
 describe('barra: i titoli di sezione', () => {
   const title = (tree: ReturnType<typeof parseHtml>, testid: string): HtmlNode => findAll(tree, (n) => n.attrs['data-testid'] === testid)[0]!
 
-  it('i titoli grigi delle sezioni e di «Archiviati» indicano lo stato di apertura senza freccia', () => {
+  it('i titoli grigi delle sezioni e di «Archiviati» hanno una freccia piccola accanto al nome, che dice se sono aperti', () => {
     const tree = renderSidebar(layoutFull)
     for (const [testid, nome, open] of [['sidebar-section-teams', 'Squadre', 'true'], ['sidebar-section-bots', 'Bot', 'true'], ['sidebar-section', 'Editoria', 'true'], ['archived-section', 'Archiviati', 'false']] as const) {
       const button = title(tree, testid)
       expect(textOf(button), testid).toBe(nome)
       expect(button.attrs['aria-expanded']).toBe(open)
-      const archive = testid === 'archived-section'
-      if (archive) expect(has(button, 'h-control')).toBe(true)
-      else expect(has(button.parent!, 'h-row-side')).toBe(true)
-      const label = findAll(button, (n) => n.attrs['data-testid'] === 'section-title-text')[0]!
-      for (const c of ['text-small', 'text-muted-foreground']) expect(has(label, c), `${nome}: ${c}`).toBe(true)
-      expect(findAll(button, (n) => n.tag === 'svg')).toEqual([])
+      for (const c of ['h-7', 'text-small', 'text-muted-foreground', 'hover:text-foreground']) expect(has(button.parent!, c), `${nome}: ${c}`).toBe(true)
+      const caret = findAll(button, (n) => n.tag === 'svg')[0]!
+      expect(has(caret, 'size-3') && has(caret, open === 'true' ? 'lucide-chevron-down' : 'lucide-chevron-right'), nome).toBe(true)
       // lo spazio sopra è della sezione, uguale per tutte
-      const section = archive ? button.parent! : button.parent!.parent!
-      expect(has(section, 'pt-side-group') && has(section, 'gap-1'), nome).toBe(true)
+      const section = button.parent!.parent!
+      expect(has(section, 'pt-side-group') && has(section, 'gap-hair'), nome).toBe(true)
     }
   })
 
@@ -280,16 +274,16 @@ describe('barra: i titoli di sezione', () => {
     expect(findAll(tree, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Nuovo bot')).toEqual([])
   })
 
-  it('«Archiviati» aperto: righe da 34 con l’immagine, il nome e «Ripristina»; gli eliminati dicono per quanto restano', () => {
+  it('«Archiviati» aperto: righe da 32 con l’immagine, il nome e, al passaggio e da tastiera, «Ripristina»; gli eliminati dicono per quanto restano', () => {
     const tree = renderSidebar(layoutFull, { sidebarArchivedOpen: true })
     const restores = findAll(tree, (n) => n.attrs['data-testid']?.startsWith('archived-restore-'))
     expect(restores).toHaveLength(2)
     for (const r of restores) {
-      expect(has(r, 'h-control-sm') && has(r, 'text-body')).toBe(true)
-      expect(has(r.parent!, 'h-row-side')).toBe(true)
+      for (const c of ['text-small', 'opacity-0', 'group-hover:opacity-100', 'focus-visible:opacity-100']) expect(has(r, c), c).toBe(true)
+      expect(has(r.parent!, 'h-control')).toBe(true)
       expect(svgIn(r.parent!)).toBeTruthy()
     }
-    expect(textOf(tree)).toContain('Eliminati, si recuperano per 30 giorni')
+    expect(textOf(tree)).toContain('Eliminati, per 30 giorni')
   })
 })
 
@@ -303,7 +297,7 @@ describe('barra: oltre cinque righe', () => {
     const [voce] = more(sezione as never)
     expect(textOf(voce!)).toBe('Altri 3')
     expect(voce!.attrs['aria-expanded']).toBe('false')
-    for (const c of [...RIGA, 'px-nav-inset', 'text-muted-foreground']) expect(has(voce!, c), c).toBe(true)
+    for (const c of [...RIGA, 'px-row-inset', 'text-muted-foreground']) expect(has(voce!, c), c).toBe(true)
   })
 
   it('la squadra aperta resta in vista, sotto le prime cinque; le altre si contano al femminile', () => {
@@ -335,11 +329,12 @@ describe('barra: oltre cinque righe', () => {
 })
 
 describe('barra: misure e fondo', () => {
-  it('i token della barra: righe da 34, rientro 10, 14 sopra un titolo', async () => {
-    const css = await compileRenderer(['h-row-side', 'px-nav-inset', 'pt-side-group'])
-    expect(css).toMatch(/--spacing-row-side:\s*34px/)
-    expect(css).toMatch(/\.h-row-side\s*\{[^}]*height:\s*var\(--spacing-row-side\)/)
-    expect(css).toMatch(/--spacing-nav-inset:\s*10px/)
+  it('i token della barra: righe da 32, rientro 8, 2 fra le righe, 14 sopra un titolo', async () => {
+    const css = await compileRenderer(['h-control', 'px-row-inset', 'gap-hair', 'pt-side-group'])
+    expect(css).toMatch(/--spacing-control:\s*32px/)
+    expect(css).toMatch(/\.h-control\s*\{[^}]*height:\s*var\(--spacing-control\)/)
+    expect(css).toMatch(/--spacing-row-inset:\s*8px/)
+    expect(css).toMatch(/--spacing-hair:\s*2px/)
     expect(css).toMatch(/--spacing-side-group:\s*14px/)
   })
 
@@ -347,10 +342,14 @@ describe('barra: misure e fondo', () => {
     const undo = { kind: 'bot', id: 'd1', name: 'Andato', expiresAt: Date.now() + 10_000 }
     const tree = renderSidebar(layoutFull, { removedUndo: undo })
     const pill = findAll(tree, (n) => n.attrs['data-testid'] === 'removed-undo')[0]!
-    expect(has(pill, 'bottom-16') && has(pill, 'mb-4')).toBe(true)
+    // sta nella colonna, prima del nome: non è sospeso sopra niente
+    expect(has(pill, 'absolute')).toBe(false)
+    const row = findAll(tree, (n) => n.attrs['data-testid'] === 'account-name')[0]!.parent!
+    const siblings = pill.parent!.children
+    expect(siblings.indexOf(pill)).toBe(siblings.indexOf(row) - 1)
+    expect(textOf(pill)).toBe('Eliminato: AndatoAnnulla')
     const annulla = findAll(pill, (n) => n.tag === 'button')[0]!
     expect(textOf(annulla)).toBe('Annulla')
-    expect(has(annulla, 'h-control-sm')).toBe(true)
   })
 
   it('in fondo: il nome su una riga e il bottone delle Impostazioni, sotto una linea; nessun modello', () => {
@@ -364,8 +363,8 @@ describe('barra: misure e fondo', () => {
 })
 
 describe('DS4 barra: quel che il render statico non apre si legge nel sorgente', () => {
-  it('la rinomina in linea è un campo da 32 che si vede anche sulla riga attiva (fondo card e bordo, non fondo muted come la riga)', () => {
-    expect(SRC).toContain('className="no-drag h-control-sm min-w-0 flex-1 rounded-control border border-input bg-card px-2 text-body outline-none"')
+  it('la rinomina in linea è un campo da 24 dentro la riga, col bordo verde e il fondo della pagina', () => {
+    expect(SRC).toContain('className="no-drag h-6 min-w-0 flex-1 rounded-badge border border-primary bg-background px-label-gap text-body outline-none placeholder:text-muted-foreground"')
   })
 
   it('nessuna misura libera nel sorgente della barra: nessuna classe con le quadre', () => {

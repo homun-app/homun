@@ -57,14 +57,13 @@ function sidebarBlock(name: string): string {
 }
 
 describe('PL1: la voce «Plugin» nella barra', () => {
-  it('sta tra «Da approvare» e «Attività» nella barra larga, con l\'icona della spina, e la apre', () => {
+  it('sta sotto «Da approvare» nella barra larga, ed è l\'ultima voce fissa, con l\'icona della spina, e la apre', () => {
     const nav = navBlock()
     const approvals = nav.indexOf('<ApprovalsRow />')
     const plugin = nav.indexOf('<PluginRow />')
-    const activity = nav.indexOf('<Trans>Attività</Trans>')
     expect(approvals).toBeGreaterThanOrEqual(0)
     expect(plugin).toBeGreaterThan(approvals)
-    expect(activity).toBeGreaterThan(plugin)
+    expect(nav).not.toContain('Attività')
     // la voce: testid per le sonde, l'icona del catalogo, apre con openPlugin
     const row = sidebarBlock('PluginRow')
     expect(row).toContain('data-testid="sidebar-plugin"')

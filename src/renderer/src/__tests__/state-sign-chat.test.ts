@@ -148,12 +148,12 @@ describe('StateSign variant="slot": le righe della barra', () => {
     expect(html).not.toContain('side-slot-sign')
   })
 
-  it('styles.css: 12 px il posto, 7 il punto verde, 8 il cerchietto grigio; niente si muove', () => {
+  it('styles.css: 16 px il posto, 7 il punto ambra, 9 il cerchietto grigio; niente si muove', () => {
     const regola = (nome: string): string => new RegExp(`\\.${nome}\\s*\\{([^}]*)\\}`).exec(CSS)?.[1] ?? ''
-    expect(regola('side-slot-sign')).toMatch(/width:\s*12px;[^}]*height:\s*12px/)
+    expect(regola('side-slot-sign')).toMatch(/width:\s*16px;[^}]*height:\s*16px/)
     expect(regola('state-slot-dot')).toMatch(/width:\s*7px;[^}]*height:\s*7px/)
-    expect(regola('state-slot-dot--waiting')).toMatch(/background:\s*var\(--primary\)/)
-    expect(regola('state-slot-work')).toMatch(/width:\s*8px;[^}]*height:\s*8px;[^}]*var\(--muted-foreground\)/)
+    expect(regola('state-slot-dot--waiting')).toMatch(/background:\s*var\(--waiting\)/)
+    expect(regola('state-slot-work')).toMatch(/width:\s*9px;[^}]*height:\s*9px;[^}]*var\(--muted-foreground\)/)
     for (const n of ['side-slot-sign', 'state-slot-dot', 'state-slot-work']) expect(regola(n)).not.toContain('animation')
     // fuori dai livelli il suo display vincerebbe su `group-hover:hidden`, e il segno resterebbe accanto al «⋯»
     expect(CSS).toMatch(/@layer components\s*\{\s*\.side-slot-sign\b/)

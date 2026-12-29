@@ -93,8 +93,8 @@ export function PanelTabs<T extends string>({ label, value, tabs, onChange, onCl
 }
 
 /** How many wait for you, in the colour of waiting. */
-export function PanelCount({ children }: { children: ReactNode }): ReactNode {
-  return <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-waiting/14 px-1 text-caption font-medium text-waiting">{children}</span>
+export function PanelCount({ className, children, ...rest }: React.ComponentProps<'span'>): ReactNode {
+  return <span {...rest} className={cn('grid h-4.5 min-w-4.5 place-items-center rounded-full bg-waiting/14 px-1 text-caption font-medium tabular-nums text-waiting', className)}>{children}</span>
 }
 
 /** The right end of the line: the column as wide as the window, and its way out. */
