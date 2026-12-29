@@ -4652,7 +4652,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // M3: activate on update_state create only in the user's direct turn
           ...(source === 'user' && opts.initiator === undefined && !ctx.automatic && !ctx.untrustedTurn && !st.contaminated
               ? { routineActivateOk: true }
-              : {})
+              : {}),
+          ...(opts.onlyUserWords && opts.groupTurn !== undefined && !ctx.automatic && !st.contaminated ? { correctionOk: true } : {})
           }
           ctx.controller.signal.throwIfAborted()
           assertAttempt()

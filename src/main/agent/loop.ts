@@ -172,6 +172,8 @@ export interface RunTurnOptions {
   /** Provider and model bound to an explicitly requested plan. */
   proposalRoute?: string
   missionAssignment?: import('../../daemon/mission-delegate').MissionAssignment
+  /** A team turn that reads only what the user wrote: they can correct the bot's work there too. */
+  onlyUserWords?: boolean
   /** 'user' (default): accodato se l'agente è occupato; 'routine': scartato con notice. */
   source?: 'user' | 'routine'
   /** Titolo routine per la notice di scarto. */

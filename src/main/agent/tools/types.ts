@@ -45,6 +45,8 @@ export interface ToolTurnContext {
    * card. Altrove activate è ignorato e la routine nasce in pausa.
    */
   routineActivateOk?: boolean
+  /** a team turn that has read only the user's words: a correction to the work holds, and nothing else opens */
+  correctionOk?: boolean
   applyDeliveryZone?: (owner: string, input: Record<string, unknown>) => boolean
   applyMemberModel?: (owner: string, input: Record<string, unknown>) => Promise<boolean>
   approvedRoutine?: import('../delegated-routine').RoutineProposal

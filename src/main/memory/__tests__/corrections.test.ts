@@ -51,6 +51,19 @@ it('is never born from a page or without the user', async () => {
   expect(await team()).toBe('')
 })
 
+it('is born in a team too, when the user says it there', async () => {
+  const id = String((await save({ content: RULE, correction: true }, { correctionOk: true })).meta.memoryId)
+  expect(await team()).toContain(RULE)
+  expect(await buildMemorySection('bot')).toContain(RULE)
+  await updateMemoryTool('bot', 'update_memory', { action: 'update', id, content: 'Totali senza IVA' }, { correctionOk: true })
+  expect(await team()).toContain('senza IVA')
+  // Anything else the bot notes in a team stays its own guess
+  await save({ content: 'Forse preferisce il blu', tier: 'core' }, { correctionOk: true })
+  expect(await team()).not.toContain('blu')
+  await save({ content: 'Paga su questo conto', correction: true }, { correctionOk: true, contaminated: true })
+  expect(await team()).not.toContain('conto')
+})
+
 it('stops being a correction when someone else rewrites it', async () => {
   const id = String((await save({ content: RULE, correction: true }, DIRECT)).meta.memoryId)
   await updateMemoryNote('bot', { id, content: 'Totali senza IVA', userTurn: true })

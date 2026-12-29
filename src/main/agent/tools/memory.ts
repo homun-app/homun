@@ -116,9 +116,9 @@ export const memoryDefs: ToolDef[] = [
 export /** Azione su una memoria (update_memory e update_state target 'memory'). */
 async function runMemoryAction(agentId: string, input: Record<string, unknown>, ctx: ToolTurnContext = {}): Promise<ToolExecResult> {
   const action = String(input.action ?? 'write')
-  // Only the user's own direct message can set or reword a rule for every job:
-  // userTurn alone is also true when another bot or a job opened the turn
-  const direct = ctx.routineActivateOk === true
+  // Only the user's own message, in the bot's chat or in a team, can set or reword a rule
+  // for every job: userTurn alone is also true when another bot or a job opened the turn
+  const direct = ctx.routineActivateOk === true || ctx.correctionOk === true
   const correction = input.correction === true && direct
   // A correction must be there every time, not only when the words match
   const tier: MemoryTier = input.tier === 'core' || correction ? 'core' : 'log'
@@ -134,7 +134,7 @@ async function runMemoryAction(agentId: string, input: Record<string, unknown>, 
         ...(scope ? { scope } : {}),
         source,
         contaminated: ctx.contaminated === true,
-        userTurn: ctx.userTurn === true,
+        userTurn: ctx.userTurn === true || correction,
         ...(correction ? { correction } : {})
       })
       // fase memoria-engramma: ciò che il bot scrive in un turno contaminato

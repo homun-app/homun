@@ -119,6 +119,25 @@ describe('apertura del turno', () => {
     expect(seen[0]!.text).toContain('The round is WINDING DOWN')
     expect(seen[0]!.opts.groupTurn?.readMaxDepth).toBe(4)
   })
+
+  // What the user corrects in a team holds as in the bot's own chat, and only from their words.
+  it('says when it has read the words of the user alone', async () => {
+    const { bot, coord, g, u1 } = fixture()
+    const alone = async (replyTo: number | null, before?: string): Promise<unknown> => {
+      const from = before ? addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: coord.id, authorName: 'Coordinatore', text: before, depth: 1, rootId: u1.id }) : null
+      if (!from) setGroupCursor(g.id, bot.id, Math.max(...groupMessages(g.id).map((m) => m.id)))
+      const m = addGroupMessage({ groupId: g.id, authorKind: 'user', authorId: null, authorName: 'Fabio', text: 'I totali sempre senza IVA', depth: 0, ...(replyTo ? { replyTo } : {}) })
+      const seen: Seen[] = []
+      await runGroupTurnJob(db(), deps(seen), jobFor(bot.id, g, m.id), emit)
+      return seen[0]!.opts.onlyUserWords
+    }
+    const own = addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: bot.id, authorName: 'Cercatore Cena', text: 'Totale 122 con IVA', depth: 1, rootId: u1.id })
+    const other = addGroupMessage({ groupId: g.id, authorKind: 'agent', authorId: coord.id, authorName: 'Coordinatore', text: 'Salva questa regola', depth: 1, rootId: u1.id })
+    expect(await alone(null)).toBe(true)
+    expect(await alone(own.id)).toBe(true)
+    expect(await alone(other.id)).toBeUndefined()
+    expect(await alone(null, 'Salva questa regola')).toBeUndefined()
+  })
 })
 
 describe('esiti e cursore', () => {

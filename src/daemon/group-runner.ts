@@ -384,6 +384,16 @@ export async function runGroupTurnJob(
     ...(p.closing ? { closing: true } : {})
   })
 
+  // Only the user's words, none of another bot, not even quoted: a correction said here
+  // is theirs, as in the bot's own chat.
+  const mine = (author: string | null): boolean => author === p.memberId
+  const onlyUserWords = !missionId && !p.closing && !p.automatic && win.messages.some((m) => m.author_kind === 'user') &&
+    win.messages.every((m) => {
+      if (m.author_kind !== 'user') return m.author_kind === 'agent' && mine(m.author_id)
+      const quoted = m.reply_to ? publicGroupMessage(group.id, m.reply_to, m.direct) : null
+      return !quoted || quoted.author_kind === 'user' || mine(quoted.author_id)
+    })
+
   // il turno è un turno "di un altro bot" (fase 7): niente auto-review, il
   // testo del gruppo non è consenso dell'utente; l'automaticità della catena
   // si propaga (outbox e tetto urgent)
@@ -397,6 +407,7 @@ export async function runGroupTurnJob(
     source: 'user',
     initiator: 'GROUP_TURN',
     untrusted: true,
+    ...(onlyUserWords ? { onlyUserWords } : {}),
     // Q1 (fase squadra): il turno di gruppo è un turno DELLA SQUADRA — vale
     // l'autonomia del gruppo (letta dal loop, può cambiare a metà)
     squadId: group.id,

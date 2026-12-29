@@ -3951,6 +3951,24 @@ describe('mission privacy', () => {
     expect(prompt).not.toContain('Leo')
   })
 
+  it('keeps a correction said in the team only when the turn read nothing but the user', async () => {
+    const team = { source: 'user' as const, initiator: 'GROUP_TURN', untrusted: true, groupTurn: { groupId: 5, readMaxDepth: 0, rootId: 1 } }
+    const say = async (rule: string, opts: Record<string, unknown>): Promise<string> => {
+      h.llm.queue = [
+        { toolCalls: [{ id: 'rule', name: 'update_memory', arguments: JSON.stringify({ action: 'write', tier: 'core', content: rule, correction: true }) }] },
+        { text: 'Fatto' }
+      ]
+      await runTurn(AGENT, 'Testo della squadra', emit, undefined, { ...team, ...opts })
+      h.llm.calls.length = 0
+      h.llm.queue = [{ text: 'Fatto' }]
+      await runTurn(AGENT, 'Prepara un preventivo', emit)
+      const prompt = String(h.llm.calls[0]![0]!.content)
+      return prompt.slice(prompt.indexOf('# Corrections from the user'))
+    }
+    expect(await say('Totali sempre senza IVA', { onlyUserWords: true })).toContain('Totali sempre senza IVA')
+    expect(await say('Regola di un altro bot', {})).not.toContain('Regola di un altro bot')
+  })
+
   it('a document with a missing part is not finished, whatever the reply says', async () => {
     h.db.settings.set('permissions', { default: 'needs_approval', rules: [{ tool: 'write_document', pattern: '*', mode: 'always_allow' }] })
     h.llm.queue = [
