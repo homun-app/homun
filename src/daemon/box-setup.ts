@@ -52,7 +52,7 @@ export const BOX_SETUP_SETTING = 'box.setup'
 // i test e i chiamanti di sempre lo importano da box-setup
 export {
   boxSetupPlan, boxSetupPlanBytes, boxSetupSkippedRows,
-  BOX_SETUP_ROW_IDS, KERNEL_ESTIMATED_BYTES, BOX_BUILD_ESTIMATED_BYTES, BOX_IMAGE_KEPT_BYTES
+  BOX_SETUP_ROW_IDS, KERNEL_ESTIMATED_BYTES, BOX_BUILD_ESTIMATED_BYTES
 } from '../shared/box-setup-plan'
 
 /**
