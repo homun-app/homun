@@ -6,6 +6,8 @@ import type { ToolExecResult, ToolTurnContext } from './types'
 import { runMemoryAction } from './memory'
 import { ownRoutines } from '../own-routines'
 import { createTiming } from '../update-state'
+import { describeTrigger } from '../../../shared/cron-human'
+import { uiLanguage } from '../../ui-language'
 
 export function offerTeamActions(tool: ToolDef): ToolDef {
   if (tool.name !== 'update_state') return tool
@@ -20,6 +22,9 @@ export function offerTeamActions(tool: ToolDef): ToolDef {
   } } }
 }
 
+/** The person reads the time that was saved, so a wrong one shows. */
+const TELL_WHEN = '; tell the user exactly this time'
+
 export const stateDefs: ToolDef[] = [
   {
     name: 'update_state',
@@ -27,13 +32,13 @@ export const stateDefs: ToolDef[] = [
     parameters: {
       type: 'object',
       properties: {
-        target: { type: 'string', enum: ['routine', 'memory', 'delivery_zone'], description: 'What to modify' },
+        target: { type: 'string', enum: ['routine', 'memory', 'delivery_zone'] },
         action: { type: 'string', enum: ['draft_poll', 'create', 'update', 'pause', 'resume', 'delete', 'write'], description: 'write for memory' },
         id: { type: 'number', description: 'Routine or memory id' },
         name: { type: 'string', description: 'Routine name (create)' },
-        description: { type: 'string', description: 'Description' },
+        description: { type: 'string' },
         prompt: { type: 'string', description: 'Prompt the routine runs (each run sees its latest reports)' },
-        schedule: { type: 'string', description: 'Cron, e.g. "30 8 * * 1-5"' },
+        schedule: { type: 'string', description: 'Cron: minute hour day month weekday. Fridays at 16:00 is "0 16 * * 5"' },
         trigger: { type: 'object', description: 'Schedule or draft_poll {type:connector_poll,connectorId,tool,intervalMin,idField}. No args.', additionalProperties: true },
         provenance: { type: 'string', enum: ['template', 'agent'], description: "'template' only in a template kickstart" },
         timezone: { type: 'string', description: 'IANA zone. delivery_zone update asks before shifting delivery only. local resets.' },
@@ -105,9 +110,10 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
       description: str(input.description) ?? '', timezone: str(input.timezone) ?? '',
       ...(trigger ? { trigger } : {})
     })
+    const when = describeTrigger(trigger, schedule, uiLanguage()) + TELL_WHEN
     if (activate) {
       return {
-        output: `Routine "${name}" created ACTIVE (id ${r.id}, provenance ${provenance}, schedule "${schedule || 'from trigger'}"): the user approved it with one card and it will run by itself.`,
+        output: `Routine "${name}" created ACTIVE (id ${r.id}, provenance ${provenance}, schedule "${schedule || 'from trigger'}", that is: ${when}): the user approved it with one card and it will run by itself.`,
         meta: { automation: { action: 'create', id: r.id, name, active: true } }
       }
     }
@@ -118,7 +124,7 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
       ? ' (activate ignored: the routine was not requested in a direct message from the user, so it is born paused)'
       : ''
     return {
-      output: `Routine "${name}" created PAUSED (id ${r.id}, provenance ${provenance}, schedule "${schedule || 'from trigger'}"): it will not run until the user activates it with resume.${why}`,
+      output: `Routine "${name}" created PAUSED (id ${r.id}, provenance ${provenance}, schedule "${schedule || 'from trigger'}", that is: ${when}): it will not run until the user activates it with resume.${why}`,
       meta: { automation: { action: 'create', id: r.id, name } }
     }
   }
@@ -144,7 +150,7 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
       }
     }
     updateRoutine(id, { enabled: 1 })
-    return { output: `Routine "${cur.title}" activated (schedule "${cur.schedule}").`, meta: { automation: { action: 'resume', id, name: cur.title } } }
+    return { output: `Routine "${cur.title}" activated (schedule "${cur.schedule}", that is: ${describeTrigger(cur.trigger ?? null, cur.schedule, uiLanguage())}${TELL_WHEN}).`, meta: { automation: { action: 'resume', id, name: cur.title } } }
   }
   if (action === 'update') {
     const schedule = str(input.schedule)

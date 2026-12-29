@@ -112,7 +112,7 @@ export function describeCron(expr: string, lang: UiLanguage = 'it'): string {
   else if (dow?.length === 2 && dow.includes(0) && dow.includes(6)) when = fmt(UI.cronWeekend, lang, {})
   else if (dow?.length && !dom) {
     when = fmt(UI.cronOnDays, lang, { days: dow.map((d) => dowName(d, lang)).join(', ') })
-  } else if (dom?.length === 1 && !dow) when = fmt(UI.cronDayOfMonth, lang, { days: dom[0]! })
+  } else if (dom?.length && !dow) when = fmt(UI.cronDayOfMonth, lang, { days: dom.join(', ') })
   else if (dom && dow) {
     when = fmt(UI.cronDayOfMonthDow, lang, {
       days: dom.join(', '),
