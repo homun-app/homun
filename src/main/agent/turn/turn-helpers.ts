@@ -256,6 +256,8 @@ export async function runSubagentTool(
       deadlineAt: now + deadlineMin * 60_000, createdAt: now,
       untrusted: deps.untrustedTurn, automatic: deps.automatic
     })
+    // on the row too: it holds through a restart, a deadline or a stop, and goes back to the chat with the result
+    if (deps.contaminated) updateSubagent(database, childId, origin)
     const { enqueueJob } = await import('../../store/jobs')
     enqueueJob(database, {
       agentId: childId, kind: 'subagent-run',
@@ -372,6 +374,7 @@ export async function runSubagentTool(
         deadline_at: now + deadlineMin * 60_000
       })
     }
+    if (deps.contaminated || deps.untrustedTurn) updateSubagent(database, row.id, origin)
     const { enqueueJob } = await import('../../store/jobs')
     const job = enqueueJob(database, {
       agentId: row.id, kind: 'subagent-run',

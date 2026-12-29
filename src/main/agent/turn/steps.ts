@@ -98,7 +98,7 @@ import { builtinGroupOf } from '../core-tools'
 import { type Approval, type SendMessagePayload } from '../../../shared/types'
 import { JOB_NEWS_MAX_CHARS, MAX_JOB_NEWS, subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
 import { documentsBy } from '../../store/library'
-import { closeSubagent, getSubagent, newSubagentBatchId, subagentsOfBatch } from '../../store/subagents'
+import { updateSubagent, closeSubagent, getSubagent, newSubagentBatchId, subagentsOfBatch } from '../../store/subagents'
 import { onSubagentNews, onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
 import { keepEnds, TOOL_RESULT_MAX_CHARS } from '../../../shared/keep-ends'
@@ -453,6 +453,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       verifiedRequest: true
     }) === 'allow'
   }
+  let marked = false
   for (let step = 0; step < MAX_STEPS; step++) {
     if (ctx.controller.signal.aborted) break
     assertAttempt()
@@ -504,6 +505,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // prima del timbro, la riga della pagina letta
         turnPrep.messages.push({ role: 'user', content: stampedUserContent(d.text, delivered.createdAt, turnPrep.sentZone, d.readingPage ?? null), ...(d.images?.length ? { images: d.images } : {}) })
       }
+    }
+    // What this job has read is written down before the model sees it: however it ends, whoever takes the result knows.
+    if (opts.subagent && !marked && (st.contaminated || ctx.untrustedTurn)) {
+      updateSubagent(db(), opts.subagent.id, { contaminated: st.contaminated, untrusted: ctx.untrustedTurn })
+      marked = st.contaminated && ctx.untrustedTurn
     }
     // lo stream ha un abort dedicato: la scadenza ferma SOLO lui, non il turno
     const streamAbort = new AbortController()

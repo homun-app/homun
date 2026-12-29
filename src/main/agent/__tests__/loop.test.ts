@@ -719,7 +719,8 @@ vi.mock('../../store/subagents', () => {
         // come lo store: woken e sealed si azera anche (riapertura), contaminated no
         woken: patch.woken !== undefined ? (patch.woken ? 1 : 0) : r.woken,
         sealed: patch.sealed !== undefined ? (patch.sealed ? 1 : 0) : r.sealed,
-        contaminated: patch.contaminated === true || r.contaminated === 1 ? 1 : 0
+        contaminated: patch.contaminated === true || r.contaminated === 1 ? 1 : 0,
+        untrusted: patch.untrusted === true || r.untrusted === 1 ? 1 : 0
       })
       return { ...r }
     },
@@ -6411,6 +6412,35 @@ describe('fase 11 (punto 2): web_search e web_fetch nel loop', () => {
       if (contaminated) resolveApproval(HELPER, String(asked.meta?.approvalId), 'deny', 'once')
       await turn
       expect(subagentsState.rows[0]!.contaminated).toBe(contaminated ? 1 : 0)
+    }
+  })
+
+  it('a job stopped halfway keeps the mark of what it had read, and of who wrote to it', async () => {
+    const HELPER = 'sub_mark'
+    h.db.agents.set(HELPER, { id: HELPER, name: 'Nanna · Ricerca', description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 1, parentId: AGENT })
+    const row = (): typeof subagentsState.rows[number] => subagentsState.rows[0]!
+    const seed = (): void => {
+      subagentsState.rows.length = 0
+      subagentsState.rows.push({ id: HELPER, parent_id: AGENT, parent_task_id: null, batch_id: 'b-mark', title: 'Ricerca', brief: 'b', status: 'running', created_at: 1, started_at: 1, finished_at: null, deadline_at: Date.now() + 60_000, contaminated: 0, untrusted: 0, automatic: 0, woken: 0, sealed: 0 } as never)
+    }
+    // read the web, then stopped before delivering
+    seed()
+    setWebSearchProviderForTests({ name: 'you', label: 'You.com', search: async () => [{ title: 't', url: 'https://x.example', snippet: 's' }] })
+    h.llm.queue = [
+      { toolCalls: [{ id: 's1', name: 'web_search', arguments: JSON.stringify({ query: 'x' }) }] },
+      async () => { expect(row().contaminated).toBe(1); interrupt(HELPER); return { text: '' } }
+    ]
+    await runTurn(HELPER, 'brief', emit, undefined, { source: 'user', subagent: { id: HELPER, parentId: AGENT } })
+    expect(row().contaminated).toBe(1)
+    // written to by a bot whose turn another bot had opened: marked before the job even reads it
+    seed()
+    h.llm.queue = [
+      { toolCalls: [{ id: 's2', name: 'message_subagent', arguments: JSON.stringify({ id: HELPER, text: 'aggiungi i prezzi' }) }] },
+      { text: 'ok' }
+    ]
+    await runTurn(AGENT, 'vai', emit, undefined, { source: 'user', untrusted: true })
+    expect(row()).toMatchObject({ untrusted: 1, contaminated: 0 })
+    {
     }
   })
 
