@@ -11045,8 +11045,8 @@ describe('U4 — l\'ora di invio su ogni messaggio utente, stabile fra i turni',
     await runTurn(AGENT, '[routine ricorrente: Controllo] guarda le scadenze di oggi', emit, undefined, { source: 'routine', title: 'Controllo' })
     const last = h.llm.calls[0]!.filter((m) => m.role === 'user').at(-1)!
     expect(last.content).toMatch(SENT)
-    const { FIRST_REPORT } = await import('../turn-sends')
-    expect(last.content.replace(SENT, '')).toBe('[routine ricorrente: Controllo] guarda le scadenze di oggi\n\n' + FIRST_REPORT)
+    const { FIRST_REPORT, RUN_NOW } = await import('../turn-sends')
+    expect(last.content.replace(SENT, '')).toBe('[routine ricorrente: Controllo] guarda le scadenze di oggi\n\n' + FIRST_REPORT + '\n\n' + RUN_NOW)
   })
 
   it('expands a resumed skill at the opening without replacing the correction', async () => {

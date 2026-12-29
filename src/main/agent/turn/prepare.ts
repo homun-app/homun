@@ -19,7 +19,7 @@ import { introSystemPrompt, systemPrompt, secondaryPrompts, mainAgentSection, wi
 import * as permissions from '../permissions'
 import { listProviders } from '../providers'
 import { buildTurnMessages, historyScope, stampedUserContent, visibleReplyEntries } from '../history'
-import { firstReportBlock, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
+import { RUN_NOW, firstReportBlock, earlierReportsBlock, earlierRoutineReports, routineProgress } from '../turn-sends'
 import { resumedExternalEvidence, pendingDocuments, planResume, neverAnswered, INTERRUPTED_TOOL_RESULT, UNANSWERED_TOOL_RESULT } from '../resume'
 import { isExternalSend, DEFAULT_EXTERNAL_SEND_TOOLS, type ExternalSendConfig, type SendCandidate } from '../external-send'
 import { estimateTokensOf } from '../memory'
@@ -918,7 +918,7 @@ export async function prepareTurn(ctx: TurnCtx, st: TurnState) {
   if (opening && source === 'routine' && typeof opts.title === 'string' && !lookAround && !currentMission() &&
       opts.taskId === undefined && opts.groupTurn === undefined && opts.subagent === undefined) {
     const earlier = earlierRoutineReports(scopedEntries(), st.turnEntryId, opts.title)
-    opening.content += '\n\n' + (earlier.reports.length ? earlierReportsBlock(earlier.reports) : firstReportBlock(earlier.setup))
+    opening.content += '\n\n' + (earlier.reports.length ? earlierReportsBlock(earlier.reports) : firstReportBlock(earlier.setup)) + '\n\n' + RUN_NOW
     if (earlier.contaminated && !st.contaminated) {
       for (const tk of [...ctx.run.turnAllows]) {
         if (!tk.startsWith('composio-proxy:')) ctx.run.turnAllows.delete(tk)

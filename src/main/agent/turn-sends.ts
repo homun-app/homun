@@ -292,6 +292,10 @@ export function toolTypedAsCommand(command: string, tools: readonly { name: stri
   return name && (facadeCovering(name) || tools.some(t => t.name === name)) ? name : undefined
 }
 
+/** Last in the opening of a run: the text above speaks of the setup, and a small model goes on with that instead of the work. */
+export const RUN_NOW = 'It is time: this is the scheduled run, and the routine is already set up. ' +
+  'Do the work now with your tools and send its result. Do not describe the routine or ask whether to start.'
+
 /** Without it a first run trusts the starting point the bot chose while preparing the routine, and says nothing. */
 export const FIRST_REPORT = '[System context, not from the user] This routine has not reported anything to the user yet. ' +
   'A starting point or a list of reported items that you wrote while preparing it is not a report. ' +
