@@ -216,6 +216,7 @@ const api: SandbotApi = {
   // fase 12: sottoagenti del padre e bottone Ferma sulla card
   listSubagents: (parentId) => ipcRenderer.invoke('subagents:list', parentId),
   stopSubagent: (id) => ipcRenderer.invoke('subagents:stop', id),
+  messageSubagent: (id, text) => ipcRenderer.invoke('subagents:message', id, text),
   // fase 4: memoria e skill dell'agente
   // fase memoria-engramma (M6): la sezione Memoria sul motore Engramma
   memoryOverview: (agentId) => ipcRenderer.invoke('memory:overview', agentId),

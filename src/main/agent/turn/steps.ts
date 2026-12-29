@@ -1077,6 +1077,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let openedPage = false
     // calls that gave the work to a helper, or told one what changes
     let handedOver = 0
+    // notes on itself, that no answer waits for
+    const aside = final.toolCalls.filter(c => c.name === 'update_self' || c.name === 'update_state').length
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
@@ -3597,6 +3599,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         })
         emit({ type: 'entries', agentId, entries: [jobEntry] })
         const row = opts.subagent && send ? getSubagent(db(), opts.subagent.id) : null
+        if (opts.subagent) subagentsChanged(opts.subagent.parentId, emit)
         if (row) onSubagentNews(db(), { ...row, contaminated: st.contaminated || row.contaminated === 1 ? 1 : 0 }, news)
         const output = !opts.subagent ? 'update_job is only valid inside a job.'
           : news && !send ? 'Already told: go on, the rest arrives at the end with wake_parent.' : 'ok, go on with the work'
@@ -5084,7 +5087,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (st.streakStop) break
     // The work is in other hands and the sentence for the person is already written: the chat is free again
     // now, without asking the model for the same sentence once more.
-    if (ctx.userDelegationTurn && text.trim() && handedOver === final.toolCalls.length && !midTurnDeliveries.get(agentId)?.length &&
+    if (ctx.userDelegationTurn && text.trim() && handedOver > 0 && handedOver + aside === final.toolCalls.length && !midTurnDeliveries.get(agentId)?.length &&
         ctx.deliverFinalText(text, entry)) {
       turnPrep.finished = true
       break

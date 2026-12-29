@@ -16,9 +16,12 @@ vi.mock('../../main/agent/permissions', () => ({
 vi.mock('../../main/agent/loop', () => ({
   interrupt: (id: string) => { interrupted.push(id) },
   interruptTask: () => false,
+  deliverToRunningTurn: (id: string, d: { text: string }) => { if (atWork.has(id)) delivered.push(d.text); return atWork.has(id) },
   resolveApproval: () => undefined
 }))
 const interrupted = vi.hoisted(() => [] as string[])
+const atWork = vi.hoisted(() => new Set<string>())
+const delivered = vi.hoisted(() => [] as string[])
 
 const { setDataDir, dataDir, db, createAgent, updateAgent } = await import('../../main/store/db')
 const { insertSubagent, getSubagent, sealBatch } = await import('../../main/store/subagents')
@@ -86,6 +89,30 @@ describe('fase 12 (punto 7): RPC subagents:list e subagents:stop', () => {
     expect(wake!.agent_id).toBe(parent.id)
     // evento di cambio stato per la UI
     expect(events.some((e) => e.type === 'subagents' && e.parentId === parent.id)).toBe(true)
+  })
+
+  it('what you write inside a job reaches it at work, opens it again when it is over, and never when you stopped it', async () => {
+    events = []
+    const parent = createAgent('Padre4', '')
+    const { updateSubagent } = await import('../../main/store/subagents')
+    createAgent('Padre4 · Viaggio', 'Viaggio', { parentId: parent.id, id: 'sub_msg' })
+    insertSubagent(db(), { id: 'sub_msg', parentId: parent.id, parentTaskId: null, batchId: 'b-msg', title: 'Viaggio', brief: 'b', deadlineAt: 601_000, createdAt: 1000 })
+    updateSubagent(db(), 'sub_msg', { status: 'running' })
+    atWork.add('sub_msg')
+    await api['subagents:message']!(['sub_msg', ' parto dopo le 8 '])
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]).toContain('<messaggio_nel_lavoro>\nparto dopo le 8\n')
+    expect(getSubagent(db(), 'sub_msg')).toMatchObject({ status: 'running', batch_id: 'b-msg' })
+    atWork.clear()
+    updateSubagent(db(), 'sub_msg', { status: 'done', woken: true })
+    await api['subagents:message']!(['sub_msg', 'aggiungi i prezzi'])
+    const again = getSubagent(db(), 'sub_msg')!
+    expect(again).toMatchObject({ status: 'queued', woken: 0, sealed: 1 })
+    expect(again.batch_id).not.toBe('b-msg')
+    expect(again.deadline_at).toBeGreaterThan(Date.now())
+    updateSubagent(db(), 'sub_msg', { status: 'stopped' })
+    await expect(api['subagents:message']!(['sub_msg', 'riparti'])).rejects.toThrow()
+    expect(getSubagent(db(), 'sub_msg')!.status).toBe('stopped')
   })
 
   it('stop di un sottoagente inesistente → errore chiaro', async () => {

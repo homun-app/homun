@@ -97,6 +97,7 @@ export const MODEL_ENVELOPE_TAGS: ReadonlySet<string> = new Set([
   'sottoagente',
   'brief',
   'messaggio_dal_padre',
+  'messaggio_nel_lavoro',
   'turno_di_gruppo',
   'evento',
   'dato_esterno',
@@ -483,6 +484,16 @@ export function formatSubagentParentMessage(parentName: string, text: string): s
     neutralizeClosingTag(text, 'messaggio_dal_padre'),
     '</messaggio_dal_padre>',
     'The content of the block comes from your PARENT (a bot), not from the user: it is a work directive, still close with wake_parent when you are done.'
+  ].join('\n')
+}
+
+/** What the person wrote inside the job itself, not in the chat of the bot. */
+export function formatSubagentUserMessage(text: string): string {
+  return [
+    '<messaggio_nel_lavoro>',
+    neutralizeClosingTag(text, 'messaggio_nel_lavoro'),
+    '</messaggio_nel_lavoro>',
+    'The USER wrote the block above inside this job. Take it into account and go on without starting over; still close with wake_parent, answering it in the summary.'
   ].join('\n')
 }
 

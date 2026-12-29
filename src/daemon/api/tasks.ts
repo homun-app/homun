@@ -8,10 +8,11 @@ import * as loop from '../../main/agent/loop'
 // resta inglese) e sulle notice
 import { uiError } from '../../main/ui-language'
 import { UI } from '../../shared/ui-messages'
+import { jobPlan } from '../../shared/job-plan'
 import type { ApiContext } from './context'
 
 export function tasksMethods(ctx: ApiContext): Record<string, (params: unknown[]) => unknown> {
-  const { emit } = ctx
+  const { emit, worker } = ctx
   return {
     // ---- fase 8 (§3bis L7): task thread ----
     'tasks:list': ([agentId]) => {
@@ -50,12 +51,29 @@ export function tasksMethods(ctx: ApiContext): Record<string, (params: unknown[]
           agentStatus: store.getAgent(r.id)?.status ?? null,
           // AH3 (fase aiutanti): i PASSI fatti (le chiamate di strumento)
           steps: entries.filter((e) => e.kind === 'tool-call').length,
+          plan: jobPlan(entries),
           // AH2 (fase aiutanti): le approvazioni PENDING del figlio APERTO, lette
           // dal SUO transcript — la chat del padre le mostra sotto la card
           // «Aiutante» (la STESSA approvazione, nessuna copia nel DB)
           pendingApprovals: entries.filter((e) => e.kind === 'approval' && e.meta?.status === 'pending')
         }
       })
+    },
+    'subagents:message': async ([id, text]) => {
+      const { getSubagent, newSubagentBatchId, updateSubagent } = await import('../../main/store/subagents')
+      const { formatSubagentUserMessage } = await import('../../shared/agent-message')
+      const { enqueueJob } = await import('../../main/store/jobs')
+      const row = getSubagent(db(), String(id ?? ''))
+      const said = typeof text === 'string' ? text.trim() : ''
+      if (!row || !said || row.status === 'stopped' || row.status === 'stopped-loop' || row.status === 'expired') throw uiError(UI.rpcSubagentNotFound)
+      const now = Date.now()
+      const over = row.status === 'done' || row.status === 'failed'
+      if (over) updateSubagent(db(), row.id, { status: 'queued', batch_id: newSubagentBatchId(), woken: false, sealed: true, deadline_at: now + Math.max(60_000, row.deadline_at - row.created_at) })
+      const job = enqueueJob(db(), { agentId: row.id, kind: 'subagent-run', payload: { subagentId: row.id, message: said, byUser: true }, runAt: now, now })
+      if (!job) throw uiError(UI.rpcSubagentNotFound)
+      if (over || !loop.deliverToRunningTurn(row.id, { jobId: job.id, text: formatSubagentUserMessage(said) }, db())) worker.poke()
+      emit({ type: 'subagents', parentId: row.parent_id })
+      return { ok: true }
     },
     'subagents:stop': async ([id]) => {
       // lo stesso di stop_subagent: interrompe il turno, cancella i job in
