@@ -87,6 +87,8 @@ import { backupLogLine } from '../main/memory/cell-backup'
 
 /** Tempo massimo di attesa dei turni in corso durante un riavvio pulito (A2). */
 export const RESTART_DRAIN_MS = 10_000
+/** A quit asked by the system counts for this long after the question. */
+const SYSTEM_QUIT_FRESH_MS = 120_000
 
 /**
  * V3 (fase stato-vivo): ogni quanto il tick dei 30 s ripete il test dei
@@ -123,6 +125,8 @@ export interface DaemonRuntimeOptions {
    * Dock alla UI connessa senza far nascere un secondo processo.
    */
   onServer?: (server: Pick<WsRpcServer, 'hasUi' | 'callUi'>) => void
+  /** receives what to do when the system asks this process to quit */
+  onSystemQuit?: (handler: () => void) => void
 }
 
 export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void> {
@@ -150,6 +154,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
   }
   let runJob = makeJobRunner(database)
   let workAllowed: (() => boolean) | undefined
+  let quitting = false
   if (opts.headlessTransport) {
     const { recoverProfileRevocation, recoverUsageRevocations, profileWorkAllowed } = await import('./profile-channel')
     try {
@@ -497,6 +502,11 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     pokeWorker: () => pokeWorker()
   })
 
+  // The system can ask this process to quit too, when the Mac turns off. With the window
+  // connected the person decides there, so the bots go on until the answer.
+  let systemQuitAt: number | null = null
+  let quitNow = (): void => undefined
+
   const server = opts.headlessTransport ?? await startWsServer({
     token,
     // fase 6: i webhook dei trigger sulla stessa porta del ws (spec: porta del daemon)
@@ -521,6 +531,9 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
         // migra dal setting safeStorage a keys.json (A6), dove il daemon la
         // legge anche a finestra chiusa (le routine usano {{secret:...}} di notte)
         void import('../main/vault').then((v) => v.migrateVaultKeyToKeychain()).catch(() => undefined)
+      } else if (systemQuitAt !== null && Date.now() - systemQuitAt < SYSTEM_QUIT_FRESH_MS) {
+        // the Mac is turning off and the window has gone: nobody is left to answer
+        quitNow()
       }
     }
   })
@@ -794,7 +807,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     database,
     {
       now: () => Date.now(),
-      workAllowed,
+      workAllowed: () => !quitting && workAllowed?.() !== false,
       runJob,
       onRoutineFailed: (job) => {
         try { pauseFailingRoutine(database, job, emit, Date.now()) }
@@ -1116,8 +1129,50 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     shutdown()
   }
 
+  // what must not be cut in half by a quit
+  const writing = new Set<Promise<unknown>>()
+  const uncut = (method: (params: unknown[]) => unknown) => (params: unknown[]): unknown => {
+    const done = Promise.resolve(method(params))
+    const seen = done.catch(() => undefined).finally(() => writing.delete(seen))
+    writing.add(seen)
+    return done
+  }
+  quitNow = () => {
+    if (quitting || draining) return
+    quitting = true
+    console.log('[sandbotd] uscita: si fermano i bot, le routine e il loro computer')
+    void (async () => {
+      const shells = await import('../main/agent/shells')
+      const { quitForGood, stopBotsComputer } = await import('./quit')
+      await quitForGood({
+        freeze: () => {
+          worker.stop()
+          clearInterval(schedulerTimer)
+        },
+        finishWriting: () => Promise.all(writing),
+        stopMacCommands: () => shells.stopMacShells(),
+        stopComputer: stopBotsComputer,
+        settleCommands: (off) => shells.settleShellsAtQuit(off),
+        shutdown
+      })
+    })().catch((e) => {
+      console.error('[sandbotd] uscita:', e)
+      shutdown()
+    })
+  }
+  const api = buildApiMethods(emit, worker, connectors, presence, { chatProtection: action => chatProtection(database, opts.profileDir ?? opts.dataDir, action, opts.chatDialogs), webhookPort: server.port, onboarding, marketplaces, composio, composioGateway: composioGatewayManager, boxSetup })
+  for (const name of ['copy:export', 'copy:import', 'vault:chats']) {
+    if (api[name]) api[name] = uncut(api[name])
+  }
   server.methods = {
-    ...buildApiMethods(emit, worker, connectors, presence, { chatProtection: action => chatProtection(database, opts.profileDir ?? opts.dataDir, action, opts.chatDialogs), webhookPort: server.port, onboarding, marketplaces, composio, composioGateway: composioGatewayManager, boxSetup }),
+    ...api,
+    'daemon:work': async () => (await import('./quit')).workingNow(database),
+    'daemon:quit': () => {
+      quitNow()
+      return { ok: true }
+    },
+    // the person chose to go on while the Mac was turning off
+    'daemon:stay': () => { systemQuitAt = null },
     // fase rilascio (A2): la UI chiede CHI sei (versione/build) e di uscire bene
     'daemon:describe': () => ({ pid: process.pid, version: opts.getVersion(), build: opts.buildId }),
     'daemon:restart': async () => {
@@ -1283,6 +1338,10 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     console.log(`[sandbotd] attivo: pid ${process.pid}, ws 127.0.0.1:${server.port}, dati ${dataDir()}`)
   }
 
+  opts.onSystemQuit?.(() => {
+    systemQuitAt = Date.now()
+    if (!server.hasUi()) quitNow()
+  })
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)
 }

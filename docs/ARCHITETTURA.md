@@ -5,7 +5,7 @@ One Electron executable, two modes (src/main/mode.ts: `--homun-daemon`); the UI 
 ## The processes
 
 - **main (Electron, no flag)** — window, tray, deep links, updater; runs in the `src/main/index.ts` process. It serves the UI over the `homun://app/` protocol and acts as a client of the daemon.
-- **daemon (`--homun-daemon`)** — same executable, no windows (accessory activation): agent loop, durable queue, scheduler/routines, sandbox, MCP, memory, local model (`src/daemon/runtime.ts`). It keeps running with the window closed; main spawns it and supervises it (`src/main/daemon-client.ts`).
+- **daemon (`--homun-daemon`)** — same executable, no windows (accessory activation): agent loop, durable queue, scheduler/routines, sandbox, MCP, memory, local model (`src/daemon/runtime.ts`). It keeps running with the window closed; main spawns it and supervises it (`src/main/daemon-client.ts`). **Quit** stops it, together with routines, commands and the bots' computer (`src/daemon/quit.ts`); work in progress stays in the queue and resumes at the next start. If a bot is working Homun asks first (`src/main/quit-flow.ts`); while the Mac turns off the question ends by itself after 30 seconds. An update, a move to Applications and a signal to main skip the question and leave the bots' computer alone.
 - **renderer** — React (src/renderer), page in `homun://app/`, sandbox: true, no bot network access.
 
 Channels (who → whom, how):

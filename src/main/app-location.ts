@@ -160,6 +160,10 @@ export function updateCheckResultWhenMoveNeeded(current: string): {
   return { current, available: false, version: null, needsMove: true }
 }
 
+/** The app is closing by itself to start again from Applications: this quit asks nothing. */
+let moving = false
+export const isMovingApp = (): boolean => moving
+
 /** Il testo Lingui del catalogo UI nella lingua attiva del main. */
 function moveText(m: Parameters<typeof ui>[0]): string {
   return formatUi(ui(m), mainLanguage())
@@ -192,7 +196,16 @@ export function electronMoveDeps(): MoveToApplicationsDeps {
         defaultId: 0,
         cancelId: 1
       }) === 0,
-    moveToApplications: (conflictHandler) => app.moveToApplicationsFolder({ conflictHandler }),
+    moveToApplications: (conflictHandler) => {
+      moving = true
+      try {
+        moving = app.moveToApplicationsFolder({ conflictHandler })
+        return moving
+      } catch (e) {
+        moving = false
+        throw e
+      }
+    },
     stopDaemon: () => stopRunningDaemon(),
     reportFailure: (message) => {
       dialog.showMessageBoxSync({ type: 'warning', message: moveText(UI.moveToApplicationsFailedTitle), detail: message, buttons: ['OK'] })

@@ -8,7 +8,7 @@
 //   node scripts/fase-primo-avvio-probe.mjs --app=<temporanea>/Homun.app
 //
 // 10 avvii a freddo DI FILA sulla stessa cartella dati (il processo UI esce
-// come ⌘Q e si rilancia), in tre condizioni:
+// con un segnale e si rilancia), in tre condizioni:
 //   1. normale — il daemon è fermo (come dopo un riavvio): parte con la UI;
 //   2. col daemon della corsa prima ANCORA VIVO (il primo avvio del giorno);
 //   3. con un daemon.json STANTIO di un'altra build (pid morto, altra
@@ -104,9 +104,11 @@ const plantStaleDaemonJson = async () => {
 }
 const daemonAlive = () => findProbeDaemons(PREFIX).length > 0
 
-/** Esce come ⌘Q (app.quit() vera dal renderer), altrimenti SIGTERM; aspetta l'uscita VERA. */
+/**
+ * Closes the window's process and leaves the engine alone, which the next cold start may
+ * need alive: a signal does that. Since 29 December 2026 ⌘Q stops the engine too (quit-probe.mjs).
+ */
 async function quit(run, cdp) {
-  if (cdp) await pageEval(cdp, 'return await window.sandbot.testEmitQuit()', 4_000).catch(() => undefined)
   if (pidAlive(run.pid)) { try { process.kill(run.pid, 'SIGTERM') } catch { /* già via */ } }
   if (!(await waitPidGone(run.pid, 12_000))) { try { process.kill(run.pid, 'SIGKILL') } catch { /* già via */ } }
   await Promise.race([run.exited, sleep(3_000)])
@@ -116,7 +118,7 @@ async function quit(run, cdp) {
 /** La finestra dell'avvio come la vede il SISTEMA (window-list): quella «normale» a schermo. */
 const systemWindow = (uiPid) => onScreenWindow(windowList(WIN, uiPid))
 
-/** UN avvio a freddo: lancia, guarda dal di fuori, legge il registro, esce come ⌘Q. */
+/** UN avvio a freddo: lancia, guarda dal di fuori, legge il registro, esce. */
 async function coldStart(condizione, n, { cattura = false } = {}) {
   const before = readMainLog(DATA).chars
   const t0 = Date.now()

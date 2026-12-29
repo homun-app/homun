@@ -182,14 +182,14 @@ export async function shellOutputTail(agentId: string, job: ShellJob): Promise<s
  * gruppo (shell E figli — es. npm run build → node), poi SIGKILL dopo 5 s di
  * grazia se il gruppo è ancora vivo.
  */
-async function killProcessGroup(deps: ShellHostDeps, pgid: number): Promise<void> {
+async function killProcessGroup(deps: ShellHostDeps, pgid: number, polls = 10): Promise<void> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)))
   try {
     process.kill(-pgid, 'SIGTERM')
   } catch {
     return // gruppo già morto
   }
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < polls; i++) {
     await sleep(500)
     try {
       process.kill(-pgid, 0)
@@ -401,6 +401,9 @@ export function exitPollDelayMs(reads: number): number {
   return Math.min(250 * 2 ** Math.max(0, reads - 1), 1_000)
 }
 
+/** Commands whose turn is still waiting for them: the turn itself tells how they ended. */
+const awaitedInTurn = new Set<string>()
+
 export interface ForegroundResult {
   output: string
   meta: Record<string, unknown>
@@ -473,6 +476,7 @@ export async function runForegroundShell(
     description: opts.description ?? null, automatic: opts.automatic === true, squad_id: opts.squadId ?? null
   })
   emitComputerActivity(agentId) // fase 19b (T4): avvio di un comando
+  awaitedInTurn.add(id)
   // la soglia di promozione: promoteAfterSec, MAI oltre il timeout chiesto
   const promoteAfterMs = Math.min(promoteAfterSec() * 1000, timeoutMs)
   const deadline = deps.now() + promoteAfterMs
@@ -485,6 +489,7 @@ export async function runForegroundShell(
       break
     }
   }
+  awaitedInTurn.delete(id)
   const plan = foregroundOutcome({ capsFull, exited: exitRaw !== null && exitRaw.trim() !== '' })
   if (plan.kind === 'promote') {
     return {
@@ -537,13 +542,13 @@ async function launchErrorText(
 }
 
 /** Chiude la riga e (se il bot non ha già letto) accoda la notifica SHELL_DONE. */
-async function finishShell(deps: ShellHostDeps, job: ShellJob, status: 'done' | 'killed' | 'lost' | 'expired', exitCode: number | null): Promise<void> {
+async function finishShell(deps: ShellHostDeps, job: ShellJob, status: 'done' | 'killed' | 'lost' | 'expired', exitCode: number | null, note?: string): Promise<void> {
   const already = getShellJob(deps.db(), job.id)
   if (!already || already.status !== 'running') return
   updateShellJob(deps.db(), job.id, { status, exit_code: exitCode, finished_at: deps.now() })
   emitComputerActivity(job.agent_id) // fase 19b (T4): fine / kill / perso
   if (already.awaited) return // il bot ha già letto l'esito con await_shell
-  const tail = await redactedTail(deps, job.agent_id, job.log_path, 50, job.secret_names)
+  const tail = note ?? await redactedTail(deps, job.agent_id, job.log_path, 50, job.secret_names)
   // fase 17c (C2, MU): il testo per il modello resta inglese; meta.ui per la
   // vista nella lingua dell'interfaccia
   const { ui, UI } = await import('../ui-language')
@@ -656,4 +661,28 @@ export async function tickShellJobs(depsIn: Partial<ShellHostDeps> = {}, opts: {
     }
   }
   return touched
+}
+
+/** Homun is quitting: the commands running on the Mac stop, two seconds of grace each, all together. */
+export async function stopMacShells(depsIn: Partial<ShellHostDeps> = {}): Promise<void> {
+  const deps = { ...defaultDeps(), ...depsIn }
+  await Promise.all(runningShellJobsAll(deps.db()).map(async (job) => {
+    if (job.mode === 'host' && job.pid !== null && job.pid > 0) await killProcessGroup(deps, job.pid, 4)
+  }))
+}
+
+/**
+ * Homun is quitting and the commands are gone: their rows close here, or a command of the
+ * bots' computer would look like it is still running after the restart. The log is not read:
+ * that would turn the computer on again. A command its turn was waiting for wakes nobody,
+ * because the turn resumes and says so.
+ */
+export async function settleShellsAtQuit(computerOff: boolean, depsIn: Partial<ShellHostDeps> = {}): Promise<void> {
+  const deps = { ...defaultDeps(), ...depsIn }
+  const database = deps.db()
+  for (const job of runningShellJobsAll(database)) {
+    if (job.mode === 'box' && !computerOff) continue
+    if (awaitedInTurn.has(job.id)) updateShellJob(database, job.id, { awaited: true, notified: true })
+    await finishShell(deps, job, 'lost', null, `(Homun was quit while it was running. Its output so far is in ${job.log_path})`)
+  }
 }

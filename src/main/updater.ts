@@ -706,9 +706,9 @@ export function initUpdater(getChannel: () => Promise<UpdateChannel> = async () 
   au().autoDownload = false
   // AD2 (fase aggiorna-daemon, scelta b): su macOS MacUpdater chiama
   // nativeUpdater.checkForUpdates() subito dopo il download SOLO se
-  // autoInstallOnAppQuit è true, armando ShipIt alla chiusura normale. Poiché
-  // il daemon resta vivo per scelta quando l'utente esce (U6: before-quit
-  // veloce, niente stop del daemon), ShipIt aspetterebbe all'infinito. Con
+  // autoInstallOnAppQuit è true, armando ShipIt alla chiusura normale. Un daemon
+  // può restare vivo dopo l'uscita (una copia da finire, un segnale alla sola
+  // finestra), e ShipIt aspetterebbe all'infinito. Con
   // false Squirrel non viene armato all'uscita: l'installazione parte solo dal
   // bottone «Riavvia ora» (passando da installAfterDaemonStopped), e al
   // prossimo avvio la finestra d'offerta ripropone l'aggiornamento.

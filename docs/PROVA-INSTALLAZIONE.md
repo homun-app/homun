@@ -144,8 +144,7 @@
       restart (if the proposal already appeared, close it with “Più tardi”, “Later”),
       then “Controlla aggiornamenti”. 0.3.1002 is expected to be OFFERED as in round 1 →
       “Scarica e installa” → progress → “Più tardi” (“Later”): quit Homun normally
-      (⌘Q, ShipIt does NOT run on normal quit so the daemon stays alive without
-      blocking), reopen Homun and confirm the update is offered again → install via
+      (⌘Q stops the daemon too, and ShipIt does NOT run on a normal quit), reopen Homun and confirm the update is offered again → install via
       “Riavvia ora” (“Restart now”) and verify it reopens on `0.3.1002` within 30 s
       with `Installation completed successfully` in `ShipIt_stderr.log`.
 - [ ] **Note for upgrading from beta ≤ 29**: versions up to `0.3.1001-beta.29`

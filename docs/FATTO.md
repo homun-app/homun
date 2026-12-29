@@ -14,6 +14,8 @@ Widen coverage when the change crosses boundaries, such as persistence, permissi
 
 For draft editing or dispatch changes, use the `draft-save` probe after the desktop build (`node scripts/draft-save-probe.mjs`). It checks that saving in the approvals center and chat leaves the same draft pending after restart, including after a failed edit. The local stdio recorder must receive zero tool calls.
 
+For changes to quitting, to the window's process or to what the daemon stops, use the `quit` probe after the desktop build (`node scripts/quit-probe.mjs`). It checks the question with a bot at work, its three answers, the work resumed at the next start and a quit with nobody at work. Turning off a real Mac stays a manual check.
+
 ## Reusing evidence and stopping
 
 Record the tested revision, environment, scope, outcome and evidence location. Compare the actual diff with the tested revision, including local edits. Reuse a result only when relevant code, fixtures, tools, dependencies and conditions still match. Cite the original revision. A targeted pass cannot certify a candidate. A report-only commit does not invalidate technical results. CI and PR checks tied to a specific head and base still require those exact revisions.

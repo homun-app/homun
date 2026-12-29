@@ -2,8 +2,8 @@
 // PURA del second-instance (con il flag d'uscita → relaunch; senza → finestra)
 // e le guardie sul wiring del main: il registro del ciclo di vita attivo, le
 // righe attese (boot, lock, second-instance, finestra, before-quit, will-quit,
-// quit con la durata), il tray distrutto e la PiP chiusa all'uscita, NESSUNA
-// attesa sul daemon (resta acceso per scelta), e il gancio di prova per ⌘Q.
+// quit con la durata), il tray distrutto e la PiP chiusa all'uscita, e il gancio
+// di prova per ⌘Q. Quitting stops the engine too: the decision is in quit-flow.test.ts.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -44,12 +44,12 @@ describe('U6: il wiring del ciclo di vita nel main (guardie sul sorgente)', () =
     expect(INDEX).toMatch(/exit-ms/)
   })
 
-  it('uscita VELOCE: in before-quit il tray si DISTRUGGE e la PiP si chiude; NESSUNA attesa sul daemon', () => {
-    const at = INDEX.indexOf("app.on('before-quit'")
+  it('before-quit passa dalla decisione di quit-flow; quando si esce, il tray si DISTRUGGE e la PiP si chiude', () => {
+    expect(INDEX).toMatch(/app\.on\('before-quit', \(event\) => \{\s+if \(quitFlow\.beforeQuit\(event\)\) startQuitting\(\)/)
+    const at = INDEX.indexOf('function startQuitting()')
     const block = INDEX.slice(at, INDEX.indexOf("app.on('will-quit'", at))
     expect(block).toMatch(/destroyTray\(\)/)
     expect(block).toMatch(/pip\??\.close\(\)/)
-    expect(block).not.toMatch(/waitDaemonExit|stopRunningDaemon/)
   })
 
   it('second-instance che sta uscendo chiama app.relaunch() PRIMA di finire di uscire', () => {

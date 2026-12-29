@@ -18,13 +18,13 @@
 //       dell'aggiornamento: riga di comando con --homun-daemon, porta chiusa,
 //       dopo 5 s cambia il custode di daemon.json così la UI prosegue) → lo
 //       splash dice «Aggiorno il motore alla versione nuova…», poi la chat.
-//   C5  (fase mcp-ui, U6) X sulla finestra → quit (SIGTERM = la STESSA
-//       sequenza before-quit→will-quit→quit di ⌘Q, letta dal registro del
+//   C5  (fase mcp-ui, U6) X sulla finestra → quit (SIGTERM: esce solo il
+//       processo della finestra, before-quit→will-quit→quit nel registro del
 //       ciclo di vita) → rilancio dello stesso eseguibile DOPO 200 ms →
 //       entro 10 s finestra principale VISIBILE e 1 SOLO processo UI vivo.
 //       L'uscita misurata (exit-ms del registro) sta sotto 1 s; il registro
-//       ha le righe attese. Chiude anche col ⌘Q VERO del gancio di prova
-//       (test:emit-quit, renderer vivo).
+//       ha le righe attese. Then the real ⌘Q (test:emit-quit): since 29
+//       December 2026 it stops the engine too, so the process waits for it.
 //
 // Pulizia K4: 0 cartelle sandbot-fase-avvio-*, 0 daemon della sonda,
 // 0 processi del finto daemon vecchio.
@@ -368,7 +368,7 @@ try {
   const c5uiDopoXvivi = String(c5uiDopoX.stdout ?? '').split('\n')
     .filter((l) => l.includes(join(ROOT, 'node_modules', 'electron')) && !l.includes('--type=') && !l.includes('--homun-daemon') && !l.includes('finto-daemon-vecchio'))
   check('C5: la X chiude la finestra e l\'app RESTA (1 processo UI, nessuna finestra)', c5sparita === true && c5uiDopoXvivi.length === 1, `${c5uiDopoXvivi.length} processi UI`)
-  // il quit: SIGTERM = la STESSA sequenza before-quit→will-quit→quit di ⌘Q
+  // il quit: SIGTERM = before-quit→will-quit→quit, senza fermare il motore
   const quitPid = app.pid
   const tQuit = Date.now()
   stopApp()
@@ -417,14 +417,15 @@ try {
     ])
     let uiPost = uiVivi()
     for (let i = 0; i < 75 && uiPost.length !== 0; i++) { await sleep(200); uiPost = uiVivi() }
+    const enginesLeft = findProbeDaemons(DATA).length
     const cmdqMs = Date.now() - tCmdQ
     const c5log2 = existsSync(MAINLOG) ? readFileSync(MAINLOG, 'utf8') : ''
     const exitMs2 = Number(/quit exit-ms=(\d+)/.exec(c5log2.slice(c5log.length))?.[1] ?? -1)
-    check('C5: ⌘Q vero (gancio di prova) → nessun processo UI vivo in meno di 1 s, exit-ms nel registro',
-      uiPost.length === 0 && cmdqMs < 1000 && exitMs2 >= 0 && exitMs2 < 1000, `processi ${uiPost.length}, ${cmdqMs} ms, exit-ms=${exitMs2}`)
+    check('C5: ⌘Q vero (gancio di prova) → nessun processo UI e nessun motore vivo entro 10 s, exit-ms nel registro',
+      uiPost.length === 0 && enginesLeft === 0 && cmdqMs < 10_000 && exitMs2 >= 0, `processi ${uiPost.length}, motori ${enginesLeft}, ${cmdqMs} ms, exit-ms=${exitMs2}`)
     t7cdp.sock?.close?.()
   } else {
-    check('C5: ⌘Q vero (gancio di prova) → nessun processo UI vivo in meno di 1 s', false, 'nessun target dopo il rilancio')
+    check('C5: ⌘Q vero (gancio di prova) → nessun processo UI e nessun motore vivo entro 10 s', false, 'nessun target dopo il rilancio')
   }
 
   // ---- pulizia K4 (come le altre sonde) ----

@@ -11,7 +11,7 @@
 // esterni passano da shell.openExternal dopo il controllo dello schema, la
 // navigazione resta nella stessa origine, i webview sono vietati e i permessi
 // del browser sono tutti negati salvo la scrittura degli appunti.
-import { app, BrowserWindow, protocol, safeStorage, screen, session, shell } from 'electron'
+import { app, BrowserWindow, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron'
 import { existsSync, appendFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
@@ -38,8 +38,8 @@ import { cleanupLegacyLaunchAgent } from './launchagent'
 import { findLegacyHomun2Dir, legacyNoticeMarkerPath } from './legacy-homun2'
 import { initUpdater, setUpdaterDaemonStopper, setUpdaterLifecycleLog, shouldAutoCheckUpdates, hasUpdateConfig, openTestUpdateWindowIfRequested } from './updater'
 // RV1 (fase beta.2): l'app fuori da Applicazioni o translocata (sola lettura)
-import { appLocationAction, proposeMoveToApplications, setAppNeedsMove, appNeedsMove } from './app-location'
-import { stopRunningDaemon, setDaemonRestartListener, setRecoveryFinishedListener } from './daemon-client'
+import { appLocationAction, proposeMoveToApplications, setAppNeedsMove, appNeedsMove, isMovingApp } from './app-location'
+import { stopRunningDaemon, quitRunningDaemon, isInstallingUpdate, setDaemonRestartListener, setRecoveryFinishedListener } from './daemon-client'
 // SV4 (fase schermo-vivo): la finestra PiP
 import { PipManager, type PipWindowHandle } from './pip'
 // W1 (fase avvio-finestra): la porta UNICA della finestra principale
@@ -65,6 +65,8 @@ import { onScreenBounds } from './window-placement'
 // P3.4 (fase primo-avvio): il cane da guardia del renderer (1 reload, 1 ricreazione, poi si ferma)
 import { createRendererWatchdog } from './renderer-watchdog'
 import { secondInstanceWhileQuitting } from './quit-behavior'
+import { createQuitFlow, type WorkNow } from './quit-flow'
+import { askBeforeQuit } from './quit-dialog'
 // U6: il tray si distrugge all'uscita
 import { createTray, refreshTray, destroyTray } from './tray'
 import { guardStdioEpipe } from './stdio-guard'
@@ -134,6 +136,15 @@ if (isDaemonMode(process.argv)) {
   }
   // il server ws del daemon (hasUi, callUi), appena il runtime lo ha acceso
   let ui: Pick<WsRpcServer, 'hasUi' | 'callUi'> | null = null
+  // When the Mac turns off, macOS asks this process to quit too. The runtime closes in
+  // order, or waits for the answer that the person gives in the window.
+  let systemQuit: (() => void) | null = null
+  app.on('before-quit', (event) => {
+    if (!systemQuit) return
+    event.preventDefault()
+    daemonLog.line('daemon-system-quit')
+    systemQuit()
+  })
   const forwardActivate = (): void => {
     const server = ui
     // la UI è connessa? glielo si dice sul canale che c'è già: NESSUN secondo
@@ -168,7 +179,8 @@ if (isDaemonMode(process.argv)) {
       buildId: APP_BUILD_ID,
       safeStorage: safeStorageBackendForEnv(safeStorage),
       // P3.6: il server del daemon, per inoltrare l'activate alla UI connessa
-      onServer: (server) => { ui = server }
+      onServer: (server) => { ui = server },
+      onSystemQuit: (handler) => { systemQuit = handler }
     }).catch((e) => {
       console.error('[sandbotd] avvio fallito:', e)
       app.exit(e instanceof ChatLocked ? 78 : 1)
@@ -288,6 +300,40 @@ if (isDaemonMode(process.argv)) {
     }
     // U6 (fase mcp-ui): la PiP del turno (chiusa esplicitamente all'uscita)
     let pip: PipManager | null = null
+    // the engine's client, born after ready: before that there is nothing to stop
+    let engine: DaemonClient | null = null
+    const quitFlow = createQuitFlow({
+      work: async () => {
+        if (!engine?.connected) return { working: false, names: [] }
+        const answer = engine.call('daemon:work') as Promise<WorkNow>
+        return Promise.race([answer, new Promise<null>((r) => setTimeout(() => r(null), 3_000))])
+      },
+      ask: async (question) => askBeforeQuit(showMainWindow(), question),
+      toBackground: () => {
+        for (const w of BrowserWindow.getAllWindows()) w.close()
+        void engine?.call('daemon:stay').catch(() => undefined)
+      },
+      leaving: () => {
+        startQuitting()
+        for (const w of BrowserWindow.getAllWindows()) w.close()
+      },
+      stopEverything: async () => {
+        engine?.stop()
+        await engine?.settled()
+        if (engine) lifecycle.line('engine-stopped', { ok: await quitRunningDaemon() })
+      },
+      quit: () => app.quit(),
+      passes: () => isInstallingUpdate() || isMovingApp(),
+      now: () => Date.now(),
+      setTimeout: (fn, ms) => setTimeout(fn, ms),
+      clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
+      log: (step, fields) => lifecycle.line(step, fields)
+    })
+    // A signal is not the person: this process closes at once and the bots go on.
+    const onSignal = (): void => {
+      quitFlow.letGo()
+      app.quit()
+    }
 
     function getMainWindow(): BrowserWindow | undefined {
       return mainWindows.getMainWindow()
@@ -501,6 +547,14 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
       // client del daemon: lo avvia se non attivo, inoltra RPC/host API/eventi
       // P1: ogni connessione al daemon finisce nel registro del ciclo di vita
       const client = new DaemonClient({ log: lifecycle })
+      engine = client
+      // only from here: Electron puts its own handlers in place just before ready
+      process.on('SIGTERM', onSignal)
+      process.on('SIGINT', onSignal)
+      powerMonitor.on('shutdown', () => {
+        lifecycle.line('power-off')
+        quitFlow.powerOff()
+      })
       // W2 (fase avvio-finestra): lo stato del caricamento (boot:status /
       // boot:retry, canali LOCALI di registerIpc): la riga «Aggiorno il
       // motore…» quando il daemon si fa sostituire per versione, e «Riprova»
@@ -693,16 +747,22 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
 
     app.on('window-all-closed', () => {
       // il daemon resta attivo: chiudere la finestra non ferma i bot (§6.2)
-      if (process.platform !== 'darwin') app.quit()
+      if (process.platform !== 'darwin') {
+        quitFlow.letGo()
+        app.quit()
+      }
     })
 
-    // U6 (fase mcp-ui): uscita VELOCE e osservabile. Il flag d'uscita serve a
+    // U6 (fase mcp-ui): uscita osservabile. Il flag d'uscita serve a
     // second-instance (un nuovo avvio mentre QUESTA copia sta uscendo →
-    // relaunch, così l'utente vede comunque la finestra). Niente attese
-    // inutili: il tray si DISTRUGGE, la PiP si chiude, le finestre nascoste
-    // e offscreen chiudono con l'app; NESSUNA attesa sul daemon, che resta
-    // acceso per scelta. La durata (before-quit → quit) finisce nel registro.
-    app.on('before-quit', () => {
+    // relaunch, così l'utente vede comunque la finestra). Since 29 December 2026
+    // quitting stops the engine and the bots' computer too (quit-flow.ts): windows
+    // and icon go away at once, and the process ends when the engine is down.
+    app.on('before-quit', (event) => {
+      if (quitFlow.beforeQuit(event)) startQuitting()
+    })
+    function startQuitting(): void {
+      if (quitting) return
       quitting = true
       quitStartedAt = Date.now()
       lifecycle.line('before-quit', { windows: BrowserWindow.getAllWindows().length })
@@ -719,7 +779,7 @@ function createPipHandle(options: Record<string, unknown>, url: string): PipWind
       } catch {
         // già chiusa
       }
-    })
+    }
     app.on('will-quit', () => {
       lifecycle.line('will-quit')
     })

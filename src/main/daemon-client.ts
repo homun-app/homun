@@ -96,6 +96,28 @@ export async function askDaemonToRestart(dir: string, info: DaemonInfo, timeoutM
   }
 }
 
+/** How long the window waits for the engine, once the person has quit: commands, browsers and the bots' computer. */
+export const QUIT_WAIT_MS = 30_000
+
+/**
+ * The person quit: the engine stops with bots, routines and the bots' computer, and
+ * nobody starts it again. Never a kill: an engine that takes longer is finishing a copy
+ * of the person's data, and it closes by itself.
+ */
+export async function quitRunningDaemon(dir: string = dataDir(), timeoutMs = QUIT_WAIT_MS): Promise<boolean> {
+  const info = readDaemonInfo(dir)
+  if (!info || !pidAlive(info.pid)) return true
+  const ws = new WsClient({ host: '127.0.0.1', port: info.port, onText: () => undefined, onClose: () => undefined })
+  try {
+    await ws.connect()
+    ws.send(serializeHello(info.token))
+    ws.send(serializeRpcRequest(1, 'daemon:quit', []))
+    return await waitDaemonPidGone(dir, info.pid, timeoutMs)
+  } finally {
+    ws.close()
+  }
+}
+
 /**
  * RV1 (fase beta.2): ferma BENE il daemon VIVO, se c'è — la stessa RPC
  * daemon:restart dell'updater (A2: smette di prendere job, dà ai turni in
@@ -355,6 +377,11 @@ export class DaemonClient {
     if (installingUpdate) return Promise.reject(new Error('aggiornamento in corso'))
     this.stopped = false
     return this.ensureConnected()
+  }
+
+  /** After stop(): the attempt to connect in progress is over, so no engine is about to be born. */
+  async settled(): Promise<void> {
+    await this.connecting?.catch(() => undefined)
   }
 
   get connected(): boolean {

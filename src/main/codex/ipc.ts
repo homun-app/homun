@@ -12,7 +12,7 @@ export function registerQuick(main: () => BrowserWindow | undefined): void {
     owner = undefined
     session.stop()
   }
-  app.once('before-quit', () => { session.stop() })
+  app.once('will-quit', () => { session.stop() })
   ipcMain.handle('codex:quick', async (event, action: QuickAction, text?: string): Promise<QuickReply> => {
     if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
         main()?.webContents !== event.sender) return { status: 'failed' }

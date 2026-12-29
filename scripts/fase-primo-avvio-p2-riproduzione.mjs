@@ -200,9 +200,11 @@ async function launch(style) {
   return { pid, exited: waitFor(() => (pidAlive(pid) ? null : 0), 10 * 60_000, 200), output: () => '', kill: () => undefined, viaOpen: true }
 }
 
-/** Esce come ⌘Q (app.quit() vera dal renderer), altrimenti SIGTERM; aspetta l'uscita VERA. */
+/**
+ * Closes the window's process and leaves the engine alone, which the next cold start may
+ * need alive: a signal does that. Since 29 December 2026 ⌘Q stops the engine too (quit-probe.mjs).
+ */
 async function quit(run, cdp) {
-  if (cdp) await pageEval(cdp, 'return await window.sandbot.testEmitQuit()', 4_000).catch(() => undefined)
   if (pidAlive(run.pid)) { try { process.kill(run.pid, 'SIGTERM') } catch { /* già via */ } }
   if (!(await waitPidGone(run.pid, 12_000))) { try { process.kill(run.pid, 'SIGKILL') } catch { /* già via */ } }
   await Promise.race([run.exited, sleep(3_000)])

@@ -13,6 +13,16 @@ import { resolveUiLanguage, startupMainLanguage, type UiLanguage } from '../shar
 export interface MainStrings {
   tray: { open: string; quit: string }
   tooltip: string
+  /** quitting while a bot is working */
+  quit: {
+    working: { one: string; other: string; many: string }
+    maybeWorking: string
+    detail: string
+    detailPowerOff: string
+    background: string
+    quit: string
+    cancel: string
+  }
   notifyTest: { title: string; body: string }
   dialogs: {
     images: string
@@ -58,6 +68,15 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
       open: 'Apri Homun',
       quit: 'Esci'
     },
+    quit: {
+      working: { one: '{names} sta lavorando', other: '{names} stanno lavorando', many: '{count} bot stanno lavorando' },
+      maybeWorking: 'Un bot potrebbe essere ancora al lavoro',
+      detail: 'Se esci, si spengono i bot, le routine e il computer dei bot. Il lavoro riprende quando riapri Homun.',
+      detailPowerOff: 'Il Mac si sta spegnendo. Senza una risposta, fra 30 secondi Homun salva e si chiude. Il lavoro riprende quando lo riapri.',
+      background: 'Continua in secondo piano',
+      quit: 'Esci e riprendi dopo',
+      cancel: 'Annulla'
+    },
     tooltip: 'Homun',
     notifyTest: {
       title: 'Homun',
@@ -101,6 +120,15 @@ const STRINGS: Record<UiLanguage, MainStrings> = {
     tray: {
       open: 'Open Homun',
       quit: 'Quit'
+    },
+    quit: {
+      working: { one: '{names} is working', other: '{names} are working', many: '{count} bots are working' },
+      maybeWorking: 'A bot may still be working',
+      detail: 'If you quit, the bots, the routines and the bots’ computer turn off. The work resumes when you open Homun again.',
+      detailPowerOff: 'The Mac is turning off. Without an answer, in 30 seconds Homun saves and closes. The work resumes when you open it again.',
+      background: 'Continue in the background',
+      quit: 'Quit and resume later',
+      cancel: 'Cancel'
     },
     tooltip: 'Homun',
     notifyTest: {
