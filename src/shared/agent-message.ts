@@ -551,7 +551,7 @@ export function formatSubagentsDone(
     '</risultati_sottoagenti>',
     // fase risposta: la risposta all'utente è il testo normale della risposta.
     // fase chat-limiti (CL5): un esito diverso da done è PARZIALE e va detto
-    'The subagents have finished: read the reports if needed and write the user ONE SINGLE report that integrates the results as your final reply text, without relaunching the work. If a subagent\'s esito is anything other than "done" (stopped-loop, stopped, failed, expired), its result is PARTIAL: tell the user so in one line, never present it as complete.',
+    'The subagents have finished: read the reports if needed and write the user ONE SINGLE report that integrates the results as your final reply text, without relaunching the work. A document a subagent wrote is shown by itself under your reply: say what is ready, the main conclusion and what to check first, in a few sentences, without repeating what is in it. If a subagent\'s esito is anything other than "done" (stopped-loop, stopped, failed, expired), its result is PARTIAL: tell the user so in one line, never present it as complete.',
     SUBAGENTS_DONE_RULE
   ].join('\n')
 }
