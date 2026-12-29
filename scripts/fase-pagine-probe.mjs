@@ -314,10 +314,11 @@ async function runOnce(run, shots) {
    * tornano {selected, pillola, coerente}.
    */
   const tabCheck = (expected) => pageEval(`
-    const tabs = [...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')]
-    const idOf = (t) => t.querySelector('[data-testid^="bot-tab-"]').dataset.testid
+    const tabs = [...document.querySelectorAll('[role="tab"][data-testid^="bot-tab-"]')]
+    const idOf = (t) => t.dataset.testid
     const sel = tabs.filter((t) => t.getAttribute('aria-selected') === 'true')
-    const hl = tabs.filter((t) => t.classList.contains('text-foreground'))
+    // the frame and the colour stand on what holds the tab and its closing cross
+    const hl = tabs.filter((t) => t.parentElement.classList.contains('text-foreground'))
     return {
       selected: sel.map(idOf),
       pillola: hl.map(idOf),
@@ -542,8 +543,8 @@ async function runOnce(run, shots) {
       await waitDom(`!!document.querySelector('[data-testid="bot-tab-activity"]') && !!document.querySelector('[data-testid="bot-tab-add"]') && !document.querySelector('[data-testid="bot-tab-library"]')`, 10_000))
     // il menu a discesa si apre con il puntatore (pointerdown), non con un click sintetico
     await pointerClick(`document.querySelector('[data-testid="bot-tab-add"]')`)
-    check('G3a-bis il «+» elenca Artefatti, Computer e Routine', await waitDom(
-      `[...document.querySelectorAll('[data-testid^="bot-tab-add-"][role="menuitem"]')].map((b) => b.getAttribute('data-testid')).join('|') === 'bot-tab-add-library|bot-tab-add-computer|bot-tab-add-routines'`, 5_000))
+    check('G3a-bis il «+» elenca Computer, Artefatti e Routine, come nel mockup', await waitDom(
+      `[...document.querySelectorAll('[data-testid^="bot-tab-add-"][role="menuitem"]')].map((b) => b.getAttribute('data-testid')).join('|') === 'bot-tab-add-computer|bot-tab-add-library|bot-tab-add-routines'`, 5_000))
     await pointerClick(`document.querySelector('[data-testid="bot-tab-add-library"]')`)
     await waitDom(`!!document.querySelector('[data-testid="bot-tab-library"]') && !!document.querySelector('[data-testid="bot-library"]')`, 10_000)
     check('G3b la scheda Artefatti del bot mostra la pagina fra le sue righe', await waitDom(
@@ -689,7 +690,7 @@ async function runOnce(run, shots) {
     await rpc(`settingsSet('ui.language', 'en')`)
     await page.send('Page.reload')
     check('P3a la UI in inglese parte (la scheda della colonna dice Jobs)', await waitDom(
-      `[...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')].map((t) => t.textContent.trim()).join('|') === 'Jobs'`, 25_000))
+      `[...document.querySelectorAll('[role="tab"][data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Jobs'`, 25_000))
     await uiSend('check Notion for my notes')
     check('P3b il suggerimento dice «Connect Notion» (il testo lo costruisce la UI con Lingui)', await waitDom(
       `[...document.querySelectorAll('[data-testid="bot-suggestion"]')].some((x) => x.textContent.trim().startsWith('Connect '))`, 30_000))
@@ -703,7 +704,7 @@ async function runOnce(run, shots) {
     await rpc(`settingsSet('ui.language', 'system')`)
     await page.send('Page.reload')
     check('P3d la lingua torna com\'era (la scheda della colonna dice Lavori)', await waitDom(
-      `[...document.querySelectorAll('[role="tab"]:has([data-testid^="bot-tab-"])')].map((t) => t.textContent.trim()).join('|') === 'Lavori'`, 25_000))
+      `[...document.querySelectorAll('[role="tab"][data-testid^="bot-tab-"]')].map((t) => t.textContent.trim()).join('|') === 'Lavori'`, 25_000))
 
     // K1: due PNG con nomi diversi non possono avere lo stesso hash (solo corsa 1)
     if (run === 1 && shots) {

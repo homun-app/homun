@@ -298,9 +298,9 @@ try {
       !g4Altro.motivo &&
       g4Altro.dLeft <= 1 &&
       vicino(g4Altro.dy, 4, 1) &&
-      vicino(g4Altro.padL, 5, 0.5) && vicino(g4Altro.padR, 5, 0.5) &&
-      g4Altro.voci.join('|') === 'Artefatti|Computer|Routine' &&
-      g4Altro.itemHs.length === 3 && g4Altro.itemHs.every((v) => vicino(v, 34, 0.5))
+      vicino(g4Altro.padL, 4, 0.5) && vicino(g4Altro.padR, 4, 0.5) &&
+      g4Altro.voci.join('|') === 'Computer|Artefatti|Routine' &&
+      g4Altro.itemHs.length === 3 && g4Altro.itemHs.every((v) => vicino(v, 32, 0.5))
     )
     const g4ModelloOk = Boolean(
       !g4Modello.motivo &&
@@ -541,7 +541,7 @@ try {
             g72.first = { label: terminal ? 'xterm' : 'schermo', fromEdge: r1(first.left - innerLeft), dL: r1(first.left - L) }
           }
           // without a network the notice takes the place of the state, and the buttons below it have no frame to stay in
-          const notice = terminal ? null : box?.querySelector('[data-testid="box-network-notice"]')
+          const notice = terminal ? null : panelBody.querySelector('section > [data-testid="box-network-notice"]')
           if (notice) g72.first = { label: 'avviso di rete', fromEdge: r1(notice.getBoundingClientRect().left - innerLeft), dL: r1(notice.getBoundingClientRect().left - L) }
           if (lastBtn) {
             const end = lastBtn.parentElement.getBoundingClientRect().right

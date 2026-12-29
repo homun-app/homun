@@ -128,7 +128,8 @@ try {
     await s.attendi(`(await window.sandbot.screenStatus(${JSON.stringify(bot.id)})).browser === 'running'`, { entro: 30_000, motivo: 'the browser on' })
     await s.attendi(`!!${small}?.querySelector('canvas')`, { entro: 20_000, motivo: 'the small screen' })
     const box = await s.eval(`const r = ${small}.querySelector('button').getBoundingClientRect(); return { w: r.width, h: r.height }`)
-    assert.ok(Math.abs(box.w / box.h - 1.6) < 0.05, `shape ${JSON.stringify(box)}`)
+    // the screen of the bot is 1280 x 960: whole, without bands or cuts (mockups of 29 December 2026)
+    assert.ok(Math.abs(box.w / box.h - 1280 / 960) < 0.05, `shape ${JSON.stringify(box)}`)
     await s.attendi(`(() => { const c = ${small}?.querySelector('canvas'); if (!c) return false; const p = c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data; return Math.max(p[0], p[1], p[2]) > 150 })()`, { entro: 10_000, motivo: 'the colour of the screen' })
     await new Promise((r) => setTimeout(r, 2500))
     assert.equal(await view.peak(), 1, 'more than one connection')
@@ -139,7 +140,7 @@ try {
   await check('inside: what it was asked, by whom, and that it is at work', async () => {
     await enter(BOT)
     await has(column, 'orari-musei')
-    await has(column, 'il coordinatore')
+    await has(column, `Da ${LEAD}, che coordina`)
     await shot('2-inside-at-work')
     job.open()
     await has(column, 'chiude alle 18:30')

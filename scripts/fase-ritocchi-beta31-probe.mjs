@@ -396,12 +396,19 @@ const chiudiImpostazioni = async (s) => {
   await s.attendi(`!(${SETTINGS_ROOT})`, { entro: 5_000, motivo: 'dialogo Impostazioni chiuso' }).catch(() => undefined)
 }
 
+// le squadre e i bot stanno sotto titoli che partono chiusi: si aprono, e un titolo non è mai una scheda
+const apriTitoliImpostazioni = async (s) => {
+  await s.eval(`document.querySelectorAll('#sandbot-settings-nav [aria-expanded="false"]').forEach((b) => b.click()); return true`)
+  await s.attendi(`!document.querySelector('#sandbot-settings-nav [aria-expanded="false"]')`, { entro: 5_000, motivo: 'i titoli delle Impostazioni aperti' })
+}
+
 const vaiSchedaImpostazioni = async (s, nome) => {
   await apriImpostazioni(s)
+  await apriTitoliImpostazioni(s)
   const ok = await s.eval(`
     const dlg = ${SETTINGS_ROOT}
     if (!dlg) return false
-    const btn = [...dlg.querySelectorAll('nav button')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(nome)})
+    const btn = [...dlg.querySelectorAll('nav button:not([aria-expanded])')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(nome)})
     if (!btn) return false
     btn.click()
     return true
@@ -521,9 +528,10 @@ try {
     for (const tema of ['chiaro', 'scuro']) {
       await s.tema(tema)
       await apriImpostazioni(s)
+      await apriTitoliImpostazioni(s)
       const tabs = await s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        return [...dlg.querySelectorAll('nav button')].map((b) => (b.textContent ?? '').trim()).filter(Boolean)
+        return [...dlg.querySelectorAll('nav button:not([aria-expanded])')].map((b) => (b.textContent ?? '').trim()).filter(Boolean)
       `)
       for (const tab of tabs) {
         await vaiSchedaImpostazioni(s, tab)
@@ -610,10 +618,9 @@ try {
     const misuraOrari = async (mode) => {
       await s.eval(`
         const dlg = ${SETTINGS_ROOT}
-        const rows = [...dlg.querySelectorAll('div')].filter((d) => d.textContent?.includes('Quando consegnare'))
-        const row = rows.reverse().find((d) => d.querySelector('select') && d.querySelectorAll('input').length === 2)
-        if (!row) throw new Error('riga Quando consegnare non trovata')
-        const sel = row.querySelector('select')
+        // all'inizio è «Subito», senza orari (dal 22b9ffd54): la tendina si trova dal suo nome, i due campi compaiono dopo la scelta
+        const sel = dlg.querySelector('select[aria-label="Quando consegnare"]')
+        if (!sel) throw new Error('riga Quando consegnare non trovata')
         Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set.call(sel, ${JSON.stringify(mode)})
         sel.dispatchEvent(new Event('change', { bubbles: true }))
         return true
@@ -810,7 +817,7 @@ try {
   }
 
   // =========================================================================
-  // R3 — Via la scritta «Fissati», aria-label «Fissati».
+  // R3 — Col solo principale fissato nessuna scritta; con altri, il principale sta da solo in cima e gli altri sotto il titolo «Fissati» (mockup del 29 dicembre 2026).
   // fase aspetto A2.1 (sostituisce la R3 di questa fase): la linea sotto l'ultimo fissato
   // (sidebar-pins-separator) è TOLTA — lo separa lo spazio. Il controllo ora chiede che NON ci sia.
   // =========================================================================
@@ -835,12 +842,16 @@ try {
       const pinned = [...nav.querySelectorAll('[data-pinned="true"]')]
       const lastPin = pinned[pinned.length - 1]
       const afterPin = nav.querySelector('button[title], [data-testid="approvals-row"]')
+      const titolo = [...(grp?.querySelectorAll('button[aria-expanded] [data-testid="section-title-text"]') ?? [])].find((el) => (el.textContent ?? '').trim() === 'Fissati')?.getBoundingClientRect() ?? null
+      const righe = pinned.map((x) => x.getBoundingClientRect())
+      const titoloFra = !!titolo && righe.length === 2 && righe[0].bottom <= titolo.top + 0.5 && titolo.bottom <= righe[1].top + 0.5
       const sepBelowLast = !!(sep && lastPin && sep.getBoundingClientRect().top >= lastPin.getBoundingClientRect().bottom - 1)
       return {
         hasFissatiText,
         hasGroup: !!grp,
         groupAria: grp?.getAttribute('aria-label') ?? null,
         hasSep: !!sep,
+        titoloFra,
         sepBelowLast,
         pinnedCount: pinned.length
       }
@@ -850,11 +861,11 @@ try {
     await s.eval(`location.reload(); return true`)
     await s.attendi(`document.querySelector('[data-agent="agent_rb_cloud"]')?.getAttribute('data-pinned') === 'false'`, { entro: 15_000, motivo: 'ripristino 1 fissato' })
     const ok = !soloMain.hasFissatiText && !soloMain.hasSep
-      && !dueFissati.hasFissatiText && dueFissati.hasGroup && dueFissati.groupAria === 'Fissati'
+      && dueFissati.hasFissatiText && dueFissati.titoloFra && dueFissati.hasGroup && dueFissati.groupAria === 'Fissati'
       && !dueFissati.hasSep && dueFissati.pinnedCount === 2
-    check('R3 fissati senza scritta e senza linea (fase aspetto A2.1), con aria-label «Fissati»', ok, JSON.stringify({ soloMain, dueFissati }))
+    check('R3 fissati: il principale da solo in cima, gli altri sotto il titolo «Fissati», senza linea, con aria-label «Fissati»', ok, JSON.stringify({ soloMain, dueFissati }))
   } catch (e) {
-    check('R3 fissati senza scritta e senza linea (fase aspetto A2.1), con aria-label «Fissati»', false, e.message)
+    check('R3 fissati: il principale da solo in cima, gli altri sotto il titolo «Fissati», senza linea, con aria-label «Fissati»', false, e.message)
   }
 
   // =========================================================================

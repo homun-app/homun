@@ -409,10 +409,10 @@ try {
   // Settings (⌘,), the page of the bot, then «Apri» beside its memory
   for (const type of ['rawKeyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
   await waitDom(`!!document.querySelector('[role="dialog"] nav button')`, 10_000)
-  // the bots of the Settings bar stand under a title that starts folded
+  // the bots of the Settings bar stand under a title that starts folded; it says «Bot», like the first bot: its row is found by its accessible name
   await pageEval(`document.querySelectorAll('#sandbot-settings-nav [aria-expanded="false"]').forEach((b) => b.click()); return 'ok'`)
   await waitDom(`!document.querySelector('#sandbot-settings-nav [aria-expanded="false"]')`, 5_000)
-  await pageEval(`[...document.querySelectorAll('[role="dialog"] nav button')].find((b) => (b.textContent ?? '').trim() === ${JSON.stringify(bot.name)})?.click(); return 'ok'`)
+  await pageEval(`[...document.querySelectorAll('[role="dialog"] nav button[aria-label]')].find((b) => b.getAttribute('aria-label') === ${JSON.stringify(`Impostazioni del bot · ${bot.name}`)})?.click(); return 'ok'`)
   const opened = await waitDom(`!!document.querySelector('[data-testid="bot-memory"]')`, 20_000)
   if (opened) {
     await pageEval(`

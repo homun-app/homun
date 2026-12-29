@@ -29,7 +29,7 @@ import { baseTemporanea } from './lib/base-temporanea.mjs'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { createServer as createNetServer } from 'node:net'
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, chmodSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { findProbeDaemons, stopProbeDaemons } from './lib/probe-daemons.mjs'
 // K4: la pulizia vera di fine corsa (attesa dei pid, controllo delle cartelle)
@@ -312,6 +312,9 @@ async function runOnce(run) {
   mkdirSync(DATA, { recursive: true })
   const DAEMON_DATA = join(DATA, 'data') // l'app usa DATA come userData: i file del daemon stanno in DATA/data
   const SOCK = mkdtempSync(join(TMP_BASE, `${PREFIX}-sock-`))
+  const FAKE_CLI = join(TMP, 'container')
+  writeFileSync(FAKE_CLI, `#!/bin/sh\nexec "${process.execPath}" "${join(ROOT, 'scripts', 'fake-container.mjs')}" "$@"\n`)
+  chmodSync(FAKE_CLI, 0o755)
   const EXIT_MCP = join(TMP, 'exit-mcp') // il file che spegne il finto browser
   let failures = 0
   const check = (id, ok, note = '') => {
@@ -355,7 +358,13 @@ async function runOnce(run) {
       SANDBOT_TEST_FAKE_SAFESTORAGE: join(DATA, 'safestorage-finta.json'),
       SANDBOT_TEST_FAKE_BROWSER_MCP: join(ROOT, 'scripts', 'fake-browser-mcp.mjs'),
       SANDBOT_TEST_FAKE_BROWSER_MCP_EXIT_FILE: EXIT_MCP,
-      SANDBOT_TEST_FAKE_SCREEN_SOCKET: SOCK
+      SANDBOT_TEST_FAKE_SCREEN_SOCKET: SOCK,
+      // il motore è quello FINTO, pronto: col motore non pronto la scheda Schermo
+      // dice che cosa manca, al posto dello schermo (mockup del 29 dicembre 2026)
+      SANDBOT_TEST_CONTAINER_CLI: FAKE_CLI,
+      SANDBOT_TEST_CONTAINER_MODE: 'ready',
+      SANDBOT_TEST_CONTAINER_LOG: join(TMP, 'container.log'),
+      SANDBOT_TEST_CONTAINER_APP_ROOT: join(TMP, 'container-app-root')
     },
     stdio: ['ignore', 'pipe', 'pipe']
   })

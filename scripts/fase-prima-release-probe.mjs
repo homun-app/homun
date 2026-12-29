@@ -71,9 +71,9 @@ chmodSync(FAKE_SHELL, 0o755)
 const FAKE_CONTAINER = join(DATA, 'fake-container.sh')
 writeFileSync(FAKE_CONTAINER, [
   '#!/bin/sh',
-  '# CLI container FINTA della sonda: niente docker, niente container vero',
-  'if [ "$1" = "--version" ]; then echo "container 1.7.1-finta"; exit 0; fi',
-  'echo "[]" ; exit 0'
+  '# CLI container FINTA della sonda: niente docker, niente container vero. È quella comune, «pronta»:',
+  '# col motore non pronto la scheda Schermo dice che cosa manca, al posto dello schermo (mockup del 29 dicembre 2026)',
+  `exec "${process.execPath}" "${join(ROOT, 'scripts', 'fake-container.mjs')}" "$@"`
 ].join('\n'))
 chmodSync(FAKE_CONTAINER, 0o755)
 
@@ -308,7 +308,10 @@ const app = spawn(ELECTRON, argvDellApp(DEBUG_PORT), {
     // host FINTO: i comandi dei bot girano nella shell che logga, mai sul Mac
     SHELL: FAKE_SHELL,
     // CLI container FINTA: vince su PATH e sul fallback
-    HOMUN_CONTAINER_PATH: FAKE_CONTAINER
+    HOMUN_CONTAINER_PATH: FAKE_CONTAINER,
+    SANDBOT_TEST_CONTAINER_MODE: 'ready',
+    SANDBOT_TEST_CONTAINER_LOG: join(DATA, 'container.log'),
+    SANDBOT_TEST_CONTAINER_APP_ROOT: join(DATA, 'container-app-root')
   },
   stdio: ['ignore', 'pipe', 'pipe']
 })
@@ -772,7 +775,7 @@ try {
   await closeDialog()
   // le routine del bot stanno nella scheda Routine della colonna (non più nel foglio «Impostazioni del bot»)
   const routineTabOk = await openColumnTab('routines') &&
-    await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && el.textContent.includes('Nessuna routine.') })()`, 8000)
+    await waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && el.textContent.includes('Una routine fa partire un lavoro da sola') })()`, 8000)
   check('Routine: la scheda Routine della colonna si apre, vuota', routineTabOk)
   const createZampillo = { target: 'routine', action: 'create', name: 'Zampillo', prompt: "Di' una parola gentile a chi legge.", schedule: '* * * * *', activate: true }
   callTool('update_state', createZampillo, 'creami una routine')

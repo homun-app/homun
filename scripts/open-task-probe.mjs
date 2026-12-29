@@ -46,7 +46,7 @@ try {
     await s.eval(`const b=[...document.querySelectorAll('button')].find(x=>/pannello del bot/i.test(x.title+' '+x.ariaLabel));b?.click();return !!b`)
   }
   // the two tasks that wait are jobs of the bot under «Aspetta te» (newest first); with the same title, a row says its number too
-  const rows='[data-testid="bot-group-waiting"] [data-testid="bot-job"] > button'
+  const rows='[data-testid="bot-group-waiting"] [data-testid="bot-job"] > div > button'
   await shot('panel')
   console.log(await s.eval(`return [document.querySelector('[data-testid="bot-panel"]')?.innerText,[...document.querySelectorAll('[data-testid="row-name"]')].map(e=>e.innerText)]`))
   await wait('!!document.querySelector('+JSON.stringify(rows)+')','task list')

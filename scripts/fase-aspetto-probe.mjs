@@ -310,11 +310,11 @@ try {
   `)
   check('3. nessuna ora nelle righe; i segni di stato in colonna, al centro del «⋯» (±0.5 px)', c3.ok, JSON.stringify(c3))
 
-  // ---- Controllo 4 (chiaro e scuro): segni stato a destra del nome: aspetta=punto 7px --primary, lavora=cerchietto 8px --muted-foreground, finito=nome in evidenza (il segno resta per chi ascolta), ferma=niente ----
+  // ---- Controllo 4 (chiaro e scuro): segni stato a destra del nome: aspetta=punto 7px --waiting (l'ambra è l'unico colore che si accende, mockup del 29 dicembre 2026), lavora=cerchietto 9px --muted-foreground, finito=nome in evidenza (il segno resta per chi ascolta), ferma=niente ----
   const misuraC4 = () => s.eval(`
     ${COLOR_HELPERS}
     const nav = document.querySelector('aside nav')
-    const primary = resolveVarRgba('--primary')
+    const waiting = resolveVarRgba('--waiting')
     const muted = resolveVarRgba('--muted-foreground')
     const inspectSign = (agentId) => {
       const row = nav.querySelector('[data-agent="' + agentId + '"]')
@@ -336,7 +336,7 @@ try {
         h: dr ? round1(dr.height) : null,
         peso: getComputedStyle(nome).fontWeight,
         css,
-        isPrimary: sameRgb(rgba, primary.rgba),
+        isWaiting: sameRgb(rgba, waiting.rgba),
         isMuted: sameRgb(rgba, muted.rgba)
       }
     }
@@ -350,12 +350,12 @@ try {
     const idleEmpty = !!idleRow?.querySelector('[data-testid="row-name"]') && !idleRow.querySelector('[data-testid="row-state"], .side-sign, [data-testid="bot-dot-color"]')
 
     const misura = (x, px) => x.w !== null && Math.abs(x.w - px) <= 0.5 && Math.abs(x.h - px) <= 0.5
-    const lavoraOk = lavora.found && lavora.state === 'lavora' && lavora.aDestra && misura(lavora, 8) && lavora.isMuted && lavora.peso === '400'
-    const aspettaOk = aspetta.found && aspetta.state === 'aspetta-te' && aspetta.aDestra && misura(aspetta, 7) && aspetta.isPrimary && aspetta.peso === '400'
+    const lavoraOk = lavora.found && lavora.state === 'lavora' && lavora.aDestra && misura(lavora, 9) && lavora.isMuted && lavora.peso === '400'
+    const aspettaOk = aspetta.found && aspetta.state === 'aspetta-te' && aspetta.aDestra && misura(aspetta, 7) && aspetta.isWaiting && aspetta.peso === '400'
     const finitoOk = finito.found && finito.state === 'finito' && finito.aria === 'finito' && finito.soloLetto && finito.w === null && finito.peso === '600'
     return {
       ok: lavoraOk && aspettaOk && finitoOk && idleEmpty,
-      primaryCss: primary.css,
+      waitingCss: waiting.css,
       mutedCss: muted.css,
       lavoraOk, lavora,
       aspettaOk, aspetta,
@@ -367,7 +367,7 @@ try {
   await s.tema('scuro')
   const c4Scuro = await misuraC4()
   await s.tema('chiaro')
-  check('4. segni stato a destra (aspetta 7px --primary, lavora 8px muted, finito col nome in evidenza, ferma senza segno)', c4Chiaro.ok && c4Scuro.ok, JSON.stringify({ chiaro: c4Chiaro, scuro: c4Scuro }))
+  check('4. segni stato a destra (aspetta 7px --waiting, lavora 9px muted, finito col nome in evidenza, ferma senza segno)', c4Chiaro.ok && c4Scuro.ok, JSON.stringify({ chiaro: c4Chiaro, scuro: c4Scuro }))
 
   // ---- Controllo 5: passaggio del mouse su una riga che lavora: il segno esce, il nome non si sposta, ⋯ visibile dentro la riga a destra ----
   await s.puntatoreNeutro()
@@ -447,7 +447,10 @@ try {
       const txtBox = textBoxOf(labelEl)
       const svg = el.querySelector('svg')
       const svgRect = svg ? svg.getBoundingClientRect() : null
-      const chevronOk = svgRect ? !barra && !!txtBox && svgRect.left >= txtBox.right - 1 : true
+      // nella barra la freccetta da 12 sta subito dopo il testo (mockup del 29 dicembre 2026)
+      const chevronOk = barra
+        ? !!svgRect && !!txtBox && svgRect.left >= txtBox.right - 1 && svgRect.left - txtBox.right <= 6 && Math.abs(svgRect.width - 12) <= 0.5
+        : svgRect ? !!txtBox && svgRect.left >= txtBox.right - 1 : true
       const stile = barra ? !isMono && cs.textTransform === 'none' && Math.abs(fs - 13) <= 0.5 : isMono && isUpper && is11
       return {
         ok: stile && isMuted && chevronOk,
@@ -484,7 +487,7 @@ try {
 
     return { ok: sidebarOk && panelOk, sidebarOk, panelOk, sidebar: sideRes, panel: panelRes }
   `)
-  check('6. titoli di sezione: barra 13px muted senza freccetta; colonna del bot: gruppi 13px muted, non mono, freccetta 12px dopo il testo', c6.ok, JSON.stringify(c6))
+  check('6. titoli di sezione: barra 13px muted, freccetta 12px dopo il testo; colonna del bot: gruppi 13px muted, non mono, freccetta 12px dopo il testo', c6.ok, JSON.stringify(c6))
 
   // ---- Controllo 7: due sezioni chiuse una sotto l'altra: 44±1 px tra le cime (28 + 16); dopo sezione aperta: 16±1 px di spazio ----
   const c7 = await s.eval(`
@@ -579,7 +582,7 @@ try {
       const tb = textBoxOf(b)
       return { titolo: (b.textContent ?? '').trim().slice(0, 14), x: tb ? round1(tb.left - panelLeft) : null }
     })
-    const panelMarkXs = [...panel.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"] > button > span:first-child')].map((sp, i) => ({ riga: i, x: round1(sp.getBoundingClientRect().left - panelLeft) }))
+    const panelMarkXs = [...panel.querySelectorAll('[data-testid="bot-jobs"] [data-testid="bot-job"] > div > button > span:first-child')].map((sp, i) => ({ riga: i, x: round1(sp.getBoundingClientRect().left - panelLeft) }))
     const panelOk = panelTitleXs.length >= 1 && panelTitleXs.every((i) => i.x !== null && Math.abs(i.x - 16) <= 1) && panelMarkXs.every((i) => Math.abs(i.x - 16) <= 1)
 
     return {
@@ -685,8 +688,12 @@ try {
     // the active tab of the column (UnderlineTabs, quiet): in the foreground inside its frame — a frame on four sides, not an underline
     const foreground = resolveVarRgba('--foreground')
     const tabColorOk = !!tabCs && sameRgb(tabRgba, foreground.rgba)
-    const tabBorders = tabCs ? ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'].map((k) => parseFloat(tabCs[k])) : []
-    const tabFrameOk = tabCs ? tabBorders.every((w) => w > 0 && Math.abs(w - tabBorders[0]) <= 0.01) && toRgba(tabCs.borderTopColor)[3] > 0 : false
+    // the frame is a thin line inside the box that holds the tab and its cross (mockups of 29 December 2026): one shadow of 1 px, the same on four sides
+    const tabFrame = activeTab ? getComputedStyle(activeTab.parentElement).boxShadow : ''
+    const tabFrameOk = tabFrame.split(/,(?![^(]*\\))/).some((x) => {
+      const m = /^(.+?) 0px 0px 0px 1px inset$/.exec(x.trim())
+      return !!m && toRgba(m[1])[3] > 0
+    })
     const hasPseudoBar = (pseudo) => {
       if (!activeTab) return false
       const ps = getComputedStyle(activeTab, pseudo)
@@ -705,7 +712,7 @@ try {
       mainBg,
       mainWeight: mainCs?.fontWeight ?? null,
       tabColor: tabCs?.color ?? null,
-      tabBorders, tabFrameOk, noPseudo
+      tabFrame, tabFrameOk, noPseudo
     }
   `)
   const c14Chiaro = await misuraC14()

@@ -420,8 +420,13 @@ const ringOf = () => sonda.eval(`
     focusVisible: el.matches(':focus-visible'), focusFrom: document.documentElement.dataset.focusFrom ?? document.documentElement.getAttribute('data-focus-from')
   }
 `)
+/**
+ * L'ombra è un anello se un suo strato visibile è più largo di 1 px: il bordo di 1 px dentro
+ * il selettore Griglia/Elenco segna la vista scelta (mockup del 29 dicembre 2026), non il fuoco, che ne ha 2.
+ */
+const ringOfShadow = (shadow) => !!shadow && shadow !== 'none' && shadow.split(/,(?![^(]*\))/).some((l) => !/rgba\(0, 0, 0, 0\)/.test(l) && !/ 0px 0px 0px [01]px( inset)?$/.test(l.trim()))
 /** True se l'elemento col focus mostra un anello (outline disegnato o ombra). */
-const ringShown = (r) => r !== null && ((r.outline.startsWith('none') === false && !/ 0px/.test(r.outline)) || (r.shadow && r.shadow !== 'none'))
+const ringShown = (r) => r !== null && ((r.outline.startsWith('none') === false && !/ 0px/.test(r.outline)) || ringOfShadow(r.shadow))
 const shot = async (name) => {
   await sonda.cattura(join(SHOTS, shotName(name)))
   log('cattura', shotName(name))

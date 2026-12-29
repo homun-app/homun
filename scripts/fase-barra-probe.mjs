@@ -452,12 +452,16 @@ try {
 
   // =========== 1. l'ordine: le voci fisse della tavola 6 ===========
   const fixedOrder = await pageEval(`
-    const texts = [...document.querySelectorAll('aside button')].map((b) => b.textContent.trim())
+    const buttons = [...document.querySelectorAll('aside button')]
+    const texts = buttons.map((b) => b.textContent.trim())
     const idx = (t) => texts.findIndex((x) => x.includes(t))
-    return { nuovo: idx('Nuovo'), bot: idx('la tua chat'), appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), lib: texts.findIndex((x) => x === 'Libreria') }
+    // the first chat of the list is the main bot
+    const row = document.querySelector('aside nav [data-agent], aside nav [data-group]')
+    const bot = row?.dataset.agent === ${JSON.stringify(principale.id)} ? buttons.findIndex((b) => row.contains(b)) : -1
+    return { nuovo: idx('Nuovo'), bot, appr: idx('Da approvare'), plugin: texts.findIndex((x) => x === 'Plugin'), lib: texts.findIndex((x) => x === 'Libreria') }
   `)
   // la navigazione fissa sta tutta in alto, nell'ordine dei mockup approvati, e le chat vengono dopo
-  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, poi le chat (la tua chat)',
+  check('l\'ordine delle fisse: Nuovo, Da approvare, Libreria, Plugin, poi le chat (la prima è il bot principale)',
     fixedOrder.nuovo >= 0 && fixedOrder.appr > fixedOrder.nuovo && fixedOrder.lib > fixedOrder.appr && fixedOrder.plugin > fixedOrder.lib && fixedOrder.bot > fixedOrder.plugin,
     JSON.stringify(fixedOrder))
 
@@ -465,17 +469,18 @@ try {
   // Il controllo misurava «mascotte solo sul principale e robottini delle squadre: UNA misura, 16».
   // La spec toglie apposta mascotte e robottini dalle righe della barra (le righe delle chat sono
   // SOLO testo): non c'è più niente da misurare, e nessun sostituto — decide il revisore (REPORT).
-  // una misura per le icone, un peso per i nomi; le sezioni non hanno freccette
+  // una misura per le icone, un peso per i nomi; ogni titolo di sezione ha una freccetta da 12 (mockup del 29 dicembre 2026)
   const br1 = await pageEval(`
     const vis = (el) => el.getBoundingClientRect().width > 0
-    const misure = [...new Set([...document.querySelectorAll('aside nav svg.lucide')].filter(vis).map((x) => Math.round(x.getBoundingClientRect().width)))]
-    const frecce = document.querySelectorAll('aside nav [data-section-head] button[aria-expanded]:not([data-testid="section-more"]) svg').length
+    const titolo = 'aside nav [data-section-head] button[aria-expanded]:not([data-testid="section-more"])'
+    const misure = [...new Set([...document.querySelectorAll('aside nav svg.lucide')].filter((x) => vis(x) && !x.closest(titolo)).map((x) => Math.round(x.getBoundingClientRect().width)))]
+    const frecce = [...document.querySelectorAll(titolo)].filter(vis).map((b) => [...b.querySelectorAll('svg')].map((x) => Math.round(x.getBoundingClientRect().width)))
     // il nome pesa di più solo se c'è qualcosa di finito che non hai guardato: mai sulla riga attiva (bg-sidebar-accent)
     const righe = [...document.querySelectorAll('aside nav div[data-agent], aside nav div[data-group]')].filter((r) => r.querySelector('[data-testid="row-name"]'))
     const nomi = righe.map((r) => ({ attiva: r.classList.contains('bg-sidebar-accent'), finito: !!r.querySelector('[data-testid="row-state"][data-state="finito"]'), peso: getComputedStyle(r.querySelector('[data-testid="row-name"]')).fontWeight }))
     return { misure, frecce, attive: nomi.filter((n) => n.attiva).length, storti: nomi.filter((n) => (n.attiva || !n.finito) && n.peso !== '400').length, righe: nomi.length }
   `)
-  check('BR1: UNA misura per le icone della barra aperta, 18, e nessuna freccetta nei titoli', br1.misure.length === 1 && br1.misure[0] === 18 && br1.frecce === 0, JSON.stringify(br1))
+  check('BR1: UNA misura per le icone della barra aperta, 18, e una freccetta da 12 in ogni titolo', br1.misure.length === 1 && br1.misure[0] === 18 && br1.frecce.length > 0 && br1.frecce.every((f) => f.length === 1 && f[0] === 12), JSON.stringify(br1))
   check('BR1: un solo peso per i nomi, 400, tranne chi ha finito e non è aperto', br1.righe >= 8 && br1.attive >= 1 && br1.storti === 0, JSON.stringify(br1))
 
   // =========== 3. il suggerimento dice il nome e lo stato; sotto il nome non c'è l'anteprima ===========

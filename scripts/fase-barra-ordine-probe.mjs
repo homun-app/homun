@@ -943,8 +943,12 @@ try {
     await clicReale(s, '[data-testid="attention-menu-approvals"]')
     const centerOpened = await s.attendi(`!!document.querySelector('[data-testid="approvals-center"]')`, { entro: 6_000, motivo: 'centro Da approvare aperto dal riquadro' }).then(() => true).catch(() => false)
     if (centerOpened) {
-      await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]')?.click(); return true`)
+      // la pagina non ha una freccia (mockup del 29 dicembre 2026): la si lascia dalla barra, che qui è chiusa e si riapre
+      await premiCmdBackslash(s)
+      await s.attendi(`!!document.querySelector('[data-testid="sidebar-approvals"]')`, { entro: 5_000, motivo: 'barra riaperta sopra Da approvare' })
+      await s.eval(`document.querySelector('[data-testid="sidebar-approvals"]').click(); return true`)
       await s.attendi(`!document.querySelector('[data-testid="approvals-center"]')`, { entro: 5_000, motivo: 'centro Da approvare richiuso' })
+      await premiCmdBackslash(s)
     }
 
     // Ripulisci le richieste e prova top-search e top-new

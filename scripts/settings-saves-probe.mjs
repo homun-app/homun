@@ -85,7 +85,10 @@ try {
     // teams and bots of the Settings bar stand under titles that start folded
     await s.eval(`document.querySelectorAll('#sandbot-settings-nav [aria-expanded="false"]').forEach((b) => b.click()); return true`)
     await s.attendi(`!document.querySelector('#sandbot-settings-nav [aria-expanded="false"]')`)
-    await s.clicTesto(bot.name, `document.querySelector('[role="dialog"] nav')`, { esatto: false })
+    // by its accessible name: the title above says «Bot» too
+    const row = JSON.stringify(`#sandbot-settings-nav [aria-label=${JSON.stringify(`Impostazioni del bot · ${bot.name}`)}]`)
+    await s.attendi(`!!document.querySelector(${row})`)
+    await s.eval(`document.querySelector(${row}).click(); return true`)
     await s.attendiTestid('bot-reasoning')
     const level = await s.eval(`return [...document.querySelector('[data-testid="bot-reasoning"]').options].map((o) => o.value).find((v) => v !== 'default')`)
     assert.ok(level, 'only the default level is offered')

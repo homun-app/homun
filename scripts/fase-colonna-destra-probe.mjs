@@ -356,11 +356,12 @@ try {
     if (!panel) return { ok: false, motivo: 'colonna della squadra assente' }
     const hr = panel.querySelector('[data-col-head="pannello"]')?.getBoundingClientRect()
     const width = Math.round(panel.getBoundingClientRect().width)
-    const heights = [...panel.querySelectorAll('[data-testid="team-member"] > button')].map((r) => Math.round(r.getBoundingClientRect().height * 10) / 10)
+    // chi lavora o aspetta sta su due linee (54), chi è fermo o ha finito su una (32): mockup del 29 dicembre 2026
+    const heights = [...panel.querySelectorAll('[data-testid="team-member"] > div > button')].map((r) => ({ h: Math.round(r.getBoundingClientRect().height * 10) / 10, atteso: r.closest('[data-testid="team-group-waiting"], [data-testid="team-group-working"]') ? 54 : 32 }))
     const wanted = Math.round(Math.min(640, Math.max(380, innerWidth * 0.36)))
-    return { ok: !!hr && Math.abs(hr.height - 46) <= 1 && Math.abs(width - wanted) <= 1 && heights.length > 0 && heights.every((h) => h === heights[0]) && !!panel.querySelector('[data-testid="bot-panel-close"]'), headH: hr?.height, width, wanted, heights }
+    return { ok: !!hr && Math.abs(hr.height - 46) <= 1 && Math.abs(width - wanted) <= 1 && heights.length > 0 && heights.every((x) => Math.abs(x.h - x.atteso) <= 1) && !!panel.querySelector('[data-testid="bot-panel-close"]'), headH: hr?.height, width, wanted, heights }
   `)
-  check('11. squadra aperta: testata da 46, colonna al 36% della finestra e righe alte uguali', c11.ok, JSON.stringify(c11))
+  check('11. squadra aperta: testata da 46, colonna al 36% della finestra e righe alte 32 (54 se vive)', c11.ok, JSON.stringify(c11))
 } finally {
   const esito = await s.fine({ porta }).catch((e) => ({ errore: e.message }))
   modello.chiudi()

@@ -773,7 +773,7 @@ const toggleSameRowCheck = async (r, width) => {
   const m = await r.pageEval(`return (() => {
     const list = document.querySelector('[data-testid="plugin-card-bots"]')
     if (!list) return { found: false }
-    const name = [...list.querySelectorAll('span')].find((s) => s.textContent.trim() === 'Tutti i bot')
+    const name = [...list.querySelectorAll('div')].find((s) => s.textContent.trim() === 'Tutti i bot')
     const toggle = list.querySelector('button[role="switch"][aria-label="Tutti i bot"]')
     if (!name || !toggle) return { found: false }
     const n = name.getBoundingClientRect()
@@ -1097,10 +1097,13 @@ async function corsa(mode, dataDir, debugPort) {
       // stanno cifrati sul tuo Mac»): l'indirizzo RISOLTO, senza graffe; il
       // nome tecnico sta nella riga grigia della testata (controllato sopra)
       await pluginCardTab(r, 'Panoramica')
+      // la provenienza, la sicurezza, l'indirizzo e i dati stanno in «Dettagli», chiusi finché non si aprono
+      await r.pageEval(`document.querySelector('${PLUGIN_CARD} [data-testid="plugin-overview-details"] button[aria-expanded="false"]')?.click(); return 'dettagli'`)
+      await r.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-overview-details"] button[aria-expanded="true"]')`, 5000)
       const overview = await r.pageEval(`return document.querySelector('${PLUGIN_CARD} [data-testid="plugin-overview"]')?.textContent ?? ''`)
       check('oauth: M6.2 la Panoramica mostra l\'indirizzo RISOLTO senza graffe e «le chiavi stanno cifrate sul tuo Mac»',
         overview.includes(`127.0.0.1:${mcpPort}/plugins/mattermost-ai/mcp-server/mcp`) && !overview.includes('{mattermost_host}') &&
-        overview.includes('le chiavi stanno cifrate sul tuo Mac'), overview.slice(0, 200))
+        /le chiavi stanno cifrate sul tuo Mac/i.test(overview), overview.slice(0, 400))
       // «Rimuovi» con conferma (il bottone rosso non disinstalla subito): il
       // menu ⋯ della testata (PP4: «Rimuovi/Scollega con conferma») e, in
       // fondo ad «Account e bot», lo stesso testo rosso (PP2, punto 4)
