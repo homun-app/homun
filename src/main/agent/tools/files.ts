@@ -171,7 +171,18 @@ export async function listDirectoryTool(
   input: Record<string, unknown>,
   ctx: ToolTurnContext
 ): Promise<ToolExecResult> {
-  const out = await sandbox.listDirectoryInBox(agentId, String(input.path ?? '.'))
+  const path = String(input.path ?? '.')
+  let out: string
+  try {
+    out = await sandbox.listDirectoryInBox(agentId, path)
+  } catch (e) {
+    // A small model looks for a linked folder on the bot's computer and goes on guessing there: name the right one.
+    const why = String((e as Error)?.message), outside = why.includes('leaves the shared box')
+    const linked = outside || /no such file or directory/i.test(why) ? (await import('../linked-folders')).linkedFolderPaths(agentId) : []
+    if (!linked.length) throw e
+    throw new Error(`${path} ${outside ? 'is outside the shared folders of' : 'does not exist on'} the bot's computer. Folders linked from the user's Mac: ${linked.join(', ')}. ` +
+      `List or search them with cerca_file, for example cerca_file(${JSON.stringify({ query: '*', cartella: linked[0] })}).`)
+  }
   return { output: out, meta: {} }
 }
 
