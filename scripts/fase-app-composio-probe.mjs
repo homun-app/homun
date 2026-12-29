@@ -677,7 +677,7 @@ try {
     await waitDom(`!![...document.querySelectorAll('button')].some((b) => b.offsetParent !== null && b.textContent.trim() === 'Invia')`, 30_000))
   const noticesBeforeFail = (await noticesOf()).length
   await clickByText('Invia')
-  await clickByText('Conferma e invia') // a connection of one's own asks once more
+  // same connection as when the draft was written: one click sends
   // the server died while sending: nobody knows whether it left, and the app says so instead of «failed»
   check('R2h the card of a send cut short says «Invio non confermato»',
     await waitDom(`[...document.querySelectorAll('[data-testid="draft-card"]')].some((p) => p.offsetParent !== null && p.innerText.includes('Invio non confermato'))`, 20_000))

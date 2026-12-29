@@ -775,11 +775,7 @@ try {
   await shotsOf('bozza-estratta')
   const callsBeforeSend = fakeCalls().length
   await clickByText('Invia')
-  // the app asks once more before an email leaves through a connection
-  check('C7e0 «Invia» asks to confirm the connection, called by its name, and nothing has left',
-    await waitDom(`[...document.querySelectorAll('button')].some((b) => b.offsetParent !== null && b.textContent.trim() === 'Conferma e invia')`, 15_000) &&
-    fakeCalls().length === callsBeforeSend && !/composio-2/.test(await pageEval(`return document.querySelector('main')?.innerText ?? document.body.innerText`)))
-  await clickByText('Conferma e invia')
+  // the connection is the one the draft was written with: the first click sends, with no second question
   check('C7e «Invia» esegue UNA volta il blocco con la SOLA voce d\'invio (e sync false)',
     (await waitFakeCalls(callsBeforeSend + 1)) && fakeCalls().at(-1)?.args?.tools?.length === 1 &&
     fakeCalls().at(-1)?.args?.tools[0]?.tool_slug === 'GMAIL_SEND_EMAIL' && fakeCalls().at(-1)?.args?.sync_response_to_workbench === false,
@@ -788,6 +784,8 @@ try {
       binding: draftEntry?.meta?.draftBinding, after: (await rpc(`getEntries(${JSON.stringify(bot.id)})`)).slice(-3).map((e) => [e.kind, e.content?.slice(0, 160), e.meta?.status]) }))
   await sleep(1_200)
   check('C7f one send only', fakeCalls().length === callsBeforeSend + 1, `${fakeCalls().length - callsBeforeSend}`)
+  check('C7g the connection is not asked about again when it did not change',
+    !(await pageEval(`return [...document.querySelectorAll('button')].some((b) => b.offsetParent !== null && b.textContent.trim() === 'Conferma e invia')`)))
 
   // ============ C5: MANAGE_CONNECTIONS add → card di collegamento ============
   // il gate chiede PRIMA (C5 è una voce «connect»: card d'approvazione senza
