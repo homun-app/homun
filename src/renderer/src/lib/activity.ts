@@ -51,6 +51,9 @@ export function hostOf(target: string): string | null {
   }
 }
 
+/** The same, as people say it: «italotreno.com» for «www.italotreno.com». */
+export const siteOf = (target: string): string | null => hostOf(target)?.replace(/^www\./, '') ?? null
+
 /**
  * Fase 16b correzioni (P2): le famiglie di tool sono una TABELLA esportata —
  * nome del tool → frase presente/passata, più l'eventuale uso di host o file.

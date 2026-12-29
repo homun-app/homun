@@ -49,14 +49,4 @@ describe('K1: «Squadra/Squadre» al posto di «Team» nei testi italiani', () =
     const bad = sorgenti.flatMap((f) => conTeam(f).map((s) => `${f}: ${s}`))
     expect(bad).toEqual([])
   })
-
-  it('l\'etichetta di gruppo del centro è tradotta e dice «squadra · N» (non un literal)', () => {
-    const src = read('../components/ApprovalsCenter.tsx')
-    // il gruppo squadra e il gruppo bot passano ENTRAMBI dalla macro msg`…`
-    // (un template literal nudo non si traduce: in inglese restava «squadra · 2»)
-    expect(src).toMatch(/g\.kind === 'squad' \? i18n\.t\(msg`squadra · /)
-    expect(src).toMatch(/: i18n\.t\(msg`bot · /)
-    expect(src).not.toMatch(/\? `squadra · /)
-    expect(src).not.toMatch(/: `bot · /)
-  })
 })

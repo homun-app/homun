@@ -97,6 +97,7 @@ import { Code } from '../components/ui/code'
 import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
 import { ListPage } from '../components/ui/list-page'
+import { RequestButton, RequestCard, RequestCode, RequestLater, RequestPaper, RequestPlace } from '../components/ui/request-card'
 import { PageEmpty, PageFilter, PageGroup, PageIdea, PageIdeas, PageMark, PageRow, PageSearch, PageViews, WidePage } from '../components/ui/wide-page'
 import { WeekBoard, WeekDay, WeekStart } from '../components/ui/week-board'
 import { DetailPage } from '../components/ui/detail-page'
@@ -240,7 +241,7 @@ export const SEZIONI = [
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
-  { id: 'pagina-larga', titolo: 'wide-page: Libreria e Da approvare', componenti: ['wide-page', 'week-board'] },
+  { id: 'pagina-larga', titolo: 'wide-page: Libreria e Da approvare', componenti: ['wide-page', 'week-board', 'request-card'] },
   { id: 'gusci', titolo: 'page-shell, list-page, detail-page, document-page e detail-column', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page', 'detail-column'] },
   { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['chat-files', 'draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
@@ -909,6 +910,12 @@ const Sezione = ({ id }: { id: IdSezione }) => {
               <PageFilter label="Bot" value="" onChange={() => undefined} options={[{ value: '', label: 'Tutti i bot' }, { value: 'a', label: 'Lia' }]} />
               <PageViews label="Vista" value="grid" onChange={() => undefined} options={[{ value: 'grid', label: 'Griglia', icon: LayoutGrid }, { value: 'list', label: 'Elenco', icon: List }]} />
             </>}>
+            <RequestCard mark={<Avatar family="h-creature" color="c5" size="sm" />} title="Lia vuole inviare un’e-mail" place={<><RequestPlace>Ufficio acquisti</RequestPlace>, da 4 min</>}
+              alert={<PanelAlert tone="care">Prima di chiedere, Lia ha letto una pagina esterna.</PanelAlert>}
+              actions={<><RequestButton primary>Invia</RequestButton><RequestButton>Rifiuta</RequestButton><RequestLater>Rimanda di un’ora</RequestLater></>}>
+              <RequestPaper pairs={[{ label: 'A', value: 'ordini@rossi.example' }, { label: 'Oggetto', value: 'Ordine di farina' }]}><Text shrink={false}>Dodici sacchi, entro il 10 gennaio.</Text></RequestPaper>
+              <RequestCode>open -a Numbers fatture.numbers</RequestCode>
+            </RequestCard>
             <PageGroup title="Oggi">
               <PageRow mark={<PageMark icon={RefreshCw} />} name="Prezzi delle farine" detail="Lia · Rossi è il più basso" when="09:12" onClick={() => undefined} />
               <PageRow mark={<PageMark icon={RefreshCw} />} name="Ordine al mulino" detail="Aspetta il tuo sì" tone="waiting" when="08:40" onClick={() => undefined} />

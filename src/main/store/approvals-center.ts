@@ -9,7 +9,7 @@ import { openChatText, openChatMeta } from './chat-protection'
 // di oggi (approvals:resolve), qui si legge soltanto.
 import { db } from './db'
 import { squadApprovalCategory, squadApprovalWhy } from '../agent/squad-approvals'
-import type { TranscriptEntry, ApprovalsCenterRow, ApprovalLogRow } from '../../shared/types'
+import type { TranscriptEntry, ApprovalsCenterRow, ApprovalLogRow, ApprovalCardInfo } from '../../shared/types'
 
 /** A1: la riga dell'indice nasce CON la card pendente (idempotente). */
 export function recordPendingApproval(e: {
@@ -122,6 +122,7 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
       via: row.decided_via,
       allowedBy: null,
       at: Number(row.at),
+      ...(row.entry_id == null ? {} : { entryId: row.entry_id }),
       ...(row.decision === 'expired' ? resumeOf(row.entry_id) : {}),
       legacy: row.decision == null
     })
@@ -140,6 +141,7 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
       via: null,
       allowedBy: row.allowed_by,
       at: Number(row.at),
+      entryId: Number(row.entry_id),
       legacy: false
     })
   }
@@ -151,7 +153,7 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
   `).all(limit) as Array<NonNullable<ApprovalLogRow['draft']> & { id: number; agent_id: string; at: number }>
   for (const { id, agent_id, at, ...draft } of attempts) {
     out.push({
-      key: `draft-${id}`, kind: 'draft', draft, decision: null,
+      key: `draft-${id}`, kind: 'draft', draft, decision: null, entryId: draft.entryId,
       agentId: agent_id, botName: botNameOf(agent_id), at, tool: 'draft_external',
       phrase: '', legacy: false, approvalId: null, via: null, mode: null, allowedBy: null
     })
@@ -167,7 +169,52 @@ export function approvalLog(limit = 200): ApprovalLogRow[] {
       approvalId: null, via: null, mode: null, allowedBy: null
     })
   }
-  return out.sort((a, b) => b.at - a.at).slice(0, limit)
+  // A draft that left has a row of its own, which also says how it went.
+  const left = new Set(attempts.map((a) => a.entryId))
+  return out.filter((row) => row.kind !== 'decision' || row.decision !== 'allow' || row.entryId === undefined || !left.has(row.entryId))
+    .sort((a, b) => b.at - a.at).slice(0, limit)
+}
+
+/**
+ * What the chat says of some rows of the log, for the person who reads it: whom a draft was for, the exact
+ * text. The log itself never holds it, so it stays under the protection of the chat and goes away with it.
+ */
+export function approvalCards(entryIds: readonly number[]): Record<number, ApprovalCardInfo> {
+  return Object.fromEntries(entryIds.slice(0, 200).flatMap((id) => {
+    const card = cardOf(id)
+    return card ? [[id, card]] : []
+  }))
+}
+
+/** Enough to read what was asked; a whole file stays where it is. */
+const EXACT = 4000
+
+function cardOf(id: number): ApprovalCardInfo | null {
+  const entry = entryById(id)
+  const meta = entry?.meta
+  if (!entry || !meta) return null
+  const message = meta.message as { type?: string; channel?: string; to?: string; subject?: string; body?: string } | undefined
+  const tool = String(meta.tool ?? meta.name ?? (message?.type === 'draft' ? 'draft_external' : ''))
+  const input = (meta.input ?? readArguments(meta.arguments)) as Record<string, unknown>
+  const text = (value: unknown): string | undefined => typeof value === 'string' && value !== '' ? value : undefined
+  const exact = text(message?.body) ?? text(input.command) ?? (Object.keys(input).length ? `${tool} ${JSON.stringify(input)}` : undefined)
+  const said = Object.fromEntries(['ui', 'mcpApp', 'composioAction', 'browserAsk'].flatMap((key) => meta[key] === undefined ? [] : [[key, meta[key]]]))
+  return {
+    category: squadApprovalCategory({ kind: entry.kind, content: entry.content, meta: { ...meta, tool } }),
+    about: {
+      ...said,
+      ...(message ? { message: { channel: message.channel, to: message.to } } : {}),
+      target: text((meta.browser as { url?: unknown } | undefined)?.url) ?? text(input.url) ?? text(input.path) ?? text(input.origin) ?? ''
+    },
+    ...(exact ? { exact: exact.length > EXACT ? `${exact.slice(0, EXACT)}…` : exact } : {})
+  }
+}
+
+function readArguments(args: unknown): Record<string, unknown> {
+  try {
+    const read: unknown = JSON.parse(String(args))
+    return read && typeof read === 'object' ? read as Record<string, unknown> : {}
+  } catch { return {} }
 }
 
 /** L'entry della card per id di riga (chiave primaria: una lettura). */

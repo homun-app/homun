@@ -4,7 +4,7 @@ import type { Agent, AgentFolderInfo, AgentFolderMode } from './agent'
 import type { TemplateInfo } from './templates'
 import type { TranscriptEntry, TurnRetryResult } from './messages'
 import type { ReadingPageRef, ScreenStatus, FilesListResult, FilesReadResult, FilesImportResult, ActivityItem, DiskSpaceInfo, BoxRuntime, EngineStatusInfo, BoxSetupState } from './box'
-import type { ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow, MemberWork } from './groups'
+import type { ApprovalCardInfo, ApprovalLogRow, GroupInfo, GroupMessageInfo, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow, MemberWork } from './groups'
 import type { ProviderPublic, ProviderSaveInput, ModelInfo, ProviderKind, ProviderProbeResult, LocalModelStatusRpc, MainModel, ModelCapabilities, ModelUsageRow, UsageWorkCount } from './models'
 import type { WebSearchStatusRpc, GlobalActivityData, AppsRegistryResult, ConnectorInfo, ComposioStatusInfo, ComposioGatewayStatusInfo, AppsConnectResult } from './connectors'
 import type { PermissionMode, PermissionsConfig } from './permissions'
@@ -75,6 +75,8 @@ export interface SandbotApi {
   resolveApproval(agentId: string, approvalId: string, decision: 'allow' | 'deny', mode: 'once' | 'always' | 'turn' | 'minutes10' | 'mission' | 'site' | 'server-reads' | 'link', via?: 'chat' | 'center' | 'notification', scope?: import('../types').GrantScope): Promise<void>
   /** A2 (fase approvazioni-chiare): il registro — decisioni e chiamate passate da sole */
   approvalsLog(limit?: number): Promise<ApprovalLogRow[]>
+  /** What the chat still says of those rows of the log, by the entry of the chat. */
+  approvalsCards(entryIds: number[]): Promise<Record<number, ApprovalCardInfo>>
   /** D2 (fase deleghe): lo stato dei job delle deleghe accodate (riga di stato in chat) */
   delegationsStatus(jobIds: number[]): Promise<Record<string, 'queued' | 'delivered' | 'gone'>>
   /** D2: l'Annulla della riga «in coda» */

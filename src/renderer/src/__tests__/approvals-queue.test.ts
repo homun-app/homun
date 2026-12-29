@@ -67,12 +67,10 @@ describe('Q2: la coda «Da approvare» (tavola 2)', () => {
     expect(text).toContain('Treni · serve alla tua richiesta')
   })
 
-  it('la card mostra chip, bot, perché e i bottoni; il clic decide', () => {
+  it('la card mostra bot, richiesta e i bottoni; il clic decide', () => {
     const tree = renderQueue([row({})])
     const text = textOf(tree)
-    expect(text).toContain('I tuoi dati')
     expect(text).toContain('Turismo')
-    expect(text).toContain('sempre a te')
     expect(text).toContain('Compilare il modulo del Museo Egizio con nome ed email.')
     expect(text).toContain('Consenti una volta')
     expect(text).toContain('Rifiuta')

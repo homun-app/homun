@@ -74,6 +74,7 @@ export const Users = createLucideIcon('users', [['circle', { cx: '9', cy: '9', r
 export const RefreshCw = createLucideIcon('refresh-cw', [['path', { d: 'M5 11a7 7 0 0 1 12-4l2 2M19 13a7 7 0 0 1-12 4l-2-2M19 5v4h-4M5 19v-4h4', key: '0' }]])
 
 /** Cassaforte */
+export const Info = createLucideIcon('info', [['circle', { cx: '12', cy: '12', r: '8.5', key: '0' }], ['path', { d: 'M12 11v5M12 8h.01', key: '1' }]])
 export const Key = createLucideIcon('key', [['circle', { cx: '8.500', cy: '15.500', r: '4', key: '0' }], ['path', { d: 'm11.500 12.500 8-8M16 8l3 3', key: '1' }]])
 
 /** Uso e costi */

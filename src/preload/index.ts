@@ -102,6 +102,7 @@ const api: SandbotApi = {
   setDockBadge: (count) => ipcRenderer.invoke('app:dock-badge', count),
   // A2 (fase approvazioni-chiare): il registro delle decisioni (e delle passate da sole)
   approvalsLog: (limit) => ipcRenderer.invoke('approvals:log', limit),
+  approvalsCards: (entryIds) => ipcRenderer.invoke('approvals:cards', entryIds),
   // D2 (fase deleghe): lo stato dei job delle deleghe accodate e l'Annulla
   delegationsStatus: (jobIds) => ipcRenderer.invoke('delegations:status', jobIds),
   delegationsCancel: (jobId) => ipcRenderer.invoke('delegations:cancel', jobId),

@@ -28,6 +28,10 @@ export function approvalsMethods(ctx: ApiContext): Record<string, (params: unkno
       const center = await import('../../main/store/approvals-center')
       return center.approvalLog(Number(limit) || 200)
     },
+    'approvals:cards': async ([entryIds]) => {
+      const center = await import('../../main/store/approvals-center')
+      return center.approvalCards(Array.isArray(entryIds) ? entryIds.filter((id) => Number.isSafeInteger(id)) : [])
+    },
 
     // ---- approvazioni ----
     // fase 8 (punto 2): mode 'once' | 'always' (standing grant) | 'turn' (fino

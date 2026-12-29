@@ -81,7 +81,7 @@ it('in the bot’s own chat a folder and a form are asked once, by their card in
 
 it('a request put off is still waiting: the page says so and can bring it back', () => {
   const tree = center([row(null, { meta: null })], { approvalsSnoozed: { 'ap-1': Date.now() + 60_000 } })
-  expect(textOf(tree)).not.toContain('Niente da approvare')
+  expect(textOf(tree)).toContain('Niente da approvare adesso')
   expect(textOf(tree)).toContain('1 richiesta rimandata è ancora in attesa.')
   expect(ids(tree)).toContain('approvals-unsnooze')
 })

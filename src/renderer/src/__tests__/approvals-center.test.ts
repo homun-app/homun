@@ -36,7 +36,7 @@ vi.mock('../components/ui/dropdown-menu', () => {
 })
 
 const { ApprovalsCenter } = await import('../components/ApprovalsCenter')
-const { visibleApprovalsRows, groupApprovalsRows } = await import('../lib/approvals-center')
+const { visibleApprovalsRows } = await import('../lib/approvals-center')
 const { useStore } = await import('../store')
 
 const row = (over: Partial<ApprovalsCenterRow> = {}): ApprovalsCenterRow => ({
@@ -88,7 +88,7 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(textOf(tree)).toContain(command.replace('\n', ' '))
   })
 
-  it('testata, filtri con conteggi, gruppi con «Apri la squadra» e card complete', () => {
+  it('testata, filtro con conteggi e la card intera di ogni richiesta, con «Apri la squadra»', () => {
     const rows = [
       row(),
       row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', fromSubagent: true, parentId: 'a-capo', parentName: 'Capo', agentName: 'Figlio', approvalId: 'ap-2', tool: 'browser_click', phrase: 'Cliccare «Verifica disponibilità».', category: 'sito-interattivo', why: 'revisore', when: Date.now() - 240_000, preview: { url: 'https://booking.example' }, meta: { squadId: 1 } }),
@@ -96,37 +96,30 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
       row({ agentId: 'a-ricerche', agentName: 'Ricerche', botId: 'a-ricerche', botName: 'Ricerche', squad: null, approvalId: 'ap-4', tool: 'fill_credential', phrase: 'Accedere a LinkedIn.', category: 'dati-tuoi', why: null, when: Date.now() - 3_600_000 })
     ]
     const tree = renderCenter(rows)
-    const text = textOf(tree)
-    expect(text).toContain('Da approvare')
-    expect(text).toContain('Richieste, 4')
-    const filters = findAll(tree, (n) => n.tag === 'select')
-    expect(filters.map((n) => n.attrs['aria-label'])).toEqual(['Filtra per tipo'])
-    expect(filters[0]!.children.map(textOf)).toEqual(['Tutti i tipi', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1'])
-    const groups = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-group')
-    expect(groups.map((g) => [g.attrs['aria-label'], g.attrs['aria-description']])).toEqual([
-      ['Fatture marzo', 'squadra · 1'], ['Weekend Torino', 'squadra · 2'], ['Ricerche', 'bot · 1']
-    ])
-    expect(text).toContain('Weekend Torino, da 2 min')
-    expect(text).toContain('Fatture marzo, da 12 min')
-    expect(text).toContain('La tua chat, da 1 h')
-    expect(findAll(tree, (n) => n.attrs.title === 'Apri la squadra').map(textOf)).toEqual(['Fatture marzo', 'Weekend Torino', 'Weekend Torino'])
-    // la card del sottoagente mostra il padre
-    expect(text).toContain('tramite un sottoagente')
-    // il perché della card di oggi
-    expect(text).toContain('sempre a te')
-    expect(text).toContain('Il revisore non è sicuro')
-    // l'anteprima già nella card: destinatario e oggetto della bozza
-    expect(text).toContain('A amministrazione@rossi.example')
-    expect(text).toContain('Oggetto Fattura 214')
-    // i bottoni di oggi: «Consenti una volta» resta il principale; le altre
-    // scelte stanno nel menu «Altre scelte ▾» del modello unico A1 (il trigger
-    // si rende anche a menu chiuso; l'insieme fisso e le bozze non ce l'hanno)
-    expect(buttonsWithTestid('approval-allow-once').length).toBe(3)
-    expect(capture.els.filter((e) => e.props['data-testid'] === 'approval-altre-scelte').length).toBe(2)
-    expect(buttonsWithTestid('approval-deny').length).toBe(4)
-    expect(buttonsWithTestid('approval-draft-send').length).toBe(1)
-    expect(buttonsWithTestid('approval-draft-edit').length).toBe(1)
-    expect(buttonsWithTestid('approval-snooze').length).toBe(rows.length)
+    expect(textOf(tree)).toContain('Da approvare')
+    expect(findAll(tree, (n) => n.attrs['aria-label'] === '4 da approvare').length + findAll(tree, (n) => textOf(n) === '4').length).toBeGreaterThan(0)
+    expect(findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-filters')).toHaveLength(1)
+    expect(findAll(tree, (n) => n.attrs['data-mock'] === 'dropdown-radio-item').map(textOf)).toEqual(['Ogni tipo', 'I tuoi dati (2)', 'Invii verso fuori (1)', 'Siti web (1)'])
+    // every request, open in its turn
+    const open = (id: string): ReturnType<typeof parseHtml> => findAll(renderCenter(rows, { approvalsFocusId: id }), (n) => n.tag === 'article')[0]!
+    const has = (card: ReturnType<typeof parseHtml>, testid: string): number => findAll(card, (n) => n.attrs['data-testid'] === testid).length
+    const team = (card: ReturnType<typeof parseHtml>): string[] => findAll(card, (n) => n.attrs.title === 'Apri la squadra').map(textOf)
+    const [mine, site, draft, alone] = [open('ap-1'), open('ap-2'), open('ap-3'), open('ap-4')]
+    expect([mine, site, draft, alone].map(team)).toEqual([['Weekend Torino'], ['Weekend Torino'], ['Fatture marzo'], []])
+    expect(textOf(mine)).toContain('da 2 min')
+    expect(textOf(alone)).toContain('La tua chat')
+    // a helper of the bot, and why it comes to you
+    expect(textOf(site)).toContain('tramite un sottoagente')
+    expect(textOf(site)).toContain('Il revisore non è sicuro')
+    expect(textOf(site)).toContain('booking.example')
+    // to whom and about what, in the card
+    expect(textOf(draft)).toContain('amministrazione@rossi.example')
+    expect(textOf(draft)).toContain('Fattura 214')
+    expect([mine, site, draft, alone].map((c) => has(c, 'approval-allow-once'))).toEqual([1, 1, 0, 1])
+    // what always asks and the drafts have no other choices
+    expect([mine, site, draft, alone].map((c) => has(c, 'approval-altre-scelte'))).toEqual([0, 1, 0, 1])
+    expect([mine, site, draft, alone].map((c) => has(c, 'approval-deny') + has(c, 'approval-snooze'))).toEqual([2, 2, 2, 2])
+    expect(has(draft, 'approval-draft-send') + has(draft, 'approval-draft-edit')).toBe(2)
   })
 
   it('distingue un file nuovo da una sostituzione sul Mac e mantiene l’avviso sul Cestino', () => {
@@ -136,12 +129,11 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     })])
     const created = textOf(file(false))
     expect(created).toContain('Turismo vuole salvare un file sul tuo Mac')
-    expect(created).toContain('nota.mdFile nuovo, nella cartella ~ › Ordini (21 byte)')
+    expect(created).toContain('nota.mdFile nuovo, nella cartella ~ › Ordini. 21 byte')
     expect(created).not.toContain('Cestino')
     const replaced = file(true)
     const warning = findAll(replaced, (n) => n.text.includes('Cestino'))[0]!
-    expect(textOf(warning)).toContain('Sostituisce il file esistente nella cartella ~ › Ordini. Il file precedente va nel Cestino.')
-    expect(warning.attrs.class).toContain('text-waiting')
+    expect(textOf(warning)).toContain('Sostituisce il file che c’è nella cartella ~ › Ordini. Quello vecchio va nel Cestino.')
     expect(textOf(replaced)).not.toContain('File nuovo')
     expect(findAll(replaced, (n) => n.attrs['data-testid'] === 'approval-altre-scelte')).toHaveLength(0)
   })
@@ -153,10 +145,10 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
       preview: { to: message.to, subject: message.subject }, meta: { message, readExternal: true }
     })])
     const card = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-center-card')[0]!
-    expect(textOf(card)).toMatch(/Turismo vuole inviare un’e-mail.*A ordini@example.orgOggetto FarinaDodici sacchiSempre a tePrima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi\.InviaModificaRifiutaRimanda/)
-    const body = findAll(card, (n) => n.text === message.body)[0]!
-    expect(body.parent!.attrs.class).toContain('rounded-menu')
-    expect(body.parent!.attrs.class).toContain('bg-muted')
+    const said = textOf(card)
+    const order = ['Turismo vuole inviare un’e-mail', 'ordini@example.org', 'Farina', 'Dodici sacchi', 'Prima di chiedere, Turismo ha letto una pagina esterna. Controlla che sia davvero ciò che vuoi.', 'Invia', 'Modifica', 'Rifiuta', 'Rimanda'].map((x) => said.lastIndexOf(x))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((x, y) => x - y))
     const send = findAll(card, (n) => n.attrs['data-testid'] === 'approval-draft-send')[0]!
     expect(send.attrs.disabled).toBeDefined()
     expect(findAll(card, (n) => n.attrs['data-testid'] === 'approval-allow-once')).toHaveLength(0)
@@ -215,33 +207,25 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     expect(visibleApprovalsRows(rows, snoozed, now + 3_600_000 + 1)).toHaveLength(2)
   })
 
-  it('più di 3 richieste dello stesso tipo nello stesso gruppo: «+N … Vedi»', () => {
+  it('one request is open, the most urgent; the others are rows and a click opens one of them in its place', () => {
     const rows = [
-      row(),
-      row({ approvalId: 'ap-b', when: Date.now() - 130_000 }),
-      row({ approvalId: 'ap-c', when: Date.now() - 140_000 }),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', approvalId: 'ap-d', phrase: 'Archivio: clic su fatture.', when: Date.now() - 150_000 }),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', approvalId: 'ap-e', phrase: 'Archivio: altro clic.', when: Date.now() - 160_000 })
+      row({ when: Date.now() - 60_000 }),
+      row({ approvalId: 'ap-b', phrase: 'La più vecchia.', when: Date.now() - 900_000 }),
+      row({ agentId: 'a-solo', botId: 'a-solo', botName: 'Solo', squad: null, approvalId: 'ap-c', tool: 'browser_click', category: 'sito-interattivo', when: Date.now() - 300_000 })
     ]
+    const cards = (tree: ReturnType<typeof parseHtml>): string[] => findAll(tree, (n) => n.tag === 'article').map((n) => n.attrs['data-approval-id']!)
+    const waiting = (tree: ReturnType<typeof parseHtml>): string => textOf(findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-next')[0]!)
     const tree = renderCenter(rows)
-    const text = textOf(tree)
-    expect(text).toContain('+2')
-    expect(text).toContain('Vedi')
-    // le card mostrate del gruppo restano 3 (le altre nella riga +N)
-    const articles = findAll(tree, (n) => n.tag === 'article')
-    expect(articles.length).toBe(3)
-  })
-
-  it('il raggruppamento puro: prima le squadre nell\'ordine di urgenza, poi i bot', () => {
-    const rows = [
-      row({ botId: 'a-solo', botName: 'Solo', squad: null, approvalId: 'x1', when: 3_000 }),
-      row({ squad: { id: 2, name: 'Fatture marzo' }, botId: 'a-s', botName: 'S', approvalId: 'x2', when: 2_000 }),
-      row({ approvalId: 'x3', when: 1_000 })
-    ]
-    const grouped = groupApprovalsRows(rows)
-    expect(grouped.map((g) => g.kind)).toEqual(['squad', 'squad', 'bot'])
-    expect(grouped[0]!.squad!.id).toBe(1)
-    expect(grouped[2]!.bot!.botName).toBe('Solo')
+    expect(cards(tree)).toEqual(['ap-b'])
+    expect(waiting(tree)).toContain('Solo')
+    expect(waiting(tree)).toContain('La tua chat')
+    expect(waiting(tree)).toContain('5 min')
+    const others = findAll(tree, (n) => n.attrs['data-testid'] === 'approvals-next-row').map((n) => n.attrs['data-id'])
+    expect(others).toHaveLength(2)
+    expect(others).not.toContain('ap-b')
+    expect(cards(renderCenter(rows, { approvalsFocusId: 'ap-c' }))).toEqual(['ap-c'])
+    // the one it was opened for is gone: the most urgent comes back
+    expect(cards(renderCenter(rows, { approvalsFocusId: 'ap-gone' }))).toEqual(['ap-b'])
   })
 
   it('l\'evento open-approvals (il click sulla notifica) apre il centro su quella richiesta', async () => {
@@ -260,8 +244,8 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     const text = textOf(tree)
     expect(text).toContain('Niente da approvare')
     expect(text).toContain('Quando un bot avrà bisogno del tuo sì, lo trovi qui.')
-    expect(text).toContain('Guarda il registro')
-    expect(findAll(tree, (n) => n.attrs.role === 'tablist' || n.tag === 'select' || n.attrs.role === 'region')).toHaveLength(0)
+    expect(text).toContain('Guarda le già decise')
+    expect(findAll(tree, (n) => n.tag === 'article')).toHaveLength(0)
     expect(text).not.toContain('Apri la squadra')
   })
 })

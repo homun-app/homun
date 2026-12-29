@@ -7,6 +7,7 @@ import { useAnswer } from '../lib/use-answer'
 import { api, useStore } from '../store'
 import { Notice } from './ui/notice'
 import { Button } from './ui/button'
+import { PanelButton } from './ui/side-panel'
 import { Code } from './ui/code'
 import { Text } from './ui/text'
 
@@ -47,13 +48,20 @@ export function OwnRequestBody({ meta, phrase }: { meta: Meta; phrase: string })
   )
 }
 
-export function OwnRequestActions({ meta, agentId, botId, approvalId, via, onDone }: {
+/** The same answers, with the measures of the place they are in. */
+function Answer({ small, first, ...rest }: { small?: boolean; first?: boolean } & Omit<React.ComponentProps<typeof PanelButton>, 'primary' | 'danger'>): ReactNode {
+  return small ? <PanelButton primary={first} {...rest} /> : <Button variant={first ? 'primary' : 'secondary'} {...rest} />
+}
+
+export function OwnRequestActions({ meta, agentId, botId, approvalId, via, small, onDone }: {
   meta: Meta
   agentId: string
   /** whose chat has the form: the bot, or the parent of a helper */
   botId: string
   approvalId: string
   via: 'chat' | 'center' | 'notification'
+  /** in «To approve» */
+  small?: boolean
   onDone?: () => void
 }): ReactNode {
   const { busy, error, answer } = useAnswer()
@@ -72,13 +80,13 @@ export function OwnRequestActions({ meta, agentId, botId, approvalId, via, onDon
     <>
       {ask ? (
         <>
-          <Button data-testid="folder-ask-once" disabled={busy} onClick={() => decide('once')}><Trans>Solo questa volta</Trans></Button>
-          <Button variant="secondary" data-testid="folder-ask-link" disabled={busy} onClick={() => decide('link')}><Trans>Collega a questo bot</Trans></Button>
+          <Answer small={small} first data-testid="folder-ask-once" disabled={busy} onClick={() => decide('once')}><Trans>Solo questa volta</Trans></Answer>
+          <Answer small={small} data-testid="folder-ask-link" disabled={busy} onClick={() => decide('link')}><Trans>Collega a questo bot</Trans></Answer>
         </>
       ) : (
-        <Button data-testid="approval-open-form" onClick={openForm}><Trans>Apri il modulo</Trans></Button>
+        <Answer small={small} first data-testid="approval-open-form" onClick={openForm}><Trans>Apri il modulo</Trans></Answer>
       )}
-      <Button variant="secondary" data-testid="approval-deny" disabled={busy} onClick={() => decide('no')}><Trans>Rifiuta</Trans></Button>
+      <Answer small={small} data-testid="approval-deny" disabled={busy} onClick={() => decide('no')}><Trans>Rifiuta</Trans></Answer>
       {error !== null && <Notice fill tone="destructive">{error}</Notice>}
     </>
   )

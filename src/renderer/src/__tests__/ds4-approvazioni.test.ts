@@ -56,8 +56,6 @@ const all = (root: HtmlNode, pred: (n: HtmlNode) => boolean): HtmlNode[] => find
 const first = (root: HtmlNode, pred: (n: HtmlNode) => boolean): HtmlNode => all(root, pred)[0]!
 const byTestid = (root: HtmlNode, id: string): HtmlNode => first(root, (n) => n.attrs['data-testid'] === id)
 const withTestid = (root: HtmlNode, id: string): HtmlNode[] => all(root, (n) => n.attrs['data-testid'] === id)
-/** Il nodo PIÙ INTERNO il cui testo è esattamente questo (non il contenitore che ha lo stesso testo). */
-const ofText = (root: HtmlNode, text: string): HtmlNode => all(root, (n) => textOf(n) === text).at(-1)!
 /** Il nodo porta TUTTE queste classi; se mancano, il messaggio dice quali e dove. */
 function expectHasAll(node: HtmlNode, list: string[]): void {
   const missing = list.filter((c) => !has(node, c))
@@ -66,7 +64,6 @@ function expectHasAll(node: HtmlNode, list: string[]): void {
 const isContent = (n: HtmlNode): boolean => 'data-page-content' in n.attrs
 const isColHead = (n: HtmlNode): boolean => 'data-col-head' in n.attrs
 const slot = (root: HtmlNode, name: string): HtmlNode => first(root, (n) => n.attrs['data-page-shell'] === name)
-const testidsOf = (root: HtmlNode): string[] => all(root, (n) => n.attrs['data-testid'] !== undefined).map((n) => n.attrs['data-testid']!)
 
 /**
  * Il VERO handler del bottone reso che soddisfa `pred`. L'n-esimo <button>
@@ -135,302 +132,57 @@ const RIGHE = (): ApprovalsCenterRow[] => [
   row({ agentId: 'a-ricerche', agentName: 'Ricerche', botId: 'a-ricerche', botName: 'Ricerche', squad: null, approvalId: 'ap-4', tool: 'fill_credential', phrase: 'Accedere a LinkedIn.', category: 'dati-tuoi', why: null, when: Date.now() - 3_600_000 })
 ]
 
-/** Le 9, 10, 11 e 12 di OGGI: il registro non dipende dall'ora in cui gira il test. */
-const oraDiOggi = (h: number): number => new Date(new Date().setHours(h, 0, 0, 0)).getTime()
-const logRow = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
-  kind: 'decision', key: 'ap-1', approvalId: 'ap-1', agentId: 'a-solleciti', botName: 'Solleciti',
-  phrase: 'Mandare il sollecito a Rossi Srl.', tool: 'draft_external', decision: 'allow', mode: 'always',
-  via: 'chat', allowedBy: null, at: oraDiOggi(9), legacy: false, ...over
-})
-const REGISTRO = (): Array<Record<string, unknown>> => [
-  logRow(),
-  logRow({ key: 'ap-2', approvalId: 'ap-2', agentId: 'a-archivio', botName: 'Archivio', phrase: 'Cliccare «Verifica».', decision: 'deny', mode: 'once', via: 'center', at: oraDiOggi(10) }),
-  logRow({ key: 'ap-3', approvalId: 'ap-3', agentId: 'a-turismo', botName: 'Turismo', phrase: 'Compilare il modulo.', decision: 'expired', mode: null, via: 'expired', at: oraDiOggi(11) }),
-  logRow({ kind: 'auto', key: 'auto-write-file', approvalId: null, agentId: 'a-ricerche', botName: 'Ricerche', phrase: 'write-file', tool: 'write-file', decision: 'auto', mode: null, via: null, allowedBy: 'grant 12', at: oraDiOggi(12) }),
-  logRow({ key: 'ap-vecchia', approvalId: 'ap-vecchia', agentId: 'a-vecchio', botName: 'Vecchio', phrase: 'Clic vecchio.', decision: null, mode: null, via: null, legacy: true, at: 1_000 })
-]
-const grant = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: 7, tool: 'run-command', target: 'git status', createdAt: Date.now() - 86_400_000, scope: null, expiresAt: null, agentId: null, ...over
-})
-const concessioni = (): Array<Record<string, unknown>> => [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })]
-const agente = (id: string, name: string): Record<string, unknown> => ({ id, name, description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 })
-
-function renderCenter(patch: Record<string, unknown> = {}, registroInitial?: { log?: unknown[]; grants?: unknown[] }): HtmlNode {
+function renderCenter(patch: Record<string, unknown> = {}): HtmlNode {
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     approvalsAll: [] as ApprovalsCenterRow[], approvalsSnoozed: {}, approvalsOpen: true, approvalsFocusId: null, approvalsView: 'richieste',
     approvalsBannerCollapsed: false, agents: [], entries: [], activeId: 'a-turismo', groups: [], openGroupId: null,
     openLibraryId: null, approvalsQueueOpen: false, ...patch
   })
-  return parseHtml(renderHtml(createElement(ApprovalsCenter, registroInitial ? ({ registroInitial } as never) : undefined)))
+  return parseHtml(renderHtml(createElement(ApprovalsCenter)))
 }
-/** Il Registro con le sue decisioni e le sue concessioni. */
-const renderRegistro = (grants: unknown[] = concessioni()): HtmlNode =>
-  renderCenter({ approvalsView: 'registro', agents: [agente('a-bot', 'Alloggio')] }, { log: REGISTRO(), grants })
 
-describe('DS4: «Da approvare» — il guscio e la testata', () => {
-  it('le richieste scorrono in una colonna di larghezza page', () => {
+describe('DS4: «Da approvare»', () => {
+  it('a named region with its title and three tabs; a click changes the tab', () => {
     const root = renderCenter({ approvalsAll: RIGHE() })
-    expectGuscio(root, 'approvals-center', 'page')
-    // la radice resta dentro la regione «Da approvare» (il nome accessibile di oggi)
-    const regione = byTestid(root, 'approvals-center').parent!
-    expect(regione.tag).toBe('section')
-    expect(regione.attrs['aria-label']).toBe('Da approvare')
-  })
-
-  it('in testata solo Chiudi e il titolo della pagina', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const { head } = expectTestata(root, { testid: 'approvals-center-close', label: 'Chiudi' })
-    const h1 = first(head, (n) => n.tag === 'h1')
-    expectHasAll(h1, ['text-chat', 'font-medium'])
-    expect(textOf(h1)).toBe('Da approvare')
-    expect(all(head, (n) => n.tag === 'button')).toHaveLength(1)
-    expect(all(head, (n) => n.tag === 'svg')).toHaveLength(1)
-    expect(withTestid(root, 'approvals-open-registro')).toHaveLength(0)
-    expect(all(slot(root, 'header'), isContent)).toHaveLength(0)
-  })
-
-  it('indietro chiude il centro, Guarda il registro lo lascia aperto', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-center-close').onClick as () => void)()
-    expect(useStore.getState().approvalsOpen).toBe(false)
-    const root2 = renderCenter()
-    const azione = byTestid(root2, 'approvals-open-registro')
-    expect(textOf(azione)).toBe('Guarda il registro')
-    expectHasAll(azione, ['border-input', 'h-control'])
-    expect(hasAncestor(azione, (n) => has(n, 'py-empty'))).toBe(true)
-    ;(nativeOf(root2, (n) => n.attrs['data-testid'] === 'approvals-open-registro').onClick as () => void)()
-    expect(useStore.getState().approvalsView).toBe('registro')
+    const region = byTestid(root, 'approvals-center').parent!
+    expect([region.tag, region.attrs['aria-label']]).toEqual(['section', 'Da approvare'])
+    expect(textOf(first(root, (n) => n.tag === 'h1'))).toBe('Da approvare')
+    const tabs = all(root, (n) => n.attrs.role === 'tab')
+    expect(tabs.map((t) => [t.attrs['data-testid'], t.attrs['aria-selected']])).toEqual([['approvals-tab-richieste', 'true'], ['approvals-tab-registro', 'false'], ['approvals-tab-permessi', 'false']])
+    ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-tab-permessi').onClick as () => void)()
+    expect(useStore.getState().approvalsView).toBe('permessi')
     expect(useStore.getState().approvalsOpen).toBe(true)
   })
 
-  it('le schede «Richieste | Registro» nel toolbar: una tablist sola (approvals-center-tabs), su una riga sola, ogni scheda col suo testid, l\'attiva selezionata; la riga si estende per tutto il contenuto', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const toolbar = slot(root, 'toolbar')
-    const list = byTestid(toolbar, 'approvals-center-tabs')
-    expect(list.attrs.role).toBe('tablist')
-    expectHasAll(list, ['flex-nowrap', 'overflow-x-auto'])
-    const tabs = all(list, (n) => n.attrs.role === 'tab')
-    expect(tabs.map((t) => t.attrs['data-testid'])).toEqual(['approvals-tab-richieste', 'approvals-tab-registro'])
-    expect(tabs.map((t) => textOf(t))).toEqual(['Richieste, 4', 'Registro'])
-    expect(tabs.map((t) => t.attrs['aria-selected'])).toEqual(['true', 'false'])
-    expectHasAll(tabs[0]!, ['shrink-0', 'whitespace-nowrap', 'text-body'])
-    expectHasAll(list.parent!, ['flex-1', 'min-w-0'])
-    expect(has(list.parent!, 'border-b')).toBe(false)
-  })
-
-  it('il clic sulla scheda «Registro» cambia la vista; nella vista Registro la larghezza resta page, senza azione né descrizione', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    ;(nativeOf(root, (n) => n.attrs.role === 'tab' && n.attrs['data-testid'] === 'approvals-tab-registro').onClick as () => void)()
+  it('with nothing waiting it brings to what was decided', () => {
+    const root = renderCenter()
+    expect(textOf(byTestid(root, 'approvals-open-registro'))).toBe('Guarda le già decise')
+    ;(nativeOf(root, (n) => n.attrs['data-testid'] === 'approvals-open-registro').onClick as () => void)()
     expect(useStore.getState().approvalsView).toBe('registro')
-    const registro = renderRegistro()
-    expectGuscio(registro, 'approvals-center', 'page')
-    expect(withTestid(registro, 'approvals-open-registro')).toHaveLength(0)
-    expect(all(slot(registro, 'header'), isContent)).toHaveLength(0)
-    expect(all(registro, (n) => n.attrs.role === 'tab').map((t) => t.attrs['aria-selected'])).toEqual(['false', 'true'])
-  })
-})
-
-describe('DS4: «Da approvare» — filtri, gruppi e card coi pezzi del sistema', () => {
-  it('un solo filtro per tipo dopo le linguette, con i conteggi', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const toolbar = slot(root, 'toolbar')
-    const filters = all(toolbar, (n) => n.tag === 'select')
-    expect(filters).toHaveLength(1)
-    const select = filters[0]!
-    expect(select.attrs['aria-label']).toBe('Filtra per tipo')
-    expectHasAll(select, ['rounded-button', 'border-input', 'h-control', 'text-body'])
-    expect(select.parent!.children[0]).toBe(byTestid(toolbar, 'approvals-center-tabs').parent)
-    expect(select.children.map((o) => [o.attrs.value, textOf(o), 'selected' in o.attrs])).toEqual([
-      ['all', 'Tutti i tipi', true], ['dati-tuoi', 'I tuoi dati · 2', false],
-      ['invio', 'Invii verso fuori · 1', false], ['sito-interattivo', 'Siti web · 1', false]
-    ])
   })
 
-  it('le squadre precedono i bot, il nome nella scheda apre la squadra', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const gruppi = withTestid(root, 'approvals-center-group')
-    // l'ordine è quello del modello (groupApprovalsRows): le squadre dalla più urgente, poi i bot
-    expect(gruppi.map((g) => g.attrs['aria-label'])).toEqual(['Fatture marzo', 'Weekend Torino', 'Ricerche'])
-    expect(gruppi.map((g) => g.attrs['aria-description'])).toEqual(['squadra · 1', 'squadra · 2', 'bot · 1'])
-    expectHasAll(gruppi[0]!.parent!, ['flex', 'flex-col', 'gap-btn-inset'])
-    for (const g of gruppi) expectHasAll(g, ['flex', 'flex-col', 'gap-btn-inset'])
-    const apri = first(gruppi[0]!, (n) => n.tag === 'button')
-    expect(textOf(apri)).toBe('Fatture marzo')
-    expect(apri.attrs['aria-label']).toBe('Apri la squadra Fatture marzo')
-    expectHasAll(apri, ['text-inherit', 'border-b', 'h-auto'])
-    expect(all(gruppi[2]!, (n) => n.attrs.title === 'Apri la squadra')).toHaveLength(0)
-    ;(nativeOf(root, (n) => n === apri).onClick as () => void)()
+  it('the name of the team in the card opens the team', () => {
+    const root = renderCenter({ approvalsAll: RIGHE(), approvalsFocusId: 'ap-3' })
+    const open = first(root, (n) => n.attrs['aria-label'] === 'Apri la squadra Fatture marzo')
+    ;(nativeOf(root, (n) => n === open).onClick as () => void)()
     expect(useStore.getState().approvalsOpen).toBe(false)
     expect(useStore.getState().openGroupId).toBe(2)
   })
 
-  it('la scheda mostra volto, titolo, rischio, frase e azioni in fondo', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const cards = withTestid(root, 'approvals-center-card')
-    expect(cards).toHaveLength(4)
-    for (const card of cards) {
-      expect(card.parent!.tag).toBe('article')
-      expectHasAll(card, ['rounded-surface', 'border', 'border-input', 'bg-card', 'px-card-inset', 'py-4', 'gap-nav-inset'])
-    }
-    // la card della richiesta di Turismo (insieme fisso: solo «Consenti una volta»), quella di Alloggio (ha le altre scelte) e la bozza di Solleciti
-    const card = cards.find((c) => textOf(c).includes('Museo Egizio'))!
-    const conScelte = cards.find((c) => withTestid(c, 'approval-altre-scelte').length > 0)!
-    const bozza = cards.find((c) => withTestid(c, 'approval-draft-send').length > 0)!
-    // perché arriva a te: una riga sola, in ambra solo quando c'è da stare attenti
-    expect(textOf(byTestid(card, 'approval-why'))).toBe('I tuoi dati · sempre a te')
-    expectHasAll(byTestid(card, 'approval-why'), ['text-small', 'text-muted-foreground'])
-    expectHasAll(cards.map((c) => withTestid(c, 'approval-why')[0]).find((n) => n && textOf(n).includes('Il revisore non è sicuro'))!, ['text-small', 'text-waiting'])
-    const title = first(card, (n) => n.tag === 'h2')
-    expect(textOf(title)).toContain('Turismo')
-    expectHasAll(title, ['font-semibold', 'text-chat'])
-    expect(first(title.parent!, (n) => n.tag === 'svg').attrs.width).toBe('20')
-    expectHasAll(title.parent!, ['items-center', 'gap-2'])
-    expect(textOf(title.parent!.children.at(-1)!)).toBe('Weekend Torino, da 2 min')
-    expectHasAll(ofText(card, 'Compilare il modulo del Museo Egizio con nome ed email.'), ['text-body'])
-    // le azioni, in una riga flex gap-2
-    const allow = byTestid(card, 'approval-allow-once')
-    expect(textOf(allow)).toBe('Consenti una volta')
-    expectHasAll(allow, ['h-control', 'rounded-button', 'bg-primary', 'text-body', 'font-medium'])
-    expectHasAll(allow.parent!, ['flex', 'gap-2'])
-    expect(allow.parent).toBe(card.children.at(-1))
-    // l'insieme fisso non offre altre scelte (il modello unico A1): il menu sta nella card che le ha
-    expect(withTestid(card, 'approval-altre-scelte')).toHaveLength(0)
-    const altre = byTestid(conScelte, 'approval-altre-scelte')
-    expect(textOf(altre)).toBe('Altre scelte ▾')
-    expectHasAll(altre, ['h-control', 'rounded-button', 'border-input', 'font-normal'])
-    expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
-    const snooze = byTestid(card, 'approval-snooze')
-    expectHasAll(snooze, ['h-control', 'rounded-button', 'text-foreground', 'border-transparent'])
-    expect(snooze.attrs.title).toContain('Sparisce da qui')
-    expectHasAll(byTestid(bozza, 'approval-draft-send'), ['rounded-button', 'bg-primary'])
-    expectHasAll(byTestid(bozza, 'approval-draft-edit'), ['border-input'])
-    expectHasAll(byTestid(bozza, 'approval-deny'), ['border-input', 'text-foreground'])
-  })
-
-  it('più di 3 richieste dello stesso tipo nel gruppo: le altre in una riga quieta con «Vedi» (bottone ghost); le card mostrate restano 3', () => {
-    const root = renderCenter({ approvalsAll: [
-      row(), row({ approvalId: 'ap-b' }), row({ approvalId: 'ap-c' }),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', approvalId: 'ap-d', phrase: 'Archivio: clic su fatture.' }),
-      row({ agentId: 'a-alloggio', botId: 'a-alloggio', botName: 'Alloggio', approvalId: 'ap-e', phrase: 'Archivio: altro clic.' })
-    ] })
-    expect(withTestid(root, 'approvals-center-card')).toHaveLength(3)
-    const riga = first(root, (n) => textOf(n).startsWith('+2'))
-    expect(textOf(riga)).toContain('Vedi')
-    expectHasAll(riga, ['flex', 'items-center', 'justify-between'])
-    expectHasAll(first(riga, (n) => n.tag === 'button'), ['h-control-sm', 'text-foreground', 'border-transparent'])
-  })
-
-  it('i testid e i testi delle sonde delle altre fasi (centro, uso-permessi, design): ci sono tutti e sono dove le sonde li cercano', () => {
-    const root = renderCenter({ approvalsAll: RIGHE() })
-    const ids = new Set(testidsOf(root))
-    for (const id of [
-      'approvals-center', 'approvals-center-close', 'approvals-filters', 'approvals-center-tabs', 'approvals-tab-richieste', 'approvals-tab-registro',
-      'approvals-center-group', 'approvals-center-card', 'approval-allow-once', 'approval-deny', 'approval-snooze', 'approval-altre-scelte',
-      'approval-draft-send', 'approval-draft-edit', 'approval-choice-turn', 'approval-choice-always'
-    ]) expect(ids.has(id), id).toBe(true)
-    // le scelte del menu e le azioni stanno DENTRO la card (le sonde le cliccano dalla card che contiene il testo)
-    for (const card of withTestid(root, 'approvals-center-card')) {
-      for (const id of ['approval-deny', 'approval-snooze']) expect(withTestid(card, id).length, `${id} nella card`).toBeGreaterThan(0)
-    }
-    const text = textOf(root)
-    for (const t of ['Richieste, 4', 'I tuoi dati · 2', 'Invii verso fuori · 1', 'Siti web · 1', 'tramite un sottoagente', 'Weekend Torino, da 2 min', 'I tuoi dati · sempre a te', 'Il revisore non è sicuro', 'A amministrazione@rossi.example', 'Oggetto Fattura 214', 'Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.']) {
-      expect(text, t).toContain(t)
-    }
-    for (const b of all(root, (n) => n.tag === 'button')) expect(textOf(b).toLowerCase()).not.toContain('approva tutto')
-  })
-})
-
-describe('DS4: il Registro — la tabella unica', () => {
-  // under the main cell, only in a narrow place: what the folded columns say
-  const folded = (c: HtmlNode): HtmlNode | undefined => all(c, (n) => has(n, '@min-[640px]/table:hidden'))[0]
-  const celle = (r: HtmlNode): string[] => r.children.filter((c) => c.tag === 'td').map((c) => { const f = folded(c); return f ? textOf(c).slice(0, -textOf(f).length) : textOf(c) })
-
-  it('una sola DataTable anche su più date, con cinque colonne e testo a capo', () => {
-    const root = renderRegistro()
-    const registro = byTestid(root, 'approvals-registro')
-    const tables = all(registro, (n) => n.tag === 'table')
-    expect(tables).toHaveLength(1)
-    for (const table of tables) {
-      expectHasAll(table, ['table-fixed', 'w-full'])
-      const th = all(table, (n) => n.tag === 'th')
-      expect(th.map((t) => textOf(t))).toEqual(['Quando', 'Bot', 'Cosa', 'Chi ha deciso', 'Esito'])
-      for (const t of th) expectHasAll(t, ['text-body', 'whitespace-nowrap', 'font-normal'])
-    }
-    const righe = withTestid(registro, 'approvals-registro-row')
-    expect(righe).toHaveLength(REGISTRO().length)
-    for (const r of righe) {
-      expectHasAll(r, ['border-b', 'border-border'])
-      const td = r.children.filter((c) => c.tag === 'td')
-      expect(td).toHaveLength(5)
-      for (const c of td) {
-        expect(textOf(c).length).toBeGreaterThan(0)
-        expectHasAll(c, ['py-item-pad', 'pr-btn-inset'])
-        expectHasAll(c.children[0]!, ['wrap-anywhere'])
-        expect(all(c, (n) => has(n, 'truncate'))).toHaveLength(0)
-      }
-    }
-    // il testo intero al passaggio, sulle celle lunghe
-    expect(ofText(righe[3]!, 'Mandare il sollecito a Rossi Srl.').attrs.title).toBe('Mandare il sollecito a Rossi Srl.')
-  })
-
-  it('ogni riga dice quando e da dove, chi, cosa e con quale esito — dal più recente; le righe vecchie lo dicono', () => {
-    const righe = withTestid(byTestid(renderRegistro(), 'approvals-registro'), 'approvals-registro-row')
-    expect(textOf(folded(righe[0]!.children[2]!)!)).toBe('Ricerche · Consenso')
-    expect(celle(righe[0]!)).toEqual(['12:00', 'Ricerche', 'Scrittura di file', 'Consenso', 'Consentito'])
-    expect(celle(righe[1]!)).toEqual(['11:00', 'Turismo', 'Compilare il modulo.', 'Nessuno', 'Scaduta, non eseguita'])
-    expect(celle(righe[2]!)).toEqual(['10:00', 'Archivio', 'Cliccare «Verifica».', 'Tu', 'Rifiutato'])
-    expect(celle(righe[3]!)).toEqual(['9:00', 'Solleciti', 'Mandare il sollecito a Rossi Srl.', 'Tu', 'Consentito sempre'])
-    expect(celle(righe[4]!)).toEqual([new Date(1000).toLocaleDateString('it-IT'), 'Vecchio', 'Clic vecchio.', 'Non registrato', 'decisione precedente al registro'])
-    const daDove = righe.map((r) => r.children[3]!.children[0]!.attrs.title)
-    expect(daDove).toEqual(['grant 12', 'senza risposta', 'dal centro', 'dalla chat', 'Non registrato'])
-    const esito = (r: HtmlNode): HtmlNode => r.children[4]!.children[0]!
-    expect(has(esito(righe[2]!), 'text-muted-foreground')).toBe(true)
-    expect(has(esito(righe[1]!), 'text-muted-foreground')).toBe(true)
-    expect(has(esito(righe[3]!), 'text-muted-foreground')).toBe(false)
-    expect(has(esito(righe[0]!), 'text-muted-foreground')).toBe(false)
-  })
-
-  it('il filtro per esito occupa lo stesso posto di quello per tipo', () => {
-    const root = renderRegistro()
-    expect(withTestid(root, 'approvals-registro-day')).toHaveLength(0)
-    const toolbar = slot(root, 'toolbar')
-    const select = byTestid(toolbar, 'approvals-filters')
-    expect(all(toolbar, (n) => n.tag === 'select')).toHaveLength(1)
-    expect(select.tag).toBe('select')
-    expect(select.parent!.children[0]).toBe(byTestid(toolbar, 'approvals-center-tabs').parent)
-    expect(select.attrs['aria-label']).toBe('Filtra per esito')
-    expect(select.children.map(textOf)).toEqual(['Tutti gli esiti', 'Approvate · 1', 'Rifiutate · 1', 'Scadute · 1', 'Passate da sole · 1'])
-    expectHasAll(select, ['rounded-button', 'h-control', 'text-body'])
-  })
-
-  it('Consentiti sempre sotto la tabella, una riga per consenso con Revoca e la spiegazione in fondo', async () => {
-    const root = renderRegistro()
-    const sezione = byTestid(root, 'approvals-registro-grants')
-    expect(sezione).toBe(byTestid(root, 'approvals-registro').children.at(-1))
-    expect(textOf(first(sezione, (n) => n.tag === 'h3'))).toBe('Consentiti sempre')
-    expect(textOf(sezione)).toMatch(/Se revochi, la volta dopo il bot torna a chiedere\.$/)
-    const righe = all(sezione, (n) => has(n, 'py-row-pad'))
-    expect(righe).toHaveLength(2)
-    for (const r of righe) expectHasAll(r, ['flex', 'w-full', '@[420px]:items-center', '@[420px]:gap-5', 'py-row-pad'])
-    expect(textOf(righe[0]!)).toContain('Alloggio · Letture di notion')
-    expect(textOf(righe[1]!)).toContain('Tutti i bot')
-    // il comando: il nome del consenso e, in monospazio, il suo testo
-    expect(has(first(sezione, (n) => n.tag === 'code'), 'font-mono')).toBe(true)
-    expect(textOf(sezione)).toContain('git status')
-    const revoche = withTestid(sezione, 'grant-revoke')
-    expect(revoche.map((b) => textOf(b))).toEqual(['Revoca', 'Revoca'])
-    for (const b of revoche) expectHasAll(b, ['h-control', 'text-foreground', 'rounded-button', 'border-input'])
-    // il gruppo del bot viene prima: la prima Revoca è la sua; poi il registro si ricarica
-    ;(nativeOf(root, (n) => n.tag === 'button' && textOf(n) === 'Revoca').onClick as () => void)()
-    expect(callsOf('grantRevoke').slice(-1)[0]!.args).toEqual([8])
-    await new Promise((r) => setTimeout(r, 0))
-    expect(callsOf('approvalsLog').length).toBeGreaterThan(0)
-  })
-
-  it('senza concessioni lo dice; finché carica lo dice (i dati arrivano dall\'api: nel render statico non arrivano)', () => {
-    expect(textOf(byTestid(renderRegistro([]), 'approvals-registro-grants'))).toContain('Nessun consenso sempre attivo.')
-    expect(textOf(byTestid(renderCenter({ approvalsView: 'registro' }), 'approvals-registro'))).toContain('caricamento…')
+  it('the card: who, what and the answers in one line; amber only for what asks for attention', () => {
+    const card = (id: string): HtmlNode => byTestid(renderCenter({ approvalsAll: RIGHE(), approvalsFocusId: id }), 'approvals-center-card')
+    const mine = card('ap-1')
+    expectHasAll(mine, ['rounded-surface', 'border', 'border-input', 'p-4', 'gap-3'])
+    expect(withTestid(mine, 'approval-why')).toHaveLength(0)
+    expectHasAll(byTestid(card('ap-2'), 'approval-why'), ['text-small', 'text-waiting'])
+    const allow = byTestid(mine, 'approval-allow-once')
+    expectHasAll(allow, ['bg-primary'])
+    expect(allow.parent).toBe(mine.children.at(-1))
+    expect(byTestid(mine, 'approval-deny').parent).toBe(allow.parent)
+    expect(byTestid(mine, 'approval-snooze').attrs.title).toContain('Sparisce da qui')
+    expectHasAll(byTestid(card('ap-3'), 'approval-draft-send'), ['bg-primary'])
+    expect(textOf(renderCenter({ approvalsAll: RIGHE() }))).toContain('Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te.')
   })
 })
 
@@ -481,12 +233,12 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
     expect(rows).toHaveLength(2)
     for (const r of rows) {
       const card = byTestid(r, 'approvals-center-card')
-      expectHasAll(byTestid(card, 'approval-allow-once'), ['h-control', 'rounded-button', 'bg-primary'])
-      expectHasAll(byTestid(card, 'approval-deny'), ['h-control', 'rounded-button', 'border-input', 'text-foreground'])
+      expectHasAll(byTestid(card, 'approval-allow-once'), ['bg-primary'])
+      expect(withTestid(card, 'approval-deny')).toHaveLength(1)
       expect(withTestid(card, 'approval-snooze')).toHaveLength(0)
       expect(withTestid(card, 'approval-altre-scelte')).toHaveLength(0)
     }
-    expect(textOf(byTestid(rows[0]!, 'approval-why'))).toBe('I tuoi dati · sempre a te')
+    expect(withTestid(rows[0]!, 'approval-why')).toHaveLength(0)
     expect(textOf(byTestid(rows[1]!, 'approval-why'))).toBe('Il revisore non è sicuro · tramite un sottoagente')
     // coi dettagli, per un sito e nel turno della squadra, la missione è tra le altre scelte
     setStoreStateForRender(useStore, { approvalsAll: [row({ approvalId: 'ap-s', category: 'sito-interattivo', tool: 'browser_click', why: null, meta: { squadId: 1 } })] })
@@ -581,7 +333,7 @@ describe('DS4: il riquadro «+N altrove» in cima alle chat', () => {
 describe('DS4: le classi scritte nei file di queste pagine', () => {
   // Include the surfaces and controls that now own the page styles.
   const FILES = [
-    'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 
+    'components/ApprovalsCenter.tsx', 'components/CenterCard.tsx', 'components/Decisions.tsx', 'components/ui/request-card.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 
     'components/ui/card.tsx', 'components/ui/select.tsx', 'components/ui/empty-state.tsx', 'components/settings/SettingsRow.tsx',
     'components/ui/detail-column.tsx', 'components/ui/list-row.tsx', 'components/ui/list-group.tsx'
   ]

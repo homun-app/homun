@@ -141,8 +141,28 @@ export interface ApprovalLogRow {
   at: number
   /** an expired request that can still be taken up again: its card, and what it was about */
   resume?: { entryId: number; what: string }
+  /** the row of the chat it comes from, when it is still there */
+  entryId?: number
   /** riga di PRIMA del registro: la UI dice «decisione precedente al registro» */
   legacy: boolean
+}
+
+/** What the chat still says of a row of the log. It is read from there and never kept in the log. */
+export interface ApprovalCardInfo {
+  /** what kind of thing was asked */
+  category: SquadPendingApprovalInfo['category']
+  /** what names it in words */
+  about: {
+    ui?: unknown
+    mcpApp?: string
+    composioAction?: unknown
+    browserAsk?: { kind?: string; name?: string }
+    message?: { channel?: string; to?: string }
+    /** the page, the file or the site it was about */
+    target: string
+  }
+  /** the text that was asked for, as it was */
+  exact?: string
 }
 
 /** Un messaggio di gruppo come lo vede la UI. */

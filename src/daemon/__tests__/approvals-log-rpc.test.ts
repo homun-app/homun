@@ -178,6 +178,25 @@ describe('A2: le chiamate passate da sole (grant o regola) nel registro', () => 
   })
 })
 
+describe('what the chat says of a row', () => {
+  it('the log points to the card; whom and what are read from the card, never from the log', async () => {
+    const a = createAgent('Lettere', '')
+    const message = { type: 'draft', channel: 'email', to: 'ordini@rossi.example', subject: 'Farina', body: 'Dodici sacchi' }
+    const e = appendEntry({ agentId: a.id, kind: 'send-message', role: 'assistant', content: 'Farina', meta: { message } })
+    recordPendingApproval({ id: 'ap-card', agentId: a.id, tool: 'draft_external', input: {}, entryId: e.id, createdAt: e.createdAt })
+    decide(a.id, 'ap-card', pendingCard(a.id, 'ap-altro'), 'allow', 'once', 'center')
+    const command = pendingCard(a.id, 'ap-comando')
+    decide(a.id, 'ap-comando', command, 'deny', 'once', 'chat')
+    const row = approvalLog(200).find((r) => r.approvalId === 'ap-comando')!
+    expect(row.entryId).toBe(command)
+    const cards = await api['approvals:cards']!([[e.id, command, 999_999, 'x']]) as Record<number, { category: string; about: Record<string, unknown>; exact?: string }>
+    expect(Object.keys(cards).map(Number).sort((x, y) => x - y)).toEqual([e.id, command].sort((x, y) => x - y))
+    expect(cards[e.id]).toMatchObject({ category: 'invio', about: { message: { channel: 'email', to: 'ordini@rossi.example' } }, exact: 'Dodici sacchi' })
+    expect(cards[command]!.exact).toBe('ls')
+    expect(JSON.stringify(approvalLog(200))).not.toMatch(/rossi\.example|Dodici sacchi/)
+  })
+})
+
 describe('A2: prestazioni del registro', () => {
   it('10.000 righe decise: la query del registro sotto 50 ms (indice su decided_at)', () => {
     const a = createAgent('PerfRegistro', '')

@@ -3,6 +3,7 @@ import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import { Code } from './ui/code'
 import { File } from './ui/glyphs'
 import { Icon } from './ui/icon'
+import { RequestPaper } from './ui/request-card'
 import { Text } from './ui/text'
 
 type Meta = Record<string, unknown> | null | undefined
@@ -17,15 +18,29 @@ export function fileFacts(meta: Meta): { path: string; name: string; folder: str
   return { path, name, folder: folder.replaceAll('/', ' › '), replacing: file.replacing, size: file.size, preview: file.preview }
 }
 
-export function FileRequest({ meta, phrase, preview = false }: {
+export function FileRequest({ meta, phrase, preview = false, paper = false }: {
   meta: Meta
   /** the words of the request, when they say more than the facts */
   phrase?: string
   preview?: boolean
+  /** in the grey box of «To approve» */
+  paper?: boolean
 }) {
   const { t } = useLingui()
   const file = fileFacts(meta)
   if (!file) return null
+  if (paper) return (
+    <RequestPaper testId="file-write">
+      <div>
+        <Text as="p" weight="medium" shrink={false} className="wrap-anywhere" title={file.path} testId="file-write-path">{file.name}</Text>
+        <Text as="p" size="small" tone="muted" shrink={false}>
+          {file.replacing ? t`Sostituisce il file che c’è nella cartella ${file.folder}. Quello vecchio va nel Cestino.` : t`File nuovo, nella cartella ${file.folder}.`}
+          {' '}{file.size < 1024 ? t`${file.size} byte` : t`${Math.round(file.size / 1024)} KB`}
+        </Text>
+        {phrase && <Text shrink={false}>{markHiddenCharacters(phrase)}</Text>}
+      </div>
+    </RequestPaper>
+  )
   return (
     <div className="flex flex-col gap-nav-inset" data-testid="file-write">
       <div className="flex items-start gap-nav-inset">

@@ -5,12 +5,12 @@ import { Trans, Plural, useLingui } from '@lingui/react/macro'
 import { toolDisplayName } from '../../../shared/tool-names'
 import type { ApprovalsCenterRow, SquadPendingApprovalInfo } from '../../../shared/types'
 import { api, useStore } from '../store'
-import { CENTER_WIDTH, CenterCard } from './ApprovalsCenter'
+import { CenterCard } from './CenterCard'
 import { Button } from './ui/button'
 import { ListGroup } from './ui/list-group'
 import { ListRow } from './ui/list-row'
 import { PageHeader } from './ui/page-header'
-import { PageShell } from './ui/page-shell'
+import { PageShell, type PageWidth } from './ui/page-shell'
 import { Stack } from './ui/stack'
 import { Text } from './ui/text'
 
@@ -34,6 +34,9 @@ function plainRow(r: SquadPendingApprovalInfo, squad: { id: number; name: string
   const input = r.memberModel ? { target: 'member_model' } : r.delegatedRoutine ? { action: 'delegate' } : r.command === undefined ? {} : { command: r.command }
   return { ...r, parentId: null, parentName: null, botId: r.agentId, botName: r.agentName, squad, entryId: 0, isDraft: false, preview: null, meta: { input, squadAlwaysAsk: true } }
 }
+
+/** As wide as «To approve». */
+const CENTER_WIDTH: PageWidth = 'page'
 
 export function ApprovalsQueue() {
   const { i18n, t } = useLingui()

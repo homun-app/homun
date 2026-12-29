@@ -21,11 +21,6 @@ msgstr " · parziale"
 msgid " · Premi «Apri» per rispondere."
 msgstr " · Premi «Apri» per rispondere."
 
-#. placeholder {0}: new Date(g.expiresAt).toLocaleTimeString(lang)
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid " · scade alle {0}"
-msgstr " · scade alle {0}"
-
 #. placeholder {0}: c.unknown
 #: src/renderer/src/components/TeamMission.tsx
 msgid " · Senza prezzo: {0}"
@@ -57,7 +52,7 @@ msgstr "— modello —"
 msgid ", controllo"
 msgstr ", controllo"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid ", da {elapsed}"
 msgstr ", da {elapsed}"
 
@@ -252,18 +247,13 @@ msgstr "{0, plural, one {Uno è nel cloud di Ollama, a consumo} other {# sono ne
 msgid "{0} · {1}"
 msgstr "{0} · {1}"
 
-#. placeholder {0}: i18n.t(label)
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "{0} · {count}"
-msgstr "{0} · {count}"
-
 #. placeholder {0}: nameOf(agentId)
 #: src/renderer/src/components/LibraryRoutines.tsx
 msgid "{0} · da controllare prima di farla partire"
 msgstr "{0} · da controllare prima di farla partire"
 
 #. placeholder {0}: r.botName
-#. placeholder {1}: i18n.t(timeAgo(r.at, now))
+#. placeholder {1}: ago(r.at, now)
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "{0} · non eseguita, scaduta da {1}"
 msgstr "{0} · non eseguita, scaduta da {1}"
@@ -275,7 +265,7 @@ msgid "{0} · Pagina {1}"
 msgstr "{0} · Pagina {1}"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} · Schermo del bot"
 msgstr "{0} · Schermo del bot"
 
@@ -292,10 +282,20 @@ msgstr "{0} / {1} per M"
 msgid "{0} alle {time}"
 msgstr "{0} alle {time}"
 
+#. placeholder {0}: file.size
+#: src/renderer/src/components/FileRequest.tsx
+msgid "{0} byte"
+msgstr "{0} byte"
+
 #. placeholder {0}: c.agentName
 #: src/renderer/src/components/TeamChat.tsx
 msgid "{0} chiede a te"
 msgstr "{0} chiede a te"
+
+#. placeholder {0}: rows.length
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "{0} da approvare"
+msgstr "{0} da approvare"
 
 #. placeholder {0}: fmtBytes(p.bytes)
 #. placeholder {0}: fmtBytes(row.bytes)
@@ -316,7 +316,7 @@ msgid "{0} e {1} per milione"
 msgstr "{0} e {1} per milione"
 
 #. placeholder {0}: Math.round(h / 24)
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/use-ago.ts
 msgid "{0} g"
 msgstr "{0} g"
 
@@ -342,7 +342,9 @@ msgstr "{0} h fa"
 msgid "{0} ha bisogno di te sullo schermo"
 msgstr "{0} ha bisogno di te sullo schermo"
 
+#. placeholder {0}: Math.round(file.size / 1024)
 #. placeholder {0}: amount(1024)
+#: src/renderer/src/components/FileRequest.tsx
 #: src/renderer/src/lib/use-computer-size.ts
 msgid "{0} KB"
 msgstr "{0} KB"
@@ -390,17 +392,17 @@ msgid "{0} non è tra le app del catalogo. "
 msgstr "{0} non è tra le app del catalogo. "
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} propone di creare e attivare una routine"
 msgstr "{0} propone di creare e attivare una routine"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} propone un cambio del fuso di consegna"
 msgstr "{0} propone un cambio del fuso di consegna"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} propone un cambio di modello"
 msgstr "{0} propone un cambio di modello"
 
@@ -435,17 +437,24 @@ msgid "{0} trascorsi · {1} {2}{3}"
 msgstr "{0} trascorsi · {1} {2}{3}"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} vuole inviare un messaggio"
 msgstr "{0} vuole inviare un messaggio"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} vuole inviare un’e-mail"
 msgstr "{0} vuole inviare un’e-mail"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#. placeholder {1}: commit.button
+#. placeholder {2}: commit.host
+#: src/renderer/src/components/CenterCard.tsx
+msgid "{0} vuole premere «{1}» su {2}"
+msgstr "{0} vuole premere «{1}» su {2}"
+
+#. placeholder {0}: r.botName
+#: src/renderer/src/components/CenterCard.tsx
 msgid "{0} vuole salvare un file sul tuo Mac"
 msgstr "{0} vuole salvare un file sul tuo Mac"
 
@@ -510,12 +519,6 @@ msgstr "{0}, non adatto ai lavori"
 msgid "{0}, versione {1}"
 msgstr "{0}, versione {1}"
 
-#. placeholder {0}: toolDisplayName(r.tool, i18n.locale === 'en' ? 'en' : 'it')
-#. placeholder {1}: markHiddenCharacters(r.resume!.what)
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "{0}: {1}"
-msgstr "{0}: {1}"
-
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "approval.memoryScope"
@@ -555,14 +558,6 @@ msgstr "{agentName} vuole usare uno strumento di {0}"
 msgid "{all} token, di cui {again} dalla cache"
 msgstr "{all} token, di cui {again} dalla cache"
 
-#: src/renderer/src/lib/approvals-center.ts
-msgid "{bot} · {action}"
-msgstr "{bot} · {action}"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "{bot} può aprire {host}"
-msgstr "{bot} può aprire {host}"
-
 #: src/renderer/src/components/OwnRequest.tsx
 msgid "{bot} ti chiede un dato riservato"
 msgstr "{bot} ti chiede un dato riservato"
@@ -587,13 +582,26 @@ msgstr "{bytes} B"
 msgid "{count, plural, one {# comando nel computer, senza rete} other {# comandi nel computer, senza rete}}"
 msgstr "{count, plural, one {# comando nel computer, senza rete} other {# comandi nel computer, senza rete}}"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "{count, plural, one {# comando} other {# comandi}}"
+msgstr "{count, plural, one {# comando} other {# comandi}}"
+
 #: src/renderer/src/components/ApprovalsQueue.tsx
+#: src/renderer/src/components/Decisions.tsx
 msgid "{count, plural, one {# file scritto nel computer} other {# file scritti nel computer}}"
 msgstr "{count, plural, one {# file scritto nel computer} other {# file scritti nel computer}}"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# messaggio tra bot della squadra} other {# messaggi tra bot della squadra}}"
 msgstr "{count, plural, one {# messaggio tra bot della squadra} other {# messaggi tra bot della squadra}}"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "{count, plural, one {# messaggio tra i bot} other {# messaggi tra i bot}}"
+msgstr "{count, plural, one {# messaggio tra i bot} other {# messaggi tra i bot}}"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "{count, plural, one {# pagina letta} other {# pagine lette}}"
+msgstr "{count, plural, one {# pagina letta} other {# pagine lette}}"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "{count, plural, one {# pagina web letta} other {# pagine web lette}}"
@@ -685,7 +693,7 @@ msgid "{got} GB di {size}"
 msgstr "{got} GB di {size}"
 
 #: src/renderer/src/components/AgentSteps.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/use-ago.ts
 msgid "{h} h"
 msgstr "{h} h"
 
@@ -755,7 +763,7 @@ msgid "{limit} token"
 msgstr "{limit} token"
 
 #: src/renderer/src/components/AgentSteps.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/use-ago.ts
 msgid "{m} min"
 msgstr "{m} min"
 
@@ -905,6 +913,11 @@ msgstr "{name} vuole scrivere un file"
 msgid "{name} vuole usare {tool}"
 msgstr "{name} vuole usare {tool}"
 
+#. placeholder {0}: r.times.length
+#: src/renderer/src/components/Decisions.tsx
+msgid "{name}, {0} volte"
+msgstr "{name}, {0} volte"
+
 #: src/renderer/src/components/StateSign.tsx
 msgid "{name}, al lavoro"
 msgstr "{name}, al lavoro"
@@ -975,14 +988,18 @@ msgid "{routines, plural, one {# processo} other {# processi}}"
 msgstr "{routines, plural, one {# processo} other {# processi}}"
 
 #: src/renderer/src/components/AgentSteps.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/SubagentCard.tsx
+#: src/renderer/src/lib/use-ago.ts
 msgid "{s} s"
 msgstr "{s} s"
 
 #: src/renderer/src/components/TaskCard.tsx
 msgid "{s} s fa"
 msgstr "{s} s fa"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "{said}, {many} volte"
+msgstr "{said}, {many} volte"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -1097,6 +1114,10 @@ msgstr "{who}, dall’{day}"
 msgid "{who}, scade alle {until}"
 msgstr "{who}, scade alle {until}"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "{who}. Controlla nell’app prima di ripetere."
+msgstr "{who}. Controlla nell’app prima di ripetere."
+
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "{who}. Nessuna routine l’ha usato finora."
 msgstr "{who}. Nessuna routine l’ha usato finora."
@@ -1189,7 +1210,7 @@ msgstr "5 chiamate fallite. Controlla il connettore prima di riattivare la routi
 msgid "7 giorni"
 msgstr "7 giorni"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "A"
 msgstr "A"
 
@@ -1681,12 +1702,12 @@ msgstr "Altre azioni su {0}"
 msgid "Altre azioni su {name}"
 msgstr "Altre azioni su {name}"
 
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Altre scelte"
 msgstr "Altre scelte"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Altre scelte ▾"
 msgstr "Altre scelte ▾"
 
@@ -1706,7 +1727,7 @@ msgstr "Altri {rest}. Cerca per nome."
 msgid "Altri modelli…"
 msgstr "Altri modelli…"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/DraftCard.tsx
 msgid "Altri parametri (verranno inviati così):"
 msgstr "Altri parametri (verranno inviati così):"
@@ -1715,12 +1736,12 @@ msgstr "Altri parametri (verranno inviati così):"
 msgid "Altri servizi"
 msgstr "Altri servizi"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Altro"
 msgstr "Altro"
 
@@ -1745,6 +1766,10 @@ msgstr "Analisi locale in attesa…"
 msgid "anche in {0}"
 msgstr "anche in {0}"
 
+#: src/renderer/src/components/Permissions.tsx
+msgid "Anche nelle routine"
+msgstr "Anche nelle routine"
+
 #: src/renderer/src/components/ChatProtection.tsx
 msgid "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
 msgstr "Anche quelli già scritti, personali e delle squadre. Allegati, metadati, attività, memoria, registri e copie precedenti possono restare in chiaro."
@@ -1761,19 +1786,31 @@ msgstr "Ancora nessun lavoro"
 msgid "ancora nessun passo"
 msgstr "ancora nessun passo"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Ancora nessuna decisione"
+msgstr "Ancora nessuna decisione"
+
+#: src/renderer/src/components/Permissions.tsx
+msgid "Ancora per {hours, plural, one {# ora} other {# ore}}"
+msgstr "Ancora per {hours, plural, one {# ora} other {# ore}}"
+
+#: src/renderer/src/components/Permissions.tsx
+msgid "Ancora per {minutes, plural, one {# minuto} other {# minuti}}"
+msgstr "Ancora per {minutes, plural, one {# minuto} other {# minuti}}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "chatKey.cancel"
 msgstr "Annulla"
 
 #: src/renderer/src/components/AgentSendRow.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/BotRoutines.tsx
 #: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/BoxSetupProgress.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
@@ -1887,10 +1924,6 @@ msgstr "Apple container"
 msgid "Apple ti chiede la password del Mac per installare il suo strumento."
 msgstr "Apple ti chiede la password del Mac per installare il suo strumento."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Applicazione"
-msgstr "Applicazione"
-
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
@@ -1901,10 +1934,6 @@ msgstr "Approva per me"
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Approvata, la routine nasce attiva e partirà da sola."
 msgstr "Approvata, la routine nasce attiva e partirà da sola."
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Approvate"
-msgstr "Approvate"
 
 #. placeholder {0}: String(entry.meta?.ruleMatched ?? '')
 #: src/renderer/src/components/ApprovalCard.tsx
@@ -1974,6 +2003,14 @@ msgstr "Apri Accessibilità"
 #: src/renderer/src/components/BotColumn.tsx
 msgid "Apri al centro"
 msgstr "Apri al centro"
+
+#: src/renderer/src/components/Permissions.tsx
+msgid "Apri Approvazioni"
+msgstr "Apri Approvazioni"
+
+#: src/renderer/src/components/Permissions.tsx
+msgid "Apri Approvazioni nelle Impostazioni"
+msgstr "Apri Approvazioni nelle Impostazioni"
 
 #: src/renderer/src/components/BotDialogs.tsx
 msgid "Apri bot"
@@ -2054,6 +2091,7 @@ msgstr "Apri la barra"
 msgid "Apri la barra (⌘\\)"
 msgstr "Apri la barra (⌘\\)"
 
+#: src/renderer/src/components/Decisions.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/LibraryJobs.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -2085,12 +2123,12 @@ msgstr "Apri la memoria di {name}"
 msgid "Apri la scheda"
 msgstr "Apri la scheda"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Apri la squadra"
 msgstr "Apri la squadra"
 
 #. placeholder {0}: r.squad.name
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Apri la squadra {0}"
 msgstr "Apri la squadra {0}"
 
@@ -2144,6 +2182,10 @@ msgstr "Apri v{0}"
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Aprilo, poi riprova."
 msgstr "Aprilo, poi riprova."
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Aprire {host}"
+msgstr "Aprire {host}"
 
 #. placeholder {0}: markHiddenCharacters(useApp.host)
 #: src/renderer/src/components/ApprovalCard.tsx
@@ -2263,6 +2305,7 @@ msgstr "aspetta te: rispondi alle card qui sopra."
 msgid "Aspetta una tua risposta"
 msgstr "Aspetta una tua risposta"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Aspettano te"
 msgstr "Aspettano te"
@@ -2376,18 +2419,6 @@ msgstr "Auto"
 msgid "autoreview.disabled"
 msgstr "auto-review disattivata"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Automatica"
-msgstr "Automatica"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Automatica da regola"
-msgstr "Automatica da regola"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Automatica da richiesta"
-msgstr "Automatica da richiesta"
-
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Automatico"
 msgstr "Automatico"
@@ -2495,7 +2526,7 @@ msgstr "Avvisa"
 msgid "azione dell'insieme fisso: chiede sempre"
 msgstr "azione dell'insieme fisso: chiede sempre"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Azione su un sito"
 msgstr "Azione su un sito"
 
@@ -2570,7 +2601,6 @@ msgstr "Blu"
 msgid "bot"
 msgstr "bot"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotScreen.tsx
 #: src/renderer/src/components/CodexQuick.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
@@ -2589,11 +2619,6 @@ msgstr "bot"
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Bot"
 msgstr "Bot"
-
-#. placeholder {0}: g.rows.length
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "bot · {0}"
-msgstr "bot · {0}"
 
 #: src/renderer/src/components/Sidebar.tsx
 msgid "Bot (senza sezione)"
@@ -2618,6 +2643,7 @@ msgid "Bot e squadre"
 msgstr "Bot e squadre"
 
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/Permissions.tsx
 msgid "Bot eliminato"
 msgstr "Bot eliminato"
 
@@ -2638,24 +2664,9 @@ msgstr "Bot o memoria non disponibili. Riprova."
 msgid "Bot, conversazioni, memoria, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella al sicuro."
 msgstr "Bot, conversazioni, memoria, documenti e file, da aprire con qualunque programma. Sono in chiaro, anche se hai protetto le chat: conserva la cartella al sicuro."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Bozza"
-msgstr "Bozza"
-
 #: src/renderer/src/components/DraftCard.tsx
 msgid "bozza — si invia solo se confermi"
 msgstr "bozza — si invia solo se confermi"
-
-#. placeholder {0}: d.entryId
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Bozza #{0}"
-msgstr "Bozza #{0}"
-
-#. placeholder {0}: d.entryId
-#. placeholder {1}: d.requestRoot
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Bozza #{0} · Richiesta #{1}"
-msgstr "Bozza #{0} · Richiesta #{1}"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Bozza dalla chat. Controlla istruzioni, strumento e argomenti. Creando la routine avvii i controlli periodici."
@@ -2739,7 +2750,7 @@ msgstr "Cambia aspetto"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "delivery.change"
 msgstr "Cambia fuso"
 
@@ -2757,7 +2768,7 @@ msgstr "Cambia in Modelli"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "team.changeModel"
 msgstr "Cambia modello"
 
@@ -2855,7 +2866,6 @@ msgstr "Carica un file qui"
 msgid "carica un file…"
 msgstr "carica un file…"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/server-setup-account.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
@@ -2865,6 +2875,7 @@ msgstr "carica un file…"
 msgid "caricamento…"
 msgstr "caricamento…"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/BotRoutines.tsx
 #: src/renderer/src/components/ComputerActivity.tsx
@@ -3073,6 +3084,10 @@ msgstr "Cerca sul web tre novità recenti utili a una piccola azienda, con le fo
 msgid "cerca sul web…"
 msgstr "cerca sul web…"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Cerca tra le decisioni"
+msgstr "Cerca tra le decisioni"
+
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Cerca tra plugin e skill"
 msgstr "Cerca tra plugin e skill"
@@ -3130,6 +3145,10 @@ msgstr "Che aspetto avrà?"
 msgid "Che aspetto ha?"
 msgstr "Che aspetto ha?"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "Che cosa"
+msgstr "Che cosa"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Che cosa controllare"
 msgstr "Che cosa controllare"
@@ -3141,10 +3160,6 @@ msgstr "Chi c'è"
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Chi coordina"
 msgstr "Chi coordina"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Chi ha deciso"
-msgstr "Chi ha deciso"
 
 #. placeholder {0}: info.unknown
 #: src/renderer/src/components/TeamMission.tsx
@@ -3369,7 +3384,6 @@ msgstr "Chiude il controllo e torna alla vista"
 msgid "chiudi"
 msgstr "chiudi"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotDialogs.tsx
 #: src/renderer/src/components/BotTeamModels.tsx
 #: src/renderer/src/components/Chat.tsx
@@ -3418,6 +3432,7 @@ msgstr "Chiudi il pannello"
 msgid "Chiudi la barra (⌘\\)"
 msgstr "Chiudi la barra (⌘\\)"
 
+#: src/renderer/src/components/Decisions.tsx
 #: src/renderer/src/components/LibraryJobs.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PluginCard.tsx
@@ -3694,7 +3709,6 @@ msgstr "Comandi"
 msgid "Comandi sul Mac nelle routine"
 msgstr "Comandi sul Mac nelle routine"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Comando"
@@ -4033,10 +4047,6 @@ msgstr "Conferma importazione"
 msgid "Conferma invio"
 msgstr "Conferma invio"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Confermato dal servizio"
-msgstr "Confermato dal servizio"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
 msgstr "Confermo che questo tool legge soltanto e non modifica nulla (server aggiunto a mano: la dichiarazione «sola lettura» non è verificata)"
@@ -4166,23 +4176,6 @@ msgstr "Consegne"
 msgid "Consensi salvati"
 msgstr "Consensi salvati"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Consenso"
-msgstr "Consenso"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Consenso manuale"
-msgstr "Consenso manuale"
-
-#. placeholder {0}: draftTime(d.confirmedAt, r.at)
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Consenso manuale · {0}"
-msgstr "Consenso manuale · {0}"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Consenso revocato"
-msgstr "Consenso revocato"
-
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Consenti"
@@ -4190,12 +4183,12 @@ msgstr "Consenti"
 
 #. placeholder {0}: c.app ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti per 10 minuti a {0}"
 msgstr "Consenti per 10 minuti a {0}"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti per questa missione"
 msgstr "Consenti per questa missione"
 
@@ -4204,7 +4197,7 @@ msgid "Consenti sempre"
 msgstr "Consenti sempre"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre a {0}"
 msgstr "Consenti sempre a {0}"
 
@@ -4214,7 +4207,7 @@ msgid "Consenti sempre a {0} (per {agentName})"
 msgstr "Consenti sempre a {0} (per {agentName})"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre a {0}, anche nelle routine"
 msgstr "Consenti sempre a {0}, anche nelle routine"
 
@@ -4227,29 +4220,29 @@ msgid "Consenti sempre a {agentName}, anche nelle routine"
 msgstr "Consenti sempre a {agentName}, anche nelle routine"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre a tutti i bot"
 msgstr "Consenti sempre a tutti i bot"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre a tutti i bot, anche nelle routine"
 msgstr "Consenti sempre a tutti i bot, anche nelle routine"
 
 #. placeholder {0}: c.name ?? c.slug ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre le letture di {0}"
 msgstr "Consenti sempre le letture di {0}"
 
 #. placeholder {0}: c.domain ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre su {0}"
 msgstr "Consenti sempre su {0}"
 
 #. placeholder {0}: r.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Consenti sempre su questo sito a {0}"
 msgstr "Consenti sempre su questo sito a {0}"
 
@@ -4261,44 +4254,68 @@ msgstr "Consenti sempre su questo sito a {agentName}"
 msgid "Consenti turni agli altri membri attuali della squadra"
 msgstr "Consenti turni agli altri membri attuali della squadra"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/TeamChat.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Consenti una volta"
 msgstr "Consenti una volta"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Consentiti sempre"
-msgstr "Consentiti sempre"
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te"
+msgstr "Consentita da te"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, il servizio l’ha rifiutata"
+msgstr "Consentita da te, il servizio l’ha rifiutata"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, il servizio non ha confermato"
+msgstr "Consentita da te, il servizio non ha confermato"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, per 10 minuti"
+msgstr "Consentita da te, per 10 minuti"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, per quel turno"
+msgstr "Consentita da te, per quel turno"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, per quella missione"
+msgstr "Consentita da te, per quella missione"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, sempre"
+msgstr "Consentita da te, sempre"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, sempre per le letture"
+msgstr "Consentita da te, sempre per le letture"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Consentita da te, sempre su quel sito"
+msgstr "Consentita da te, sempre su quel sito"
+
+#: src/renderer/src/lib/approvals-center.ts
+msgid "Consentite"
+msgstr "Consentite"
 
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Consentito"
 msgstr "Consentito"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Consentito per 10 minuti"
 msgstr "Consentito per 10 minuti"
 
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Consentito per il turno"
 msgstr "Consentito per il turno"
 
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Consentito per la missione"
-msgstr "Consentito per la missione"
-
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Consentito sempre"
 msgstr "Consentito sempre"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Consentito sempre (sito)"
-msgstr "Consentito sempre (sito)"
 
 #. placeholder {0}: siteGrantLabelOf(entry.meta)
 #: src/renderer/src/components/ApprovalCard.tsx
@@ -4311,7 +4328,6 @@ msgid "approval.macChatOnly"
 msgstr "consentito solo in chat, non quando il bot lavora da solo"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Consentito una volta"
 msgstr "Consentito una volta"
 
@@ -4357,7 +4373,7 @@ msgstr "Contatti"
 msgid "Contatto da salvare nel vault"
 msgstr "Contatto da salvare nel vault"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "contenuti non fidati nel turno"
 msgstr "contenuti non fidati nel turno"
 
@@ -4657,10 +4673,6 @@ msgstr "Correzione richiesta"
 msgid "Correzioni ancora disponibili: {correctionsLeft}"
 msgstr "Correzioni ancora disponibili: {correctionsLeft}"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Cosa"
-msgstr "Cosa"
-
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Cosa deve correggere la squadra?"
 msgstr "Cosa deve correggere la squadra?"
@@ -4757,7 +4769,7 @@ msgstr "Crea con il bot"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "routine.activateForMember"
 msgstr "Crea e attiva"
 
@@ -4886,7 +4898,7 @@ msgstr "Da {0}, che coordina"
 msgid "da {accountLabel}"
 msgstr "da {accountLabel}"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "da {elapsed}"
 msgstr "da {elapsed}"
 
@@ -4907,6 +4919,7 @@ msgstr "Da Applicazioni sta girando ancora un Homun: un’app in esecuzione non 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 #: src/renderer/src/components/Sidebar.tsx
 #: src/renderer/src/components/ui/team-board.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Da approvare"
 msgstr "Da approvare"
 
@@ -4983,6 +4996,10 @@ msgstr "Da file Homun 1 · Autore non verificato"
 msgid "Da guardare"
 msgstr "Da guardare"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "da ieri"
+msgstr "da ieri"
+
 #: src/renderer/src/lib/engine-status.ts
 msgid "Da installare: serve macOS 26 o successivo"
 msgstr "Da installare: serve macOS 26 o successivo"
@@ -4990,6 +5007,10 @@ msgstr "Da installare: serve macOS 26 o successivo"
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "Da meno di un minuto"
 msgstr "Da meno di un minuto"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "da oggi"
+msgstr "da oggi"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "Da preparare"
@@ -5012,6 +5033,26 @@ msgstr "Da scegliere"
 msgid "Da sistemare"
 msgstr "Da sistemare"
 
+#: src/renderer/src/lib/decisions.ts
+msgid "Da sola, con un tuo permesso"
+msgstr "Da sola, con un tuo permesso"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Da sola, controllata dal revisore"
+msgstr "Da sola, controllata dal revisore"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Da sola, il servizio l’ha rifiutata"
+msgstr "Da sola, il servizio l’ha rifiutata"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Da sola, il servizio non ha confermato"
+msgstr "Da sola, il servizio non ha confermato"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Da sola, per una tua regola"
+msgstr "Da sola, per una tua regola"
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "Da solo"
 msgstr "Da solo"
@@ -5032,21 +5073,13 @@ msgstr "Da un plugin"
 msgid "Da verificare"
 msgstr "Da verificare"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Dal {day}"
-msgstr "Dal {day}"
+#: src/renderer/src/components/Decisions.tsx
+msgid "dal {day}"
+msgstr "dal {day}"
 
-#: src/renderer/src/lib/approvals-center.ts
-msgid "dal centro"
-msgstr "dal centro"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Dall’{day}"
-msgstr "Dall’{day}"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "dalla chat"
-msgstr "dalla chat"
+#: src/renderer/src/components/Decisions.tsx
+msgid "dall’{day}"
+msgstr "dall’{day}"
 
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Dalla chat della squadra"
@@ -5055,10 +5088,6 @@ msgstr "Dalla chat della squadra"
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Dalla Libreria"
 msgstr "Dalla Libreria"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "dalla notifica"
-msgstr "dalla notifica"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Dalle chat di"
@@ -5096,9 +5125,9 @@ msgstr "Decidi"
 msgid "Decidi la bozza"
 msgstr "Decidi la bozza"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "decisione precedente al registro"
-msgstr "decisione precedente al registro"
+#: src/renderer/src/lib/decisions.ts
+msgid "Decisa prima che si tenesse il registro"
+msgstr "Decisa prima che si tenesse il registro"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Dedotto dal bot"
@@ -5176,11 +5205,6 @@ msgstr "Dettagli tecnici"
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Detto da te"
 msgstr "Detto da te"
-
-#. placeholder {0}: h.rows[0]!.botName
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "di {0}"
-msgstr "di {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -5426,6 +5450,26 @@ msgstr "Durata"
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "È il sistema Linux consigliato da Apple."
 msgstr "È il sistema Linux consigliato da Apple."
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "È passata da sola, con il permesso «{permission}»."
+msgstr "È passata da sola, con il permesso «{permission}»."
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "È passata da sola, con un permesso che non c’è più."
+msgstr "È passata da sola, con un permesso che non c’è più."
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "È passata da sola, per la tua regola su «{rule}»."
+msgstr "È passata da sola, per la tua regola su «{rule}»."
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "È passata da sola, perché hai consentito a {bot} di aprire {host}."
+msgstr "È passata da sola, perché hai consentito a {bot} di aprire {host}."
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "È passata da sola, perché hai consentito ad {bot} di aprire {host}."
+msgstr "È passata da sola, perché hai consentito ad {bot} di aprire {host}."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "È quello che fa pensare il tuo bot. Si prova subito, prima di salvare."
@@ -5723,7 +5767,6 @@ msgstr "Esiste già una skill con questo nome."
 msgid "Esiste già: salvando la sostituisci."
 msgstr "Esiste già: salvando la sostituisci."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Chat.tsx
 msgid "Esito"
 msgstr "Esito"
@@ -5740,10 +5783,6 @@ msgstr "Esito da verificare"
 #: src/renderer/src/components/WidgetCard.tsx
 msgid "Esito della risposta da verificare."
 msgstr "Esito della risposta da verificare."
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Esito incerto"
-msgstr "Esito incerto"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PageView.tsx
@@ -5885,6 +5924,10 @@ msgstr "Fatto"
 msgid "Fatto da soli, senza chiederti"
 msgstr "Fatto da soli, senza chiederti"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "Fatto da soli, senza chiederti: {all}."
+msgstr "Fatto da soli, senza chiederti: {all}."
+
 #: src/renderer/src/lib/routine-ideas.ts
 msgid "Fatture in scadenza"
 msgstr "Fatture in scadenza"
@@ -6001,6 +6044,11 @@ msgstr "File non leggibile. Usa PDF, DOCX, TXT, MD o CSV fino a 5 MB."
 msgid "File nuovo, nella cartella {0}"
 msgstr "File nuovo, nella cartella {0}"
 
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
+msgid "File nuovo, nella cartella {0}."
+msgstr "File nuovo, nella cartella {0}."
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "rpc.filesNotFound"
@@ -6041,6 +6089,10 @@ msgstr "File troppo grande ({size} byte, limite {limit}): non caricato."
 #: src/renderer/src/components/BotColumn.tsx
 msgid "Filtra i lavori"
 msgstr "Filtra i lavori"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Filtra per bot"
+msgstr "Filtra per bot"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Filtra per esito"
@@ -6257,6 +6309,10 @@ msgstr "Generali"
 msgid "già collegato"
 msgstr "già collegato"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Già decise"
+msgstr "Già decise"
+
 #: src/renderer/src/components/Chat.tsx
 msgid "Già fatto: {actions}."
 msgstr "Già fatto: {actions}."
@@ -6403,13 +6459,13 @@ msgstr "Gruppo non trovato"
 msgid "guarda i file…"
 msgstr "guarda i file…"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Guarda il registro"
-msgstr "Guarda il registro"
-
 #: src/renderer/src/lib/activity.ts
 msgid "guarda la pagina…"
 msgstr "guarda la pagina…"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Guarda le già decise"
+msgstr "Guarda le già decise"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Guida iniziale"
@@ -6735,6 +6791,10 @@ msgstr "I bot restano"
 msgid "I bot restano attivi anche a finestra chiusa."
 msgstr "I bot restano attivi anche a finestra chiusa."
 
+#: src/renderer/src/components/Permissions.tsx
+msgid "I bot ti chiedono ogni volta. Se scegli «Consenti sempre», lo trovi qui."
+msgstr "I bot ti chiedono ogni volta. Se scegli «Consenti sempre», lo trovi qui."
+
 #: src/renderer/src/components/settings/RoutineConsents.tsx
 msgid "I comandi accesi continuano da soli nelle routine. Per gli altri la routine ti chiede ogni volta. Finché non confermi non cambia niente."
 msgstr "I comandi accesi continuano da soli nelle routine. Per gli altri la routine ti chiede ogni volta. Finché non confermi non cambia niente."
@@ -6813,8 +6873,8 @@ msgstr "I risultati mostrano la tratta inversa. Mi sono fermato prima di procede
 msgid "I tuoi"
 msgstr "I tuoi"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/lib/approvals-center.ts
+#: src/renderer/src/lib/decisions.ts
 msgid "I tuoi dati"
 msgstr "I tuoi dati"
 
@@ -6860,7 +6920,6 @@ msgstr "ieri"
 
 #: src/renderer/src/components/ui/chat-files.tsx
 #: src/renderer/src/lib/activity-row.ts
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Ieri"
 msgstr "Ieri"
 
@@ -6871,6 +6930,10 @@ msgstr "ieri alle {time}"
 #: src/renderer/src/components/BotRoutines.tsx
 msgid "ieri, {time}"
 msgstr "ieri, {time}"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "ieri: {times}"
+msgstr "ieri: {times}"
 
 #: src/renderer/src/components/RuleProposalCard.tsx
 msgid "Ignora"
@@ -7342,6 +7405,11 @@ msgstr "Il percorso contiene «..»: scrivilo dalla cartella in poi."
 msgid "folders.modeInvalid"
 msgstr "Il permesso di una cartella è «read» (sola lettura) oppure «write» (lettura e scrittura)."
 
+#: src/renderer/src/components/Decisions.tsx
+#: src/renderer/src/components/Permissions.tsx
+msgid "Il permesso potrebbe essere ancora attivo. Riprova."
+msgstr "Il permesso potrebbe essere ancora attivo. Riprova."
+
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Il permesso su {name}"
 msgstr "Il permesso su {name}"
@@ -7373,6 +7441,10 @@ msgstr "Il provider {provider} scelto per questa routine non è più disponibile
 msgid "rpc.routineModelProvider"
 msgstr "il provider scelto per la routine non esiste: {provider}"
 
+#: src/renderer/src/components/CenterCard.tsx
+msgid "Il pulsante può inviare, comprare o prendere un impegno."
+msgstr "Il pulsante può inviare, comprare o prendere un impegno."
+
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "il registro ›"
 msgstr "il registro ›"
@@ -7397,7 +7469,7 @@ msgstr "il revisore ha chiesto la conferma dell’utente"
 msgid "autoreview.blockRule"
 msgstr "il revisore ha citato una regola di fermo"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "il revisore non è sicuro"
 msgstr "il revisore non è sicuro"
 
@@ -7507,9 +7579,13 @@ msgstr "Il testo dell’incarico esce dal Mac"
 msgid "Il testo dell’incarico uscirà dal Mac."
 msgstr "Il testo dell’incarico uscirà dal Mac."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Il testo della bozza"
 msgstr "Il testo della bozza"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "Il testo esatto"
+msgstr "Il testo esatto"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Il testo può cominciare con /nome di una skill: il bot la caricherà a ogni esecuzione."
@@ -7536,7 +7612,7 @@ msgstr "Il tuo contatto principale, coordina gli altri."
 msgid "Il tuo Homun, sempre tuo"
 msgstr "Il tuo Homun, sempre tuo"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Il tuo Mac"
 msgstr "Il tuo Mac"
 
@@ -7624,10 +7700,6 @@ msgstr "Importazione non riuscita. Controlla la pianificazione e riprova."
 #: src/shared/ui-messages.ts
 msgid "rpc.screenControlFailed"
 msgstr "Impossibile avviare il controllo dello schermo: riprova."
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Impossibile caricare il registro e i consensi attivi."
-msgstr "Impossibile caricare il registro e i consensi attivi."
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -8063,7 +8135,7 @@ msgstr "intestazioni: {0}"
 msgid "Intestazioni: {0}"
 msgstr "Intestazioni: {0}"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
@@ -8099,6 +8171,22 @@ msgstr "Invia il file «{name}» ({size} KB) al sito {site}{other, select, yes {
 #: src/shared/ui-messages.ts
 msgid "api.readAuthorized"
 msgstr "Inviare il token Bearer a {destination} per una sola lettura? Corpo inviato: {body}. Il modello del bot, anche cloud, vedrà la risposta. Verifica dominio e costi."
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Inviare un messaggio"
+msgstr "Inviare un messaggio"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Inviare un messaggio a {to}"
+msgstr "Inviare un messaggio a {to}"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Inviare un’e-mail"
+msgstr "Inviare un’e-mail"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Inviare un’e-mail a {to}"
+msgstr "Inviare un’e-mail a {to}"
 
 #: src/renderer/src/components/GuideView.tsx
 msgid "inviare, scrivere, cancellare, pagare"
@@ -8173,7 +8261,7 @@ msgstr "Invio non riuscito. Riprova."
 msgid "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
 msgstr "Invio solo a {0} sul Mac. I permessi della Libreria restano invariati."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Invio verso fuori"
 msgstr "Invio verso fuori"
 
@@ -8340,6 +8428,10 @@ msgstr "La cartella della skill è troppo grande: {n} KB (massimo 2 MB in tutto)
 msgid "folders.isHome"
 msgstr "La casa intera non si collega: scegli una cartella, per esempio Documenti o Progetti."
 
+#: src/renderer/src/lib/decisions.ts
+msgid "La chat"
+msgstr "La chat"
+
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "La chiave (facoltativa)"
 msgstr "La chiave (facoltativa)"
@@ -8438,6 +8530,10 @@ msgstr "La memoria resta invariata. Aggiorna Homun per aprirla."
 msgid "La memoria resta invariata. Libera {gb} GB per aggiornarla in sicurezza."
 msgstr "La memoria resta invariata. Libera {gb} GB per aggiornarla in sicurezza."
 
+#: src/renderer/src/lib/decisions.ts
+msgid "La notifica"
+msgstr "La notifica"
+
 #: src/renderer/src/components/BoxSetupProgress.tsx
 msgid "La password la chiede Apple, Homun non la vede."
 msgstr "La password la chiede Apple, Homun non la vede."
@@ -8505,6 +8601,10 @@ msgstr "La ritrovi tra gli archiviati."
 msgid "La routine gira quando torni al computer dopo un'assenza lunga."
 msgstr "La routine gira quando torni al computer dopo un'assenza lunga."
 
+#: src/renderer/src/components/Permissions.tsx
+msgid "La scelta non è stata salvata. Riprova."
+msgstr "La scelta non è stata salvata. Riprova."
+
 #: src/renderer/src/components/ConnectorCard.tsx
 msgid "La scheda si aggiorna da sola."
 msgstr "La scheda si aggiorna da sola."
@@ -8536,6 +8636,7 @@ msgid "la tua chat"
 msgstr "la tua chat"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "La tua chat"
 msgstr "La tua chat"
 
@@ -8543,6 +8644,10 @@ msgstr "La tua chat"
 #: src/shared/ui-messages.ts
 msgid "skill.err.catalogPin"
 msgstr "La versione fissata dal catalogo non è più reperibile nel repository: non si scarica nient’altro."
+
+#: src/renderer/src/lib/decisions.ts
+msgid "La volta dopo torna a chiedere"
+msgstr "La volta dopo torna a chiedere"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Larghezza anteprima"
@@ -8623,7 +8728,7 @@ msgstr "lavoro, personale…"
 
 #. placeholder {0}: c.app ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Le azioni su {0} non chiederanno per 10 minuti"
 msgstr "Le azioni su {0} non chiederanno per 10 minuti"
 
@@ -8637,7 +8742,7 @@ msgid "instructions.conflict"
 msgstr "Le istruzioni sono cambiate. Copia la bozza prima di scartarla per vedere il testo aggiornato."
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)"
 msgstr "Le letture di questo server non chiederanno più (solo i tool dichiarati in sola lettura)"
 
@@ -8703,6 +8808,10 @@ msgstr "legge un file…"
 msgid "legge una pagina web…"
 msgstr "legge una pagina web…"
 
+#: src/renderer/src/lib/decisions.ts
+msgid "Leggere «{file}»"
+msgstr "Leggere «{file}»"
+
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Leggere e cercare pagine web"
 msgstr "Leggere e cercare pagine web"
@@ -8756,10 +8865,6 @@ msgstr "Lettura interrotta dopo 30 secondi."
 #: src/renderer/src/components/settings/ModelLimits.tsx
 msgid "limits.retry"
 msgstr "Lettura non riuscita. Riprova"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Letture del server consentite"
-msgstr "Letture del server consentite"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Li usi già"
@@ -8928,7 +9033,6 @@ msgstr "Lo strumento di Apple è installato ma non risponde ancora: riprova fra 
 msgid "locale"
 msgstr "locale"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Login"
 msgstr "Login"
@@ -9337,8 +9441,8 @@ msgstr "modello senza credito"
 msgid "modifica"
 msgstr "modifica"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotRoutines.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/LibraryRoutines.tsx
 #: src/renderer/src/components/MemoryPanel.tsx
@@ -9491,6 +9595,10 @@ msgstr "Mostra tabelle"
 msgid "Mostra testo originale"
 msgstr "Mostra testo originale"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Mostra tutte"
+msgstr "Mostra tutte"
+
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Mostra tutte le regole ({count})"
 msgstr "Mostra tutte le regole ({count})"
@@ -9565,7 +9673,7 @@ msgstr "naviga…"
 
 #. placeholder {0}: c.domain ?? ''
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Navigare, aprire link e cliccare controlli non di conferma su {0} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni."
 msgstr "Navigare, aprire link e cliccare controlli non di conferma su {0} non chiederanno più; le conferme, i pagamenti e i dati tuoi sì. Revocabile in Impostazioni › Approvazioni."
 
@@ -9671,10 +9779,6 @@ msgstr "nessun comando riconosciuto"
 msgid "Nessun consenso salvato."
 msgstr "Nessun consenso salvato."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Nessun consenso sempre attivo."
-msgstr "Nessun consenso sempre attivo."
-
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Nessun documento disponibile"
 msgstr "Nessun documento disponibile"
@@ -9732,6 +9836,10 @@ msgstr "Nessun modello trovato."
 msgid "Nessun passo saltato da riprendere"
 msgstr "Nessun passo saltato da riprendere"
 
+#: src/renderer/src/components/Permissions.tsx
+msgid "Nessun permesso fisso"
+msgstr "Nessun permesso fisso"
+
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Nessun plugin con un segreto salvato."
 msgstr "Nessun plugin con un segreto salvato."
@@ -9785,10 +9893,6 @@ msgstr "Nessuna app trovata. Prova con un altro nome."
 msgid "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
 msgstr "Nessuna concessione: per compilare un login i bot chiedono ogni volta."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Nessuna decisione registrata."
-msgstr "Nessuna decisione registrata."
-
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Nessuna icona con questo nome"
 msgstr "Nessuna icona con questo nome"
@@ -9816,8 +9920,8 @@ msgid "Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te."
 msgstr "Nessuna richiesta di dati tuoi, pagamenti o invii passa senza di te."
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Nessuna richiesta di questo tipo."
-msgstr "Nessuna richiesta di questo tipo."
+msgid "Nessuna richiesta di questo tipo"
+msgstr "Nessuna richiesta di questo tipo"
 
 #: src/renderer/src/components/ApprovalsQueue.tsx
 msgid "Nessuna richiesta in attesa."
@@ -9883,7 +9987,6 @@ msgstr "Nessuna versione precedente."
 msgid "Nessuna versione precedente."
 msgstr "Nessuna versione precedente."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Nessuno"
 msgstr "Nessuno"
@@ -9919,6 +10022,10 @@ msgstr "Niente con questi filtri"
 #: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Niente da approvare"
 msgstr "Niente da approvare"
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Niente da approvare adesso"
+msgstr "Niente da approvare adesso"
 
 #: src/renderer/src/components/MemoryPanel.tsx
 msgid "Niente da confermare"
@@ -10156,10 +10263,6 @@ msgstr "Non parte"
 msgid "Non può più rispondere. Scegli chi coordina."
 msgstr "Non può più rispondere. Scegli chi coordina."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Non registrato"
-msgstr "Non registrato"
-
 #: src/renderer/src/components/Settings.tsx
 msgid "Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate»."
 msgstr "Non riconosco lo strumento giusto di {presetServer}. Indicalo in «Avanzate»."
@@ -10204,6 +10307,10 @@ msgstr "Non riesco a leggere i file della chat."
 msgid "Non riesco a leggere i lavori"
 msgstr "Non riesco a leggere i lavori"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Non riesco a leggere i permessi"
+msgstr "Non riesco a leggere i permessi"
+
 #: src/renderer/src/components/ComputerFiles.tsx
 msgid "Non riesco a leggere il file"
 msgstr "Non riesco a leggere il file"
@@ -10223,6 +10330,10 @@ msgstr "Non riesco a leggere la scelta attuale. Riapri le Impostazioni."
 #: src/renderer/src/components/PageReader.tsx
 msgid "Non riesco a leggere le annotazioni."
 msgstr "Non riesco a leggere le annotazioni."
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Non riesco a leggere le decisioni"
+msgstr "Non riesco a leggere le decisioni"
 
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Non riesco a leggere le regole in vigore."
@@ -10366,6 +10477,10 @@ msgstr "Non si può installare qui: il pacchetto non ha né una sorgente scarica
 msgid "Non si ripristinano da qui: potrebbero riattivare permessi revocati."
 msgstr "Non si ripristinano da qui: potrebbero riattivare permessi revocati."
 
+#: src/renderer/src/lib/decisions.ts
+msgid "Non so chi l’ha consentita"
+msgstr "Non so chi l’ha consentita"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova."
 msgstr "Non so come passare questa ricerca a Gmail. Lascia vuoto «Quale e-mail»: la routine partirà per ogni e-mail nuova."
@@ -10393,6 +10508,10 @@ msgstr "Non trovato nel catalogo: controlla l’indirizzo esatto"
 #: src/shared/ui-messages.ts
 msgid "boxUninstall.noScript"
 msgstr "Non trovo lo script di disinstallazione di Apple: non rimuovo nulla."
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Non trovo niente"
+msgstr "Non trovo niente"
 
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Non usa strumenti: può solo rispondere"
@@ -10532,7 +10651,7 @@ msgstr "Ocra"
 msgid "Offline"
 msgstr "Offline"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Oggetto"
 msgstr "Oggetto"
 
@@ -10574,6 +10693,10 @@ msgstr "Oggi è bloccato. Con questa regola non lo sarà più."
 msgid "oggi, {time}"
 msgstr "oggi, {time}"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "oggi: {times}"
+msgstr "oggi: {times}"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "cron.everyNMinutes"
@@ -10596,6 +10719,10 @@ msgstr "Ogni azione del bot compare come riga nella conversazione."
 #: src/renderer/src/components/Settings.tsx
 msgid "Ogni controllo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente."
 msgstr "Ogni controllo riunisce aggiunte, modifiche ed eliminazioni in un solo incarico. Il modello riceve solo i conteggi e fino a 20 percorsi relativi. I contenuti non vengono inviati automaticamente."
+
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Ogni esito"
+msgstr "Ogni esito"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Ogni giorno"
@@ -10659,6 +10786,7 @@ msgstr "ogni settimana il {day} {at}"
 msgid "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
 msgstr "Ogni specialista può rispondere una volta per bozza entro 2 minuti. Riceve solo il messaggio del coordinatore, fino a 4.000 caratteri. Usa il modello integrato, senza strumenti o servizi esterni."
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Ogni tipo"
 msgstr "Ogni tipo"
@@ -10711,7 +10839,7 @@ msgid "personal.wait"
 msgstr "Operazione in corso…"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/ComputerPanel.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/MemoryEngineNotice.tsx
@@ -10766,10 +10894,6 @@ msgstr "Organizzare la settimana e preparare una riunione"
 msgid "Origine"
 msgstr "Origine"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Origine del consenso ignota"
-msgstr "Origine del consenso ignota"
-
 #: src/renderer/src/components/LibraryCards.tsx
 msgid "Origine https://…"
 msgstr "Origine https://…"
@@ -10803,7 +10927,7 @@ msgstr "Paese facoltativo · country"
 msgid "Pagamenti e acquisti"
 msgstr "Pagamenti e acquisti"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Pagamento"
 msgstr "Pagamento"
 
@@ -11027,7 +11151,7 @@ msgid "Per origine"
 msgstr "Per origine"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Per questo turno"
 msgstr "Per questo turno"
 
@@ -11091,6 +11215,7 @@ msgstr "Perfetto, uso quello sul Mac."
 msgid "Periodo"
 msgstr "Periodo"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/GuideView.tsx
 msgid "Permessi"
 msgstr "Permessi"
@@ -11099,10 +11224,42 @@ msgstr "Permessi"
 msgid "Permessi autonomia sicurezza"
 msgstr "Permessi autonomia sicurezza"
 
+#: src/renderer/src/lib/approvals-center.ts
+msgid "Permessi tolti"
+msgstr "Permessi tolti"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "Permesso"
+msgstr "Permesso"
+
 #: src/renderer/src/components/BotAutonomy.tsx
 #: src/renderer/src/components/TeamAccess.tsx
 msgid "Permesso non salvato. Riprova."
 msgstr "Permesso non salvato. Riprova."
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per le letture di un’app"
+msgstr "Permesso tolto per le letture di un’app"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per un accesso"
+msgstr "Permesso tolto per un accesso"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per un comando"
+msgstr "Permesso tolto per un comando"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per un sito"
+msgstr "Permesso tolto per un sito"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per un’applicazione"
+msgstr "Permesso tolto per un’applicazione"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Permesso tolto per uno strumento"
+msgstr "Permesso tolto per uno strumento"
 
 #: src/renderer/src/lib/activity-row.ts
 msgid "perso"
@@ -11175,6 +11332,10 @@ msgstr "Plugin nel formato di Claude Code. Predefinito: <0>anthropics/claude-plu
 msgid "rpc.pluginNotFoundPlain"
 msgstr "plugin non trovato"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Poi"
+msgstr "Poi"
+
 #: src/renderer/src/components/ui/team-look.tsx
 msgid "Portafoglio"
 msgstr "Portafoglio"
@@ -11227,6 +11388,10 @@ msgstr "Predefinito"
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Prefisso di prova non valido: correggi SANDBOT_TEST_BOX_PREFIX (deve partire per «sbtest») o toglierla, poi riavvia."
 msgstr "Prefisso di prova non valido: correggi SANDBOT_TEST_BOX_PREFIX (deve partire per «sbtest») o toglierla, poi riavvia."
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Premere «{button}» su {host}"
+msgstr "Premere «{button}» su {host}"
 
 #: src/renderer/src/lib/activity.ts
 msgid "prende nota…"
@@ -11352,8 +11517,12 @@ msgstr "Prima · rimozioni barrate"
 msgid "Prima collega {presetServer} nella pagina Plugin."
 msgstr "Prima collega {presetServer} nella pagina Plugin."
 
+#. placeholder {0}: r.botName
+#: src/renderer/src/components/CenterCard.tsx
+msgid "Prima di chiedere, {0} ha letto una pagina esterna. Controlla che sia davvero ciò che vuoi."
+msgstr "Prima di chiedere, {0} ha letto una pagina esterna. Controlla che sia davvero ciò che vuoi."
+
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
 msgid "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi."
 msgstr "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia davvero ciò che vuoi."
 
@@ -11474,6 +11643,7 @@ msgstr "Protezione non attivata. Verifica il portachiavi e riprova con un nuovo 
 msgid "Prova"
 msgstr "Prova"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Prova con altre parole, o togli i filtri."
 msgstr "Prova con altre parole, o togli i filtri."
@@ -11624,8 +11794,8 @@ msgstr "Quali mostrare"
 msgid "Qualsiasi servizio compatibile OpenAI."
 msgstr "Qualsiasi servizio compatibile OpenAI."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotRoutines.tsx
+#: src/renderer/src/components/Decisions.tsx
 msgid "Quando"
 msgstr "Quando"
 
@@ -11699,6 +11869,10 @@ msgstr "Quanto fa da sola"
 msgid "Quanto fanno da soli"
 msgstr "Quanto fanno da soli"
 
+#: src/renderer/src/components/Permissions.tsx
+msgid "Quanto fanno da soli i bot, e le regole, stanno nelle Impostazioni."
+msgstr "Quanto fanno da soli i bot, e le regole, stanno nelle Impostazioni."
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "Quanto posso fare da solo?"
 msgstr "Quanto posso fare da solo?"
@@ -11731,6 +11905,14 @@ msgstr "Quelle che elimini restano qui finché non le dimentichi per sempre."
 msgid "Quello che archivi si ritrova qui."
 msgstr "Quello che archivi si ritrova qui."
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
+msgid "Quello che consenti o rifiuti resta scritto qui."
+msgstr "Quello che consenti o rifiuti resta scritto qui."
+
+#: src/renderer/src/components/Permissions.tsx
+msgid "Quello che i bot fanno senza chiederti, perché l’hai deciso tu. Se togli un permesso, la volta dopo tornano a chiedere."
+msgstr "Quello che i bot fanno senza chiederti, perché l’hai deciso tu. Se togli un permesso, la volta dopo tornano a chiedere."
+
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Quello che i bot scrivono per te arriva qui."
 msgstr "Quello che i bot scrivono per te arriva qui."
@@ -11745,7 +11927,7 @@ msgid "screen.none"
 msgstr "Quello del bot"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Questa azione chiede sempre l'approvazione"
 msgstr "Questa azione chiede sempre l'approvazione"
 
@@ -11982,14 +12164,6 @@ msgstr "Registra decisione"
 msgid "proposta.nonParte"
 msgstr "Registrato, ma il server non risponde: riprova dalla scheda del server, in Plugin"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Registro"
-msgstr "Registro"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Regola"
-msgstr "Regola"
-
 #: src/renderer/src/components/RuleProposalCard.tsx
 msgid "Regola aggiunta"
 msgstr "Regola aggiunta"
@@ -12097,7 +12271,6 @@ msgstr "Revisione locale in corso…"
 msgid "autoreview.unavailable"
 msgstr "revisore non disponibile: {error}"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Revoca"
@@ -12107,10 +12280,6 @@ msgstr "Revoca"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "grants.revokeError"
 msgstr "Revoca non confermata. Controlla i consensi ancora presenti."
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Revoca non confermata. Riprova."
-msgstr "Revoca non confermata. Riprova."
 
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
@@ -12216,11 +12385,6 @@ msgstr "Richieste ai modelli"
 msgid "Richieste ai modelli fuori da un lavoro: {0}"
 msgstr "Richieste ai modelli fuori da un lavoro: {0}"
 
-#. placeholder {0}: rows.length
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Richieste, {0}"
-msgstr "Richieste, {0}"
-
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
@@ -12288,12 +12452,16 @@ msgid "Riferimento richiesto"
 msgstr "Riferimento richiesto"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/LibraryCards.tsx
 #: src/renderer/src/components/OwnRequest.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Rifiuta"
 msgstr "Rifiuta"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Rifiutata da te"
+msgstr "Rifiutata da te"
 
 #: src/renderer/src/lib/approvals-center.ts
 msgid "Rifiutate"
@@ -12302,13 +12470,8 @@ msgstr "Rifiutate"
 #: src/renderer/src/components/ApprovalCard.tsx
 #: src/renderer/src/components/FolderAskCard.tsx
 #: src/renderer/src/components/LibraryCards.tsx
-#: src/renderer/src/lib/approvals-center.ts
 msgid "Rifiutato"
 msgstr "Rifiutato"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Rifiutato dal servizio"
-msgstr "Rifiutato dal servizio"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 #: src/renderer/src/components/ui/text-preview.tsx
@@ -12320,9 +12483,9 @@ msgstr "Riga"
 msgid "Riga {0}"
 msgstr "Riga {0}"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Rimanda"
-msgstr "Rimanda"
+#: src/renderer/src/components/CenterCard.tsx
+msgid "Rimanda di un’ora"
+msgstr "Rimanda di un’ora"
 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Rimuovere il modello della memoria ({size})? La memoria torna alla ricerca per testo."
@@ -12526,6 +12689,10 @@ msgstr "Riserva per lo schermo"
 #: src/renderer/src/components/LibraryJobs.tsx
 msgid "Rispondi"
 msgstr "Rispondi"
+
+#: src/renderer/src/components/Decisions.tsx
+msgid "Risposta da"
+msgstr "Risposta da"
 
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Risposta di Codex"
@@ -12796,8 +12963,8 @@ msgstr "Salta per ora"
 msgid "Saltato"
 msgstr "Saltato"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/BotDialogs.tsx
+#: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/DraftCard.tsx
 #: src/renderer/src/components/InstructionEditor.tsx
 #: src/renderer/src/components/LibraryCards.tsx
@@ -12865,6 +13032,10 @@ msgstr "Salva o scarta le istruzioni prima di uscire."
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Salva tutto in una cartella"
 msgstr "Salva tutto in una cartella"
+
+#: src/renderer/src/lib/decisions.ts
+msgid "Salvare «{file}» sul Mac"
+msgstr "Salvare «{file}» sul Mac"
 
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "salvata"
@@ -12943,7 +13114,7 @@ msgstr "Sblocca le chat con la chiave di recupero"
 msgid "Scaduta senza risposta, non eseguita"
 msgstr "Scaduta senza risposta, non eseguita"
 
-#: src/renderer/src/lib/approvals-center.ts
+#: src/renderer/src/lib/decisions.ts
 msgid "Scaduta, non eseguita"
 msgstr "Scaduta, non eseguita"
 
@@ -13296,6 +13467,10 @@ msgstr "scrive un documento…"
 msgid "scrive un file…"
 msgstr "scrive un file…"
 
+#: src/renderer/src/lib/decisions.ts
+msgid "Scrivere «{file}»"
+msgstr "Scrivere «{file}»"
+
 #: src/renderer/src/components/settings/TeamPage.tsx
 msgid "Scrivere documenti in Libreria"
 msgstr "Scrivere documenti in Libreria"
@@ -13426,10 +13601,6 @@ msgstr "Se la risposta è completa, puoi verificarla senza generarla di nuovo. L
 msgid "Se ospiti un documento dei metadati del client (CIMD, es. su GitHub Pages, https e con percorso), incollalo qui; vuoto = registrazione dinamica (DCR)."
 msgstr "Se ospiti un documento dei metadati del client (CIMD, es. su GitHub Pages, https e con percorso), incollalo qui; vuoto = registrazione dinamica (DCR)."
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Se revochi, la volta dopo il bot torna a chiedere."
-msgstr "Se revochi, la volta dopo il bot torna a chiedere."
-
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Se sono più di una, separale con una virgola."
 msgstr "Se sono più di una, separale con una virgola."
@@ -13505,7 +13676,6 @@ msgstr "Selezione parziale. Massimo 100 file e 2 GiB complessivi."
 msgid "Sempre"
 msgstr "Sempre"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "sempre a te"
 msgstr "sempre a te"
@@ -13535,10 +13705,6 @@ msgstr "send_to_agent → {name}: il turno ha letto contenuti web non fidati"
 #: src/renderer/src/components/BotFolders.tsx
 msgid "Senza cartelle, il bot non cerca né legge i file del Mac."
 msgstr "Senza cartelle, il bot non cerca né legge i file del Mac."
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "senza risposta"
-msgstr "senza risposta"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/RoleTransfer.tsx
@@ -13854,10 +14020,6 @@ msgstr "Siti"
 msgid "Siti web"
 msgstr "Siti web"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Sito web"
-msgstr "Sito web"
-
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
@@ -13888,7 +14050,6 @@ msgstr "SKILL.md è troppo grande: al massimo 100000 caratteri (ora {n})."
 msgid "Slack"
 msgstr "Slack"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/PluginCard.tsx
 msgid "Sola lettura"
 msgstr "Sola lettura"
@@ -13990,6 +14151,11 @@ msgstr "Sorprendimi"
 
 #. placeholder {0}: file.folder
 #: src/renderer/src/components/FileRequest.tsx
+msgid "Sostituisce il file che c’è nella cartella {0}. Quello vecchio va nel Cestino."
+msgstr "Sostituisce il file che c’è nella cartella {0}. Quello vecchio va nel Cestino."
+
+#. placeholder {0}: file.folder
+#: src/renderer/src/components/FileRequest.tsx
 msgid "Sostituisce il file esistente nella cartella {0}. Il file precedente va nel Cestino."
 msgstr "Sostituisce il file esistente nella cartella {0}. Il file precedente va nel Cestino."
 
@@ -14022,9 +14188,9 @@ msgstr "Sottoagente"
 msgid "rpc.subagentNotFound"
 msgstr "Sottoagente non trovato"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Sparisce da qui per un’ora e resta in attesa nel bot"
-msgstr "Sparisce da qui per un’ora e resta in attesa nel bot"
+#: src/renderer/src/components/CenterCard.tsx
+msgid "Sparisce da qui per un’ora e resta in attesa"
+msgstr "Sparisce da qui per un’ora e resta in attesa"
 
 #: src/renderer/src/components/ui/draft-sheets.tsx
 msgid "Spazio della conversazione"
@@ -14125,15 +14291,10 @@ msgstr "Spostamento non riuscito"
 msgid "Spunta personale"
 msgstr "Spunta personale"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/TeamMission.tsx
+#: src/renderer/src/lib/decisions.ts
 msgid "Squadra"
 msgstr "Squadra"
-
-#. placeholder {0}: g.rows.length
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "squadra · {0}"
-msgstr "squadra · {0}"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -14230,7 +14391,6 @@ msgstr "Sto sistemando la scrivania…"
 msgid "Strada"
 msgstr "Strada"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Strumento"
@@ -14376,15 +14536,6 @@ msgstr "template sconosciuto: {id}"
 msgid "Tempo scaduto"
 msgstr "Tempo scaduto"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Tentativo"
-msgstr "Tentativo"
-
-#. placeholder {0}: r.time
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Tentativo · {0}"
-msgstr "Tentativo · {0}"
-
 #: src/renderer/src/components/ComputerPanel.tsx
 msgid "Terminale"
 msgstr "Terminale"
@@ -14474,6 +14625,7 @@ msgid "role.name"
 msgstr "Titolo della routine"
 
 #: src/renderer/src/components/BotColumn.tsx
+#: src/renderer/src/components/Permissions.tsx
 #: src/renderer/src/components/plugin/gateway-accounts.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/TeamPage.tsx
@@ -14502,6 +14654,15 @@ msgstr "Togli davvero"
 msgid "Togli il filtro"
 msgstr "Togli il filtro"
 
+#: src/renderer/src/components/Decisions.tsx
+msgid "Togli il permesso"
+msgstr "Togli il permesso"
+
+#. placeholder {0}: name(g)
+#: src/renderer/src/components/Permissions.tsx
+msgid "Togli il permesso: {0}"
+msgstr "Togli il permesso: {0}"
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Togli il prezzo"
 msgstr "Togli il prezzo"
@@ -14514,6 +14675,7 @@ msgstr "Togli la riserva"
 msgid "Togli la variabile"
 msgstr "Togli la variabile"
 
+#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 msgid "Togli ricerca e filtri"
 msgstr "Togli ricerca e filtri"
@@ -14642,7 +14804,7 @@ msgid "Tramite Composio: login e azioni passano dai suoi server"
 msgstr "Tramite Composio: login e azioni passano dai suoi server"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "tramite un sottoagente"
 msgstr "tramite un sottoagente"
 
@@ -14708,7 +14870,6 @@ msgstr "tu"
 msgid "copyFile.you"
 msgstr "Tu"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/GuideView.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tu"
@@ -14805,16 +14966,14 @@ msgstr "Tutti gli allegati"
 msgid "Tutti gli altri strumenti"
 msgstr "Tutti gli altri strumenti"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Tutti gli esiti"
-msgstr "Tutti gli esiti"
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "tutti i bot"
 msgstr "tutti i bot"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/Decisions.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
+#: src/renderer/src/components/Permissions.tsx
 #: src/renderer/src/components/plugin/catalog-preview.tsx
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/PluginCard.tsx
@@ -14824,14 +14983,6 @@ msgstr "tutti i bot"
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Tutti i bot"
 msgstr "Tutti i bot"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Tutti i bot · {action}"
-msgstr "Tutti i bot · {action}"
-
-#: src/renderer/src/lib/approvals-center.ts
-msgid "Tutti i bot possono aprire {host}"
-msgstr "Tutti i bot possono aprire {host}"
 
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tutti i file"
@@ -14868,7 +15019,6 @@ msgstr "Tutti i paesi"
 msgid "Tutti i paesi (es. IT per l’Italia)"
 msgstr "Tutti i paesi (es. IT per l’Italia)"
 
-#: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tutti i tipi"
 msgstr "Tutti i tipi"
@@ -14985,7 +15135,7 @@ msgid "Un connettore ha novità"
 msgstr "Un connettore ha novità"
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Un consenso di 8 ore per tutta la squadra, solo per questo"
 msgstr "Un consenso di 8 ore per tutta la squadra, solo per questo"
 
@@ -15162,7 +15312,7 @@ msgstr "Usa lo stesso comando o indirizzo che usi in Cursor o Claude."
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "screen.once"
 msgstr "Usa per questo incarico"
 
@@ -15254,7 +15404,7 @@ msgid "Vale per i bot senza una scelta loro. Nel computer dei bot i comandi gira
 msgstr "Vale per i bot senza una scelta loro. Nel computer dei bot i comandi girano senza chiedere, perché è isolato dal Mac."
 
 #: src/renderer/src/components/ApprovalCard.tsx
-#: src/renderer/src/components/ApprovalsCenter.tsx
+#: src/renderer/src/components/CenterCard.tsx
 msgid "Vale per lo stesso tool fino alla fine di questo turno"
 msgstr "Vale per lo stesso tool fino alla fine di questo turno"
 
@@ -15348,10 +15498,6 @@ msgstr "Vede le immagini"
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Vede le immagini, ragiona"
 msgstr "Vede le immagini, ragiona"
-
-#: src/renderer/src/components/ApprovalsCenter.tsx
-msgid "Vedi"
-msgstr "Vedi"
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Vedi i collegati"

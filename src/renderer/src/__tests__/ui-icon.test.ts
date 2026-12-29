@@ -28,7 +28,7 @@ describe('C1: Icon — solo lucide, la misura scritta dal pezzo', () => {
 describe('glyphs: le forme dei mockup', () => {
   it('ognuna è un\'icona Lucide: classe, tratto, griglia da 24, e nessuna è vuota', () => {
     const voci = Object.entries(glyphs)
-    expect(voci).toHaveLength(46)
+    expect(voci).toHaveLength(47)
     for (const [nome, icona] of voci) {
       const svg = findAll(parseHtml(renderHtml(createElement(Icon, { icon: icona }))), (n) => n.tag === 'svg')[0]!
       const c = (svg.attrs.class ?? '').split(/\s+/)

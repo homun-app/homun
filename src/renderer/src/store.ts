@@ -6,7 +6,7 @@ import { create } from 'zustand'
 import type { RoutineAsk } from './lib/routine-ideas'
 import type { Agent, TranscriptEntry, SandbotEvent, OnboardingStatus, OnboardingStepId, ProviderConfig, ProviderPublic, PermissionsConfig, ConnectorInfo, TaskInfo, GroupInfo, GroupMessageInfo, SubagentInfo, AgentAvatar, TurnEnd, ScreenStatus, BoxRuntime, MainModel, ComposioStatusInfo, ComposioGatewayStatusInfo, ReadingPageRef, BoxSetupState, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow } from '../../shared/types'
 // A2 (fase centro-autorizzazioni): l'ora dei «Rimanda» del centro
-import { APPROVALS_SNOOZE_MS } from './lib/approvals-center'
+import { APPROVALS_SNOOZE_MS, type ApprovalsTab } from './lib/approvals-center'
 import type { BoxSetupRowId } from '../../shared/box-setup-plan'
 import type { UpdateChannel } from '../../shared/update-channel'
 // fase 16c correzioni (R4): la regola del modello risolto, condivisa col daemon
@@ -651,8 +651,8 @@ interface Store {
   /** A2: apre il centro «Da approvare» (eventualmente su UNA richiesta) */
   setApprovalsOpen(open: boolean, focusId?: string | null): void
   /** A2 (fase approvazioni-chiare): la vista del centro — le richieste o il Registro */
-  approvalsView: 'richieste' | 'registro'
-  setApprovalsView(view: 'richieste' | 'registro'): void
+  approvalsView: ApprovalsTab
+  setApprovalsView(view: ApprovalsTab): void
   /** R1 (fase ritocchi-beta18): la richiesta mostrata dal riquadro sopra il
    *  campo quando il bot aperto ne ha PIÙ di una in attesa («1 di N») */
   composerApprovalId: string | null
