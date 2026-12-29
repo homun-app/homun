@@ -10917,8 +10917,8 @@ msgid "kick.5"
 msgstr "Prima di offrire i connettori, controlla con search_connectors quali sono già connessi."
 
 #: src/renderer/src/components/MemoryPanel.tsx
-msgid "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: qui vedi le ultime cinque."
-msgstr "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: qui vedi le ultime cinque."
+msgid "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: le ultime cinque sono elencate in Avanzate."
+msgstr "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: le ultime cinque sono elencate in Avanzate."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Prima la strada più diretta. Per ogni servizio Homun usa, in quest'ordine: il server del fornitore, un server verificato nel computer isolato, e Composio solo per i servizi che non ne hanno uno."
