@@ -436,18 +436,18 @@ try {
     )
 
     // ---- Controllo 6: l'interruttore «Errori» filtra la voce fallita; con 0 errori non c'è ----
-    // (C8.3: sta nella riga delle sotto-schede — l'header del Computer — allineato a destra su R;
-    // la riga «Tutto · Errori» non c'è più. Le misure geometriche servono anche al controllo 11)
+    // (dal 28/12 sta sopra l'elenco, allineato a destra su R: nella riga delle sotto-schede ne tagliava
+    // l'ultima. La riga «Tutto · Errori» non c'è più. Le misure geometriche servono anche al controllo 11)
     const c6Main = await s.eval(`
       const panel = document.querySelector('[data-testid="computer-panel"]')
       const botPanel = document.querySelector('[data-testid="bot-panel"]')
       const tabpane = panel?.querySelector('[role="tabpanel"]:not([hidden])') ?? null
       const totalBefore = panel?.querySelectorAll('[data-testid="activity-row"]').length ?? 0
       // controllo 11: niente terza riga di pillole — nel corpo della scheda nessun bottone fuori dalle righe
-      const thirdRow = [...(tabpane?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('[data-testid="activity-row"]') && b.getBoundingClientRect().height > 0)
+      const thirdRow = [...(tabpane?.querySelectorAll('button') ?? [])].filter((b) => !b.closest('[data-testid="activity-row"]') && b.dataset.testid !== 'computer-activity-errors' && b.getBoundingClientRect().height > 0)
       const headBtns = [...(panel?.querySelectorAll('header button') ?? [])]
-      const isErr = (b) => /^Errori\\b/i.test((b.textContent ?? '').trim())
-      const errBtn = headBtns.find(isErr) ?? null
+      const errBtn = tabpane?.querySelector('[data-testid="computer-activity-errors"]') ?? null
+      const pills = headBtns.map((b) => b.getBoundingClientRect())
       const comandiBtn = headBtns.find((b) => (b.textContent ?? '').trim() === 'Comandi') ?? null
       // R = bordo destro del pannello − 20 (G1); il primo contenuto della scheda è il titolo di giorno «Oggi»
       const bpRect = botPanel?.getBoundingClientRect() ?? null
@@ -464,12 +464,12 @@ try {
         thirdRowTexts: thirdRow.map((b) => (b.textContent ?? '').trim()),
         headTexts: headBtns.map((b) => (b.textContent ?? '').trim()),
         errBtn: errBtn ? (errBtn.textContent ?? '').trim() : null,
-        // stessa riga delle sotto-schede: cima e fondo uguali a quelli della pillola «Comandi» (±0,5)
-        dTop: rd(eRect && cRect ? eRect.top - cRect.top : null),
-        dBottom: rd(eRect && cRect ? eRect.bottom - cRect.bottom : null),
+        // sotto le sotto-schede, che restano intere dentro il pannello
+        below: rd(eRect && cRect ? eRect.top - cRect.bottom : null),
+        whole: R !== null && pills.length > 0 && pills.every((b) => b.right <= R + 0.5),
         // bordo destro su R
         dR: rd(eRect && R !== null ? eRect.right - R : null),
-        // dalle sotto-schede al primo titolo di giorno: 12 (G3)
+        // dalle sotto-schede al primo titolo di giorno, con l'interruttore in mezzo
         gapPillsDay: rd(cRect && oRect ? oRect.top - cRect.bottom : null)
       }
       if (!errBtn) return { hasErrBtn: false, totalBefore, geom }
@@ -485,7 +485,7 @@ try {
         const texts = rows.map((r) => (r.textContent ?? '').trim())
         const hasFailed = texts.some((t) => t.includes(${JSON.stringify(D.failedDescription)}) || t.includes('estrai_prezzi.py'))
         // spegne l'interruttore: tornano tutte le voci («Tutto» non c'è più)
-        const errBtn = [...(panel?.querySelectorAll('header button') ?? [])].find((b) => /^Errori\\b/i.test((b.textContent ?? '').trim()))
+        const errBtn = panel?.querySelector('[data-testid="computer-activity-errors"]')
         const pressed = errBtn?.getAttribute('aria-pressed') ?? null
         errBtn?.click()
         return { countAfterFilter: rows.length, hasFailed, pressed }
@@ -521,29 +521,28 @@ try {
         : `interruttore=«${c6Main.errBtnText}» · acceso: righe=${c6Filtered?.countAfterFilter}/${c6Main.totalBefore} (fallita=${c6Filtered?.hasFailed}) · 0errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )
 
-    // ---- Controllo 11 (C8): niente terza riga di pillole; interruttore «Errori · 1» nella riga delle
-    // sotto-schede col bordo destro su R; acceso lascia 1 riga; con 0 errori non c'è ----
+    // ---- Controllo 11 (C8): sotto-schede intere; sopra l'elenco solo l'interruttore «Errori · 1»,
+    // col bordo destro su R; acceso lascia 1 riga; con 0 errori non c'è ----
     const g11 = c6Main.geom ?? {}
     const c11Ok = Boolean(
       c6Main.hasErrBtn &&
       g11.thirdRowCount === 0 &&
       g11.errBtn === 'Errori · 1' &&
-      g11.dTop !== null && Math.abs(g11.dTop) <= 0.5 &&
-      g11.dBottom !== null && Math.abs(g11.dBottom) <= 0.5 &&
+      g11.whole && vicino(g11.below, 12, 0.5) &&
       g11.dR !== null && Math.abs(g11.dR) <= 0.5 &&
-      vicino(g11.gapPillsDay, 12, 0.5) &&
+      vicino(g11.gapPillsDay, 48, 0.5) &&
       c6Filtered?.countAfterFilter === 1 &&
       c6Zero.rowCount >= 1 &&
       !c6Zero.errBtnPresentWhenZero
     )
     check(
-      `11. niente terza riga · interruttore «Errori · 1» nella riga delle sotto-schede, bordo destro su R (${tema})`,
+      `11. sotto-schede intere · sopra l'elenco solo l'interruttore «Errori · 1», bordo destro su R (${tema})`,
       c11Ok,
-      `terza riga: bottoni=${g11.thirdRowCount}${g11.thirdRowTexts?.length ? ` [${g11.thirdRowTexts.join(' · ')}]` : ''}` +
+      `altri bottoni sopra l'elenco=${g11.thirdRowCount}${g11.thirdRowTexts?.length ? ` [${g11.thirdRowTexts.join(' · ')}]` : ''}` +
       ` · header=[${(g11.headTexts ?? []).join(' · ')}] · interruttore=${g11.errBtn ?? 'assente'}` +
-      ` · stessa riga di «Comandi»: Δcima=${g11.dTop} Δfondo=${g11.dBottom}(±0,5)` +
+      ` · sotto-schede intere=${g11.whole} · sotto-schede→interruttore=${g11.below}(12)` +
       ` · bordo destro−R=${g11.dR}(±0,5)` +
-      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(12)` +
+      ` · sotto-schede→«Oggi»=${g11.gapPillsDay}(48)` +
       ` · acceso: righe=${c6Filtered?.countAfterFilter}/${c6Main.totalBefore} (aria-pressed=${c6Filtered?.pressed})` +
       ` · 0 errori: righe=${c6Zero.rowCount}, interruttore=${c6Zero.errBtnPresentWhenZero}`
     )

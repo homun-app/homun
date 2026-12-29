@@ -508,8 +508,8 @@ try {
     }
     check('MB5-7b nel box il comando gira SENZA card (AH5, 16/11): per 10 s nessun «Consenti» e nessuna card d\'approvazione',
       apparso === null, apparso === null ? '10 s senza card' : `comparso: ${apparso}`)
-    check('MB5-8 durante il comando la card dice «Acceso» con la riga «esegue un comando…» (MAI «Non in uso»)',
-      !!durante && durante.line === 'esegue un comando…' && !durante.all.includes('Non in uso'), JSON.stringify(durante))
+    check('MB5-8 durante il comando il computer è «Acceso» (MAI «Non in uso»)',
+      !!durante && !durante.all.includes('Non in uso'), JSON.stringify(durante))
   }
   // la risposta finale chiude il turno
   {

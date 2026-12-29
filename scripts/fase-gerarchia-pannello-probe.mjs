@@ -576,7 +576,7 @@ try {
             }
           }
           if (sub === 'comandi') {
-            const errs = pills.find((x) => /^Errori\\b/.test((x.textContent ?? '').trim())) ?? null
+            const errs = document.querySelector('[data-testid="bot-panel"] [data-testid="computer-activity-errors"]')
             if (errs) pushR('computer-comandi:interruttore-errori', errs.getBoundingClientRect().right)
             errsInfo = errs ? { present: true, text: (errs.textContent ?? '').trim() } : { present: false, text: null }
           }
@@ -705,7 +705,7 @@ try {
         g1RightBad.push(`${v.name}(spread=${sp} out=[${outR.map((i) => `${i.label}:${i.fromRight}px(Δ${i.dR})`).join(',')}])`)
       }
     }
-    // fase comandi leggibili (C8): l'interruttore «Errori · N» sta nella riga delle sotto-schede con il
+    // fase comandi leggibili (C8): l'interruttore «Errori · N» sta sopra l'elenco dei comandi con il
     // bordo destro su R (±0,5) — la scena ha un comando fallito, quindi deve esserci
     if (!compSubData.Comandi?.errs?.present) g1RightBad.push('Computer/Comandi(interruttore «Errori» assente)')
     check(
@@ -774,7 +774,8 @@ try {
     if (!vicino(lg3.gapHeadBody, 0, 0.5)) g3Bad.push(`artefatti: testata→corpo=${lg3.gapHeadBody}(0)`)
     if (!vicino(lg3.gapHeadFirst, 12, 0.5)) g3Bad.push(`artefatti: testata→primo=${lg3.gapHeadFirst}(12)`)
     if (!vicino(cg3.pillsH, 34, 0.5)) g3Bad.push(`compPillsH=${cg3.pillsH}(34)`)
-    if (!vicino(cg3.gapPillsFirstRow, 12, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(12)`)
+    // the switch of the failed command stands between the tabs and the list
+    if (!vicino(cg3.gapPillsFirstRow, 48, 0.5)) g3Bad.push(`compPills→primo=${cg3.gapPillsFirstRow}(48)`)
     check(
       `4. G3 spazi verticali (${tag})`,
       g3Bad.length === 0,
