@@ -58,6 +58,13 @@ export async function webSearchTool(
   }
 }
 
+/** What Homun adds after a page that web_fetch could not read: our words, so they stay out of the block of page data. */
+export async function unreadPageNote(): Promise<string> {
+  const { browserAvailable, browserUnavailable } = await import('../browser')
+  const { JS_PAGE_HINT, JS_PAGE_NO_BROWSER } = await import('../web-guard')
+  return browserAvailable() ? JS_PAGE_HINT : `${JS_PAGE_NO_BROWSER} ${browserUnavailable()}`
+}
+
 export async function webFetchTool(
   agentId: string,
   tool: string,
@@ -86,21 +93,8 @@ export async function webFetchTool(
       meta: { ...(outcome.blocked ? { blocked: true } : {}), ...(outcome.unsupported ? { unsupported: true } : {}), ...(errorKind ? { webError: errorKind } : {}) }
     }
   }
-  // fase 11b (punto 2): pagina costruita in JavaScript e browser
-  // disponibile → il result lo dice al modello (con un blocco o un captcha
-  // non si arriva qui: nessun suggerimento da quelle pagine)
-  let hint = ''
-  if (outcome.jsBuilt) {
-    try {
-      const { browserAvailable, browserUnavailable } = await import('../browser')
-      const { JS_PAGE_HINT, JS_PAGE_NO_BROWSER } = await import('../web-guard')
-      hint = '\n\n' + (browserAvailable() ? JS_PAGE_HINT : `${JS_PAGE_NO_BROWSER} ${browserUnavailable()}`)
-    } catch {
-      // browser non interrogabile: nessun suggerimento
-    }
-  }
   return {
-    output: errorLine + timingLine(outcome) + webFetchWindowOutput(outcome.text, offset) + hint,
+    output: errorLine + timingLine(outcome) + webFetchWindowOutput(outcome.text, offset),
     meta: { webContent: true, finalUrl: outcome.finalUrl, ...(outcome.jsBuilt ? { jsBuilt: true } : {}), ...(errorKind ? { webError: errorKind } : {}) }
   }
 }

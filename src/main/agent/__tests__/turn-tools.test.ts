@@ -12,6 +12,7 @@ import { toolsForTurnSource } from '../connectors-policy'
 import { subagentToolDenyReason } from '../subagents'
 import { TOOL_GROUPS, CORE_TOOL_NAMES } from '../core-tools'
 import { assembleTurnTools, activateGroupsResult, groupsNamedInResult, RESULT_ACTIVATES } from '../turn-tools'
+import { JS_PAGE_HINT } from '../web-guard'
 
 const allBrowser = [...browserToolDefs, ...computerToolDefs]
 const userBuiltin = toolsForTurnSource(toolDefs, { source: 'user' })
@@ -250,7 +251,7 @@ describe('fase token (T2): i gruppi, l\'indice e l\'attivazione', () => {
     const r = assembleUser({ browserAvailable: true, browserDefs: allBrowser })
     const bg = 'Command started in background (shellId 7): the turn continues. When it finishes you receive a system message with the outcome, or read it right away with await_shell({shellId: "7"}).'
     expect(groupsNamedInResult(bg, r.deferredIndex)).toEqual(['tasks'])
-    const js = 'The page appears to be built in JavaScript: if you need it, open it with browser_open.'
+    const js = JS_PAGE_HINT
     expect(groupsNamedInResult(js, r.deferredIndex)).toEqual(['browser'])
     // un result che NON nomina tool di gruppi: nessuna attivazione
     expect(groupsNamedInResult('Done. 3 files written.', r.deferredIndex)).toEqual([])

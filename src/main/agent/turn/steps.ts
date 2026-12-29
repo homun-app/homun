@@ -1,6 +1,7 @@
 import { reviewRoute } from '../../mcp/draft-route'
 import { chooseScreen, readScreen, screenMessage, screenCurrent, screenRoutes } from '../screen-reader'
 import { ConnectorPages, readResultTool } from '../tools/mcp'
+import { unreadPageNote } from '../tools/web'
 import { assertAttempt } from '../../store/attempt'
 import { consumeQueuedMessage } from '../../store/jobs'
 import { draftOperation, claimDraft, completeAutomaticDraft, beginEffect, refuseEffect, confirmEffect, deliveryTransaction, effectState } from '../../store/delivery'
@@ -1693,11 +1694,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (call.name === 'web_fetch' && typeof meta.finalUrl === 'string') {
           for (const u of imageUrlsInMarkdown(output)) ctx.run.turnImages.set(u, String(meta.finalUrl))
         }
+        const unread = meta.jsBuilt ? '\n' + await unreadPageNote() : ''
         const evidence = call.name === 'web_search'
           ? formatWebSearchEvidence(String(input.query ?? ''), output)
           // G3: url= è l'URL FINALE della lettura (meta.finalUrl, redirect
           // compresi); l'URL di partenza, se diverso, va in richiesto=
-          : formatWebFetchEvidence(String(meta.finalUrl ?? input.url ?? ''), output, String(input.url ?? ''))
+          : formatWebFetchEvidence(String(meta.finalUrl ?? input.url ?? ''), output, String(input.url ?? '')) + unread
         // fase token · pari (R9.2, caso 19): RESULT_ACTIVATES vale ANCHE qui —
         // questo ramo chiude il giro prima del blocco generico, e la voce
         // web_fetch → browser (il suggerimento della pagina JS nomina
@@ -1706,7 +1708,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         let webActivated: string[] = []
         const webCandidates = RESULT_ACTIVATES[call.name]
         if (webCandidates) {
-          webActivated = groupsNamedInResult(output, turnPrep.turnCatalog).filter((g) => webCandidates.includes(g))
+          webActivated = groupsNamedInResult(output + unread, turnPrep.turnCatalog).filter((g) => webCandidates.includes(g))
           if (webActivated.length) turnPrep.activateInTurn(webActivated)
         }
         const res = ctx.add({

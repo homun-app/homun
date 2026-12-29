@@ -115,7 +115,7 @@ export function resolveRedirect(from: URL, location: string): URL {
 // ---- fase 11b (punto 2): il passaggio da web_fetch al browser ----
 
 /** La nota che il result di web_fetch aggiunge su una pagina costruita in JavaScript. */
-export const JS_PAGE_HINT = 'The page appears to be built in JavaScript: if you need it, open it with browser_open.'
+export const JS_PAGE_HINT = 'web_fetch could not read this page: it is built in JavaScript. If the answer needs it, open the same address with browser_open before answering.'
 
 /** The same page when there is no browser to open it: why the text is missing, so nobody takes it for a block. */
 export const JS_PAGE_NO_BROWSER = 'The page has little or no text here because it is built in JavaScript and only a browser can show it: this is not a sign that the site blocks you.'

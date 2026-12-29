@@ -11360,7 +11360,8 @@ describe('fase token (T2): i gruppi si attivano e restano', () => {
     }
     // il result porta il suggerimento VERO del prodotto…
     const toolMsg = h.llm.calls[1]!.find((m) => m.role === 'tool')!
-    expect(String(toolMsg.content)).toContain(JS_PAGE_HINT)
+    // Homun's own words, after the page: inside its block the bot is told to follow nothing
+    expect(String(toolMsg.content).split('</pagina_web>')[1]).toContain(JS_PAGE_HINT)
     // …e i tool del browser entrano in coda dal passo dopo, persistiti nel meta
     expect(after).toContain('browser')
     const res = h.db.entries.find((e) => e.kind === 'tool-result' && e.meta?.webEvidence)!
