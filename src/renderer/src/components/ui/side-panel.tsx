@@ -372,8 +372,8 @@ export function PanelSelect({ className, ...rest }: React.ComponentProps<'select
 }
 
 /** A command of the column, in words. */
-export function PanelButton({ primary, danger, className, ...rest }: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'> & { primary?: boolean; danger?: boolean }): ReactNode {
-  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" className={cn('h-chip gap-label-gap rounded-control px-row-gap font-normal [&_svg]:size-4', !primary && 'bg-background', danger && 'text-destructive hover:text-destructive', className)} {...rest} />
+export function PanelButton({ primary, danger, bare, className, ...rest }: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'> & { primary?: boolean; danger?: boolean; /** on the page itself, not on a tinted line: no ground of its own */ bare?: boolean }): ReactNode {
+  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" className={cn('h-chip gap-label-gap rounded-control px-row-gap font-normal [&_svg]:size-4', !primary && !bare && 'bg-background', danger && 'text-destructive hover:text-destructive', className)} {...rest} />
 }
 
 /** One line that says what is wrong, what is going on or what was done, with what you can do. Always under the search. */

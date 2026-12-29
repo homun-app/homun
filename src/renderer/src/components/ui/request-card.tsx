@@ -64,4 +64,7 @@ export function RequestLater({ children, ...rest }: Omit<React.ComponentProps<ty
   return <span className="ml-auto flex"><PanelToggle {...rest}>{children}</PanelToggle></span>
 }
 
-export { PanelButton as RequestButton }
+/** An answer: the button of the column, without a ground of its own, like the ones in the chat. */
+export function RequestButton(props: Omit<React.ComponentProps<typeof PanelButton>, 'bare'>): ReactNode {
+  return <PanelButton bare {...props} />
+}

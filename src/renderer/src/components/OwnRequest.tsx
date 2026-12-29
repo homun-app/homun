@@ -7,7 +7,7 @@ import { useAnswer } from '../lib/use-answer'
 import { api, useStore } from '../store'
 import { Notice } from './ui/notice'
 import { Button } from './ui/button'
-import { PanelButton } from './ui/side-panel'
+import { RequestButton } from './ui/request-card'
 import { Code } from './ui/code'
 import { Text } from './ui/text'
 
@@ -49,8 +49,8 @@ export function OwnRequestBody({ meta, phrase }: { meta: Meta; phrase: string })
 }
 
 /** The same answers, with the measures of the place they are in. */
-function Answer({ small, first, ...rest }: { small?: boolean; first?: boolean } & Omit<React.ComponentProps<typeof PanelButton>, 'primary' | 'danger'>): ReactNode {
-  return small ? <PanelButton primary={first} {...rest} /> : <Button variant={first ? 'primary' : 'secondary'} {...rest} />
+function Answer({ small, first, ...rest }: { small?: boolean; first?: boolean } & Omit<React.ComponentProps<typeof RequestButton>, 'primary' | 'danger'>): ReactNode {
+  return small ? <RequestButton primary={first} {...rest} /> : <Button variant={first ? 'primary' : 'secondary'} {...rest} />
 }
 
 export function OwnRequestActions({ meta, agentId, botId, approvalId, via, small, onDone }: {
