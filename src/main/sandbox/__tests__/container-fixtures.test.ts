@@ -24,6 +24,7 @@ const SHA256: Record<string, string> = {
   // 6.946.705.408 e ls col buildkit FERMO) e la help di builder delete
   // trascritta dalla citazione della spec
   'builder-delete-help.txt': 'c459b41af4a3ad58afbde19eb5ba3abc81a83fc918431af625a374301ebef4d0',
+  'builder-stop-help.txt': '1fc36534d94f5cc9865f22865b0b74839af1f9ecec35c02edafc9dce956a1ca3',
   'ls-a-prima-release.txt': 'cb7fb08036bd1506e73d8eaded8b4dfa76a4e6a380195020252a83c48d95db26',
   'system-df-prima-release.txt': '4f427769a7bafde0c0dd3c4e0882fbe844b2b8aa5c14e02e6b7d13de27751e24',
   'cp-help.txt': 'e3e876fe12975530a926cf21aacbbc2525fdbf11af343673901babf7739fdf35',

@@ -30,8 +30,7 @@ import {
   appleSystemStartArgv,
   appleKernelSetRecommendedArgv,
   appleCleanupArgv,
-  appleBuilderRunningFromLsJson,
-  appleStoppedAllBuildersFromLsJson
+  appleBuilderRunningFromLsJson
 } from '../apple-container-argv'
 import { DEFAULT_BOX_LIMITS, browserMcpFlags, CONTAINER_USER, BOX_MOUNT, PLUGINS_MOUNT, BROWSER_MOUNT } from '../docker-argv'
 const { ensureAppleBoxNetwork, boxNetworkGateway, setBoxNetworkGateway, boxNetworkSubnet, setBoxNetworkSubnet, appleContainerEngine } = await import('../apple-container-engine')
@@ -401,13 +400,5 @@ describe("U4 (fase prima-release): la pulizia Apple della UI — builder fermo +
     expect(appleBuilderRunningFromLsJson(acceso)).toBe(true)
     expect(appleBuilderRunningFromLsJson('non è json')).toBe(null)
     expect(appleBuilderRunningFromLsJson('[]')).toBe(false)
-  })
-
-  it("appleStoppedAllBuildersFromLsJson: tutti i FERMI sono builder → true; col BOX fermo in mezzo → false", () => {
-    const running = fixture('ls-a-prima-release.txt')
-    expect(appleStoppedAllBuildersFromLsJson(running)).toBe(true)
-    const boxFermo = running.replace('"state":"running"', '"state":"stopped"')
-    expect(appleStoppedAllBuildersFromLsJson(boxFermo)).toBe(false)
-    expect(appleStoppedAllBuildersFromLsJson('non è json')).toBe(null)
   })
 })

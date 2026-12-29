@@ -1,0 +1,11 @@
+$ container builder stop --help
+OVERVIEW: Stop the builder container
+
+USAGE: builder stop [--debug]
+
+OPTIONS:
+  --debug                 Enable debug output [environment: CONTAINER_DEBUG]
+  -h, --help              Show help information.
+
+
+[exit 0]

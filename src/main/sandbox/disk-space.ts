@@ -8,6 +8,9 @@
 // Le azioni vere (stop del box, image rm, volume rm, prune sicura) sono argv
 // del MOTORE attivo (engine.ts): df/pruneSafe/removeImage/removeVolumes.
 import { statfsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { AppleBuilder } from './apple-container-argv'
 
 /** I byte umani del df («1.18GB», «315MB», «12kB», «0B») → byte (decimali). */
 export function parseHumanBytes(s: string): number | null {
@@ -105,19 +108,18 @@ export function reclaimableBytes(df: EngineDf): number {
   return df.imagesReclaimableBytes + df.buildCacheReclaimableBytes + df.containersReclaimableBytes
 }
 
-/**
- * U4 (fase prima-release): la stima della pulizia Apple conta SOLO ciò che
- * la pulizia toglie davvero. containers.reclaimable si conta SOLO se tutti
- * i container fermi sono builder (appleStoppedAllBuildersFromLsJson): sono
- * i 6,9 GB del buildkit fermo che `container builder delete` libera; con
- * un fermo che non è builder (il box) la parte container è sconosciuta e
- * NON si conta. Le immagini non si contano: le orfane di `image prune`
- * senza --all non hanno dimensione separata nel df. null = df mancante.
- */
-export function appleCleanupReclaimableBytes(df: EngineDf | null, stoppedAllBuilders: boolean | null): number | null {
-  if (!df) return null
-  return stoppedAllBuilders === true ? df.containersReclaimableBytes : 0
+/** The bytes a file really takes: the disks of the Apple CLI look like 500 GB and are almost empty. */
+const takenBytes = async (path: string): Promise<number | null> => stat(path).then(s => s.blocks * 512, () => null)
+
+/** What «Libera spazio» gives back with the Apple CLI: the builder when it is off, whatever else is off too. Not known counts as nothing: the button stays, and tells what it really freed. */
+export async function appleReclaimableBytes(appRoot: string | null, builder: AppleBuilder | 'absent' | null): Promise<number> {
+  if (appRoot === null || builder === null || builder === 'absent' || builder.running) return 0
+  return await takenBytes(join(appRoot, 'containers', builder.id, 'rootfs.ext4')) ?? 0
 }
+
+/** The files of the bots alone: the total of the Apple CLI also counts the disks of other programs, which «Elimina» leaves there. */
+export const appleVolumeBytes = async (appRoot: string | null, volume: string): Promise<number | null> =>
+  appRoot === null ? null : takenBytes(join(appRoot, 'volumes', volume, 'volume.img'))
 
 /** Il margine di spazio libero che resta SEMPRE libero: 5 GB. */
 export const DISK_MARGIN_BYTES = 5_000_000_000
@@ -156,12 +158,13 @@ export function diskSpaceRows(input: {
   boxImageBytes: number | null
   modelBytes: number | null
   memoryModelBytes: number | null
-  /** U4: la stima del motore Apple (appleCleanupReclaimableBytes) vince sulla somma grezza; undefined = come oggi */
+  /** measured by the Apple engine, instead of the raw totals; without them, the totals */
+  boxFilesBytes?: number | null
   reclaimable?: number | null
 }): DiskSpaceRow[] {
   return [
     { id: 'box-image', bytes: input.boxImageBytes ?? input.df?.imagesBytes ?? null, destructive: true },
-    { id: 'box-files', bytes: input.df?.volumesBytes ?? null, destructive: true },
+    { id: 'box-files', bytes: input.boxFilesBytes ?? input.df?.volumesBytes ?? null, destructive: true },
     { id: 'reclaimable', bytes: input.reclaimable !== undefined ? input.reclaimable : input.df ? reclaimableBytes(input.df) : null, destructive: false },
     { id: 'model', bytes: input.modelBytes, destructive: true },
     { id: 'memory-model', bytes: input.memoryModelBytes, destructive: true }

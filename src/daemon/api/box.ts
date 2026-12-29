@@ -76,15 +76,16 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       const engine = activeBoxEngine()
       const dfRaw = engine ? await runDockerRaw(engine.argv.df(), { timeoutMs: 15_000 }).catch(() => null) : null
       const df = dfRaw && dfRaw.exitCode === 0 ? parseDfJson(dfRaw.stdout) : null
-      // U4 (fase prima-release): la stima Apple conta SOLO ciò che la pulizia
-      // toglie davvero (il buildkit fermo se TUTTI i fermi sono builder) —
-      // si decide dall'elenco dei container, non dal tipo
-      let reclaimable: number | null | undefined
+      let reclaimable: number | undefined, boxFilesBytes: number | null | undefined
       if (engine?.id === 'apple-container') {
-        const { applePsArgv, appleStoppedAllBuildersFromLsJson } = await import('../../main/sandbox/apple-container-argv')
-        const ls = await runDockerRaw(applePsArgv(), { timeoutMs: 15_000 }).catch(() => null)
-        const { appleCleanupReclaimableBytes } = await import('../../main/sandbox/disk-space')
-        reclaimable = appleCleanupReclaimableBytes(df, ls && ls.exitCode === 0 ? appleStoppedAllBuildersFromLsJson(ls.stdout) : null)
+        const { applePsArgv, appleBuilderFromLsJson, appleSystemStatusJsonArgv, parseSystemStatusJson } = await import('../../main/sandbox/apple-container-argv')
+        const { appleReclaimableBytes, appleVolumeBytes } = await import('../../main/sandbox/disk-space')
+        const { BOX_VOLUME } = await import('../../main/sandbox/docker-argv')
+        const read = async (argv: string[]): Promise<string> => runDockerRaw(argv, { timeoutMs: 15_000 }).then(r => r.exitCode === 0 ? r.stdout : '', () => '')
+        const [ls, status] = await Promise.all([read(applePsArgv()), read(appleSystemStatusJsonArgv())])
+        const root = parseSystemStatusJson(status)?.appRoot ?? null
+        reclaimable = await appleReclaimableBytes(root, appleBuilderFromLsJson(ls))
+        boxFilesBytes = await appleVolumeBytes(root, BOX_VOLUME)
       }
       let boxImageBytes: number | null = null
       if (df && engine) {
@@ -115,7 +116,7 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
       } catch { /* memoria non disponibile */ }
       return {
         engine: engine?.id ?? 'none',
-        rows: diskSpaceRows({ df, boxImageBytes, modelBytes, memoryModelBytes, reclaimable }),
+        rows: diskSpaceRows({ df, boxImageBytes, modelBytes, memoryModelBytes, reclaimable, boxFilesBytes }),
         freeBytes: freeDiskBytesOf(dataDir()),
         marginBytes: DISK_MARGIN_BYTES
       }

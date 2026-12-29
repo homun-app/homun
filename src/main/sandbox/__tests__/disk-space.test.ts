@@ -4,7 +4,7 @@
 // DOPO una build riuscita; l'immagine VECCHIA si elimina quando la nuova è
 // pronta e il box è ripartito) — col runner finto, senza Docker.
 import { describe, expect, it, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, truncateSync, writeFileSync } from 'node:fs'
 import { TEST_TMP_BASE } from '../../../test-tmp'
 import { join } from 'node:path'
 
@@ -205,29 +205,30 @@ describe('BX3: i comportamenti automatici dell\'ensure del box', () => {
   })
 })
 
-describe("U4 (fase prima-release): la stima Apple conta SOLO ciò che la pulizia toglie davvero", () => {
-  // i NUMERI VERI del Mac dell'utente (fixture system-df-prima-release): i
-  // 6,9 GB «recuperabili» sono il container buildkit FERMO, i 244 MB di
-  // immagini sono l'immagine base di Playwright che NON va tolta
-  const df = disk.parseDfJson(fixture('system-df-prima-release.txt'))!
+describe('the numbers of the Apple CLI: only what the action really gives back', () => {
+  const root = join(TMP, 'apple')
+  const buildkit = { id: 'buildkit', running: false, created: null, image: null }
+  const disk4MB = (dir: string, name: string): void => { mkdirSync(join(root, dir), { recursive: true }); writeFileSync(join(root, dir, name), Buffer.alloc(4_000_000, 1)); truncateSync(join(root, dir, name), 500_000_000) }
 
-  it("tutti i FERMI sono builder → si contano SOLO i containers.reclaimable (6.946.705.408), le immagini NON si contano", () => {
-    expect(disk.appleCleanupReclaimableBytes(df, true)).toBe(6_946_705_408)
+  it('counts the builder that is off by the space it takes, also with the bots\' computer off, and not by its apparent size', async () => {
+    disk4MB('containers/buildkit', 'rootfs.ext4')
+    const bytes = await disk.appleReclaimableBytes(root, buildkit)
+    expect(bytes).toBeGreaterThanOrEqual(4_000_000)
+    expect(bytes).toBeLessThan(20_000_000)
   })
 
-  it("con il BOX fermo (un fermo NON è builder) la parte container è sconosciuta e NON si conta: 0", () => {
-    expect(disk.appleCleanupReclaimableBytes(df, false)).toBe(0)
+  it('zero without a builder, while it works or when it cannot be read', async () => {
+    expect([await disk.appleReclaimableBytes(root, 'absent'), await disk.appleReclaimableBytes(root, { ...buildkit, running: true })]).toEqual([0, 0])
+    expect([await disk.appleReclaimableBytes(root, null), await disk.appleReclaimableBytes(null, buildkit), await disk.appleReclaimableBytes(root, { ...buildkit, id: 'gone' })]).toEqual([0, 0, 0])
   })
 
-  it("lettura ls mancata → 0 (non si conta); df mancante → null", () => {
-    expect(disk.appleCleanupReclaimableBytes(df, null)).toBe(0)
-    expect(disk.appleCleanupReclaimableBytes(null, true)).toBe(null)
-  })
-
-  it("diskSpaceRows accetta la stima Apple come valore della riga reclaimable (l'override vince su reclaimableBytes)", () => {
-    const rows = disk.diskSpaceRows({ df, boxImageBytes: null, modelBytes: null, memoryModelBytes: null, reclaimable: disk.appleCleanupReclaimableBytes(df, true) })
-    expect(rows.find((r) => r.id === 'reclaimable')!.bytes).toBe(6_946_705_408)
-    const oggi = disk.diskSpaceRows({ df, boxImageBytes: null, modelBytes: null, memoryModelBytes: null })
-    expect(oggi.find((r) => r.id === 'reclaimable')!.bytes).toBe(244_289_536 + 6_946_705_408)
+  it('the files of the bots are their own disk, without those of other programs', async () => {
+    disk4MB('volumes/sandbot-box', 'volume.img')
+    const df = disk.parseDfJson(fixture('system-df-prima-release.txt'))!
+    const boxFilesBytes = await disk.appleVolumeBytes(root, 'sandbot-box')
+    const rows = (o: object) => disk.diskSpaceRows({ df, boxImageBytes: null, modelBytes: null, memoryModelBytes: null, ...o })
+    expect(rows({ boxFilesBytes }).find(r => r.id === 'box-files')!.bytes).toBe(boxFilesBytes)
+    expect(boxFilesBytes).toBeLessThan(20_000_000)
+    expect(rows({}).find(r => r.id === 'box-files')!.bytes).toBe(df.volumesBytes)
   })
 })

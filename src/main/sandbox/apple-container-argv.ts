@@ -33,4 +33,4 @@ export { appleBrowserVolumeCreateArgv, appleBrowserRootArgv, appleBrowserWritabl
 export { appleScreenControlVncArgv, appleScreenControlPidReadArgv, appleScreenSocketReadyArgv, appleScreenDisplayReadArgv, appleScreenBridgeArgv, appleXdotoolArgv, appleScreenCaptureArgv, appleScreenGeometryArgv } from './apple-container-argv/screen'
 export { appleTerminalArgv, appleTermPidListArgv, appleTermPidCleanArgv } from './apple-container-argv/terminal'
 export { appleBoxChownArgv, appleWorkspaceLinkArgv, appleWorkspaceLinkCheckArgv, appleBoxMigrateArgv, appleBoxMarkerCheckArgv, appleBoxMarkerWriteArgv, appleDfArgv, applePruneSafeArgv } from './apple-container-argv/migrate'
-export { APPLE_BUILDER_ROLE_LABEL, appleBuilderRunningFromLsJson, appleStoppedAllBuildersFromLsJson, appleCleanupArgv, appleRemoveImageArgv, appleRemoveVolumesArgv } from './apple-container-argv/builder'
+export { APPLE_BUILDER_ROLE_LABEL, appleBuilderRunningFromLsJson, appleCleanupArgv, appleBuilderFromLsJson, appleBuilderStopArgv, appleBuilderDeleteArgv, type AppleBuilder, appleRemoveImageArgv, appleRemoveVolumesArgv } from './apple-container-argv/builder'

@@ -627,6 +627,7 @@ export function ensureBoxImage(
       // parse è PURO e gli ascoltatori (UI compresa) ricevono il progresso
       let progress: import('./build-progress').BuildProgress | null = null
       let lastStep: number | null = null
+      const builder = e.id === 'apple-container' ? await (await import('./builder-cleanup')).watchBuilder((argv, opts) => dockerRunner(argv, opts, e)) : null
       const build = await dockerRunner(e.argv.build(tag, dockerfile, dirname(dockerfile)), {
         timeoutMs: BOX_IMAGE_BUILD_TIMEOUT_MS,
         onStderrLine: (line: string) => {
@@ -634,11 +635,13 @@ export function ensureBoxImage(
           // il log dice solo quando CAMBIA IL PASSO, mai per i byte
           if (progress.step !== null && progress.step !== lastStep) {
             lastStep = progress.step
+            void builder?.started()
             console.log(`[sandbox] build: passo ${progress.step} di ${progress.steps}`)
           }
           for (const l of boxImageBuildListeners) l(progress)
         }
       }, e)
+      await builder?.ended(build.exitCode === 0)
       if (build.exitCode !== 0) {
         console.error(`[sandbox] build dell'immagine del box (${tag}, motore ${e.id}) fallita: ${(build.stderr || `exit ${build.exitCode}`).slice(0, 500)}`)
         return false

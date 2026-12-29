@@ -562,11 +562,10 @@ try {
   // prompts/fase-prima-release.md «U4 — Libera spazio libera davvero»; DOPO il
   // 15/11 di questa sonda): la riga «recuperabile» NON è più la somma grezza
   // del df (images.reclaimable 244 MB + cache + container fermi), è la stima
-  // della pulizia SICURA di Apple — appleCleanupReclaimableBytes in
-  // src/main/sandbox/disk-space.ts: SOLO containers.reclaimable, e SOLO se
-  // TUTTI i container fermi sono builder; le immagini non si contano. Qui
-  // l'unico fermo è il box, che non è un builder → 0 kB (test U4 «con il BOX
-  // fermo … NON si conta: 0»). La CLI finta è già la forma VERA della fixture
+  // della pulizia SICURA di Apple — appleReclaimableBytes in
+  // src/main/sandbox/disk-space.ts: SOLO il costruttore spento, misurato sul
+  // disco; le immagini non si contano. Qui l'unico fermo è il box, che non è
+  // un builder → 0 kB. La CLI finta è già la forma VERA della fixture
   // system-df-json (images.reclaimable 244289536 e containers.reclaimable 0 in
   // entrambe): vecchia era l'aspettativa della sonda, non la lettura dell'app.
   check('BAV5 le dimensioni del df APPLE (forma vera: oggetto con sizeInBytes): immagine 1.3 GB, file dei bot 120 MB, recuperabile 0 kB (U4: l\'unico fermo è il box, non un builder)',
