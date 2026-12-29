@@ -102,6 +102,11 @@ describe('AM1: computerNotice — l’avviso del pannello dallo stato VERO del m
     expect(computerNotice(docker(), null)).toEqual({ kind: 'none' })
   })
 
+  it('il computer è già acceso → nessun avviso, anche se il motore era stato letto spento: non copre mai uno schermo che funziona', () => {
+    expect(computerNotice(apple({ appleState: 'stopped' }), null, true)).toEqual({ kind: 'none' })
+    expect(computerNotice(apple({ appleState: 'stopped' }), null, false)).toMatchObject({ kind: 'engine', action: 'start' })
+  })
+
   it('stato non ancora letto (null) → nessun avviso: mai un lampo di quello sbagliato all’apertura', () => {
     expect(computerNotice(null, null)).toEqual({ kind: 'none' })
     expect(computerNotice(null, 'error')).toEqual({ kind: 'none' })
@@ -134,7 +139,7 @@ describe('AM2: il pannello usa la funzione (guardia sul sorgente: lo stato lo ca
   const SRC = readFileSync(fileURLToPath(new URL('../components/ComputerPanel.tsx', import.meta.url)), 'utf8')
 
   it('l’avviso viene da computerNotice, con la fase della preparazione dello store; in modalità host non c’è', () => {
-    expect(SRC).toContain('computerNotice(engine, boxSetup?.phase ?? null)')
+    expect(SRC).toContain('computerNotice(engine, boxSetup?.phase ?? null, running)')
     expect(SRC).toContain("boxMode ? computerNotice(")
     expect(SRC).toContain("api.settingsGet<string>('sandbox.mode', 'host')")
   })

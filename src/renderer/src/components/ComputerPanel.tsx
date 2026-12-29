@@ -1,6 +1,6 @@
 // The computer of a bot in the right column: its screen, its files, its commands and its terminal, on
 // the mockups approved on 29 December 2026. What is wrong with it is said once, the same on every page.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { api, useStore, type ComputerTab } from '../store'
 import type { EngineStatusInfo } from '../../../shared/types'
@@ -97,7 +97,14 @@ export function ComputerPanel({ agentId, job, initial }: { agentId: string; /** 
   const phase = boxSetup?.phase ?? null
   const preparing = phase !== null && boxSetupActive(phase)
   useEffect(() => { if (phase === 'ready') readEngineStatus() }, [phase])
-  const notice = boxMode ? computerNotice(engine, boxSetup?.phase ?? null) : null
+  // the engine is read when the column opens; a computer that has started since then is on, whatever was read
+  const running = useStore((s) => s.boxRuntime?.state === 'running' || s.screenStatus[agentId]?.browser === 'running')
+  const wasRunning = useRef(running)
+  useEffect(() => {
+    if (wasRunning.current && !running && boxMode) readEngineStatus()
+    wasRunning.current = running
+  }, [running, boxMode])
+  const notice = boxMode ? computerNotice(engine, boxSetup?.phase ?? null, running) : null
   const trouble = ((): Trouble | null => {
     if (preparing) {
       if (phase === 'awaiting-installer') return { title: t`Serve la tua password per finire`, end: <PanelButton primary onClick={() => void useStore.getState().boxSetupOpenInstaller()}><Trans>Continua</Trans></PanelButton> }

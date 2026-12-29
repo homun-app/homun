@@ -35,10 +35,12 @@ export type ComputerNotice =
  * finché la lettura non è arrivata: nessun avviso (mai uno inventato
  * all'apertura). `setupPhase` è la fase della preparazione del computer del
  * bot (null: mai partita) — serve solo a OBR4: con l'errore l'azione
- * «Installa» sparisce.
+ * «Installa» sparisce. `running` è il computer già acceso: lo stato del
+ * motore si legge all'apertura e può essere vecchio, e un avviso non copre
+ * mai uno schermo che funziona.
  */
-export function computerNotice(st: EngineStatusInfo | null, setupPhase: BoxSetupPhase | null): ComputerNotice {
-  if (st === null) return { kind: 'none' }
+export function computerNotice(st: EngineStatusInfo | null, setupPhase: BoxSetupPhase | null, running = false): ComputerNotice {
+  if (st === null || running) return { kind: 'none' }
   const kind = engineStateKind(st)
   if (kind === 'ready-apple' || kind === 'ready-docker') return { kind: 'none' }
   if (kind === 'docker-down') {
