@@ -773,6 +773,8 @@ async function runOnce(run) {
       check('7 «Chiudi» nella PiP (saltato: la PiP non si era aperta)', false)
     }
     // ============ 8: il browser CHIUSO mostra «Ultima immagine» ============
+    // si spegne solo dopo che la vista è davvero in diretta: la connessione da sola arriva prima dell'immagine
+    check('8 prima di spegnere la vista grande è in diretta', await waitDom(`document.querySelector('[data-testid="computer-screen"]')?.textContent.includes('In diretta')`, 10_000))
     writeFileSync(EXIT_MCP, 'ora esci') // il finto MCP esce → il browser si spegne
     let stopped = false
     for (let i = 0; i < 60 && !stopped; i++) {
