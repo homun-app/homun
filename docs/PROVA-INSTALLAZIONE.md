@@ -64,14 +64,24 @@
 - [ ] At the right moment (after the uninstall, point 8) the entry disappears by
       itself when you delete the app.
 
-## 4. Docker absent, then present
+## 4. The bots' computer
 
-- [ ] Without Docker Desktop: open a bot's Computer panel — the row
-      “Per il computer dei bot serve Docker Desktop: installalo e aprilo,
-      poi Riprova” (“The bots' computer needs Docker Desktop: install it and open
-      it, then Retry”) with the link; NO technical error.
-- [ ] Install/open Docker Desktop, press “Riprova” (“Retry”): the row disappears,
-      the box's terminal and screen work (the box is built on first use).
+> A Mac with an Apple chip and macOS 26 or later. Docker is not needed: Homun
+> uses Apple's own tool and offers to install it. About 19 GB free are needed
+> while the computer is built; about 5 GB stay in use afterwards.
+
+- [ ] Without Apple's tool: open a bot's Computer tab. It says “Il computer è da
+      installare” (“The computer needs installing”) with “Installa” (“Install”); NO technical error.
+- [ ] In the first setup, the computer step says how much it will download and
+      waits for a yes. Then Apple's installer opens and macOS asks for the password.
+- [ ] Close Homun while the preparation waits, and open it again: the Computer tab
+      still says “In preparazione” (“Preparing”) and the preparation goes on.
+- [ ] When it is ready, ask the bot to open a website: the screen shows it, and
+      Files, Commands and Terminal answer.
+- [ ] Settings › “Dati e computer” (“Data and computer”) › “Spazio su disco” (“Disk space”) shows how
+      much the bots' computer and their files take.
+- [ ] On a Mac that cannot run it (Intel chip or an older macOS), Homun says so
+      in words and the chat works without the bots' computer.
 - [ ] Accessibility and Screen Recording permissions are asked ONLY when a
       feature really uses them (use-app / screen): never at launch.
 
@@ -199,7 +209,7 @@
 | 1 Gatekeeper | ⏸ | |
 | 2 First launch | ⏸ | |
 | 3 Login items | ⏸ | |
-| 4 Docker | ⏸ | |
+| 4 The bots' computer | ⏸ | |
 | 5 Key migration | ⏸ | |
 | 6 From Homun 2: 0.2.1004 → 0.3.1002 | ⏸ | |
 | 7 From the beta to the stable: 0.3.1001-beta.26 → 0.3.1002 | ⏸ | |
