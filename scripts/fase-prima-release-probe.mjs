@@ -640,21 +640,16 @@ try {
     const closedW = await widthOf()
     check('U2: il bottone resta LÌ anche da chiusa (stessa posizione)', await waitDom(`document.querySelector('[data-testid="sidebar-toggle"]')`, 3000), `chiusa ${closedW}`)
     // fase barra-ritocchi (BR5) + BC2: a barra CHIUSA il bottone di riapertura
-    // (e la fascia in alto) non copre MAI la pillola del bot — che sta al
-    // centro della colonna (Q3) — nemmeno alla finestra stretta (900×640)
+    // (e la fascia in alto) non copre MAI il nome del bot in testa alla chat, a
+    // sinistra dai mockup del 27 dicembre, nemmeno alla finestra stretta (900×640)
     const misuraPillola = () => pageEval(`
       const q = (e) => { if (!e) return null; const c = e.getBoundingClientRect(); return { x: c.x, y: c.y, right: c.right, bottom: c.bottom, w: c.width, testo: (e.textContent ?? '').trim().slice(0, 40) } }
-      const pillola = [...document.querySelectorAll('main button[aria-expanded]')].find((b) => b.querySelector('span.truncate'))
+      const pillola = document.querySelector('[data-testid="chat-title"]')
       const aside = document.querySelector('aside nav')?.closest('aside')
       const testata = document.querySelector('[data-col-head="chat"]')
-      // the pill is centred in what the floating buttons leave free, not in the whole column
-      const dentro = testata?.firstElementChild
-      const st = dentro ? getComputedStyle(dentro) : null
-      const r = dentro?.getBoundingClientRect()
-      const centro = r ? (r.left + parseFloat(st.paddingLeft) + r.right - parseFloat(st.paddingRight)) / 2 : null
-      return { centro, finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : 0, testata: testata ? q(testata) : null, pannello: q(document.querySelector('[data-testid="bot-panel"]')), pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')), topSearch: q(document.querySelector('[data-testid="top-search"]')) }`)
+      return { finestra: window.innerWidth, aside: aside ? aside.getBoundingClientRect().width : 0, testata: testata ? q(testata) : null, pannello: q(document.querySelector('[data-testid="bot-panel"]')), pillola: q(pillola), toggle: q(document.querySelector('[data-testid="sidebar-toggle"]')), topSearch: q(document.querySelector('[data-testid="top-search"]')) }`)
     const siToccano = (a, b) => !!a && !!b && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0
-    const alCentro = (m) => !!m.pillola && m.centro !== null && Math.abs(m.pillola.x + m.pillola.w / 2 - m.centro) <= 1
+    const siLegge = (m) => !!m.pillola && m.pillola.w > 0 && m.pillola.testo !== '' && !!m.testata && m.pillola.y >= m.testata.y && m.pillola.bottom <= m.testata.bottom
     const larga = await misuraPillola()
     const vp = await pageEval(`return { w: window.innerWidth, h: window.innerHeight }`)
     await setViewport(900, 640)
@@ -663,8 +658,8 @@ try {
     const stretta = await misuraPillola()
     await setViewport(vp.w, vp.h)
     await waitDom(`window.innerWidth === ${vp.w} && document.querySelector('[data-testid="sidebar-toggle"]')?.disabled === false`, 8000)
-    check('BR5 (fase barra-ritocchi): a barra chiusa il bottone di riapertura NON copre la pillola del bot, che sta al centro', !!larga.pillola && !siToccano(larga.pillola, larga.toggle) && !siToccano(larga.pillola, larga.topSearch) && alCentro(larga), JSON.stringify(larga))
-    check('BR5 (fase barra-ritocchi): nemmeno alla finestra stretta 900×640', !!stretta.pillola && !siToccano(stretta.pillola, stretta.toggle) && !siToccano(stretta.pillola, stretta.topSearch) && alCentro(stretta), JSON.stringify(stretta))
+    check('BR5 (fase barra-ritocchi): a barra chiusa il bottone di riapertura NON copre il nome del bot in testa alla chat', !!larga.pillola && !siToccano(larga.pillola, larga.toggle) && !siToccano(larga.pillola, larga.topSearch) && siLegge(larga), JSON.stringify(larga))
+    check('BR5 (fase barra-ritocchi): nemmeno alla finestra stretta 900×640', !!stretta.pillola && !siToccano(stretta.pillola, stretta.toggle) && !siToccano(stretta.pillola, stretta.topSearch) && siLegge(stretta), JSON.stringify(stretta))
     check('U2: un clic RIAPRE la barra', await clickTestid('sidebar-toggle') && await waitDom(`(document.querySelector('aside nav')?.closest('aside')?.getBoundingClientRect().width ?? 0) > 200`, 5000))
   }
 
@@ -796,7 +791,7 @@ try {
   })())
   // la riga dice quando parte («Ogni minuto»): il prossimo orario non si scrive più
   const routineInElenco = () => waitDom(`(() => { const el = document.querySelector('[data-testid="bot-routines"]'); return !!el && [...el.querySelectorAll('[data-testid="bot-routine"]')].some((r) => r.textContent.includes('Zampillo')) })()`, 10_000)
-  await reopenBotSheet()
+  // the column is open beside the chat: the new routine appears there without closing anything
   const elencoOk = await routineInElenco()
   check("Routine: la routine è nell'elenco della scheda Routine della colonna", elencoOk)
   await shot('routine-creata.png')
