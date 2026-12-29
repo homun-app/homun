@@ -24,7 +24,8 @@
 // riusa da sé fra i passi dello stesso turno; nessun --slot-save-path.
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { appendFileSync, existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { execFile } from 'node:child_process'
 
@@ -129,6 +130,8 @@ export function childEnvFor(
 
 /** Il log in <data>/logs/llama-server.log, a rotazione come gli altri log. */
 function rotatingLog(logPath: string): (line: string) => void {
+  // Nobody else makes this folder: without it every line was lost in silence.
+  try { mkdirSync(dirname(logPath), { recursive: true }) } catch { /* the log never stops the model */ }
   return (line) => {
     try {
       if (existsSync(logPath) && statSync(logPath).size > LOG_ROTATE_BYTES) {
