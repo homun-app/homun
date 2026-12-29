@@ -863,7 +863,8 @@
 .page-prose a { color: var(--primary); }
 /* in a column the words are those of the column */
 .page-panel .page-prose, .page-panel .page-prose > .text-reading { gap: var(--spacing-side-group); font-size: var(--text-body); line-height: var(--text-body--line-height); }
-.page-panel .page-prose :is(h1, h2) { font-size: var(--text-chat); line-height: var(--text-chat--line-height); }
+.page-panel .page-prose h1 { font-size: var(--text-title); line-height: var(--text-title--line-height); }
+.page-panel .page-prose h2 { font-size: var(--text-reading); line-height: var(--text-reading--line-height); }
 .page-panel .page-prose h3 { font-size: var(--text-body); line-height: var(--text-body--line-height); }
 
 ::highlight(chat-hits) {
