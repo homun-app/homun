@@ -123,6 +123,9 @@ export function BotScreen({ agentId, active = true }: {
   const opening = useRef(false)
   // the browser is known to be off: when the bot turns it on, the screen comes by itself
   const off = useRef(false)
+  // the window was hidden while the screen was only being looked at
+  const paused = useRef(false)
+  const asked = useRef<'view' | 'control'>('view')
   const modeRef = useRef(mode)
   modeRef.current = mode
 
@@ -150,6 +153,7 @@ export function BotScreen({ agentId, active = true }: {
     destroy()
     const attempt = generation.current
     opening.current = true
+    asked.current = wanted
     setLastImage(null)
     setError('')
     setRefused(false)
@@ -226,13 +230,28 @@ export function BotScreen({ agentId, active = true }: {
         setStatus(e.status)
         const started = off.current && e.status.browser === 'running'
         off.current = e.status.browser === 'stopped'
-        if (started) void open('view')
+        if (started && !paused.current) void open('view')
       }
     })
+    // A screen nobody can see must not keep the bot's browser on. Control stays: the person is in the middle of something.
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (paused.current || asked.current === 'control' || !(rfb.current || opening.current)) return
+        paused.current = true
+        destroy()
+        setPhase('idle')
+      } else if (paused.current) {
+        paused.current = false
+        void open('view')
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     clearControlRequest()
     void open(initialMode)
     return () => {
       current = false
+      paused.current = false
+      document.removeEventListener('visibilitychange', onVisibility)
       unsubscribe()
       destroy()
     }
