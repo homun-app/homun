@@ -299,7 +299,7 @@ const engineFacts = (page) => pageEval(page, `return (() => {
     status: txt ? txt.querySelectorAll('span.block')[1]?.textContent.trim() ?? null : null,
     buttons: btns,
     hasGithubLink: !!(hint && hint.querySelector('a') && hint.querySelector('a').href.includes('github.com/apple/container/releases')),
-    autoActive: sec.querySelector('[data-testid="engine-choice"]')?.value === 'auto'
+    engineChoice: sec.querySelector('[data-testid="engine-choice"]')?.value ?? null
   }
 })()`)
 
@@ -365,11 +365,10 @@ const GIRI = [
  * (CLI finta «stopped» e «ready»), con la scelta registrata dall'APP
  * (box:mode-set, la RPC del selettore delle Impostazioni) e un clic sulla
  * card «Computer»:
- *   - «stopped» → l'avviso «Spento» con «Accendi» e «Riprova», senza
- *     nominare Docker; «Accendi» arriva alla CLI finta come `system start
- *     --disable-kernel-install` (MAI un kernel set: il kernel non si
- *     scarica di nascosto) e «Riprova» rilegge lo stato (un'altra lettura
- *     di system status);
+ *   - «stopped» → l'avviso «Il computer è spento» con il solo «Accendi»
+ *     (colonna del 29/12), senza nominare Docker; «Accendi» arriva alla CLI
+ *     finta come `system start --disable-kernel-install` (MAI un kernel set:
+ *     il kernel non si scarica di nascosto) e lo stato si rilegge;
  *   - «ready» → NESSUN avviso (il difetto del 10/12: il pannello diceva
  *     «serve Docker Desktop» col motore di Apple pronto). Lo si controlla
  *     DOPO la lettura dello stato — la CLI finta ha ricevuto system status
@@ -409,11 +408,11 @@ const avvisoDelPannello = async (page, app, mode) => {
     b.click()
     return 'cliccato'
   `)
-  /** aspetta che l'avviso abbia i suoi due bottoni, attivi */
+  /** aspetta che l'avviso abbia il suo bottone, attivo */
   const aspettaBottoni = async (timeoutMs = 15_000) => {
     for (let i = 0; i < timeoutMs / 200; i++) {
       const x = await fatti().catch(() => null)
-      if (x && x.bottoni.length === 2 && x.bottoni.every((b) => !b.spento)) return x
+      if (x && x.bottoni.length === 1 && x.bottoni.every((b) => !b.spento)) return x
       await sleep(200)
     }
     return null
@@ -445,11 +444,11 @@ const avvisoDelPannello = async (page, app, mode) => {
     let f = await fatti()
     check(`${tag}: la scheda Comandi del pannello del computer del bot`, !!f && f.sottoSchede.includes('Comandi'), JSON.stringify(f))
     if (mode === 'stopped') {
-      // l'avviso con i suoi due bottoni, attivi (la lettura è finita)
+      // l'avviso con il suo bottone, attivo (la lettura è finita)
       f = (await aspettaBottoni()) ?? f
-      check(`${tag}: l'avviso dice «Spento» con «Accendi» e «Riprova», senza nominare Docker`,
-        !!f && (f.avviso ?? '').includes('Spento') && !/Docker/.test(f.avviso ?? '')
-        && f.bottoni.map((b) => b.testo).join('|') === 'Accendi|Riprova' && f.bottoni.every((b) => !b.spento),
+      check(`${tag}: l'avviso dice «Il computer è spento» con il solo «Accendi», senza nominare Docker`,
+        !!f && (f.avviso ?? '').includes('Il computer è spento') && !/Docker/.test(f.avviso ?? '')
+        && f.bottoni.map((b) => b.testo).join('|') === 'Accendi' && f.bottoni.every((b) => !b.spento),
         JSON.stringify(f))
       await shot(page, 'pannello-apple-spento-1440-chiaro.png')
       // 5. «Accendi»: system start --disable-kernel-install alla CLI finta, MAI un kernel set.
@@ -463,11 +462,7 @@ const avvisoDelPannello = async (page, app, mode) => {
       // l'azione finisce: lo stato si rilegge (una lettura) e i bottoni tornano attivi
       const riletto = await aspettaLettura(primaDellAvvio)
       const dopo = await aspettaBottoni()
-      check(`${tag}: dopo «Accendi» lo stato si rilegge e i bottoni tornano attivi`, riletto && dopo !== null, `letture di system status: ${primaDellAvvio} → ${letture()}; ${JSON.stringify(dopo ?? (await fatti().catch(() => null)))}`)
-      // 6. «Riprova»: rilegge lo stato (un'altra lettura)
-      const primaDelRiprova = letture()
-      await clickBottone('computer-engine-retry')
-      check(`${tag}: «Riprova» rilegge lo stato del motore (box:engine-status)`, await aspettaLettura(primaDelRiprova), `letture di system status: ${primaDelRiprova} → ${letture()}`)
+      check(`${tag}: dopo «Accendi» lo stato si rilegge e il bottone torna attivo`, riletto && dopo !== null, `letture di system status: ${primaDellAvvio} → ${letture()}; ${JSON.stringify(dopo ?? (await fatti().catch(() => null)))}`)
     } else {
       check(`${tag}: Apple pronto → NESSUN avviso nel pannello (il difetto del 10/12: «serve Docker Desktop» col motore di Apple pronto)`,
         !!f && f.avviso === null && !f.dockerDesktop, JSON.stringify(f))
@@ -511,7 +506,7 @@ try {
         await sleep(500)
       }
       check(`BX5 ${mode}: la riga «Computer dei bot» dice lo stato giusto in parole`, !!f && expect(f), JSON.stringify(f))
-      check(`BX5 ${mode}: il selettore mostra Automatico/Apple container/Docker`, f?.autoActive === true, `bottoni: ${JSON.stringify(f?.buttons)}`)
+      check(`BX5 ${mode}: il selettore mostra la scelta salvata`, f?.engineChoice === (mode === 'ready' ? 'auto' : 'apple-container'), `scelta: ${f?.engineChoice}`)
     }
     await shot(page, `engine-${mode}.png`)
     // AM3 (fase avviso-motore): il pannello del bot in modalità box, nei due stati che servono
@@ -558,6 +553,13 @@ try {
   const by = Object.fromEntries((rows ?? []).map((r) => [r.id, r]))
   const daemonTail = () => { try { return readFileSync(join(app.dataDir, 'data', 'daemon.log'), 'utf8').slice(-1500) } catch { return '(niente daemon.log)' } }
   check('BX5 Spazio su disco: le CINQUE righe ci sono', (rows ?? []).length === 5, JSON.stringify((rows ?? []).map((r) => r.id)) + '\ndaemon.log:\n' + daemonTail())
+  for (const [nome, value] of [['chiaro', 'light'], ['scuro', 'dark']]) {
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] })
+    await pageEval(page, `document.querySelector('[data-testid="disk-space-section"]').scrollIntoView({ block: 'center' })`)
+    await sleep(500)
+    await shot(page, `spazio-su-disco-${nome}.png`)
+  }
+  await page.send('Emulation.setEmulatedMedia', { features: [] })
   // U4 (fase prima-release, 16/11, commit 8f355a9c7, decisione di Fabio in
   // prompts/fase-prima-release.md «U4 — Libera spazio libera davvero»; DOPO il
   // 15/11 di questa sonda): la riga «recuperabile» NON è più la somma grezza
@@ -667,6 +669,9 @@ try {
   await new Promise((r) => providerServer.listen(0, '127.0.0.1', r))
   const providerPort = providerServer.address().port
   const pushTool = (name, args) => replies.push({ toolCalls: [{ name, arguments: args }] })
+  // la CLI finta non ha un browser vero: dopo i tentativi Homun si ferma e lo dice (4a2bb44e5),
+  // ed è la fine attesa dei turni che aprono il browser
+  const BROWSER_FERMO = 'Il browser non si avvia. Ho interrotto i tentativi e non posso verificare il risultato sul sito.'
   const pushText = (text) => replies.push({ text })
   /** CC: una risposta libera (col delayMs che tiene il turno aperto). */
   const pushReply = (r) => replies.push(r)
@@ -1007,8 +1012,8 @@ try {
     pushTool('browser_open', { url: 'https://example.com/' })
     pushTool('browser_open', { url: 'https://example.com/' })
     pushTool('browser_open', { url: 'https://example.com/' })
-    pushText('Browser fatto.')
-    const page = await boxTurn(30, { network: 'bridge', cliLogFile: brvLog, extraEnv: knob }, 'Apri https://example.com/ nel browser', 'Browser fatto.')
+    const page = await boxTurn(30, { network: 'bridge', cliLogFile: brvLog, extraEnv: knob }, 'Apri https://example.com/ nel browser', BROWSER_FERMO)
+    replies.length = 0
     const turnTools = chatRequests
       .slice(chatFrom)
       .flatMap((r) => (r.messages ?? []).filter((m) => m.role === 'tool').map((m) => String(m.content).slice(0, 160)))
@@ -1327,9 +1332,9 @@ try {
     pushTool('browser_open', { url: 'https://example.com/' })
     pushTool('browser_open', { url: 'https://example.com/' })
     pushTool('browser_open', { url: 'https://example.com/' })
-    pushText('Browser fatto.')
     {
-      const page = await boxTurn(60, { network: 'bridge', cliLogFile: brbLog, extraEnv: gatewayKnob }, 'Apri il browser', 'Browser fatto.')
+      const page = await boxTurn(60, { network: 'bridge', cliLogFile: brbLog, extraEnv: gatewayKnob }, 'Apri il browser', BROWSER_FERMO)
+      replies.length = 0
       page.close()
     }
     await app.stop()
@@ -1359,9 +1364,9 @@ try {
     pushTool('browser_open', { url: 'https://example.org/' })
     pushTool('browser_open', { url: 'https://example.org/' })
     pushTool('browser_open', { url: 'https://example.org/' })
-    pushText('Browser rifatto.')
     {
-      const page = await boxTurn(61, { network: 'bridge', cliLogFile: brbLog, extraEnv: gatewayKnob }, 'Apri di nuovo il browser', 'Browser rifatto.')
+      const page = await boxTurn(61, { network: 'bridge', cliLogFile: brbLog, extraEnv: gatewayKnob }, 'Apri di nuovo il browser', BROWSER_FERMO)
+      replies.length = 0
       page.close()
     }
     await app.stop()
