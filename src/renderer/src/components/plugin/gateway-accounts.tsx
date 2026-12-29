@@ -2,20 +2,16 @@
 // the column of the plugin — one row per account (the alias, the email in
 // grey, «Da ricollegare» for the inactive ones) with «Rinomina» and «Togli»
 // (with a confirmation), and under them «Aggiungi un altro account».
-// Approved mockups (27 December 2026): the rows of ListGroup, the actions as
-// secondary buttons.
 import { useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
-import { Plus } from 'lucide-react'
 import { api } from '../../store'
 import { i18n } from '../../lib/i18n'
 import type { ComposioGatewayAppInfo } from '../../../../shared/types'
 import { gatewayAccountRows, accountLimitMessage } from '../../lib/apps-view'
-import { Button } from '../ui/button'
+import { Plus } from '../ui/glyphs'
 import { Icon } from '../ui/icon'
 import { Input } from '../ui/input'
-import { ListGroup } from '../ui/list-group'
-import { ListRow } from '../ui/list-row'
+import { PanelButton, PanelItem, PanelSection } from '../ui/side-panel'
 import { Stack } from '../ui/stack'
 import { Text } from '../ui/text'
 
@@ -65,16 +61,16 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
 
   return (
     <Stack gap="block" testId="app-accounts">
-      <ListGroup titolo={<Trans>Account</Trans>}>
+      <PanelSection title={<Trans>Account</Trans>}>
         {rows.map((row) => (
-          <ListRow
+          <PanelItem
             key={row.key}
             testId={`app-account-${row.key}`}
-            titolo={row.alias}
-            sottotitolo={row.reconnect
+            name={row.alias}
+            note={row.reconnect
               ? <>{row.email ? <>{row.email}{' · '}</> : null}<Text as="span" size="inherit" tone="waiting"><Trans>Da ricollegare</Trans></Text></>
               : row.email}
-            azione={renaming?.key === row.key ? (
+            end={renaming?.key === row.key ? (
               <>
                 <Input
                   autoFocus
@@ -89,8 +85,7 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
                     if (e.key === 'Escape') setRenaming(null)
                   }}
                 />
-                <Button
-                  size="sm"
+                <PanelButton primary
                   disabled={busy || !renaming.value.trim()}
                   onClick={() => {
                     void run(() => api.composioGatewayRenameAccount(app.slug, row.key, renaming.value))
@@ -98,16 +93,14 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
                   }}
                 >
                   <Trans>Salva</Trans>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setRenaming(null)}>
+                </PanelButton>
+                <PanelButton onClick={() => setRenaming(null)}>
                   <Trans>Annulla</Trans>
-                </Button>
+                </PanelButton>
               </>
             ) : removing === row.key ? (
               <>
-                <Button
-                  variant="destructive"
-                  size="sm"
+                <PanelButton danger
                   disabled={busy}
                   onClick={() => {
                     void run(() => api.composioGatewayRemoveAccount(app.slug, row.key))
@@ -115,27 +108,27 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
                   }}
                 >
                   <Trans>Togli davvero</Trans>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setRemoving(null)}>
+                </PanelButton>
+                <PanelButton onClick={() => setRemoving(null)}>
                   <Trans>Annulla</Trans>
-                </Button>
+                </PanelButton>
               </>
             ) : (
               <>
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRenaming({ key: row.key, value: row.alias })}>
+                <PanelButton disabled={busy} onClick={() => setRenaming({ key: row.key, value: row.alias })}>
                   <Trans>Rinomina</Trans>
-                </Button>
-                <Button variant="destructive" size="sm" disabled={busy} onClick={() => setRemoving(row.key)}>
+                </PanelButton>
+                <PanelButton danger disabled={busy} onClick={() => setRemoving(row.key)}>
                   <Trans>Togli</Trans>
-                </Button>
+                </PanelButton>
               </>
             )}
           />
         ))}
         {/* CA2: «Aggiungi un altro account» — an optional name, the login as today */}
         {adding ? (
-          <ListRow
-            titolo={(
+          <PanelItem
+            name={(
               <Input
                 autoFocus
                 className={nameField}
@@ -147,10 +140,9 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
                 }}
               />
             )}
-            azione={(
+            end={(
               <>
-                <Button
-                  size="sm"
+                <PanelButton primary
                   disabled={busy}
                   onClick={() => {
                     void run(() => api.composioGatewayConnect(app.slug, appName, { another: true, alias: addAlias }))
@@ -159,23 +151,19 @@ export function GatewayAccountsSection({ app, appName, onChanged }: {
                   }}
                 >
                   <Trans>Collega</Trans>
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => { setAdding(false); setAddAlias('') }}>
+                </PanelButton>
+                <PanelButton onClick={() => { setAdding(false); setAddAlias('') }}>
                   <Trans>Annulla</Trans>
-                </Button>
+                </PanelButton>
               </>
             )}
           />
         ) : (
-          <ListRow
-            clickable
-            onClick={() => { if (!busy) setAdding(true) }}
-            testId="app-add-account"
-            segno={<Icon icon={Plus} className="text-muted-foreground" />}
-            titolo={<Text as="span" size="inherit" tone="muted"><Trans>Aggiungi un altro account</Trans></Text>}
-          />
+          <PanelItem name={(
+            <PanelButton data-testid="app-add-account" disabled={busy} onClick={() => setAdding(true)}><Icon icon={Plus} /><Trans>Aggiungi un altro account</Trans></PanelButton>
+          )} />
         )}
-      </ListGroup>
+      </PanelSection>
       {limitCount !== null && (
         <Text size="small" tone="muted" shrink={false} data-testid="app-account-limit">{accountLimitMessage(limitCount, appName, uiLang())}</Text>
       )}

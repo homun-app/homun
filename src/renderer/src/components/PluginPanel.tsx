@@ -830,7 +830,7 @@ function YourRow({ row, lang, onOpen, onToggleActive }: {
           {shown}
           {row.verified && (
             // the mark of the first-party road (PL4): a small grey word with the icon
-            <Text as="span" size="caption" tone="muted" shrink={false} className="inline-flex items-center gap-1" title={t`verificato`}>
+            <Text as="span" size="caption" tone="muted" shrink={false} className="ml-2 inline-flex items-center gap-1 align-middle" title={t`verificato`}>
               <Icon icon={BadgeCheck} /><Trans>verificato</Trans>
             </Text>
           )}

@@ -281,7 +281,7 @@ export const openPage = async (s, page, ctx) => {
       if (page.open === 'plugin-scheda' || page.open === 'plugin-autorizzazioni' || page.open === 'plugin-account') {
         await s.clic('plugin-row-server:srv-plugin-01')
         await ok(`!!document.querySelector('[data-testid="plugin-card"]')`, 'la scheda del plugin')
-        if (page.open === 'plugin-autorizzazioni') { await s.clicTesto('Autorizzazioni', `document.querySelector('[data-testid="plugin-card-tabs"]')`) }
+        if (page.open === 'plugin-autorizzazioni') { await s.clicTesto('Permessi', `document.querySelector('[data-testid="plugin-card-tabs"]')`) }
         if (page.open === 'plugin-account') { await s.clicTesto('Account e bot', `document.querySelector('[data-testid="plugin-card-tabs"]')`) }
       }
       if (page.open === 'plugin-server') { await s.clic('plugin-add'); await s.clic('plugin-add-mcp'); await ok(`!!document.querySelector('[data-testid="mcp-server-row"]')`, 'la vista Server MCP') }
@@ -364,7 +364,7 @@ export const PAGES = [
   { id: 'plugin-skill', label: 'Plugin › Skill', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-skill', focus: `document.querySelector('[data-testid="plugin-skills"] button')` },
   { id: 'plugin-collegati', label: 'Plugin › Collegati', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-collegati', focus: `document.querySelector('[data-testid="plugin-connected"] button')` },
   { id: 'plugin-scheda', label: 'Scheda del plugin › Panoramica', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-card"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-scheda', focus: `document.querySelector('[data-testid="plugin-card"] button')` },
-  { id: 'plugin-autorizzazioni', label: 'Scheda del plugin › Autorizzazioni (24 strumenti)', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-card"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-autorizzazioni', focus: `document.querySelector('[data-testid="plugin-card"] button')` },
+  { id: 'plugin-autorizzazioni', label: 'Scheda del plugin › Permessi (24 strumenti)', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-card"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-autorizzazioni', focus: `document.querySelector('[data-testid="plugin-card"] button')` },
   { id: 'plugin-account', label: 'Scheda del plugin › Account e bot', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-card"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-account', focus: `document.querySelector('[data-testid="plugin-card"] button')` },
   { id: 'plugin-server', label: 'Plugin › Server MCP', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-server', focus: `document.querySelector('[data-testid="mcp-import-button"]')` },
   { id: 'plugin-importa-skill', label: 'Plugin › Importa skill', group: 'Plugin', root: `document.querySelector('[data-testid="plugin-page"]')`, sizes: 'all', scroll: 'wide', open: 'plugin-importa', focus: `document.querySelector('[data-testid="plugin-skill-import"] button')` },
@@ -1027,7 +1027,7 @@ export const preparaDeterministica = async (s, { providerPort }) => {
   await s.rpc(`updateAgent(${JSON.stringify(others[0].id)}, ${JSON.stringify({ avatar: { family: 'h-creature', color: 'c7' } })})`)
   await s.rpc(`updateAgent(${JSON.stringify(others[1].id)}, ${JSON.stringify({ avatar: { family: 'h-creature', color: 'c2' } })})`)
   await s.rpc(`updateAgent(${JSON.stringify(others[2].id)}, ${JSON.stringify({ avatar: { family: 'h-creature', color: 'c7' } })})`)
-  // i plugin: SOLO srv-plugin-01 ATTIVO (le scene Autorizzazioni mostrano i suoi
+  // i plugin: SOLO srv-plugin-01 ATTIVO (le scene dei permessi mostrano i suoi
   // 24 strumenti, che arrivano solo con la connessione); gli altri DISATTIVATI:
   // nessuna connessione → nessun evento «Server MCP collegato» nel timeline.
   // srv-plugin-01 ha enabledFor VUOTO: il test di connessione parte lo stesso

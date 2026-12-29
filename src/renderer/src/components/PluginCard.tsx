@@ -1,49 +1,42 @@
-// The plugin's column (approved mockups of 27 December 2026): what opens on
-// the RIGHT of the Plugins page when a row is chosen — the mark, where it
-// runs and the «Acceso» switch, the tabs «Panoramica · Autorizzazioni ·
-// Account e bot», and under them the tab that scrolls. The permission
-// selectors write the per-tool rules that ALREADY exist (permissions:
-// always_allow / needs_approval / blocked) and the tools of the fixed set
-// (sends, payments) show the lock and never offer «Sempre». Nothing made up:
-// a field the data does not have is not shown. «Rimuovi» keeps today's
-// confirmation; the connection test stays in the ⋯ menu.
+// The plugin's column (mockups approved on 29 December 2026): what opens on the RIGHT of the Plugins page
+// when a row is chosen — whose account it is and the switch, what is wrong with its command, then
+// «Panoramica · Permessi · Account e bot». The choices write the per-tool rules that already exist
+// (always_allow / needs_approval / blocked); the tools of the fixed set (sends, payments) show the lock and
+// never offer «Sempre». Nothing made up: a field the data does not have is not shown.
 import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
-import { useLingui, Trans } from '@lingui/react/macro'
+import { useLingui, Plural, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
-import { Lock, MoreHorizontal } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { api, useStore, type PluginCardTab } from '../store'
-import { i18n } from '../lib/i18n'
+import { formatDate, i18n } from '../lib/i18n'
 import type { McpServerInfo, McpServerSetupSpec, PermissionMode, PermissionsConfig, ConnectorInfo } from '../../../shared/types'
 import type { CatalogRowView } from '../lib/apps-view'
-import { stateLabelOf, stradaOfServer, pluginStateOfServer, cardGrayLineOf, type PluginStrada } from '../lib/plugins-view'
+import { stateLabelOf, stradaOfServer, pluginStateOfServer, type PluginStrada } from '../lib/plugins-view'
 import { classifyPluginTool, type FixedAskKind, type ToolGroup } from '../../../shared/tool-classify'
 import { changePermissions, toolModeInForce, type PermissionsChange } from '../../../shared/permissions-tools'
 import { serverCommandLine } from '../lib/mcp-row'
 // the STABLE prefix of the tools (mcp__<toolSlug>__…): the same point the system reads (pure module of main/mcp)
 import { toolSlugOf } from '../../../main/mcp/slug'
 // the name and the description without the internal prefix [MCP:<name>] (mcpToolPresentation, the UI's single function)
-import { mcpToolPresentation } from '../../../shared/tool-names'
+import { mcpToolPresentation, readableToolName } from '../../../shared/tool-names'
+import { gatewayAccountRows } from '../lib/apps-view'
 import { logoUrlForName, LOGO_CLASS } from '../lib/app-logos'
 import { useBotInfo } from '../bot/use-bot'
 import { DetailColumn } from './ui/detail-column'
 // PP2: the secret changes where the server lives — the «Account» rows and the «secret variables»
 import { ServerAccountRow, accountTitleOf } from './plugin/ServerSecretRows'
 import { ServerSetupAccount } from './plugin/server-setup-account'
-import { SECRET_EDIT_INITIAL, secretEditReducer, type SecretEditState, type ServerSecretNames } from '../lib/plugin-secret'
+import { SECRET_EDIT_INITIAL, accountKindOf, secretEditReducer, type SecretEditState, type ServerSecretNames } from '../lib/plugin-secret'
 import { AppLogo } from './ui/app-logo'
 import { Avatar } from './ui/avatar'
-import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { Ellipsis, Plug } from './ui/glyphs'
 import { Icon } from './ui/icon'
-import { ListGroup } from './ui/list-group'
-import { ListRow } from './ui/list-row'
-import { ReviewDetails } from './ui/review'
 import { Row } from './ui/row'
-import { Select } from './ui/select'
+import { PanelAlert, PanelButton, PanelFacts, PanelIcon, PanelItem, PanelPin, PanelSection, PanelSegments, PanelSelect, PanelWaiting } from './ui/side-panel'
 import { Stack } from './ui/stack'
 import { Switch } from './ui/switch'
 import { Text } from './ui/text'
-import { UnderlineTabs } from './ui/underline-tabs'
 import { GatewayAccountsSection } from './plugin/gateway-accounts'
 // X2: the error of the last test is shown cut at 300
 import { clipErrorText } from '../../../main/mcp/error-category'
@@ -78,6 +71,8 @@ export interface PluginCardInitial {
   /** the confirmation of «Rimuovi» already open (to render «Rimuovi davvero» in the tests) */
   confirmRemove?: boolean
   setupSpec?: McpServerSetupSpec | null
+  /** «Dettagli» already open */
+  details?: boolean
 }
 
 export function PluginCard({ app, server, initial, initialTab, directEnabledFor, onConnect, onClose, onChanged }: {
@@ -119,9 +114,10 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
   const isServer = server !== undefined
   const name = isServer ? server.name : app!.row.app.name
   const logoUrl = isServer ? logoUrlForName(server.name) : null
-  const mark = logoUrl
-    ? <img src={logoUrl} alt="" className={`${LOGO_CLASS} size-8`} />
-    : <AppLogo logo={app?.row.app.logo ?? null} name={name} className="size-8 text-body" />
+  const logo = app?.row.app.logo
+  const mark = logoUrl ? <img src={logoUrl} alt="" className={`${LOGO_CLASS} size-5`} />
+    : logo ? <AppLogo logo={logo} name={name} className="size-5" />
+      : <Icon icon={Plug} className="size-5 shrink-0 text-muted-foreground" />
 
   // the facts of Panoramica: honest, only what is there
   const directConnector = !isServer && app!.row.app.directId ? connectors.find((c) => c.id === app!.row.app.directId) ?? null : null
@@ -132,16 +128,17 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
     ? composio?.connected.find((a) => a.slug === app!.row.app.composioSlug) ?? null
     : null
 
-  // the tools: from the direct connector (annotations included) or from the server
+  // the tools, with what the engine knows of each
   useEffect(() => {
     let alive = true
     if (initial?.tools || initial?.permissions) return
     void api.getPermissions().then((p) => { if (alive) { confirmed.current ??= p; setPerms((now) => now ?? p) } }).catch(() => undefined)
-    if (isServer) {
-      void api.mcpTools(server.id)
-        .then((list) => { if (alive) setTools(toolsOf(list, server)) })
-        .catch(() => { if (alive) setTools([]) })
-    }
+    // a direct connector lives in a server with its own id; the actions of Composio have no list of their own
+    const from = server?.id ?? (app!.row.app.via === 'direct' && app!.row.connected === 'connected' ? app!.row.app.directId : undefined)
+    if (!from) { setTools([]); return }
+    void api.mcpTools(from)
+      .then((list) => { if (alive) setTools(toolsOf(list, server)) })
+      .catch(() => { if (alive) setTools([]) })
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [server?.id, server?.needsAuth]) // PL7: the tools are read again when the server connects («Completa»)
@@ -219,10 +216,8 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
     }
   }
 
-  // the state in words ONLY when it is not fine (as the list); when it is not fine, the column also says WHY (the error of the last test, as it is — cut)
+  // the state in words ONLY when it is not fine, with the reason (the error of the last test, as it is — cut)
   const serverState = isServer ? pluginStateOfServer(server) : 'active'
-  const stateOk = isServer ? serverState === 'active' : app!.row.connected === 'connected'
-  const stateTone = serverState === 'off-homun' || serverState === 'off-user' ? 'muted' : 'destructive'
   const why = isServer && serverState === 'broken' && server.stateError ? clipErrorText(server.stateError) : ''
   // the outcome of «Prova la connessione» (the ⋯ menu): it stays until the next one
   const [lastTest, setLastTest] = useState<{ ok: boolean; tools?: string[]; error?: string } | null>(null)
@@ -254,108 +249,103 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
     onChanged()
     onClose()
   }
-  // in the head: the switch for MCP servers and Composio connectors; for the server switched off by Homun «Riaccendi» takes its place (as the list)
   const reenable = isServer && state.action === 'reenable'
   const showToggle = activeChecked !== null && !reenable
   const removeLabel = confirmRemove
     ? (isServer ? <Trans>Rimuovi davvero</Trans> : <Trans>Scollega davvero</Trans>)
     : (isServer ? <Trans>Rimuovi</Trans> : <Trans>Scollega</Trans>)
-  const facts = overviewFacts({
-    app: app?.row, server, directConnector,
-    via: !isServer ? app!.row.app.via : undefined,
-    composioSlug: app?.row.app.composioSlug,
-    keyApp: keyApp !== null,
-    names: secretNames?.[server?.id ?? ''] ?? null
-  })
+  const account = isServer ? accountTitleOf(server, secretNames?.[server.id] ?? null)
+    : gatewayApp ? gatewayAccountRows(gatewayApp).map((a) => a.email ?? a.alias).join(', ') || gatewayApp.email || t`con il tuo account`
+      : keyApp ? t`con la chiave di progetto` : t`con il tuo account`
+  const noAccount = isServer && accountKindOf(server, secretNames?.[server.id] ?? null) === 'none'
+  const kind = isServer ? t`Server MCP` : t`Connettore`
+  // who it is in one grey line: the kind, then whose account, or where it runs when there is none
+  const how = noAccount ? (inBox(server) ? t`nel computer isolato` : t`sul tuo Mac`)
+    : isServer || keyApp ? account : t`con il tuo account`
+  const enabledFor = (isServer ? server.enabledFor : app!.row.app.via === 'direct' ? directEnabledFor : keyApp?.enabledFor) ?? ['*']
+  const connected = isServer || app!.row.connected !== null
+  const facts = [
+    { label: t`Tipo`, value: kind },
+    connected && { label: t`Account`, value: sentence(account) },
+    connected && { label: t`Bot`, value: enabledFor.includes('*') ? t`Tutti` : agents.filter((a) => enabledFor.includes(a.id)).map((a) => a.name).join(', ') || t`Nessuno` },
+    isServer && server.firstOkAt !== undefined && { label: t`Collegato`, value: t`dal ${sinceDay(server.firstOkAt)}` }
+  ]
+  const [details, setDetails] = useState(initial?.details ?? false)
+  const expired = serverState === 'expired' || app?.row.connected === 'reconnect'
+  const askRemove = (): void => { setTab('accounts'); setConfirmRemove(true) }
 
   return (
-    <DetailColumn titolo={name} chiudi={t`Chiudi la colonna`} onClose={onClose} testId="plugin-card">
-      {/* what stays while the tab scrolls (the mockup keeps it out of the scroll): the mark, where it runs, the switch, the tabs */}
-      <Stack gap="block" className="sticky top-0 z-10 bg-background pb-block">
-        <Row gap="item" testId="plugin-card-head">
+    <DetailColumn titolo={name} chiudi={t`Chiudi la colonna`} onClose={onClose} testId="plugin-card" end={connected && (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <PanelIcon icon={Ellipsis} label={t`Altre azioni`} testId="plugin-card-menu-trigger" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label={t`Altre azioni`} data-testid="plugin-card-menu">
+          {isServer && <DropdownMenuItem data-testid="plugin-card-test" onSelect={runTest}><Trans>Prova la connessione</Trans></DropdownMenuItem>}
+          {canReconnect && <DropdownMenuItem data-testid="plugin-card-reconnect" onSelect={reconnect}><Trans>Ricollega</Trans></DropdownMenuItem>}
+          <DropdownMenuItem variant="destructive" data-testid="plugin-card-remove" onSelect={askRemove}>{isServer ? <Trans>Rimuovi</Trans> : <Trans>Scollega</Trans>}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )}>
+      <PanelPin>
+        <Row gap="tight" testId="plugin-card-head">
           {mark}
-          {/* the grey line: «type · road · origin», the same as the list */}
-          <Text size="body" tone="muted" truncate className="flex-1" data-testid="plugin-card-gray">
-            {cardGrayLineOf(isServer ? { server } : { app: { name: app!.row.app.name, via: app!.row.app.via } }, lang)}
-          </Text>
+          <Text tone="muted" truncate className="flex-1" data-testid="plugin-card-gray">{kind}, {how}</Text>
           {/* PL4: not connected — «Connetti» proposes the FIRST road available */}
           {!isServer && app!.row.connected === null && onConnect && (
-            <Button variant="secondary" size="sm" data-testid={`plugin-card-connect-${app!.row.app.id}`} onClick={() => onConnect(app!.row)}>
-              <Trans>Connetti</Trans>
-            </Button>
-          )}
-          {/* V4: switched off by Homun → «Riaccendi», which turns on and tests; switched off by the user proposes nothing (it is their word) */}
-          {reenable && (
-            <Button variant="secondary" size="sm" data-testid="plugin-card-reenable" onClick={reenableServer}>
-              <Trans>Riaccendi</Trans>
-            </Button>
+            <PanelButton data-testid={`plugin-card-connect-${app!.row.app.id}`} onClick={() => onConnect(app!.row)}><Trans>Connetti</Trans></PanelButton>
           )}
           {showToggle && <Switch checked={activeChecked} onChange={setActive} label={t`Acceso`} testId="plugin-card-active" />}
-          {isServer && (
-            // the connection test has no place in the mockup: it stays in the ⋯ menu (always in the DOM for servers)
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" icon aria-label={t`Altre azioni`} data-testid="plugin-card-menu-trigger">
-                  <Icon icon={MoreHorizontal} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" aria-label={t`Altre azioni`} data-testid="plugin-card-menu">
-                <DropdownMenuItem data-testid="plugin-card-test" onSelect={runTest}>
-                  <Trans>Prova la connessione</Trans>
-                </DropdownMenuItem>
-                {canReconnect && (
-                  <DropdownMenuItem data-testid="plugin-card-reconnect" onSelect={reconnect}>
-                    <Trans>Ricollega</Trans>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
         </Row>
-        {!stateOk && <Text size="small" tone={stateTone} data-testid="plugin-card-state">{state.label}</Text>}
-        {why !== '' && <Text size="small" tone="muted" truncate title={why} data-testid="plugin-card-why">{why}</Text>}
-        {lastTest !== null && (
-          <Text size="small" tone={lastTest.ok ? 'ok' : 'destructive'} truncate title={lastTest.error ?? ''} data-testid="plugin-card-test-result">
-            {lastTest.ok ? t`collegato · ${(lastTest.tools ?? []).length} strumenti` : clipErrorText(lastTest.error ?? '')}
-          </Text>
+        {expired ? (
+          <PanelAlert tone="bad" testId="plugin-card-state" end={canReconnect && <PanelButton data-testid="plugin-card-reconnect-now" onClick={reconnect}><Trans>Ricollega</Trans></PanelButton>}>
+            <Trans>Il collegamento è scaduto</Trans>
+          </PanelAlert>
+        ) : reenable ? (
+          // V4: switched off by Homun → «Riaccendi», which turns on and tests
+          <PanelAlert tone="care" testId="plugin-card-state" end={<PanelButton data-testid="plugin-card-reenable" onClick={reenableServer}><Trans>Riaccendi</Trans></PanelButton>}>{sentence(state.label)}</PanelAlert>
+        ) : serverState === 'setup' ? (
+          <PanelAlert tone="care" testId="plugin-card-state" end={tab !== 'accounts' && <PanelButton onClick={() => setTab('accounts')}><Trans>Completa</Trans></PanelButton>}>{sentence(state.label)}</PanelAlert>
+        ) : (serverState === 'broken' || serverState === 'invalid') && (
+          <PanelAlert tone="bad" testId="plugin-card-state" end={<PanelButton data-testid="plugin-card-retry" onClick={runTest}><Trans>Riprova</Trans></PanelButton>}>
+            {sentence(state.label)}{why !== '' && <Text size="small" tone="muted" shrink={false} data-testid="plugin-card-why">{why}</Text>}
+          </PanelAlert>
         )}
-        <UnderlineTabs<PluginCardTab>
-          tabs={[['overview', t`Panoramica`], ['permissions', t`Autorizzazioni`], ['accounts', t`Account e bot`]]}
-          value={tab}
-          onChange={setTab}
-          label={t`Schede del plugin`}
-          testId="plugin-card-tabs"
-          className="w-full"
-        />
-      </Stack>
+        {lastTest !== null && (lastTest.ok || why === '') && (
+          <PanelAlert tone={lastTest.ok ? 'plain' : 'bad'} {...(lastTest.ok ? { sign: 'done' as const } : {})} testId="plugin-card-test-result">
+            {lastTest.ok ? <Plural value={(lastTest.tools ?? []).length} one="Collegato, # strumento" other="Collegato, # strumenti" /> : clipErrorText(lastTest.error ?? '')}
+          </PanelAlert>
+        )}
+        <PanelSegments<PluginCardTab> tabs label={t`Schede del plugin`} testId="plugin-card-tabs" value={tab} onChange={setTab}
+          options={[{ value: 'overview', label: t`Panoramica` }, { value: 'permissions', label: t`Permessi` }, { value: 'accounts', label: t`Account e bot` }]} />
+      </PanelPin>
 
       {/* the panels are ALL in the DOM (hidden when inactive): the probes open the tab with a click, the tests read without clicking */}
-      {/* --- PANORAMICA: the facts, a label and a value per line --- */}
-      <Stack gap="block" hidden={tab !== 'overview'} testId="plugin-overview">
-        {app?.row.tagline && <Text>{app.row.tagline}</Text>}
-        <ReviewDetails lines rows={facts} />
+      <Stack gap="tight" hidden={tab !== 'overview'} testId="plugin-overview">
+        <PanelFacts flat rows={facts} />
+        <PanelSection title={<Trans>Dettagli</Trans>} open={details} onToggle={() => setDetails(!details)} testId="plugin-overview-details">
+          <PanelFacts flat rows={detailFacts({ app: app?.row, server, directConnector })} />
+        </PanelSection>
       </Stack>
 
-      {/* --- AUTORIZZAZIONI: a group per kind, a selector per tool --- */}
+      {/* a section per kind, a choice per tool */}
       <Stack gap="block" hidden={tab !== 'permissions'} testId="plugin-permissions">
-        <Text tone="muted"><Trans>Scegli cosa i bot possono fare da soli. Vale per tutti i bot che lo usano.</Trans></Text>
-        {tools === null && <Text size="small" tone="muted"><Trans>caricamento…</Trans></Text>}
-        {tools !== null && tools.length === 0 && (
-          <Text size="small" tone="muted"><Trans>Nessuno strumento elencato.</Trans></Text>
-        )}
-        {unsaved.length > 0 && <Text role="alert" size="small" tone="destructive"><Trans>Scelta non salvata. Riprova.</Trans></Text>}
+        {tools === null && <PanelWaiting label={t`caricamento…`} />}
+        {tools !== null && tools.length === 0 && <Text tone="muted"><Trans>Nessuno strumento elencato.</Trans></Text>}
+        {unsaved.length > 0 && <PanelAlert tone="bad"><Trans>Scelta non salvata. Riprova.</Trans></PanelAlert>}
         {(['read', 'write', 'other'] as const).map((g) => {
           const list = groups[g]
           if (list.length === 0) return null
           const label = g === 'read' ? t`Sola lettura` : g === 'write' ? t`Scrittura` : t`Altro`
           return (
-            <ListGroup
+            <PanelSection
               key={g}
               testId={`plugin-group-${g}`}
-              titolo={<span data-testid={`plugin-group-head-${g}`}>{label} · {list.length}</span>}
-              azione={(
+              title={<span data-testid={`plugin-group-head-${g}`}>{label} · {list.length}</span>}
+              end={(
                 <GroupSelect
                   testid={`plugin-group-select-${g}`}
+                  label={label}
                   fixed={list.every((x) => x.fixedAsk !== null)}
                   value={groupValueOf(perms, list)}
                   onChange={(mode) => setGroupRule(g, mode)}
@@ -363,19 +353,20 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
               )}
             >
               {list.map((tool) => (
-                <ListRow
+                <PanelItem
                   key={tool.full}
                   testId={`plugin-tool-${tool.name}`}
-                  titolo={(
+                  hint={tool.description ? `${tool.name}: ${tool.description}` : tool.name}
+                  name={(
                     <>
-                      {tool.name}
-                      {tool.fixedAsk && <Icon icon={Lock} className="inline-flex align-text-bottom text-muted-foreground" aria-label={t`azione dell'insieme fisso: chiede sempre`} />}
+                      {readableToolName(tool.name)}
+                      {tool.fixedAsk && <Icon icon={Lock} className="ml-1 inline-flex size-4 align-text-bottom text-muted-foreground" aria-label={t`azione dell'insieme fisso: chiede sempre`} />}
                     </>
                   )}
-                  sottotitolo={tool.description ? <Text as="span" size="inherit" truncate={false} title={tool.description}>{tool.description}</Text> : undefined}
-                  azione={(
+                  end={(
                     <GroupSelect
                       testid={`plugin-tool-select-${tool.name}`}
+                      label={readableToolName(tool.name)}
                       fixed={tool.fixedAsk !== null}
                       value={perms ? toolModeInForce(perms, tool.full, tool.declaredMode) : 'needs_approval'}
                       onChange={(mode) => setRule(tool.full, mode)}
@@ -383,16 +374,18 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
                   )}
                 />
               ))}
-            </ListGroup>
+            </PanelSection>
           )
         })}
         {/* the F8 sentence (true in the code: liftContaminatedAllow) */}
-        <Text size="small" tone="muted">
-          <Trans>Le scelte: Sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite.</Trans>
-        </Text>
+        {groups.write.length + groups.other.length > 0 && (
+          <Text size="small" tone="muted" shrink={false}>
+            <Trans>Valgono per tutti i bot che lo usano. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite.</Trans>
+          </Text>
+        )}
       </Stack>
 
-      {/* --- ACCOUNT E BOT: the account, then the bots, then «Rimuovi» --- */}
+      {/* the account, then who uses it, then «Rimuovi» */}
       <Stack gap="block" hidden={tab !== 'accounts'} testId="plugin-accounts">
         {isServer ? (
           // PL7: «da completare» → THE form of the card in place of the Account row (plugin/server-setup-account)
@@ -406,41 +399,26 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
           // the accounts of the gateway (CA2): one row per account
           <GatewayAccountsSection app={gatewayApp} appName={name} onChanged={onChanged} />
         ) : (
-          <ListGroup titolo={<Trans>Account</Trans>}>
-            <ListRow
-              titolo={keyApp ? t`con la chiave di progetto` : t`con il tuo account`}
-              sottotitolo={!stateOk ? <Text as="span" size="inherit" tone={stateTone}>{state.label}</Text> : undefined}
-              azione={canReconnect ? (
-                <Button variant="secondary" size="sm" data-testid="plugin-card-reconnect" onClick={reconnect}>
-                  <Trans>Ricollega</Trans>
-                </Button>
-              ) : undefined}
-            />
-          </ListGroup>
+          <PanelSection title={<Trans>Account</Trans>}><Text>{connected ? sentence(account) : t`Non collegato`}</Text></PanelSection>
         )}
 
-        {/* the bots that use it: the switch per bot (enabledFor) — «Tutti i bot» and one bot per row */}
-        <ListGroup titolo={<Trans>Bot che lo usano</Trans>} testId="plugin-card-bots">
+        {/* who uses it: a switch per bot (enabledFor) */}
+        <PanelSection title={<Trans>Chi lo usa</Trans>} testId="plugin-card-bots">
           {isServer ? (
             <BotRows serverId={server.id} enabledFor={server.enabledFor} agents={agents} onChanged={onChanged} />
           ) : app!.row.app.via === 'direct' && app!.row.app.directId ? (
             <BotRows serverId={app!.row.app.directId} enabledFor={directEnabledFor} agents={agents} onChanged={onChanged} />
           ) : (
-            <ListRow titolo={<Trans>Tutti i bot</Trans>} />
+            <PanelItem name={<Trans>Tutti i bot</Trans>} />
           )}
-        </ListGroup>
+        </PanelSection>
 
-        {/* «Rimuovi» at the bottom, in the red word (PP1: reached by scrolling): the first click asks, the second takes it away */}
-        <Row>
-          <Button
-            variant="destructive"
-            size="sm"
-            data-testid="plugin-card-remove-bottom"
-            onClick={() => { if (confirmRemove) void remove(); else setConfirmRemove(true) }}
-          >
-            {removeLabel}
-          </Button>
-        </Row>
+        {/* in the red word: the first click asks, the second takes it away */}
+        {connected && (
+          <Row>
+            <PanelButton danger data-testid="plugin-card-remove-bottom" onClick={() => { if (confirmRemove) void remove(); else setConfirmRemove(true) }}>{removeLabel}</PanelButton>
+          </Row>
+        )}
       </Stack>
     </DetailColumn>
   )
@@ -448,8 +426,17 @@ export function PluginCard({ app, server, initial, initialTab, directEnabledFor,
 
 // ---- the small pieces ----
 
+/** The first letter of a value, large. */
+const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1)
+
+/** «20 dicembre», with the year when it is not this one. */
+const sinceDay = (at: number): string => formatDate(at, { day: 'numeric', month: 'long', ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })
+
+/** A server that runs in the isolated computer. */
+const inBox = (server: McpServerInfo): boolean => server.source?.kind === 'npm' || !!server.box
+
 /**
- * «Bot che lo usano»: the first row «Tutti i bot» with the switch, then ONE
+ * «Chi lo usa»: the first row «Tutti i bot» with the switch, then ONE
  * bot per row — the face and the name on the left, the switch on the right.
  * It writes the server's enabledFor (MCP server or direct connector).
  */
@@ -467,16 +454,15 @@ function BotRows({ serverId, enabledFor: raw, agents, onChanged }: {
   }
   return (
     <>
-      <ListRow titolo={<Trans>Tutti i bot</Trans>} azione={<Switch label={t`Tutti i bot`} checked={all} onChange={(v) => save(v ? ['*'] : [])} />} />
+      <PanelItem name={<Trans>Tutti i bot</Trans>} end={<Switch label={t`Tutti i bot`} checked={all} onChange={(v) => save(v ? ['*'] : [])} />} />
       {agents.map((a) => (
         <BotRow
           key={a.id}
           id={a.id}
           name={a.name}
           checked={all || enabledFor.includes(a.id)}
-          disabled={all}
           onChange={(v) => {
-            // from «all»: switching ONE bot off keeps ALL THE OTHERS (as ServerSheet); the rest adds/removes the chosen id
+            // from «all»: switching ONE bot off keeps ALL THE OTHERS; the rest adds/removes the chosen id
             if (all) { save(v ? ['*'] : agents.map((x) => x.id).filter((id) => id !== a.id)); return }
             const ids = enabledFor.filter((id) => id !== '*')
             save(v ? [...ids, a.id] : ids.filter((id) => id !== a.id))
@@ -488,20 +474,22 @@ function BotRows({ serverId, enabledFor: raw, agents, onChanged }: {
 }
 
 /** One bot: its face (when the store knows it) and its name, the switch on the right. */
-function BotRow({ id, name, checked, disabled, onChange }: { id: string; name: string; checked: boolean; disabled: boolean; onChange(v: boolean): void }): ReactNode {
+function BotRow({ id, name, checked, onChange }: { id: string; name: string; checked: boolean; onChange(v: boolean): void }): ReactNode {
   const info = useBotInfo(id)
   return (
-    <ListRow
-      titolo={name}
-      segno={info ? <Avatar family={info.avatar.family} color={info.avatar.color} label={name} track={false} dimmed={info.dimmed} /> : undefined}
-      azione={<Switch label={name} checked={checked} disabled={disabled} onChange={onChange} />}
+    <PanelItem
+      name={name}
+      mark={info ? <Avatar family={info.avatar.family} color={info.avatar.color} size="sm" label={name} track={false} dimmed={info.dimmed} /> : undefined}
+      end={<Switch label={name} checked={checked} onChange={onChange} />}
     />
   )
 }
 
 /** The three-way selector (the fixed set has two: never «Sempre»). A4: the value «Misto» when the rules of the group differ — choosing one holds for all. */
-function GroupSelect({ testid, fixed, value, onChange }: {
+function GroupSelect({ testid, label, fixed, value, onChange }: {
   testid: string
+  /** what the choice is about */
+  label: string
   fixed: boolean
   value: PermissionsConfig['default'] | typeof GROUP_VALUE_MIXED
   onChange(mode: PermissionsConfig['default']): void
@@ -512,17 +500,11 @@ function GroupSelect({ testid, fixed, value, onChange }: {
     : [['always_allow', t`Sempre`], ['needs_approval', t`Chiedi`], ['blocked', t`Blocca`]]
   if (value === GROUP_VALUE_MIXED) options.unshift([GROUP_VALUE_MIXED, t`Misto`])
   return (
-    <Select
-      className="h-control-sm w-auto shrink-0"
-      aria-label={testid}
-      data-testid={testid}
-      value={value}
-      onChange={(e) => onChange(e.target.value as PermissionsConfig['default'])}
-    >
-      {options.map(([mode, label]) => (
-        <option key={mode} value={mode} disabled={mode === GROUP_VALUE_MIXED}>{label}</option>
+    <PanelSelect aria-label={label} data-testid={testid} value={value} onChange={(e) => onChange(e.target.value as PermissionsConfig['default'])}>
+      {options.map(([mode, text]) => (
+        <option key={mode} value={mode} disabled={mode === GROUP_VALUE_MIXED}>{text}</option>
       ))}
-    </Select>
+    </PanelSelect>
   )
 }
 
@@ -555,74 +537,46 @@ function groupValueOf(perms: PermissionsConfig | null, list: CardTool[]): Permis
   return GROUP_VALUE_MIXED
 }
 
-// ---- Panoramica: the facts, one label and one value per line — never made up ----
+// ---- «Dettagli»: where it comes from and where the data go — never made up ----
 
-/** A fact of the column: the label and the value, as the data gives it. */
-interface Fact {
-  label: ReactNode
-  value: string
-}
-
-/**
- * The facts in the order of the mockup — «Da dove viene» · «Sicurezza» ·
- * «Account» — then what else the data says («Comando», «Dati», «Alternativa»):
- * each one only when there is a fact to tell.
- */
-function overviewFacts(input: {
+/** Each line only when there is a fact to tell. */
+function detailFacts({ app, server, directConnector }: {
   app?: CatalogRowView
   server?: McpServerInfo
   directConnector: ConnectorInfo | null
-  via?: 'direct' | 'composio'
-  composioSlug?: string
-  /** the account of a Composio app with the project key (the gateway's has its own rows) */
-  keyApp: boolean
-  names?: ServerSecretNames | null
-}): Fact[] {
-  const { app, server, directConnector, via, composioSlug, keyApp, names } = input
+}): Array<{ label: string; value: string }> {
   const from: string[] = []
   const security: string[] = []
   const data: string[] = []
-  let account: string
   let command = ''
-  let alternativa: string | null = null
+  let other = ''
   if (server) {
     const strada = stradaOfServer(server)
     const origin = stradaOrigin(server)
     from.push(whereFromOf(strada))
     if (origin && strada !== 'mac') from.push(origin)
     command = serverCommandLine(server) || server.url || ''
-    security.push(server.source?.kind === 'npm' || server.box ? i18n._(msg`gira nel computer isolato`) : i18n._(msg`gira sul tuo Mac`))
-    if (server.url) {
-      const host = hostOf(server.url)
-      if (host) data.push(i18n._(msg`i dati vanno a ${host}`))
-    }
+    security.push(inBox(server) ? i18n._(msg`gira nel computer isolato`) : i18n._(msg`gira sul tuo Mac`))
+    const host = server.url && hostOf(server.url)
+    if (host) data.push(i18n._(msg`i dati vanno a ${host}`))
     if (server.egress) data.push(i18n._(msg`rete: solo ${server.egress.allowHosts.join(', ')}`))
-    account = accountTitleOf(server, names ?? null)
-  } else if (via === 'direct') {
-    from.push(i18n._(msg`MCP diretto di ${app!.app.name}`))
-    if (composioSlug) alternativa = i18n._(msg`Alternativa: tramite Composio`)
+  } else if (app?.app.via === 'direct') {
+    from.push(i18n._(msg`MCP diretto di ${app.app.name}`))
+    if (app.app.composioSlug) other = i18n._(msg`tramite Composio`)
     security.push(i18n._(msg`login con il tuo account`), i18n._(msg`nessun intermediario`))
-    if (directConnector?.mcpUrl) {
-      const host = hostOf(directConnector.mcpUrl)
-      if (host) data.push(i18n._(msg`i dati vanno solo a ${host}`))
-    }
-    account = i18n._(msg`con il tuo account`)
+    const host = directConnector?.mcpUrl && hostOf(directConnector.mcpUrl)
+    if (host) data.push(i18n._(msg`i dati vanno solo a ${host}`))
   } else {
     from.push(i18n._(msg`tramite Composio`))
-    if (app?.app.directId) alternativa = i18n._(msg`Alternativa: MCP diretto`)
+    if (app?.app.directId) other = i18n._(msg`MCP diretto`)
     security.push(i18n._(msg`i login e le azioni passano dai server di Composio`))
-    account = keyApp ? i18n._(msg`con la chiave di progetto`) : i18n._(msg`con il tuo account`)
   }
   security.push(i18n._(msg`le chiavi stanno cifrate sul tuo Mac`))
-  const rows: Fact[] = [
-    { label: <Trans>Da dove viene</Trans>, value: from.join(' · ') },
-    { label: <Trans>Sicurezza</Trans>, value: security.join(' · ') },
-    { label: <Trans>Account</Trans>, value: account }
+  const rows: Array<[string, string]> = [
+    [i18n._(msg`Da dove viene`), from.join(' · ')], [i18n._(msg`Sicurezza`), security.join(', ')],
+    [i18n._(msg`Comando`), command], [i18n._(msg`Dati`), data.join(', ')], [i18n._(msg`Alternativa`), other]
   ]
-  if (command) rows.push({ label: <Trans>Comando</Trans>, value: command })
-  if (data.length > 0) rows.push({ label: <Trans>Dati</Trans>, value: data.join(' · ') })
-  if (alternativa) rows.push({ label: <Trans>Alternativa</Trans>, value: alternativa })
-  return rows
+  return rows.filter(([, value]) => value !== '').map(([label, value]) => ({ label, value: value === command ? value : sentence(value) }))
 }
 
 /** «Il server del fornitore», «Sul tuo Mac»…: where a connection comes from, from its road alone. */

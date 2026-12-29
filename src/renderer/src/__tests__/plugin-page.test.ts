@@ -346,7 +346,7 @@ describe('PL1: la pagina Plugin (render vero, api finta)', () => {
     expect(textOf(menu!)).not.toContain('Server MCP personalizzato')
   })
 
-  it('«I tuoi»: la riga di un connettore collegato dice «Attivo, tutti i bot»; la riga grigia «tipo · strada» sta nella colonna che si apre (i dati api arrivano con la sonda sul DOM vero)', async () => {
+  it('«I tuoi»: la riga di un connettore collegato dice «Attivo, tutti i bot»; la riga grigia col tipo e l’account sta nella colonna che si apre (i dati api arrivano con la sonda sul DOM vero)', async () => {
     const { PluginPanel } = await import('../components/PluginPanel')
     const { useStore } = await import('../store')
     stubApiMethod('connectorsInstalled', () => ({ servers: [], plugins: [] }))
@@ -375,7 +375,7 @@ describe('PL1: la pagina Plugin (render vero, api finta)', () => {
     expect(texts).toContain('verificato')
     expect(texts).toContain('Collegati, 1')
     // la riga grigia e l'interruttore Acceso stanno nella colonna a destra
-    expect(textOf(byId(root, 'plugin-card-gray')[0]!)).toBe('Connettore · MCP diretto di Notion')
+    expect(textOf(byId(root, 'plugin-card-gray')[0]!)).toBe('Connettore, con il tuo account')
     expect(byId(root, 'plugin-card-active')).toHaveLength(1)
     // l'interruttore non è più nella riga: dalla lista spegnere passa dalla colonna
     expect(byId(root, 'plugin-active-app:notion')).toHaveLength(0)

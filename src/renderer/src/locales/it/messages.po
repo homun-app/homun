@@ -221,6 +221,11 @@ msgstr "{0, plural, one {# segreto} other {# segreti}}"
 msgid "{0, plural, one {+1 prima} other {+# prima}}"
 msgstr "{0, plural, one {+1 prima} other {+# prima}}"
 
+#. placeholder {0}: (lastTest.tools ?? []).length
+#: src/renderer/src/components/PluginCard.tsx
+msgid "{0, plural, one {Collegato, # strumento} other {Collegato, # strumenti}}"
+msgstr "{0, plural, one {Collegato, # strumento} other {Collegato, # strumenti}}"
+
 #. placeholder {0}: probe.models.length
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "{0, plural, one {Funziona, # modello disponibile} other {Funziona, # modelli disponibili}}"
@@ -1655,14 +1660,6 @@ msgstr "almeno {usd}"
 msgid "Alternativa"
 msgstr "Alternativa"
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Alternativa: MCP diretto"
-msgstr "Alternativa: MCP diretto"
-
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Alternativa: tramite Composio"
-msgstr "Alternativa: tramite Composio"
-
 #: src/renderer/src/components/ui/ModelPicker.tsx
 msgid "Alto"
 msgstr "Alto"
@@ -2460,10 +2457,6 @@ msgstr "autorizzazione non riuscita ({error})"
 msgid "rpc.authOkServerDown"
 msgstr "autorizzazione riuscita ma il server non risponde: {error}"
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Autorizzazioni"
-msgstr "Autorizzazioni"
-
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Avanti"
 msgstr "Avanti"
@@ -2611,6 +2604,7 @@ msgstr "bot"
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/api-reads.tsx
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 #: src/renderer/src/components/ScreenThumb.tsx
 #: src/renderer/src/components/SearchDialog.tsx
@@ -2628,10 +2622,6 @@ msgstr "Bot (senza sezione)"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 msgid "Bot che la usano"
 msgstr "Bot che la usano"
-
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Bot che lo usano"
-msgstr "Bot che lo usano"
 
 #. js-lingui-explicit-id
 #: src/renderer/src/components/settings/PersonalTransfer.tsx
@@ -3161,6 +3151,10 @@ msgstr "Chi c'è"
 msgid "Chi coordina"
 msgstr "Chi coordina"
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Chi lo usa"
+msgstr "Chi lo usa"
+
 #. placeholder {0}: info.unknown
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Chiamate senza prezzo: {0}. Il totale include solo gli importi noti."
@@ -3671,14 +3665,10 @@ msgstr "Collegati, {0}"
 msgid "collegato"
 msgstr "collegato"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
 msgid "Collegato"
 msgstr "Collegato"
-
-#. placeholder {0}: (lastTest.tools ?? []).length
-#: src/renderer/src/components/PluginCard.tsx
-msgid "collegato · {0} strumenti"
-msgstr "collegato · {0} strumenti"
 
 #: src/renderer/src/components/CodexQuick.tsx
 msgid "Collegato fino alla chiusura di Homun. In chat premi ⌘K e scegli Codex."
@@ -3846,6 +3836,7 @@ msgstr "Compito affidato a un aiutante"
 msgid "Compito affidato da {parentName}"
 msgstr "Compito affidato da {parentName}"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Completa"
 msgstr "Completa"
@@ -4131,6 +4122,7 @@ msgstr "Connetti"
 msgid "Connetti {0}"
 msgstr "Connetti {0}"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/Settings.tsx
 msgid "Connettore"
 msgstr "Connettore"
@@ -5073,6 +5065,11 @@ msgstr "Da un plugin"
 msgid "Da verificare"
 msgstr "Da verificare"
 
+#. placeholder {0}: sinceDay(server.firstOkAt)
+#: src/renderer/src/components/PluginCard.tsx
+msgid "dal {0}"
+msgstr "dal {0}"
+
 #: src/renderer/src/components/Decisions.tsx
 msgid "dal {day}"
 msgstr "dal {day}"
@@ -5192,6 +5189,7 @@ msgid "Destinazione"
 msgstr "Destinazione"
 
 #: src/renderer/src/components/DraftCard.tsx
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
 #: src/renderer/src/components/TeamMission.tsx
@@ -7078,6 +7076,10 @@ msgstr "Il collegamento di {name} non è riuscito."
 msgid "Il collegamento è cambiato. Scegli di nuovo una cartella."
 msgstr "Il collegamento è cambiato. Scegli di nuovo una cartella."
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Il collegamento è scaduto"
+msgstr "Il collegamento è scaduto"
+
 #: src/renderer/src/components/DraftConnection.tsx
 msgid "Il collegamento originale è cambiato o non è verificabile."
 msgstr "Il collegamento originale è cambiato o non è verificabile."
@@ -8763,10 +8765,6 @@ msgstr "Le modifiche di automazione chiedono ogni volta"
 msgid "role.skip"
 msgstr "Le routine con eventi, intervalli approssimativi, recuperi o più orari non sono trasferibili in questo formato."
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Le scelte: Sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
-msgstr "Le scelte: Sempre · Chiedi · Blocca. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
-
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Le skill arrivano spente. Per usarle, scegli i bot e accendile."
 msgstr "Le skill arrivano spente. Per usarle, scegli i bot e accendile."
@@ -9179,11 +9177,12 @@ msgstr "Massimo 8 file non vuoti, 5 MB ciascuno e 10 MB in totale."
 msgid "Mattina"
 msgstr "Mattina"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "MCP diretto"
 msgstr "MCP diretto"
 
-#. placeholder {0}: app!.app.name
+#. placeholder {0}: app.app.name
 #: src/renderer/src/components/PluginCard.tsx
 msgid "MCP diretto di {0}"
 msgstr "MCP diretto di {0}"
@@ -9709,6 +9708,10 @@ msgid "Nel cloud di Ollama, a consumo"
 msgstr "Nel cloud di Ollama, a consumo"
 
 #: src/renderer/src/components/PluginCard.tsx
+msgid "nel computer isolato"
+msgstr "nel computer isolato"
+
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Nel computer isolato"
 msgstr "Nel computer isolato"
@@ -9987,6 +9990,7 @@ msgstr "Nessuna versione precedente."
 msgid "Nessuna versione precedente."
 msgstr "Nessuna versione precedente."
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Nessuno"
 msgstr "Nessuno"
@@ -10145,6 +10149,10 @@ msgstr "Non chiedere più"
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 msgid "Non chiedere più?"
 msgstr "Non chiedere più?"
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Non collegato"
+msgstr "Non collegato"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
@@ -11217,6 +11225,7 @@ msgstr "Periodo"
 
 #: src/renderer/src/components/ApprovalsCenter.tsx
 #: src/renderer/src/components/GuideView.tsx
+#: src/renderer/src/components/PluginCard.tsx
 msgid "Permessi"
 msgstr "Permessi"
 
@@ -12386,7 +12395,6 @@ msgid "Richieste ai modelli fuori da un lavoro: {0}"
 msgstr "Richieste ai modelli fuori da un lavoro: {0}"
 
 #: src/renderer/src/components/plugin/app-row.tsx
-#: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Ricollega"
@@ -12632,6 +12640,7 @@ msgstr "riprova"
 #: src/renderer/src/components/PageReader.tsx
 #: src/renderer/src/components/PipView.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/Settings.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/settings/EngineSection.tsx
@@ -13227,10 +13236,6 @@ msgstr "Scegli al massimo sei destinatari per messaggio, coordinatore incluso."
 msgid "Scegli cartella"
 msgstr "Scegli cartella"
 
-#: src/renderer/src/components/PluginCard.tsx
-msgid "Scegli cosa i bot possono fare da soli. Vale per tutti i bot che lo usano."
-msgstr "Scegli cosa i bot possono fare da soli. Vale per tutti i bot che lo usano."
-
 #: src/renderer/src/components/settings/OfficeCopy.tsx
 msgid "Scegli dove"
 msgstr "Scegli dove"
@@ -13804,6 +13809,10 @@ msgstr "server {id} non trovato"
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti"
 msgstr "Server di terzi: può leggere e fare quello che gli permettono i suoi strumenti"
+
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Server MCP"
+msgstr "Server MCP"
 
 #. placeholder {0}: stradaLabel(strada, undefined, lang)
 #: src/renderer/src/components/ConnectorCards13.tsx
@@ -14450,6 +14459,10 @@ msgid "Sul Mac"
 msgstr "Sul Mac"
 
 #: src/renderer/src/components/PluginCard.tsx
+msgid "sul tuo Mac"
+msgstr "sul tuo Mac"
+
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 #: src/renderer/src/components/ui/ModelSelect.tsx
 msgid "Sul tuo Mac"
@@ -14593,6 +14606,7 @@ msgstr "Tieni quello che c’è"
 
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/plugin/manual-servers.tsx
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/ui/chat-files.tsx
 msgid "Tipo"
 msgstr "Tipo"
@@ -14954,6 +14968,7 @@ msgstr "Tutte"
 msgid "Tutte le fonti"
 msgstr "Tutte le fonti"
 
+#: src/renderer/src/components/PluginCard.tsx
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Tutti"
 msgstr "Tutti"
@@ -15433,6 +15448,10 @@ msgstr "Valgono da qui in avanti, lo storico non cambia."
 msgid "Valgono per ogni conversazione. Le richieste di oggi scrivile nella chat."
 msgstr "Valgono per ogni conversazione. Le richieste di oggi scrivile nella chat."
 
+#: src/renderer/src/components/PluginCard.tsx
+msgid "Valgono per tutti i bot che lo usano. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
+msgstr "Valgono per tutti i bot che lo usano. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite."
+
 #: src/renderer/src/components/plugin/api-reads.tsx
 msgid "Valide finché il servizio di Homun resta attivo. Solo nella chat diretta del bot scelto, con conferma a ogni richiesta."
 msgstr "Valide finché il servizio di Homun resta attivo. Solo nella chat diretta del bot scelto, con conferma a ogni richiesta."
@@ -15477,11 +15496,8 @@ msgid "Variabili d'ambiente"
 msgstr "Variabili d'ambiente"
 
 #. placeholder {0}: envNames.length
-#: src/renderer/src/components/plugin/ServerSecretRows.tsx
-msgid "variabili segrete: {0}"
-msgstr "variabili segrete: {0}"
-
 #. placeholder {0}: n.env.length
+#: src/renderer/src/components/plugin/ServerSecretRows.tsx
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "Variabili segrete: {0}"
 msgstr "Variabili segrete: {0}"

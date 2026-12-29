@@ -3,7 +3,7 @@
 // dati temporanei, HOME finta (le skill delle altre app), un server MCP FINTO
 // con le annotazioni giuste (scripts/fake-plugin-mcp.mjs) e uno ROTTO per
 // «Da sistemare». Controlli: la voce Plugin nella barra; «I tuoi» con la riga
-// grigia; il filtro Connettori/Skill; la scheda con Autorizzazioni che cambia
+// grigia; il filtro Connettori/Skill; la scheda con Permessi che cambia
 // una regola e la regola che vale; Account e bot con l'interruttore;
 // Collegati con «Da sistemare»; Aggiungi › Importa skill; i rimandi vecchi
 // che aprono la pagina; V5: il clic sull'interruttore Attivo della riga; V6:
@@ -343,17 +343,17 @@ try {
   `)
   await waitDom(cdp, `document.querySelector('[data-testid="plugin-yours"]')`, 5_000)
 
-  // ---- 4. la scheda del plugin: Autorizzazioni che scrive una regola VERA (tavola 9) ----
+  // ---- 4. la scheda del plugin: Permessi che scrive una regola VERA (tavola 9) ----
   check('PL2: il clic sulla riga apre la scheda', await clickTestid(cdp, 'plugin-row-server:srv-plugin', 8_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-card"]')`, 8_000))
-  const tabsOk = await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-tabs"]')?.textContent?.includes('Panoramica')`) && await pageEval(cdp, `return document.querySelector('[data-testid="plugin-card-tabs"]')?.textContent ?? ''`).then((t) => t.includes('Autorizzazioni') && t.includes('Account e bot'))
-  check('PL2: le schede interne Panoramica · Autorizzazioni · Account e bot', tabsOk)
+  const tabsOk = await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-tabs"]')?.textContent?.includes('Panoramica')`) && await pageEval(cdp, `return document.querySelector('[data-testid="plugin-card-tabs"]')?.textContent ?? ''`).then((t) => t.includes('Permessi') && t.includes('Account e bot'))
+  check('PL2: le schede interne Panoramica · Permessi · Account e bot', tabsOk)
   // la Panoramica: la strada
   // PP4 (fase plugin-pulita): la Panoramica non ha più i riquadri né il titolo «Strada» — i fatti stanno in tre gruppi (Provenienza · Sicurezza · Dati); resta la strada (sul Mac) e il comando
-  // mockup: la colonna a destra — in testa la riga grigia «Server MCP · sul Mac», in Panoramica «Da dove viene» (Sul tuo Mac) e «Comando»
-  check('PL2: la colonna dice la riga grigia e la Panoramica «Da dove viene» · «Comando»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-gray"]')?.textContent === 'Server MCP · sul Mac'`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Da dove viene')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Sul tuo Mac')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('node')`))
-  // la tab Autorizzazioni
+  // mockup: la colonna a destra — in testa la riga grigia «Server MCP, sul tuo Mac»; «Da dove viene» (Sul tuo Mac) e «Comando» stanno sotto «Dettagli»
+  check('PL2: la colonna dice la riga grigia e i «Dettagli» della Panoramica «Da dove viene» · «Comando»', await waitDom(cdp, `document.querySelector('[data-testid="plugin-card-gray"]')?.textContent === 'Server MCP, sul tuo Mac'`, 5_000) && await pageEval(cdp, `document.querySelector('[data-testid="plugin-overview-details"] button')?.click(); return true`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Da dove viene')`, 5_000) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('Sul tuo Mac')`) && await waitDom(cdp, `document.querySelector('[data-testid="plugin-overview"]')?.textContent?.includes('node')`))
+  // la tab Permessi
   await pageEval(cdp, `
-    const btn = [...document.querySelectorAll('[data-testid="plugin-card-tabs"] button')].find((b) => b.textContent.trim() === 'Autorizzazioni')
+    const btn = [...document.querySelectorAll('[data-testid="plugin-card-tabs"] button')].find((b) => b.textContent.trim() === 'Permessi')
     btn?.click(); return true
   `)
   // A4 (fase approvazioni-chiare): l'invio send_email dell'insieme fisso sta

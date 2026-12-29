@@ -46,6 +46,8 @@ try {
     await s.tasto({ type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
   }
   await wait("!!document.querySelector('[role=dialog] nav button')", 'settings')
+  await s.eval("document.querySelectorAll('#sandbot-settings-nav [aria-expanded=\"false\"]').forEach((b) => b.click());return true")
+  await s.attendi(`!!document.querySelector('[aria-label="Impostazioni del bot · Lea"]')`)
   await s.eval("document.querySelector('[aria-label=\"Impostazioni del bot · Lea\"]').click();return true")
   const field = '#permanent-instructions'
   const value = "document.querySelector('#permanent-instructions')?.value"
@@ -69,6 +71,8 @@ try {
     await s.tasto({ type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
   }
   await wait("!!document.querySelector('[role=dialog] nav button')", 'settings')
+  await s.eval("document.querySelectorAll('#sandbot-settings-nav [aria-expanded=\"false\"]').forEach((b) => b.click());return true")
+  await s.attendi(`!!document.querySelector('[aria-label="Impostazioni del bot · Lea"]')`)
   await s.eval("document.querySelector('[aria-label=\"Impostazioni del bot · Lea\"]').click();return true")
   await wait(`${value}==='Controlla ogni preventivo.'`, 'restored after reload')
   await s.clic('instruction-history')

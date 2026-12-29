@@ -1,14 +1,6 @@
-// The plugin's column (approved mockups of 27 December 2026): what opens on
-// the right of the Plugins page. In the head: the mark at 32, the grey line
-// «type · road · origin», the «Acceso» switch WITHOUT a word next to it and
-// the ⋯ menu (the connection test, «Ricollega» for OAuth); under it, the
-// state in words only when it is not fine, with the reason. The tabs
-// «Panoramica · Autorizzazioni · Account e bot» stay while the tab scrolls.
-// Panoramica: one label and one value per line («Da dove viene · Sicurezza ·
-// Account», then what else the data says). Autorizzazioni: a group per kind
-// with the group selector, one row per tool. «Bot che lo usano»: «Tutti i
-// bot» and one bot per row. «Rimuovi» at the bottom, in the red word, with
-// today's confirmation. The column does not use SettingsGroup / SettingsRow.
+// The plugin's column (mockups approved on 29 December 2026): what opens on the right of the Plugins page.
+// Whose account it is and the switch; under them what is wrong, with its command; then «Panoramica · Permessi ·
+// Account e bot», which stay while the tab scrolls. Where it comes from and where the data go are under «Dettagli».
 import './render-helper-install'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -41,7 +33,6 @@ const CARD_SRC = readFileSync(fileURLToPath(new URL('../components/PluginCard.ts
 const ROWS_SRC = readFileSync(fileURLToPath(new URL('../components/plugin/ServerSecretRows.tsx', import.meta.url)), 'utf8')
 
 const { PluginCard } = await import('../components/PluginCard')
-const { cardGrayLineOf } = await import('../lib/plugins-view')
 const { useStore } = await import('../store')
 
 const SERVER: McpServerInfo = {
@@ -98,132 +89,129 @@ const render = (server: McpServerInfo = SERVER, initial: Record<string, unknown>
 const factLabels = (overview: HtmlNode): string[] => findAll(overview, (n) => n.tag === 'dt').map((d) => textOf(d))
 const factValue = (overview: HtmlNode, label: string): string => {
   const dt = findAll(overview, (n) => n.tag === 'dt' && textOf(n) === label)[0]!
-  return textOf(dt.parent!.children[1]!)
+  return textOf(dt.parent!.children[dt.parent!.children.indexOf(dt) + 1]!)
 }
 
 describe('the column — the head', () => {
-  it('the column is named after the plugin; the head has the mark at 32, the grey line «Server MCP · registro MCP · ufficio», the switch WITHOUT a word next to it and the ⋯ menu', () => {
+  it('named after the plugin; the sign at 20, one grey line that says the kind and where it runs, the switch WITHOUT a word next to it, the ⋯ beside the ✕', () => {
     const root = render()
     const card = byId(root, 'plugin-card')[0]!
     expect(card.tag).toBe('aside')
     expect(card.attrs['aria-label']).toBe('ufficio')
     const head = byId(root, 'plugin-card-head')[0]!
-    expect(textOf(head)).toContain('Server MCP · registro MCP · ufficio')
-    expect(textOf(head)).not.toContain('Attivo')
-    expect(textOf(head)).not.toContain('Acceso')
+    expect(textOf(head)).toBe('Server MCP, sul tuo Mac')
     expect(el('plugin-card-active')!.props['aria-label']).toBe('Acceso')
-    expect(byId(root, 'plugin-card-menu-trigger')).toHaveLength(1)
-    expect(byId(root, 'plugin-card-menu')).toHaveLength(1)
-    // the mark is 32 (the tile of the mockup); the radius lives in lib/app-logos
-    const mark = findAll(head, (n) => has(n, 'size-8') && has(n, 'rounded-control'))
-    expect(mark.length).toBeGreaterThanOrEqual(1)
+    expect(findAll(head, (n) => has(n, 'size-5'))).toHaveLength(1)
+    const menu = byId(root, 'plugin-card-menu-trigger')[0]!
+    expect(hasAncestor(menu, (n) => n.attrs['data-col-head'] !== undefined)).toBe(true)
   })
 
-  it('the state in words ONLY when it is not fine: when it is fine no word; broken the red word with the reason; switched off «spento» in grey', () => {
+  it('the grey line says whose account it is, when there is one', () => {
+    expect(textOf(byId(render({ ...HTTP, auth: { kind: 'oauth' } }), 'plugin-card-gray')[0]!)).toBe('Server MCP, con il tuo account')
+    expect(textOf(byId(render({ ...SERVER, source: { kind: 'npm', package: 'x', version: '1' } }), 'plugin-card-gray')[0]!)).toBe('Server MCP, nel computer isolato')
+  })
+
+  it('no words when all is well or you switched it off; broken in red with the reason and «Riprova»; expired with «Ricollega»', () => {
     expect(byId(render(), 'plugin-card-state')).toHaveLength(0)
+    expect(byId(render({ ...SERVER, enabled: false, disabledReason: 'user' }), 'plugin-card-state')).toHaveLength(0)
+    expect(el('plugin-card-active')!.props['aria-checked']).toBe(false)
     const rotto = render({ ...SERVER, stateStatus: 'error', stateError: 'spawn node ENOENT' })
     const stato = byId(rotto, 'plugin-card-state')[0]!
-    expect(has(stato, 'text-destructive')).toBe(true)
-    expect(textOf(stato)).toBe('non parte')
+    expect(stato.attrs.role).toBe('alert')
+    expect(textOf(stato)).toContain('Non parte')
     expect(textOf(byId(rotto, 'plugin-card-why')[0]!)).toBe('spawn node ENOENT')
-    const spento = render({ ...SERVER, enabled: false, disabledReason: 'user' })
-    expect(textOf(byId(spento, 'plugin-card-state')[0]!)).toBe('spento')
-    expect(has(byId(spento, 'plugin-card-state')[0]!, 'text-destructive')).toBe(false)
-    // and for the server switched off by the user the switch stays (off)
-    expect(el('plugin-card-active')!.props['aria-checked']).toBe(false)
+    expect(byId(rotto, 'plugin-card-retry')).toHaveLength(1)
+    const scaduto = render({ ...HTTP, auth: { kind: 'oauth' }, needsReauth: true })
+    expect(textOf(byId(scaduto, 'plugin-card-state')[0]!)).toContain('Il collegamento è scaduto')
+    const reconnects = counter('connectorsReconnectServer')
+    ;(el('plugin-card-reconnect-now')!.props.onClick as () => void)()
+    expect(reconnects()).toEqual([['srv-http']])
   })
 
   it('switched off by Homun: «Riaccendi» IN PLACE OF the switch, and it turns it on (mcpSave enabled true without a reason)', () => {
     const root = render({ ...SERVER, enabled: false, firstOkAt: 1 })
     expect(byId(root, 'plugin-card-active')).toHaveLength(0)
-    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toBe('spento da Homun: non rispondeva')
+    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toContain('Spento da Homun: non rispondeva')
     ;(el('plugin-card-reenable')!.props.onClick as () => void)()
     const saved = callsOf('mcpSave').slice(-1)[0]!.args[0] as { enabled: boolean; disabledReason?: string }
     expect(saved.enabled).toBe(true)
     expect(saved.disabledReason).toBeUndefined()
   })
-
-  it('the grey line of the column (pure function): server «type · road · origin», connector «direct» or «via Composio»', () => {
-    expect(cardGrayLineOf({ server: SERVER }, 'it')).toBe('Server MCP · registro MCP · ufficio')
-    expect(cardGrayLineOf({ server: { id: 'x', name: 'x' } }, 'it')).toBe('Server MCP · sul Mac')
-    expect(cardGrayLineOf({ server: { id: 'x', name: 'x' } }, 'en')).toBe('MCP server · on your Mac')
-    expect(cardGrayLineOf({ app: { name: 'Notion', via: 'direct' } }, 'it')).toBe('Connettore · MCP diretto di Notion')
-    expect(cardGrayLineOf({ app: { name: 'Notion', via: 'composio' } }, 'en')).toBe('Connector · via Composio')
-  })
 })
 
-describe('the inner tabs are text, and stay while the tab scrolls', () => {
-  it('one tablist: Panoramica · Autorizzazioni · Account e bot, aria-selected on the active one, no filled pill', () => {
+describe('the inner tabs stay while the tab scrolls', () => {
+  it('one tablist: Panoramica · Permessi · Account e bot, aria-selected on the active one, pinned at the top of the scroll', () => {
     const root = render()
     const list = byId(root, 'plugin-card-tabs')[0]!
     expect(list.attrs.role).toBe('tablist')
     const tabs = findAll(list, (n) => n.attrs.role === 'tab')
-    expect(tabs.map((x) => textOf(x))).toEqual(['Panoramica', 'Autorizzazioni', 'Account e bot'])
+    expect(tabs.map((x) => textOf(x))).toEqual(['Panoramica', 'Permessi', 'Account e bot'])
     expect(tabs.map((x) => x.attrs['aria-selected'])).toEqual(['true', 'false', 'false'])
-    for (const x of tabs) expect(bgTokens(x)).toEqual([])
-    expect(CARD_SRC).toMatch(/<UnderlineTabs<PluginCardTab>/)
-    // the tabs and the head are pinned at the top of the scroll of the column: they stay while the tab scrolls
-    const pin = list.parent!.parent!
+    expect(tabs.map((x) => x.attrs.tabindex)).toEqual(['0', '-1', '-1'])
+    const pin = list.parent!
     for (const cls of ['sticky', 'top-0', 'bg-background']) expect(has(pin, cls), cls).toBe(true)
     expect(byId(pin, 'plugin-card-head')).toHaveLength(1)
     expect(hasAncestor(list, (n) => n.attrs['data-detail-column'] === 'scroll')).toBe(true)
   })
 })
 
-describe('Panoramica: one label and one value per line, in the order of the mockup', () => {
-  it('«Da dove viene» · «Sicurezza» · «Account», then «Comando» and «Dati» when the data has them; the values say where it runs and where the data go', () => {
-    const root = render(HTTP)
-    const overview = byId(root, 'plugin-overview')[0]!
-    expect(factLabels(overview)).toEqual(['Da dove viene', 'Sicurezza', 'Account', 'Comando', 'Dati'])
-    expect(factValue(overview, 'Da dove viene')).toBe('Sul tuo Mac')
-    expect(factValue(overview, 'Sicurezza')).toBe('gira sul tuo Mac · le chiavi stanno cifrate sul tuo Mac')
-    expect(factValue(overview, 'Account')).toBe('nessun account')
-    expect(factValue(overview, 'Comando')).toBe('https://mcp.ufficio.example/mcp')
-    expect(factValue(overview, 'Dati')).toBe('i dati vanno a mcp.ufficio.example')
+describe('Panoramica: what it is, whose account, who uses it, since when', () => {
+  it('«Tipo» · «Account» · «Bot» · «Collegato», the last one only when the data has it; the rest waits under «Dettagli»', () => {
+    const overview = byId(render({ ...HTTP, enabledFor: ['a-2'], firstOkAt: new Date(new Date().getFullYear(), 11, 20).getTime() }), 'plugin-overview')[0]!
+    expect(factLabels(overview)).toEqual(['Tipo', 'Account', 'Bot', 'Collegato'])
+    expect(factValue(overview, 'Tipo')).toBe('Server MCP')
+    expect(factValue(overview, 'Account')).toBe('Nessun account')
+    expect(factValue(overview, 'Bot')).toBe('Ricerche')
+    expect(factValue(overview, 'Collegato')).toBe('dal 20 dicembre')
+    const plain = byId(render(), 'plugin-overview')[0]!
+    expect(factLabels(plain)).toEqual(['Tipo', 'Account', 'Bot'])
+    expect(factValue(plain, 'Bot')).toBe('Tutti')
+    expect(findAll(plain, (n) => n.attrs['aria-expanded'] === 'false').map(textOf)).toEqual(['Dettagli'])
   })
 
-  it('a command server without an address does not show the line «Dati» (never made up): the road with its origin, the command, and no invented description', () => {
-    const root = render()
-    const overview = byId(root, 'plugin-overview')[0]!
-    expect(factLabels(overview)).toEqual(['Da dove viene', 'Sicurezza', 'Account', 'Comando'])
-    expect(factValue(overview, 'Da dove viene')).toBe('Il server del fornitore · ufficio')
-    expect(factValue(overview, 'Comando')).toBe('node ufficio-mcp.mjs')
-    expect(byId(root, 'plugin-overview-description')).toHaveLength(0)
+  it('«Dettagli»: where it comes from, where it runs and where the data go; a command as it is written, and no line without a fact', () => {
+    const http = byId(render(HTTP, { details: true }), 'plugin-overview-details')[0]!
+    expect(factLabels(http)).toEqual(['Da dove viene', 'Sicurezza', 'Comando', 'Dati'])
+    expect(factValue(http, 'Da dove viene')).toBe('Sul tuo Mac')
+    expect(factValue(http, 'Sicurezza')).toBe('Gira sul tuo Mac, le chiavi stanno cifrate sul tuo Mac')
+    expect(factValue(http, 'Comando')).toBe('https://mcp.ufficio.example/mcp')
+    expect(factValue(http, 'Dati')).toBe('I dati vanno a mcp.ufficio.example')
+    const stdio = byId(render(SERVER, { details: true }), 'plugin-overview-details')[0]!
+    expect(factLabels(stdio)).toEqual(['Da dove viene', 'Sicurezza', 'Comando'])
+    expect(factValue(stdio, 'Da dove viene')).toBe('Il server del fornitore · ufficio')
+    expect(factValue(stdio, 'Comando')).toBe('node ufficio-mcp.mjs')
   })
 })
 
-describe('Autorizzazioni: a group per kind, a selector per tool', () => {
-  it('per group: the title «name · N» with the selector on the right, and the tools as rows — no background per row; the F8 sentence at the bottom', () => {
+describe('Permessi: a section per kind, a choice per tool', () => {
+  it('the title «name · N» with the choice for all on the right, one line per tool with its own; the F8 sentence at the bottom', () => {
     const root = render()
-    const perms = byId(root, 'plugin-permissions')[0]!
     const read = byId(root, 'plugin-group-read')[0]!
-    const head = byId(root, 'plugin-group-head-read')[0]!
-    expect(textOf(head)).toBe('Sola lettura · 2')
-    expect(findAll(read, (n) => n.tag === 'select')).toHaveLength(3)
-    const tools = findAll(read, (n) => (n.attrs['data-testid'] ?? '').startsWith('plugin-tool-') && !(n.attrs['data-testid'] ?? '').startsWith('plugin-tool-select-'))
-    expect(tools.map((t) => t.attrs['data-testid'])).toEqual(['plugin-tool-search_emails', 'plugin-tool-read_email'])
-    for (const tool of tools) {
-      // a still row (settings row): the air of the tokens, no background
-      expect(has(tool, 'py-row-pad')).toBe(true)
-      expect(bgTokens(tool)).toEqual([])
-      expect(findAll(tool, (n) => n.tag === 'select')).toHaveLength(1)
-    }
-    expect(textOf(perms)).toMatch(/Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite\.$/)
-    expect(textOf(perms)).toMatch(/^Scegli cosa i bot possono fare da soli\. Vale per tutti i bot che lo usano\./)
+    expect(textOf(byId(root, 'plugin-group-head-read')[0]!)).toBe('Sola lettura · 2')
+    expect(findAll(read, (n) => n.tag === 'select').map((n) => n.attrs['aria-label'])).toEqual(['Sola lettura', 'Search emails', 'Read email'])
+    const tool = byId(root, 'plugin-tool-search_emails')[0]!
+    // what it does, in the words of who made it, under the pointer
+    expect(findAll(tool, (n) => n.attrs.title === 'search_emails: Cerca nella posta')).toHaveLength(1)
+    expect(textOf(byId(root, 'plugin-permissions')[0]!)).toMatch(/Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere anche se le hai consentite\.$/)
+  })
+
+  it('a connector without a list of its own says so instead of loading for ever', () => {
+    const app = { row: { app: { id: 'gmail', name: 'Gmail', logo: null, via: 'composio', composioSlug: 'gmail' }, tagline: null, connected: 'connected' } } as never
+    const root = parseHtml(renderHtml(createElement(PluginCard, { app, server: undefined, initial: { tools: [], permissions: PERMS }, onClose: () => undefined, onChanged: () => undefined } as never)))
+    expect(textOf(byId(root, 'plugin-permissions')[0]!)).toBe('Nessuno strumento elencato.')
   })
 })
 
 describe('Account e bot', () => {
-  it('«Bot che lo usano»: «Tutti i bot» with the switch, then ONE BOT PER ROW (the name on the left, the switch on the right)', () => {
+  it('«Chi lo usa»: «Tutti i bot» with the switch, then ONE BOT PER ROW (the name on the left, the switch on the right)', () => {
     const root = render()
     const accounts = byId(root, 'plugin-accounts')[0]!
     const list = byId(root, 'plugin-card-bots')[0]!
-    // the ListGroup: the title row, then the rows
-    const rows = list.children[1]!.children
+    const rows = list.children.slice(1)
     expect(rows.map((r) => textOf(r))).toEqual(['Tutti i bot', 'Competitoor', 'Ricerche'])
     for (const r of rows) expect(findAll(r, (n) => n.attrs.role === 'switch')).toHaveLength(1)
     expect(textOf(accounts)).toContain('Account')
-    expect(textOf(accounts)).toContain('nessun account')
+    expect(textOf(accounts)).toContain('Nessun account')
   })
 
   it('the switch of a bot writes enabledFor: from «all», switching one off keeps ALL THE OTHERS', async () => {
@@ -263,14 +251,13 @@ describe('Account e bot', () => {
 describe('the ⋯ menu of the head', () => {
   const items = (root: HtmlNode): string[] => findAll(byId(root, 'plugin-card-menu')[0]!, (n) => (n.attrs['data-mock'] ?? '') === 'dropdown-menu-item').map((i) => textOf(i))
 
-  it('for a server: «Prova la connessione», and «Ricollega» only for OAuth; for a connector (nothing to test) no menu', () => {
-    expect(items(render())).toEqual(['Prova la connessione'])
-    expect(items(render({ ...HTTP, auth: { kind: 'oauth' } }))).toEqual(['Prova la connessione', 'Ricollega'])
+  it('for a server: «Prova la connessione», «Ricollega» only for OAuth, and «Rimuovi»; for a connector «Scollega», nothing when it is not connected', () => {
+    expect(items(render())).toEqual(['Prova la connessione', 'Rimuovi'])
+    expect(items(render({ ...HTTP, auth: { kind: 'oauth' } }))).toEqual(['Prova la connessione', 'Ricollega', 'Rimuovi'])
     expect(CARD_SRC).toContain('data-testid="plugin-card-menu"')
-    capture.els.length = 0
-    const app = { row: { app: { id: 'notion', name: 'Notion', logo: null, via: 'direct', directId: 'notion' }, tagline: null, connected: 'connected' } } as never
-    const root = parseHtml(renderHtml(createElement(PluginCard, { app, server: undefined, initial: { tools: [], permissions: PERMS }, onClose: () => undefined, onChanged: () => undefined } as never)))
-    expect(byId(root, 'plugin-card-menu-trigger')).toHaveLength(0)
+    const notion = (connected: string | null): HtmlNode => parseHtml(renderHtml(createElement(PluginCard, { app: { row: { app: { id: 'notion', name: 'Notion', logo: null, via: 'direct', directId: 'notion' }, tagline: null, connected } }, server: undefined, initial: { tools: [], permissions: PERMS }, onClose: () => undefined, onChanged: () => undefined } as never)))
+    expect(items(notion('connected'))).toEqual(['Scollega'])
+    expect(byId(notion(null), 'plugin-card-menu-trigger')).toHaveLength(0)
   })
 
   it('«Prova la connessione» calls mcpTest on the server; the outcome is written in the head (plugin-card-test-result) until the next one', async () => {
@@ -278,7 +265,7 @@ describe('the ⋯ menu of the head', () => {
     ;(el('plugin-card-test')!.props.onSelect as () => void)()
     await new Promise((r) => setTimeout(r, 0))
     expect(callsOf('mcpTest').slice(-1)[0]!.args).toEqual(['srv-ufficio'])
-    expect(CARD_SRC).toContain('data-testid="plugin-card-test-result"')
+    expect(CARD_SRC).toContain('testId="plugin-card-test-result"')
   })
 })
 
@@ -289,7 +276,7 @@ describe('the column does not use SettingsGroup / SettingsRow', () => {
       expect(src).not.toMatch(/import \{ SettingsRow \}/)
       expect(src).not.toMatch(/<SettingsGroup\b|<SettingsRow\b/)
     }
-    expect(ROWS_SRC).toMatch(/<ListRow\b/)
+    expect(ROWS_SRC).toMatch(/<PanelItem\b/)
     const row = readFileSync(fileURLToPath(new URL('../components/settings/SettingsRow.tsx', import.meta.url)), 'utf8')
     expect(row).toContain('@[420px]:flex-row')
   })
@@ -309,7 +296,7 @@ describe('the column is the DetailColumn of the catalog', () => {
     expect(card.children[0]).toBe(heads[0])
     const title = findAll(row(root), (n) => has(n, 'font-medium'))[0]!
     expect(textOf(title)).toBe('ufficio')
-    const close = findAll(row(root), (n) => n.tag === 'button')[0]!
+    const close = findAll(row(root), (n) => n.tag === 'button').at(-1)!
     expect(close.attrs['aria-label']).toBe('Chiudi la colonna')
     expect(CARD_SRC).toMatch(/import \{ DetailColumn \} from '\.\/ui\/detail-column'/)
     expect(CARD_SRC).not.toMatch(/<PageShell\b|<PageHeader\b/)
@@ -322,18 +309,16 @@ describe('the column is the DetailColumn of the catalog', () => {
     expect(hasAncestor(gray, (n) => n.attrs['data-detail-column'] === 'scroll')).toBe(true)
     const rotto = render({ ...SERVER, stateStatus: 'error', stateError: 'spawn node ENOENT' })
     const stato = byId(rotto, 'plugin-card-state')[0]!
-    expect(has(stato, 'text-destructive')).toBe(true)
     expect(hasAncestor(stato, (n) => n.attrs['data-col-head'] !== undefined)).toBe(false)
     expect(textOf(byId(rotto, 'plugin-card-why')[0]!)).toBe('spawn node ENOENT')
   })
 
-  it('the controls of the head: the ⋯ is a Button icon only (32, no border), the switch is the one of the catalog (36 × 22)', () => {
+  it('the controls of the head: the ⋯ is a Button icon only, out of the drag strip, the switch is the one of the catalog (36 × 22)', () => {
     const root = render()
     const trigger = byId(root, 'plugin-card-menu-trigger')[0]!
     expect(trigger.attrs['data-slot']).toBe('button')
     expect(trigger.attrs['aria-label']).toBe('Altre azioni')
-    for (const cls of ['w-control-sm', 'h-control-sm', 'rounded-control']) expect(has(trigger, cls)).toBe(true)
-    expect(has(trigger.children[0]!, 'size-icon')).toBe(true)
+    expect(has(trigger, 'no-drag')).toBe(true)
     const toggle = byId(root, 'plugin-card-active')[0]!
     expect(has(toggle, 'w-9')).toBe(true)
     expect(has(toggle, 'h-5.5')).toBe(true)
@@ -345,7 +330,7 @@ describe('the column is the DetailColumn of the catalog', () => {
     expect(riaccendi.attrs['data-slot']).toBe('button')
     expect(has(riaccendi, 'border-input')).toBe(true)
     expect(has(riaccendi, 'bg-primary')).toBe(false)
-    expect(has(riaccendi, 'h-control-sm')).toBe(true)
+    expect(has(riaccendi, 'h-chip')).toBe(true)
     // a connector not connected: «Connetti» in tone (secondary), with its testid
     capture.els.length = 0
     const app = { row: { app: { id: 'notion', name: 'Notion', logo: null, via: 'direct', directId: 'notion' }, tagline: null, connected: null } } as never
@@ -357,15 +342,10 @@ describe('the column is the DetailColumn of the catalog', () => {
     expect(has(connetti, 'bg-primary')).toBe(false)
   })
 
-  it('the group titles («Account», «Bot che lo usano») are the labels of ListGroup: the same grey label they have elsewhere', () => {
+  it('the titles («Account», «Chi lo usa») are small and grey, and the panels stand 14 apart', () => {
     const root = render()
     const accounts = byId(root, 'plugin-accounts')[0]!
-    const labels = findAll(accounts, (n) => n.tag === 'h3').map((n) => textOf(n))
-    expect(labels).toEqual(['Account', 'Bot che lo usano'])
-    for (const h3 of findAll(accounts, (n) => n.tag === 'h3')) {
-      expect(has(h3, 'text-label')).toBe(true)
-      expect(has(h3, 'text-muted-foreground')).toBe(true)
-    }
+    expect(findAll(accounts, (n) => n.tag === 'h3').map((n) => textOf(n))).toEqual(['Account', 'Chi lo usa'])
     // the panels are siblings in the column of the content, 14 apart (gap-side-group)
     const content = accounts.parent!
     for (const cls of ['flex', 'flex-col', 'gap-side-group']) expect(has(content, cls)).toBe(true)

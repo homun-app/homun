@@ -497,11 +497,11 @@ try {
   await setDark(false)
   await setWindowWidth(1440)
   await pageEval(`document.querySelector('${SLACK_ROW}').click()`)
-  check('A4f its column opens with where it runs, the account and «Scollega»',
+  check('A4f its column opens with whose account it is and «Scollega»',
     await waitDom(`!!document.querySelector('[data-testid="plugin-card"]')`, 8_000) && await pageEval(`
       const c = document.querySelector('[data-testid="plugin-card"]')
-      return /Composio/.test(c.querySelector('[data-testid="plugin-card-gray"]')?.textContent ?? '')
-        && c.querySelector('[data-testid="plugin-accounts"]')?.textContent.includes('con la chiave di progetto') === true
+      return c.querySelector('[data-testid="plugin-card-gray"]')?.textContent === 'Connettore, con la chiave di progetto'
+        && c.querySelector('[data-testid="plugin-accounts"]')?.textContent.includes('Con la chiave di progetto') === true
         && c.querySelector('[data-testid="plugin-card-remove-bottom"]')?.textContent.trim() === 'Scollega'
     `), String(await pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.textContent.slice(0, 200) ?? ''`)))
   for (const [w, dark, tag] of VARIANTS) { await setWindowWidth(w); await setDark(dark); await shot(`dettaglio-${tag}.png`) }

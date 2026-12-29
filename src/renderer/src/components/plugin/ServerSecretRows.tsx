@@ -4,10 +4,9 @@
 // spot, «Salva» sends only the secret (mcp:replace-secret) and the row shows
 // the outcome of the test; headers and variables have a field for EVERY
 // saved name — the names are read, the values never — and only the written
-// ones are replaced; OAuth has «Ricollega» always, as the action of the row.
+// ones are replaced; OAuth has nothing to change here: «Ricollega» is in the menu of the column.
 // The state is the PURE reducer of lib/plugin-secret: the written value does
-// not stay after saving. Approved mockups (27 December 2026): the rows of
-// ListGroup, the actions as secondary buttons, the editor under its row.
+// not stay after saving.
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import { api } from '../../store'
@@ -16,9 +15,8 @@ import type { McpServerInfo } from '../../../../shared/types'
 import { Button } from '../ui/button'
 import { Field } from '../ui/field'
 import { Input } from '../ui/input'
-import { ListGroup } from '../ui/list-group'
-import { ListRow } from '../ui/list-row'
 import { Row } from '../ui/row'
+import { PanelButton, PanelItem, PanelSection } from '../ui/side-panel'
 import { Stack } from '../ui/stack'
 import { Text } from '../ui/text'
 import {
@@ -116,8 +114,6 @@ export function ServerAccountRow({ server, names, state, onAction, onChanged }: 
 }): React.ReactNode {
   const { t } = useLingui()
   const kind = accountKindOf(server, names)
-  // «Ricollega» is the action of OAuth — always, not only with needsReauth — and stays where the daemon asks for it on a non-OAuth server (as it was at the bottom of the card)
-  const reconnect = kind === 'oauth' || server.needsReauth === true
   // the names are known only once they have arrived: until then the headers do not open
   const headerNames = names?.headers ?? []
   const envNames = server.transport === 'stdio' ? (names?.env ?? []) : []
@@ -125,22 +121,14 @@ export function ServerAccountRow({ server, names, state, onAction, onChanged }: 
   const title = accountTitleOf(server, names)
   const result = state.result !== null && state.result.kind !== 'env' ? state.result : null
   return (
-    <ListGroup titolo={<Trans>Account</Trans>} testId="plugin-account-rows">
-      <ListRow
-        titolo={title}
-        sottotitolo={result !== null ? <ResultText result={result} /> : undefined}
-        azione={reconnect ? (
-          <Button variant="secondary" size="sm" data-testid="plugin-reconnect" onClick={() => { void api.connectorsReconnectServer(server.id).then(onChanged).catch(() => undefined) }}>
-            <Trans>Ricollega</Trans>
-          </Button>
-        ) : kind === 'bearer' ? (
-          <Button variant="secondary" size="sm" data-testid="plugin-token-change" onClick={() => onAction({ type: 'open', kind: 'bearer' })}>
-            <Trans>Cambia token</Trans>
-          </Button>
+    <PanelSection title={<Trans>Account</Trans>} testId="plugin-account-rows">
+      <PanelItem
+        name={title.charAt(0).toUpperCase() + title.slice(1)}
+        note={result !== null ? <ResultText result={result} /> : undefined}
+        end={kind === 'bearer' ? (
+          <PanelButton data-testid="plugin-token-change" onClick={() => onAction({ type: 'open', kind: 'bearer' })}><Trans>Cambia token</Trans></PanelButton>
         ) : kind === 'headers' ? (
-          <Button variant="secondary" size="sm" data-testid="plugin-headers-change" disabled={!names} onClick={() => onAction({ type: 'open', kind: 'headers' })}>
-            <Trans>Cambia</Trans>
-          </Button>
+          <PanelButton data-testid="plugin-headers-change" disabled={!names} onClick={() => onAction({ type: 'open', kind: 'headers' })}><Trans>Cambia</Trans></PanelButton>
         ) : undefined}
         below={state.kind === 'bearer'
           ? <SecretFields kind="bearer" names={['token']} state={state} onAction={onAction} onSave={save} />
@@ -149,18 +137,16 @@ export function ServerAccountRow({ server, names, state, onAction, onChanged }: 
             : undefined}
       />
       {envNames.length > 0 && (
-        <ListRow
+        <PanelItem
           testId="plugin-env-row"
-          titolo={t`variabili segrete: ${envNames.length}`}
-          sottotitolo={state.result !== null && state.result.kind === 'env' ? <ResultText result={state.result} /> : undefined}
-          azione={state.kind === 'env' ? undefined : (
-            <Button variant="secondary" size="sm" data-testid="plugin-env-change" onClick={() => onAction({ type: 'open', kind: 'env' })}>
-              <Trans>Cambia</Trans>
-            </Button>
+          name={t`Variabili segrete: ${envNames.length}`}
+          note={state.result !== null && state.result.kind === 'env' ? <ResultText result={state.result} /> : undefined}
+          end={state.kind === 'env' ? undefined : (
+            <PanelButton data-testid="plugin-env-change" onClick={() => onAction({ type: 'open', kind: 'env' })}><Trans>Cambia</Trans></PanelButton>
           )}
           below={state.kind === 'env' ? <SecretFields kind="env" names={envNames} state={state} onAction={onAction} onSave={save} /> : undefined}
         />
       )}
-    </ListGroup>
+    </PanelSection>
   )
 }

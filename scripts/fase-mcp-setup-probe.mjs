@@ -645,7 +645,7 @@ const closePluginPage = async (r, botName) => {
 }
 
 /**
- * La scheda interna della scheda del plugin (PL2: Panoramica · Autorizzazioni ·
+ * La scheda interna della scheda del plugin (PL2: Panoramica · Permessi ·
  * Account e bot): il clic sul nome e l'attesa che diventi ATTIVA
  * (aria-selected) — come cardTab in fase-plugin-pulita-probe.
  */
@@ -659,7 +659,7 @@ const cardText = (r) => r.pageEval(`return document.querySelector('${PLUGIN_CARD
 
 /** Porta la scheda in CIMA (la testata dev'essere nella cattura): il corpo che scorre è quello del suo guscio. */
 const cardToTop = (r) => r.pageEval(`
-  const scroll = document.querySelector('${PLUGIN_CARD} [data-page-shell="scroll"]')
+  const scroll = document.querySelector('${PLUGIN_CARD} [data-detail-column="scroll"]')
   if (scroll) scroll.scrollTop = 0
   return scroll ? 'top' : 'null'
 `)
@@ -906,8 +906,8 @@ async function corsa(mode, dataDir, debugPort) {
       const nomeDa = headDa ? await r.pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.getAttribute('aria-label') ?? null`) : null
       const grayDa = await r.pageEval(`return document.querySelector('[data-testid="plugin-card-gray"]')?.textContent.trim() ?? null`)
       const stateDa = await r.pageEval(`return document.querySelector('[data-testid="plugin-card-state"]')?.textContent.trim() ?? null`)
-      check('oauth: M6.2 la scheda si apre dalla riga: nome umano, riga grigia «Server MCP · registro MCP · <nome tecnico>», stato «da completare»',
-        nomeDa === 'Mattermost' && grayDa === `Server MCP · registro MCP · ${MATTERMOST_NAME}` && stateDa === 'da completare', JSON.stringify({ nome: nomeDa, gray: grayDa, state: stateDa }))
+      check('oauth: M6.2 la scheda si apre dalla riga: nome umano, riga grigia «Server MCP, <dove gira>», stato «Da completare»',
+        nomeDa === 'Mattermost' && /^Server MCP, /.test(grayDa ?? '') && stateDa === 'Da completare', JSON.stringify({ nome: nomeDa, gray: grayDa, state: stateDa }))
       // M6.2, la parte del MODULO: nel foglio il server «da completare» si
       // completava (server-sheet-setup con il campo dell'indirizzo). Riportata
       // al dettaglio di oggi — la scheda del plugin — con il selettore di oggi,
@@ -1083,8 +1083,8 @@ async function corsa(mode, dataDir, debugPort) {
       const schedaAperta = await r.waitDom(`!!document.querySelector('${PLUGIN_CARD}')`, 8000) && await pluginCardTab(r, 'Account e bot') &&
         await r.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-bots"] button[role="switch"][aria-label="Tutti i bot"]')`, 8000)
       const accountText = await r.pageEval(`return document.querySelector('${PLUGIN_CARD} [data-testid="plugin-accounts"]')?.textContent ?? ''`)
-      check('oauth: M6.2 la scheda del server collegato, «Account e bot»: il gruppo «Bot che lo usano» con «Tutti i bot»',
-        schedaAperta === true && accountText.includes('Bot che lo usano') && accountText.includes('Tutti i bot'), JSON.stringify({ schedaAperta, account: accountText.slice(0, 160) }))
+      check('oauth: M6.2 la scheda del server collegato, «Account e bot»: il gruppo «Chi lo usa» con «Tutti i bot»',
+        schedaAperta === true && accountText.includes('Chi lo usa') && accountText.includes('Tutti i bot'), JSON.stringify({ schedaAperta, account: accountText.slice(0, 160) }))
       // R5: nella scheda collegata NON c'è «Nessuna configurazione in attesa.»
       // (lo diceva quando era già collegato) — e, com'è la lista, lo stato in
       // parole solo quando non va (PP4)
@@ -1334,8 +1334,8 @@ try {
     const apertaFx = await f.waitDom(`!!document.querySelector('${PLUGIN_CARD} [data-testid="plugin-card-gray"]')`, 8000)
     const nomeFx = apertaFx ? await f.pageEval(`return document.querySelector('[data-testid="plugin-card"]')?.getAttribute('aria-label') ?? null`) : null
     const statoFx = await f.pageEval(`return document.querySelector('[data-testid="plugin-card-state"]')?.textContent.trim() ?? null`)
-    check('M7 la scheda della fixture si apre dalla riga, com\'era prima della connessione: il nome tecnico e lo stato «da completare»',
-      nomeFx === oldServer.name && statoFx === 'da completare', JSON.stringify({ nome: nomeFx, stato: statoFx }))
+    check('M7 la scheda della fixture si apre dalla riga, com\'era prima della connessione: il nome tecnico e lo stato «Da completare»',
+      nomeFx === oldServer.name && statoFx === 'Da completare', JSON.stringify({ nome: nomeFx, stato: statoFx }))
     await cardToTop(f)
     await sleep(400)
     await f.shot('m7-fixture-scheda-1440-chiaro.png')

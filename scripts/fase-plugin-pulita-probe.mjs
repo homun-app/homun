@@ -471,30 +471,32 @@ try {
     await setViewport(1200, 800)
     check('si torna alla lista', await backToList())
     await resetScroll(PAGE)
-    check('PP1: il clic sulla riga del server da 24 strumenti apre la scheda', await clickTestid('plugin-row-server:srv-plugin-01', 8_000) && await sonda.attendi(`!!document.querySelector('[data-testid="plugin-card"] [data-testid="plugin-permissions"]')?.textContent?.includes('azione_24')`, { entro: 10_000, motivo: 'la scheda con le 24 azioni' }).catch(() => false))
+    check('PP1: il clic sulla riga del server da 24 strumenti apre la scheda', await clickTestid('plugin-row-server:srv-plugin-01', 8_000) && await sonda.attendi(`!!document.querySelector('[data-testid="plugin-card"] [data-testid="plugin-permissions"]')?.querySelector('[data-testid="plugin-tool-azione_24"]')`, { entro: 10_000, motivo: 'la scheda con le 24 azioni' }).catch(() => false))
     const CARD = '[data-testid="plugin-card"]'
     // ---- PP4: la scheda dal vivo ----
     const head = await sonda.attendi(`(() => { const h = document.querySelector('[data-testid="plugin-card-head"]'); return h ? { text: (h.textContent ?? '').trim(), toggle: h.querySelector('[data-testid="plugin-card-active"]')?.getAttribute('aria-label') ?? null, switches: h.querySelectorAll('[role="switch"]').length } : null })()`, { entro: 5_000, passo: 250, motivo: 'la testata della scheda' }).catch(() => null)
     check('PP4: la testata non ha parole di stato quando tutto va (niente «attivo», niente «Acceso» accanto all\'interruttore)', head !== null && !/attivo/i.test(head.text) && head.switches === 1 && head.toggle === 'Acceso', JSON.stringify(head))
-    check('PP4: la testata ha la riga grigia «Server MCP · sul Mac»', head !== null && head.text.includes('Server MCP · sul Mac'), JSON.stringify(head?.text))
+    check('PP4: la testata ha la riga grigia «Server MCP, sul tuo Mac»', head !== null && head.text.includes('Server MCP, sul tuo Mac'), JSON.stringify(head?.text))
     // mockup: «Rimuovi» sta in fondo ad «Account e bot»; il menu ⋯ (portale: esiste solo aperto) tiene la prova della connessione
     await clickTestid('plugin-card-menu-trigger')
     const menu = await sonda.attendi(`(() => { const m = document.querySelector('[data-testid="plugin-card-menu"]'); return m ? [...m.querySelectorAll('[role="menuitem"]')].map((i) => (i.textContent ?? '').trim()) : null })()`, { entro: 3_000, motivo: 'il menu ⋯ aperto' }).catch(() => null)
-    check('PP4: il menu ⋯ della testata c\'è, con «Prova la connessione» (Rimuovi sta in fondo ad Account e bot)', Array.isArray(menu) && menu.length === 1 && menu[0] === 'Prova la connessione', JSON.stringify(menu))
+    check('PP4: il menu ⋯ della testata c\'è, con «Prova la connessione» e «Rimuovi»', Array.isArray(menu) && menu.join() === 'Prova la connessione,Rimuovi', JSON.stringify(menu))
     await sonda.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true`)
     const tabsLive = await sonda.eval(`const l = document.querySelector('[data-testid="plugin-card-tabs"]'); return l ? { role: l.getAttribute('role'), tabs: [...l.querySelectorAll('[role="tab"]')].map((b) => ({ t: (b.textContent ?? '').trim(), sel: b.getAttribute('aria-selected'), full: (b.className ?? '').includes('bg-foreground') })) } : null`)
     check('PP4: le schede interne sono testo (tablist, aria-selected, nessuna pillola nera)', tabsLive?.role === 'tablist' && tabsLive.tabs.length === 3 && tabsLive.tabs.filter((x) => x.sel === 'true').length === 1 && tabsLive.tabs.every((x) => !x.full), JSON.stringify(tabsLive))
-    const overviewLive = await sonda.eval(`const o = document.querySelector('[data-testid="plugin-overview"]'); return o ? { text: (o.textContent ?? ''), boxes: o.querySelectorAll('[class*="bg-muted/"]').length, labels: [...o.querySelectorAll('dt')].map((p) => (p.textContent ?? '').trim()).slice(0, 4) } : null`)
-    check('PP4: la Panoramica ha le righe «Da dove viene» e Sicurezza (senza riquadri; «Dati» solo se c\'è un fatto)', overviewLive !== null && overviewLive.labels.includes('Da dove viene') && overviewLive.labels.includes('Sicurezza') && overviewLive.boxes === 0 && !overviewLive.labels.includes('Dati'), JSON.stringify(overviewLive))
-    await cardTab('Autorizzazioni')
+    await sonda.eval(`document.querySelector('[data-testid="plugin-overview-details"] [aria-expanded="false"]')?.click(); return true`)
+    await sonda.attendi(`document.querySelectorAll('[data-testid="plugin-overview-details"] dt').length > 0`, { entro: 3_000, motivo: 'i dettagli aperti' }).catch(() => undefined)
+    const overviewLive = await sonda.eval(`const o = document.querySelector('[data-testid="plugin-overview"]'); return o ? { text: (o.textContent ?? ''), boxes: o.querySelectorAll('[class*="bg-muted/"]').length, labels: [...o.querySelectorAll('dt')].map((p) => (p.textContent ?? '').trim())} : null`)
+    check('PP4: la Panoramica ha, sotto «Dettagli», «Da dove viene» e «Sicurezza» (senza riquadri; «Dati» solo se c\'è un fatto)', overviewLive !== null && overviewLive.labels.includes('Da dove viene') && overviewLive.labels.includes('Sicurezza') && overviewLive.boxes === 0 && !overviewLive.labels.includes('Dati'), JSON.stringify(overviewLive))
+    await cardTab('Permessi')
     const permsLive = await sonda.eval(`const g = document.querySelector('[data-testid="plugin-group-read"]'); return g ? { head: (g.querySelector('[data-testid="plugin-group-head-read"]')?.textContent ?? '').trim(), rows: g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])').length, withBg: [...g.querySelectorAll('[data-testid^="plugin-tool-"]:not([data-testid^="plugin-tool-select-"])')].filter((r) => [...r.classList].some((c) => /^bg-(muted|card)/.test(c))).length, divide: [...g.querySelectorAll('.divide-y')].length } : null`)
-    check('PP4: Autorizzazioni: intestazione «Sola lettura · 12», 12 azioni senza fondo (righe di ListGroup, senza filetto)', permsLive !== null && permsLive.head === 'Sola lettura · 12' && permsLive.rows === 12 && permsLive.withBg === 0 && permsLive.divide === 0, JSON.stringify(permsLive))
+    check('PP4: Permessi: intestazione «Sola lettura · 12», 12 azioni senza fondo (senza filetto)', permsLive !== null && permsLive.head === 'Sola lettura · 12' && permsLive.rows === 12 && permsLive.withBg === 0 && permsLive.divide === 0, JSON.stringify(permsLive))
     await cardTab('Account e bot')
-    const botsLive = await sonda.eval(`const b = document.querySelector('[data-testid="plugin-card-bots"]'); return b ? { rows: [...(b.children[1]?.children ?? [])].map((r) => (r.textContent ?? '').trim()), switches: b.querySelectorAll('[role="switch"]').length, account: (document.querySelector('[data-testid="plugin-account-rows"]')?.textContent ?? '').includes('nessun account') } : null`)
-    check('PP4: «Bot che lo usano» a filo: «Tutti i bot» e un bot per riga, ognuno col suo interruttore', // (tra i bot c'è anche quello principale dell'app: «Bot»)
+    const botsLive = await sonda.eval(`const b = document.querySelector('[data-testid="plugin-card-bots"]'); return b ? { rows: [...b.children].slice(1).map((r) => (r.textContent ?? '').trim()), switches: b.querySelectorAll('[role="switch"]').length, account: (document.querySelector('[data-testid="plugin-account-rows"]')?.textContent ?? '').includes('Nessun account') } : null`)
+    check('PP4: «Chi lo usa» a filo: «Tutti i bot» e un bot per riga, ognuno col suo interruttore', // (tra i bot c'è anche quello principale dell'app: «Bot»)
     botsLive !== null && botsLive.rows[0] === 'Tutti i bot' && bots.every((x) => botsLive.rows.includes(x.name)) && botsLive.rows.length === new Set(botsLive.rows).size && botsLive.switches === botsLive.rows.length && botsLive.account, JSON.stringify(botsLive))
     // le tre schede, chiare e scure, in cima
-    for (const [label, nome] of [['Panoramica', '2-scheda-panoramica-1200x800'], ['Autorizzazioni', '2-scheda-autorizzazioni-1200x800'], ['Account e bot', '2-scheda-account-1200x800']]) {
+    for (const [label, nome] of [['Panoramica', '2-scheda-panoramica-1200x800'], ['Permessi', '2-scheda-autorizzazioni-1200x800'], ['Account e bot', '2-scheda-account-1200x800']]) {
       check(`la scheda ha la scheda interna «${label}»`, (await cardTab(label)) && (await activeCardTab()) === label, String(await activeCardTab()))
       await resetScroll(CARD)
       await shot(`${nome}-chiaro`)
@@ -505,8 +507,8 @@ try {
     // le misure alle due larghezze
     for (const [w, h] of [[1200, 800], [900, 600]]) {
       await setViewport(w, h)
-      await cardTab('Autorizzazioni')
-      await scrollChecks('PP1 la scheda · Autorizzazioni', CARD, `[...document.querySelectorAll('[data-testid="plugin-card"] [data-testid^="plugin-tool-"]')].at(-1)`, 'l\'ultima azione')
+      await cardTab('Permessi')
+      await scrollChecks('PP1 la scheda · Permessi', CARD, `[...document.querySelectorAll('[data-testid="plugin-card"] [data-testid^="plugin-tool-"]')].at(-1)`, 'l\'ultima azione')
       await cardTab('Account e bot')
       await scrollChecks('PP1 la scheda · Account e bot', CARD, `[...document.querySelectorAll('[data-testid="plugin-card"] [data-testid="plugin-accounts"] button')].find((b) => /^(Rimuovi|Scollega)( davvero)?$/.test((b.textContent ?? '').trim()))`, '«Rimuovi»', { requireOverflow: false })
     }
@@ -546,7 +548,7 @@ try {
     const rowRotto = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-rotto"]')?.textContent ?? ''`)
     check('PP4: il server rotto dice «Non parte» con «Vedi perché»', /Non parte/.test(rowRotto) && /Vedi perché/.test(rowRotto), rowRotto.slice(0, 100))
     const rowOk = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-plugin-01"]')?.textContent ?? ''`)
-    check('PP4: la riga di un server che funziona dice «Attivo, tutti i bot» (mockup), senza la riga grigia (sta nella colonna)', /Attivo, tutti i bot/.test(rowOk) && !/Server MCP · sul Mac/.test(rowOk), rowOk.slice(0, 140))
+    check('PP4: la riga di un server che funziona dice «Attivo, tutti i bot» (mockup), senza la riga grigia (sta nella colonna)', /Attivo, tutti i bot/.test(rowOk) && !/Server MCP, sul tuo Mac/.test(rowOk), rowOk.slice(0, 140))
     const logo = await sonda.eval(`const img = document.querySelector('[data-testid="plugin-row-server:srv-plugin-01"] img, [data-testid="plugin-row-server:srv-plugin-01"] span'); const r = img?.getBoundingClientRect(); return r ? Math.round(r.width) : null`)
     check('PP4: il logo della riga è da 32px', logo === 32, `largo ${logo}px`)
     const rowBots = await sonda.eval(`return document.querySelector('[data-testid="plugin-row-server:srv-spento"]')?.textContent ?? ''`)

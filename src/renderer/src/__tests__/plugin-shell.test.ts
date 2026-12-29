@@ -206,7 +206,7 @@ describe('the page, its inner pages and the column use the shell of the catalog'
     expect(textOf(body)).toContain('Rimuovi')
     // the inner tabs stay in the body, pinned at its top (the mockup keeps them out of the scroll)
     const tabs = findAll(body, (n) => n.attrs['data-testid'] === 'plugin-card-tabs')[0]!
-    const pin = tabs.parent!.parent!
+    const pin = tabs.parent!
     for (const cls of ['sticky', 'top-0']) expect(has(pin, cls)).toBe(true)
     // and the page, with the column open, keeps its own body that scrolls as a direct child of its area
     const { PluginPanel } = await import('../components/PluginPanel')

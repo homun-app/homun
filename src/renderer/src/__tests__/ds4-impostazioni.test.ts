@@ -235,8 +235,11 @@ describe('Settings fill the window', () => {
 
   it('every bot has its settings in the left column', () => {
     setStoreStateForRender(useStore, { agents: [{ id: 'a_1', name: 'Conti', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }], activeId: 'a_1', mainAgentId: 'a_1', openGroupId: null } as never)
-    const bot = byTag(nav(renderTab('generale')), 'button').at(-1)!
-    expect([textOf(bot), accessibleName(bot)]).toEqual(['Conti', 'Impostazioni del bot · Conti'])
+    // folded until you look for one or are in one: the sections stay in sight
+    const title = byTag(nav(renderTab('generale')), 'button').at(-1)!
+    expect([textOf(title), title.attrs['aria-expanded']]).toEqual(['Bot', 'false'])
+    const bot = byTag(nav(renderTab('bot:a_1')), 'button').at(-1)!
+    expect([textOf(bot), accessibleName(bot), bot.attrs['aria-current']]).toEqual(['Conti', 'Impostazioni del bot · Conti', 'page'])
   })
 
   it('«Torna alla guida» sits in the head only while the guide waits for a model', () => {

@@ -314,14 +314,61 @@ export function PanelStatus({ waiting, small, children, end, testId }: { waiting
   )
 }
 
-/** The views of one place, as wide as each other: they never move. */
-export function PanelSegments<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange(value: T): void }): ReactNode {
+/** The views of one place, as wide as each other: they never move. With `tabs` each one opens a panel of its own. */
+export function PanelSegments<T extends string>({ label, value, options, onChange, tabs, testId }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange(value: T): void; tabs?: boolean; testId?: string }): ReactNode {
+  const move = (e: React.KeyboardEvent<HTMLButtonElement>, i: number): void => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!tabs || !step) return
+    e.preventDefault()
+    const next = (i + step + options.length) % options.length
+    onChange(options[next]!.value)
+    ;(e.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus()
+  }
   return (
-    <div role="radiogroup" aria-label={label} className="grid flex-1 auto-cols-fr grid-flow-col gap-hair rounded-segment bg-muted p-hair">
-      {options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}
+    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={label} data-testid={testId} className="grid flex-1 auto-cols-fr grid-flow-col gap-hair rounded-segment bg-muted p-hair">
+      {options.map((o, i) => <button key={o.value} type="button" {...(tabs ? { role: 'tab', 'aria-selected': o.value === value, tabIndex: o.value === value ? 0 : -1 } : { role: 'radio', 'aria-checked': o.value === value })} onClick={() => onChange(o.value)} onKeyDown={(e) => move(e, i)}
         className={cn('h-7 min-w-0 cursor-pointer truncate rounded-control text-body outline-none focus-visible:ring-2 focus-visible:ring-ring', o.value === value ? 'bg-popover text-foreground ring-1 ring-border' : 'text-muted-foreground hover:text-foreground')}>{o.label}</button>)}
     </div>
   )
+}
+
+/** What stays at the top of a column while the rest scrolls under it. */
+export function PanelPin({ children }: { children: ReactNode }): ReactNode {
+  return <div className="sticky top-0 z-10 -mb-2 flex flex-col gap-side-group bg-background pb-2">{children}</div>
+}
+
+/** Some lines of a column under a small title, with its command at the right end. With `onToggle` the title folds them. */
+export function PanelSection({ title, end, open, onToggle, children, testId }: { title: ReactNode; end?: ReactNode; open?: boolean; onToggle?(): void; children: ReactNode; testId?: string }): ReactNode {
+  return (
+    <section data-testid={testId}>
+      <div className="flex h-7 items-center justify-between gap-2 text-small text-muted-foreground">
+        {onToggle
+          ? <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-full cursor-pointer items-center gap-1 rounded-control outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3">{title}<Icon icon={open ? ChevronDown : ChevronRight} /></button>
+          : <h3>{title}</h3>}
+        {end}
+      </div>
+      {(!onToggle || open) && children}
+    </section>
+  )
+}
+
+/** One line of a section: what it is on the left, what you decide about it on the right. */
+export function PanelItem({ mark, name, hint, note, end, below, testId }: { mark?: ReactNode; name: ReactNode; hint?: string; /** one small line under the name */ note?: ReactNode; end?: ReactNode; /** what opens under the line */ below?: ReactNode; testId?: string }): ReactNode {
+  return (
+    <div data-testid={testId} className="flex flex-col gap-2 py-label-gap">
+      <div className="flex items-center gap-2">
+        {mark}
+        <div className="min-w-0 flex-1" title={hint}><div className="truncate">{name}</div>{note && <div className="truncate text-small text-muted-foreground">{note}</div>}</div>
+        {end && <span className="flex shrink-0 items-center gap-2">{end}</span>}
+      </div>
+      {below}
+    </div>
+  )
+}
+
+/** The small choice at the end of a line: as wide as the word it shows. */
+export function PanelSelect({ className, ...rest }: React.ComponentProps<'select'>): ReactNode {
+  return <select data-slot="select" className={cn('select-arrow select-arrow-small field-sizing-content h-7 shrink-0 cursor-pointer rounded-control border border-input bg-background py-0 pr-6 pl-row-inset text-body text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring', className)} {...rest} />
 }
 
 /** A command of the column, in words. */

@@ -379,8 +379,6 @@ describe('the accounts of a Composio app are rows as the rest of the column', ()
     const root = parseHtml(renderHtml(createElement(GatewayAccountsSection, { app, appName: 'Gmail', onChanged: () => undefined } as never)))
     const section = byId(root, 'app-accounts')[0]!
     const first = byId(root, 'app-account-a1')[0]!
-    // a still row (settings row): the air of the tokens
-    expect(has(first, 'py-row-pad')).toBe(true)
     expect(textOf(first)).toContain('fabio@studio.example')
     expect(textOf(first)).not.toContain('Da ricollegare')
     expect(textOf(byId(root, 'app-account-a2')[0]!)).toContain('Da ricollegare')
@@ -393,10 +391,9 @@ describe('the accounts of a Composio app are rows as the rest of the column', ()
       expect(has(a, 'bg-primary')).toBe(false)
     }
     expect(has(actions[1]!, 'text-destructive')).toBe(true)
-    // the row that adds: a ListRow one can click, with the icon in place of the «+» written in the text
     const add = byId(root, 'app-add-account')[0]!
-    expect(add.attrs.role).toBe('button')
+    expect(add.tag).toBe('button')
     expect(textOf(add)).toBe('Aggiungi un altro account')
-    expect(add.children[0]!.children[0]!.attrs.class).toContain('lucide-plus')
+    expect(add.children[0]!.attrs.class).toContain('lucide-plus')
   })
 })

@@ -63,7 +63,7 @@ import { ChatHead } from '../components/ui/chat-head'
 import { File as FileIcon, LayoutGrid, List, ListChecks, RefreshCw } from '../components/ui/glyphs'
 import { JobSign } from '../components/ui/job-sign'
 import { PanelTabs, PanelTabsEnd } from '../components/ui/panel-tabs'
-import { SideAction, SideEdit, SideSection, SideUndo } from '../components/ui/side-list'
+import { SideAction, SideEdit, SideSection, SideTitle, SideUndo } from '../components/ui/side-list'
 import { PanelAlert, PanelAsk, PanelBack, PanelBody, PanelButton, PanelColumn, PanelFoot, PanelGroup, PanelList, PanelNote, PanelRow, PanelScreen, PanelSearch, PanelSheet, PanelStatus, PanelStep, PanelSteps, PanelStrip, PanelThumb, WorkChip } from '../components/ui/side-panel'
 import { ScreenBar, ScreenFrame, ScreenPlace, ScreenStill } from '../components/ui/screen'
 import { Card } from '../components/ui/card'
@@ -632,6 +632,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
       {id === 'colonna-sinistra' && <div className="flex w-60 flex-col bg-sidebar p-2 text-body">
         <SideSection first><SideEdit title><Trans>Nome della sezione</Trans></SideEdit></SideSection>
         <SideSection><div className="flex h-control items-center"><span className="flex-1">Offerte clienti</span><SideAction shown><Trans>Ripristina</Trans></SideAction></div></SideSection>
+        <SideSection><SideTitle open={false} onToggle={() => undefined}><Trans>Squadre</Trans></SideTitle></SideSection>
         <SideSection><SideUndo text="Eliminato: Conti" action="Annulla" onAction={() => undefined} /></SideSection>
       </div>}
       {id === 'colonna-destra' && <div className="grid grid-cols-2 items-start gap-4">

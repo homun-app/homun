@@ -64,6 +64,8 @@ try {
     await s.tasto({ type, key: ',', code: 'Comma', windowsVirtualKeyCode: 188, nativeVirtualKeyCode: 188, modifiers: 4 })
   }
   await wait("!!document.querySelector('[role=dialog] nav button')", 'settings')
+  await s.eval("document.querySelectorAll('#sandbot-settings-nav [aria-expanded=\"false\"]').forEach((b) => b.click());return true")
+  await s.attendi(`!!document.querySelector('[aria-label="Impostazioni del bot · Lea"]')`)
   await s.eval("document.querySelector('[aria-label=\"Impostazioni del bot · Lea\"]').click();return true")
   await s.clic('export-role')
   await wait("!!document.querySelector('[data-testid=role-routine]')", 'select routine')

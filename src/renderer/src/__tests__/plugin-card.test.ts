@@ -69,35 +69,35 @@ const render = (props: Record<string, unknown> = {}): string => renderHtml(creat
 } as never))
 
 describe('PL2: la scheda di un plugin — le schede interne', () => {
-  it('header con nome e stato; le tre schede Panoramica · Autorizzazioni · Account e bot', () => {
+  it('header con nome e stato; le tre schede Panoramica · Permessi · Account e bot', () => {
     const root = parseHtml(render())
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
     expect(texts).toContain('ufficio')
     expect(texts).toContain('Panoramica')
-    expect(texts).toContain('Autorizzazioni')
+    expect(texts).toContain('Permessi')
     expect(texts).toContain('Account e bot')
   })
 })
 
-describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
+describe('PL2: Permessi — la divisione e i selettori', () => {
   it('un server con annotazioni divide Sola lettura e Scrittura; senza annotazioni → Altro', () => {
     const root = parseHtml(render())
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
     expect(texts).toMatch(/Sola lettura · 2/)
-    expect(texts).toContain('search_emails')
+    expect(texts).toContain('Search emails')
     // A4 (fase approvazioni-chiare): Scrittura · 2 — delete_email e l'invio
     // send_email dell'insieme fisso (col lucchetto), che prima stava in Altro
     expect(texts).toMatch(/Scrittura · 2/)
-    expect(texts).toContain('delete_email')
+    expect(texts).toContain('Delete email')
     expect(texts).toMatch(/Altro · 1/)
-    expect(texts).toContain('create_draft')
+    expect(texts).toContain('Create draft')
   })
 
   it('l\'insieme fisso (invii) mostra il lucchetto e NON offre «Sempre»', () => {
     const root = parseHtml(render())
     const send = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-tool-send_email')[0]
     expect(send).toBeTruthy()
-    expect(textOf(send!)).toContain('send_email')
+    expect(textOf(send!)).toContain('Send email')
     // il lucchetto (icona lucide Lock) accanto allo strumento fisso
     const lock = findAll(send!, (n) => n.attrs['aria-label'] === 'azione dell\'insieme fisso: chiede sempre')[0]
     expect(lock).toBeTruthy()
@@ -114,7 +114,7 @@ describe('PL2: Autorizzazioni — la divisione e i selettori', () => {
   it('la frase F8 sta sotto i selettori (contenuti non fidati → le scritture tornano a chiedere)', () => {
     const root = parseHtml(render())
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toMatch(/Le scelte: Sempre · Chiedi · Blocca\. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere/)
+    expect(texts).toMatch(/Valgono per tutti i bot che lo usano\. Dopo che un bot ha letto contenuti non fidati, le azioni di scrittura tornano a chiedere/)
   })
 
   it('cambiare un selettore SCRIVE la regola per strumento (solo quella, permissions:change)', async () => {
@@ -155,8 +155,8 @@ describe('PL2: Account e bot', () => {
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
     // PP4 (fase plugin-pulita): lo stato in parole solo quando non va — un server che funziona non dice «attivo»
     expect(texts).not.toContain('attivo')
-    expect(texts).toContain('nessun account')
-    expect(texts).toContain('Bot che lo usano')
+    expect(texts).toContain('Nessun account')
+    expect(texts).toContain('Chi lo usa')
     expect(texts).toContain('Tutti i bot')
     expect(texts).toContain('Competitoor')
   })
@@ -180,22 +180,21 @@ describe('PL2: Account e bot', () => {
 // ---- V4 (fase stato-vivo): il server spento da Homun ha il bottone Riaccendi ----
 
 describe('V4: server spento non dall\'utente — stato onesto e bottone Riaccendi che accende e testa', () => {
-  it('la testata dice «spento da Homun: non rispondeva» e il bottone Riaccendi c\'è', () => {
+  it('la testata dice «Spento da Homun: non rispondeva» e il bottone Riaccendi c\'è', () => {
     const html = render({ server: { ...SERVER, enabled: false, firstOkAt: 1732227960000 } as never })
     const root = parseHtml(html)
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('spento da Homun: non rispondeva')
+    expect(texts).toContain('Spento da Homun: non rispondeva')
     const btn = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-card-reenable')[0]
     expect(btn).toBeTruthy()
     expect(textOf(btn!)).toBe('Riaccendi')
   })
 
-  it('spento dall\'utente: nessun bottone Riaccendi (lo stato è «spento» e basta)', () => {
+  it('spento dall\'utente: nessun bottone Riaccendi (lo dice l\'interruttore spento)', () => {
     const html = render({ server: { ...SERVER, enabled: false, disabledReason: 'user' } as never })
     const root = parseHtml(html)
     expect(findAll(root, (n) => n.attrs['data-testid'] === 'plugin-card-reenable')).toHaveLength(0)
-    const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('spento')
+    expect(findAll(root, (n) => n.attrs['data-testid'] === 'plugin-card-active').map((n) => n.attrs['aria-checked'])).toEqual(['false'])
   })
 
   it('il click chiama mcpSave con enabled true e SENZA disabledReason (il test U5 parte da lì)', () => {

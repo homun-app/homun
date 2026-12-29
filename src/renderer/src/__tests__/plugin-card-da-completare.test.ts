@@ -137,7 +137,7 @@ describe('PL7: «Completa» porta dove si completa', () => {
 
   it('la scheda di un server «da completare» si apre su «Account e bot» anche senza tab chiesta (il clic sulla riga), e lì sta il posto del modulo', () => {
     const root = pagina([DA_COMPLETARE], { serverId: ID })
-    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toBe('da completare')
+    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toBe('Da completare')
     expect(schedaAttiva(root)).toBe('Account e bot')
     // lo spec arriva dall'api (connectors:server-setup) e il render statico non fa girare gli effect: il posto del modulo dice che sta caricando
     const accounts = byId(root, 'plugin-accounts')[0]!
@@ -178,7 +178,7 @@ describe('PL7: nella scheda «da completare» c’è IL modulo della card', () =
     expect(byId(root, 'plugin-account-rows')).toHaveLength(0)
     expect(byId(root, 'plugin-reconnect')).toHaveLength(0)
     // lo stato resta quello della testata (PP4: la parola quando non va)
-    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toBe('da completare')
+    expect(textOf(byId(root, 'plugin-card-state')[0]!)).toBe('Da completare')
   })
 
   it('compilato e confermato: il modulo chiama connectorsServerConnect coi suoi valori, la scheda dice l’esito in testa e chiede il dato nuovo', async () => {
@@ -200,7 +200,7 @@ describe('PL7: nella scheda «da completare» c’è IL modulo della card', () =
     expect(byId(dopo, 'plugin-card-setup')).toHaveLength(0)
     expect(byId(dopo, 'plugin-card-state')).toHaveLength(0)
     expect(byId(dopo, 'plugin-account-rows')).toHaveLength(1)
-    expect(map(dopo)).not.toContain('da completare')
+    expect(map(dopo)).not.toContain('Da completare')
   })
 
   it('se lo spec non serve (needsSetup false) la scheda mostra la riga Account di oggi', () => {

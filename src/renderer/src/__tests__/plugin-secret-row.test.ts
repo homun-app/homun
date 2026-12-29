@@ -73,7 +73,7 @@ describe("PP2: la riga Account dice che account c'è — e ha la sua azione", ()
   it('un server col token: «token aziendale» e «Cambia token» a destra', () => {
     const root = parseHtml(render(HTTP))
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('token aziendale')
+    expect(texts).toContain('Token aziendale')
     const change = byId(root, 'plugin-token-change')[0]
     expect(change).toBeTruthy()
     expect(textOf(change!)).toBe('Cambia token')
@@ -84,32 +84,25 @@ describe("PP2: la riga Account dice che account c'è — e ha la sua azione", ()
   it('un server senza segreti: «nessun account», nessuna azione', () => {
     const root = parseHtml(render({ ...HTTP, id: 'srv-niente', auth: undefined }))
     const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('nessun account')
+    expect(texts).toContain('Nessun account')
     expect(byId(root, 'plugin-token-change')).toHaveLength(0)
-    expect(byId(root, 'plugin-reconnect')).toHaveLength(0)
   })
 
-  it('OAuth: «con il tuo account» e «Ricollega» SEMPRE visibile, anche senza needsReauth', () => {
+  it('OAuth: «Con il tuo account», senza niente da cambiare: «Ricollega» sta sempre nel menu ⋯ della colonna (plugin-card-flat)', () => {
     const root = parseHtml(render(OAUTH))
-    const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
-    expect(texts).toContain('con il tuo account')
-    expect(byId(root, 'plugin-reconnect')).toHaveLength(1)
-    // Ricollega rifà l'OAuth del server (connectors:reconnect-server)
-    const r = el('plugin-reconnect')!
-    stubApiMethod('connectorsReconnectServer', () => ({ ok: true }))
-    ;(r.props.onClick as () => void)()
-    expect(callsOf('connectorsReconnectServer').map((c) => c.args)).toEqual([['srv-oauth']])
+    expect(findAll(root, () => true).map((n) => textOf(n)).join('\n')).toContain('Con il tuo account')
+    expect(byId(root, 'plugin-token-change')).toHaveLength(0)
   })
 
   it('un server con le intestazioni: «intestazioni: 2» e «Cambia»; uno stdio con segreti: «variabili segrete: 2» e «Cambia»', () => {
     const h = parseHtml(render(HEADERS))
     const th = findAll(h, () => true).map((n) => textOf(n)).join('\n')
-    expect(th).toContain('intestazioni: 2')
+    expect(th).toContain('Intestazioni: 2')
     expect(byId(h, 'plugin-headers-change')).toHaveLength(1)
     expect(th).not.toContain('X-Api-Key')
     const e = parseHtml(render(STDIO))
     const te = findAll(e, () => true).map((n) => textOf(n)).join('\n')
-    expect(te).toContain('variabili segrete: 2')
+    expect(te).toContain('Variabili segrete: 2')
     expect(byId(e, 'plugin-env-change')).toHaveLength(1)
   })
 

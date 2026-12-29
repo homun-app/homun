@@ -576,7 +576,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
       return !!d.querySelector('[data-testid="disk-space-section"]') && t.includes('Spazio libero sul Mac')
     })()`, { entro: 10_000, motivo: 'le sezioni asincrone di «Dati e computer» (spazio su disco, motore) siano caricate' })
   }
-  // la scheda del plugin › Autorizzazioni: gli strumenti del server arrivano
+  // la scheda del plugin › Permessi: gli strumenti del server arrivano
   // da una RPC (mcpTools) che NON passa dalla rete del renderer. Sotto carico
   // la cattura li precedeva — «caricamento…» al posto delle 24 righe, con la
   // squadra ancora aperta nella barra (trovato COSÌ nella corsa di fatto, in
@@ -584,7 +584,7 @@ const cattura = async (s, page, ctx, w, tema, errori = []) => {
   // CONDIZIONE: i gruppi di strumenti. Se non arrivano, la cattura resta
   // com'è e la scena è DIVERSA: non si nasconde niente
   if (page.id === 'plugin-autorizzazioni') {
-    await s.attendi(`!!document.querySelector('[data-testid="plugin-permissions"] [data-testid^="plugin-group-"]')`, { entro: 15_000, motivo: 'gli strumenti del plugin siano arrivati nella scheda Autorizzazioni' }).catch(() => undefined)
+    await s.attendi(`!!document.querySelector('[data-testid="plugin-permissions"] [data-testid^="plugin-group-"]')`, { entro: 15_000, motivo: 'gli strumenti del plugin siano arrivati nella scheda Permessi' }).catch(() => undefined)
   }
   // I1 (fase isolamento-locale): la riga «Ollama (locale)» si aspetta — il
   // numero dei modelli arriva da una RPC che NON passa dalla rete del

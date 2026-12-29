@@ -10,9 +10,11 @@ import { ColumnHead } from './column-head'
 import { Icon } from './icon'
 import { Text } from './text'
 
-export function DetailColumn({ titolo, chiudi, onClose, foot, children, testId }: {
+export function DetailColumn({ titolo, end, chiudi, onClose, foot, children, testId }: {
   /** the title of the column: what is open (a string becomes the accessible name too) */
   titolo: ReactNode
+  /** the commands on the line of the title, before the ✕ */
+  end?: ReactNode
   /** the accessible name of the ✕ («Chiudi la colonna») */
   chiudi: string
   onClose(): void
@@ -31,6 +33,7 @@ export function DetailColumn({ titolo, chiudi, onClose, foot, children, testId }
       {/* the title on the line of the words under it (16), the ✕ 8 from the edge */}
       <ColumnHead name="colonna" className="gap-1 border-b border-border pl-4 pr-2">
         <Text as="span" weight="medium" truncate className="flex-1">{titolo}</Text>
+        {end}
         <Button variant="ghost" size="sm" icon className="no-drag" aria-label={chiudi} onClick={onClose}>
           <Icon icon={X} />
         </Button>

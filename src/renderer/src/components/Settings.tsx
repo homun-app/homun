@@ -69,6 +69,7 @@ import { OfficeCopy } from './settings/OfficeCopy'
 import { PersonalTransfer } from './settings/PersonalTransfer'
 import { DiskSpaceSection } from './settings/DiskSpaceSection'
 import { EngineSection } from './settings/EngineSection'
+import { SideSection, SideTitle } from './ui/side-list'
 import { Text } from './ui/text'
 import { DEFAULT_DELIVERY_WINDOW, deliveryWindowOf, type DeliveryWindowConfig } from '../../../shared/delivery-window'
 
@@ -171,8 +172,11 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
   const whose = remembering?.name
   const title = whose !== undefined ? i18n._(msg`Memoria di ${whose}`) : selected?.name ?? team?.name ?? (SECTIONS[tab] ? i18n.t(SECTIONS[tab]!.label) : (tab.startsWith('squadra:') ? i18n._(msg`Squadra non disponibile`) : i18n._(msg`Bot non disponibile`)))
 
-  const row = 'flex h-row-side w-full shrink-0 items-center gap-nav-inset rounded-control px-nav-inset text-left text-body transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-  const heading = (words: ReactNode) => <Text size="small" tone="muted" shrink={false} className="min-h-9.5 px-nav-inset pt-4">{words}</Text>
+  const row = 'flex h-control w-full shrink-0 items-center gap-nav-inset rounded-control px-row-inset text-left text-body transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+  /** Teams and bots stay folded until you look for one, or are in one: the sections are always in sight. */
+  const [unfolded, setUnfolded] = useState<{ teams?: boolean; bots?: boolean }>({})
+  const teamsOpen = term !== '' || (unfolded.teams ?? tab.startsWith('squadra:'))
+  const botsOpen = term !== '' || (unfolded.bots ?? /^(bot|memoria):/.test(tab))
   function navItem(key: string, label: string, icon: ReactNode, accessibleName?: string) {
     const here = tab === key || (remembering !== undefined && key === 'bot:' + remembering.id)
     return <button key={key} type="button" aria-label={accessibleName} onClick={() => navigate(key)} aria-current={here ? 'page' : undefined}
@@ -198,26 +202,34 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
         <DialogTitle className="sr-only"><Trans>Impostazioni</Trans></DialogTitle>
         <div className={cn('flex w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar', menu ? 'max-[999px]:absolute max-[999px]:inset-y-0 max-[999px]:left-0 max-[999px]:z-10 max-[999px]:shadow-dialog' : 'max-[999px]:hidden')}>
           <ColumnHead name="barra" />
-          <div className="flex shrink-0 flex-col px-2">
+          <div className="flex shrink-0 flex-col gap-nav-inset px-2">
             <button type="button" data-testid="settings-back" className={cn(row, 'hover:bg-sidebar-hover')} onClick={() => navigate()}>
               <Icon icon={ChevronLeft} />
               <span className="truncate"><Trans>Torna a Homun</Trans></span>
             </button>
-            <SearchField compact className="mt-3 mb-4" value={query} onChange={search} placeholder={i18n._(msg`Cerca impostazioni`)}
+            <SearchField compact value={query} onChange={search} placeholder={i18n._(msg`Cerca impostazioni`)}
               ariaLabel={i18n._(msg`Cerca impostazioni`)} onEnter={() => {
                 if (first) navigate(first)
               }} />
           </div>
-          <nav id="sandbot-settings-nav" tabIndex={-1} aria-label={i18n._(msg`Impostazioni`)} className="outline-none side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pb-3 pl-2">
-            {!first && <Text role="status" size="small" tone="muted" className="px-nav-inset"><Trans>Nessun risultato</Trans></Text>}
+          <nav id="sandbot-settings-nav" tabIndex={-1} aria-label={i18n._(msg`Impostazioni`)} className="outline-none side-scroll scroll-thin flex min-h-0 flex-1 flex-col gap-hair overflow-y-auto pt-3 pb-3 pl-2">
+            {!first && <Text role="status" size="small" tone="muted" className="px-row-inset"><Trans>Nessun risultato</Trans></Text>}
             {visible.map(key => navItem(key, i18n._(SECTIONS[key]!.label), <Icon icon={SECTIONS[key]!.icon} />))}
-            {!!found.length && heading(<Trans>Squadre</Trans>)}
-            {found.map(g => navItem('squadra:' + g.id, g.name, <TeamMark icon={g.icon} color={g.color} />, i18n._(msg`Impostazioni della squadra`) + ' · ' + g.name))}
-            {!!results.length && heading(<Trans>Bot</Trans>)}
-            {results.map(a => {
-              const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
-              return navItem('bot:' + a.id, a.name, <Portrait agent={bots.find(b => b.id === a.id)!} size={18} />, label)
-            })}
+            {!!found.length && (
+              <SideSection>
+                <SideTitle open={teamsOpen} onToggle={() => setUnfolded({ ...unfolded, teams: !teamsOpen })}><Trans>Squadre</Trans></SideTitle>
+                {teamsOpen && found.map(g => navItem('squadra:' + g.id, g.name, <TeamMark icon={g.icon} color={g.color} />, i18n._(msg`Impostazioni della squadra`) + ' · ' + g.name))}
+              </SideSection>
+            )}
+            {!!results.length && (
+              <SideSection>
+                <SideTitle open={botsOpen} onToggle={() => setUnfolded({ ...unfolded, bots: !botsOpen })}><Trans>Bot</Trans></SideTitle>
+                {botsOpen && results.map(a => {
+                  const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
+                  return navItem('bot:' + a.id, a.name, <Portrait agent={bots.find(b => b.id === a.id)!} size={18} />, label)
+                })}
+              </SideSection>
+            )}
           </nav>
         </div>
         <div className="@container flex min-w-0 flex-1 flex-col">

@@ -3,10 +3,21 @@
 // and the dark bar of what can still be undone.
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/utils'
+import { ChevronDown, ChevronRight } from './glyphs'
+import { Icon } from './icon'
 
 /** One group of rows. With `first` nothing stands above it. */
 export function SideSection({ first, className, children, ...rest }: React.ComponentProps<'div'> & { first?: boolean }): ReactNode {
   return <div className={cn('flex shrink-0 flex-col gap-hair', !first && 'pt-side-group', className)} {...rest}>{children}</div>
+}
+
+/** The small title of a section that folds. */
+export function SideTitle({ open, onToggle, children }: { open: boolean; onToggle(): void; children: ReactNode }): ReactNode {
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle} className="flex h-7 shrink-0 cursor-pointer items-center gap-1 self-start rounded-control px-row-inset text-small text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring [&_svg]:size-3">
+      {children}<Icon icon={open ? ChevronDown : ChevronRight} />
+    </button>
+  )
 }
 
 /** The row while its name is being written: the field takes it all. With `title` it stands where the title of a section will be. */

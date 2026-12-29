@@ -62,10 +62,10 @@ describe('the page of a team', () => {
     expect(calls.groupArchive).not.toHaveBeenCalled()
   })
 
-  it('lists the living teams above every bot, also while a team chat is open', () => {
+  it('lists the living teams above the bots, open where you are, also while a team chat is open', () => {
     setStoreStateForRender(useStore, { agents: [bot('Anna'), bot('Berto'), bot('Carla')], mainAgentId: 'Anna', openGroupId: 1, settingsTab: 'squadra:1', groups: [team(), team({ id: 2, name: 'Vecchia', archivedAt: 1 })], ...calls } as never)
     const page = read(createElement(Settings))
-    expect(page).toMatch(/Squadre.*Acquisti.*Bot.*Anna.*Berto.*Carla.*Chi c'è/)
+    expect(page).toMatch(/Squadre.*Acquisti.*Bot.*Chi c'è/)
     expect(page).not.toContain('Vecchia')
   })
 })

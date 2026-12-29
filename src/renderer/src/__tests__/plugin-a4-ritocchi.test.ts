@@ -65,10 +65,10 @@ const renderCard = (permissions: PermissionsConfig = PERMS): ReturnType<typeof p
     onChanged: () => undefined
   } as never)))
 
-describe('A4.1: le descrizioni della scheda Autorizzazioni non mostrano il prefisso interno', () => {
+describe('A4.1: le descrizioni della scheda Permessi non mostrano il prefisso interno', () => {
   it('niente «[MCP:…]» nelle righe degli strumenti', () => {
     const root = renderCard()
-    const texts = findAll(root, () => true).map((n) => textOf(n)).join('\n')
+    const texts = findAll(root, () => true).map((n) => `${textOf(n)}\n${n.attrs.title ?? ''}`).join('\n')
     expect(texts).not.toContain('[MCP:')
     // il testo della descrizione resta, senza il tag
     expect(texts).toContain('Cerca nella posta')
@@ -82,14 +82,13 @@ describe('A4.2: gli strumenti dell\'insieme fisso nel gruppo Scrittura, col lucc
     const write = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-group-write')[0]
     const other = findAll(root, (n) => n.attrs['data-testid'] === 'plugin-group-other')[0]
     expect(write).toBeTruthy()
-    expect(textOf(write!)).toContain('send_email')
-    expect(textOf(write!)).toContain('Invia un messaggio')
+    expect(textOf(write!)).toContain('Send email')
     // il lucchetto dell'insieme fisso accanto a send_email
     const sendRow = findAll(write!, (n) => n.attrs['data-testid'] === 'plugin-tool-send_email')[0]
     expect(findAll(sendRow!, (n) => n.attrs['aria-label'] === 'azione dell\'insieme fisso: chiede sempre').length).toBe(1)
     // create_draft (non fisso, non annotato) resta in Altro
-    expect(textOf(other!)).toContain('create_draft')
-    expect(textOf(other!)).not.toContain('send_email')
+    expect(textOf(other!)).toContain('Create draft')
+    expect(textOf(other!)).not.toContain('Send email')
   })
 })
 
