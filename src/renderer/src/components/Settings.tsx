@@ -217,13 +217,13 @@ export function Settings({ usageInitial, routinesInitial }: { usageInitial?: Usa
             {visible.map(key => navItem(key, i18n._(SECTIONS[key]!.label), <Icon icon={SECTIONS[key]!.icon} />))}
             {!!found.length && (
               <SideSection>
-                <SideTitle open={teamsOpen} onToggle={() => setUnfolded({ ...unfolded, teams: !teamsOpen })}><Trans>Squadre</Trans></SideTitle>
+                <SideTitle open={teamsOpen} onToggle={() => setUnfolded((was) => ({ ...was, teams: !teamsOpen }))}><Trans>Squadre</Trans></SideTitle>
                 {teamsOpen && found.map(g => navItem('squadra:' + g.id, g.name, <TeamMark icon={g.icon} color={g.color} />, i18n._(msg`Impostazioni della squadra`) + ' · ' + g.name))}
               </SideSection>
             )}
             {!!results.length && (
               <SideSection>
-                <SideTitle open={botsOpen} onToggle={() => setUnfolded({ ...unfolded, bots: !botsOpen })}><Trans>Bot</Trans></SideTitle>
+                <SideTitle open={botsOpen} onToggle={() => setUnfolded((was) => ({ ...was, bots: !botsOpen }))}><Trans>Bot</Trans></SideTitle>
                 {botsOpen && results.map(a => {
                   const label = i18n._(msg`Impostazioni del bot`) + ' · ' + a.name
                   return navItem('bot:' + a.id, a.name, <Portrait agent={bots.find(b => b.id === a.id)!} size={18} />, label)
