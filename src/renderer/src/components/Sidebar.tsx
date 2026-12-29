@@ -1258,6 +1258,7 @@ export function SidebarAttentionGroup({ layout }: { layout: LayoutResult }) {
   for (const a of agents) {
     states[a.id] = botStateFor({
       status: a.status,
+      openJobs: a.openJobs,
       streaming: isStreaming(lastDeltaAt[a.id], now),
       userTyping: typingAgentId === a.id,
       turnEnd: turnEnds[a.id] ?? null,
@@ -1597,6 +1598,7 @@ export function Sidebar({ layout }: { layout: LayoutResult }) {
   for (const a of agents) {
     states[a.id] = botStateFor({
       status: a.status,
+      openJobs: a.openJobs,
       streaming: isStreaming(lastDeltaAt[a.id], now),
       userTyping: typingAgentId === a.id,
       turnEnd: turnEnds[a.id] ?? null,

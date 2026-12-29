@@ -1277,6 +1277,7 @@ export const useStore = create<Store>((set, get) => ({
         }
         // fase 12: lo stato di un sottoagente è cambiato (card + pannello)
         case 'subagents': {
+          s.refreshSquadData()
           if (e.parentId === s.activeId) {
             api.listSubagents(e.parentId).then((subagents) => set({ subagents })).catch(() => undefined)
           }

@@ -39,6 +39,8 @@ export interface Agent {
   /** A missing override inherits the account's approval mode. */
   approvalMode?: import('./approvals').ApprovalsMode | null
   defaultApprovalMode?: import('./approvals').ApprovalsMode
+  /** Jobs it handed over that are still going on: it is at work even when its chat is free. */
+  openJobs?: number
   id: string
   name: string
   description: string
