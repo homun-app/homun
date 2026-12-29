@@ -103,3 +103,19 @@ describe('a job in the chat is one line that leads to it', () => {
     expect(textOf(conId(t, 'aiutante-card-figlio')!)).toContain('L’aiutante «Riepiloga i preventivi 2026» chiede:')
   })
 })
+
+describe('stopping the answer in the chat', () => {
+  it('says which jobs go on, only after a Stop of yours and only while they do', async () => {
+    const { StillGoing } = await import('../components/Chat')
+    const row = (meta: Record<string, unknown>): TranscriptEntry => ({ ...subEntry, id: 9, kind: 'event', role: 'system', meta })
+    const shown = (meta: Record<string, unknown>, ...subs: Array<Record<string, unknown>>): string => {
+      setStoreStateForRender(useStore as never, { activeId: 'bot-padre', subagents: subs.map(subOf) })
+      return textOf(parseHtml(renderHtml(createElement(StillGoing, { agentId: 'bot-padre', entries: [subEntry, row(meta)] }))))
+    }
+    const stop = { turnEnd: 'STOPPED', stopReason: 'interrupt', stoppedByUser: true }
+    expect(shown(stop, {})).toContain('Un lavoro va avanti')
+    expect(shown(stop, {}, { id: 'sub-2', status: 'queued' }, { id: 'sub-3', status: 'done' })).toContain('2 lavori vanno avanti')
+    expect(shown(stop, { status: 'done' })).toBe('')
+    expect(shown({ turnEnd: 'FINISHED' }, {})).toBe('')
+  })
+})

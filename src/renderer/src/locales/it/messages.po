@@ -231,10 +231,20 @@ msgstr "{0, plural, one {+1 prima} other {+# prima}}"
 msgid "{0, plural, one {Collegato, # strumento} other {Collegato, # strumenti}}"
 msgstr "{0, plural, one {Collegato, # strumento} other {Collegato, # strumenti}}"
 
+#. placeholder {0}: open.length
+#: src/renderer/src/components/Chat.tsx
+msgid "{0, plural, one {Ferma anche il lavoro} other {Ferma anche i lavori}}"
+msgstr "{0, plural, one {Ferma anche il lavoro} other {Ferma anche i lavori}}"
+
 #. placeholder {0}: probe.models.length
 #: src/renderer/src/components/settings/AddProviderSheet.tsx
 msgid "{0, plural, one {Funziona, # modello disponibile} other {Funziona, # modelli disponibili}}"
 msgstr "{0, plural, one {Funziona, # modello disponibile} other {Funziona, # modelli disponibili}}"
+
+#. placeholder {0}: open.length
+#: src/renderer/src/components/Chat.tsx
+msgid "{0, plural, one {Ho fermato la risposta. Un lavoro va avanti.} other {Ho fermato la risposta. # lavori vanno avanti.}}"
+msgstr "{0, plural, one {Ho fermato la risposta. Un lavoro va avanti.} other {Ho fermato la risposta. # lavori vanno avanti.}}"
 
 #. placeholder {0}: p.team.members.length + (p.team.coordinator ? 1 : 0)
 #: src/renderer/src/components/SearchDialog.tsx

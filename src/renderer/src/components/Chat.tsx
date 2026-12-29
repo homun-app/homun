@@ -51,6 +51,7 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
 import { groupDecisions } from '../lib/decision-rows'
+import { stoppedByYou } from '../lib/bot-jobs'
 import { groupChatRows, isSystemChatRow, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
@@ -436,7 +437,21 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
       <LiveReplyBubble agentId={agentId} />
       {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
       {working && <ActivityRow agentId={agentId} entries={entries} />}
+      {!working && <StillGoing agentId={agentId} entries={entries} />}
     </>
+  )
+}
+
+/** Stop ends the answer in the chat, not the jobs already handed over: say so, with the way to stop them too. */
+export function StillGoing({ agentId, entries }: { agentId: string; entries: TranscriptEntry[] }) {
+  const subagents = useStore((s) => s.subagents)
+  const stop = useStore((s) => s.stopSubagent)
+  const open = subagents.filter((h) => h.parentId === agentId && (h.status === 'queued' || h.status === 'running'))
+  if (!open.length || !stoppedByYou(entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId))) return null
+  return (
+    <Notice testId="jobs-still-going" action={<Button size="sm" onClick={() => { for (const h of open) stop(h.id) }}><Plural value={open.length} one="Ferma anche il lavoro" other="Ferma anche i lavori" /></Button>}>
+      <Plural value={open.length} one="Ho fermato la risposta. Un lavoro va avanti." other="Ho fermato la risposta. # lavori vanno avanti." />
+    </Notice>
   )
 }
 
