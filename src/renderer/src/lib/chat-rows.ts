@@ -17,6 +17,10 @@ export interface ChatRowView {
   debugSteps: boolean
 }
 
+/** The bot changed its own profile: said in the column, not in the chat. */
+export const isProfileChange = (e: TranscriptEntry): boolean =>
+  e.kind === 'event' && (e.meta?.ui as { id?: unknown } | undefined)?.id === 'event.selfProfileUpdated'
+
 /**
  * True se la chat NON mostra questa entry (nessuna riga). È l'UNICA lista:
  * EntryRow la usa per restituire null, la vista per non farle spezzare i
@@ -34,6 +38,7 @@ export function chatRowHidden(entry: TranscriptEntry, view: ChatRowView): boolea
     case 'event':
       // gli esiti di turno (meta.turnEnd) sono dettaglio interno; gli altri eventi (la riga del riepilogo pubblicato, una routine creata) si vedono
       // meta.turnEnd è l'ESITO del turno ('FINISHED', 'STOPPED', …): basta che ci sia
+      if (isProfileChange(entry)) return !view.debugSteps
       if (entry.meta?.reopened) return !view.debugSteps
       return entry.meta?.turnEnd !== undefined && entry.meta?.turnEnd !== null && entry.meta.turnEnd !== false && !view.showReasoning
     case 'notice':

@@ -25,7 +25,9 @@ export interface BotJob {
 }
 
 /** Writing to you, asking you and closing the job are not steps: they are already in sight. */
-const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 'find_tools', 'use_tool', 'update_task'])
+const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 'find_tools', 'use_tool', 'update_task',
+  // giving work to a helper is not work of its own: the job is the helper's
+  'spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent', 'update_job', 'wake_parent', 'update_self'])
 const LATEST = 20
 
 const groupOf = (status: ActivityRow['status']): JobGroup => status === 'waiting' ? 'waiting' : status === 'running' ? 'working' : 'done'
@@ -119,7 +121,8 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
     const routine = opening.meta?.initiator === 'ROUTINE'
     const written = from(at)
     // what is over stays, if the bot did something for it: words alone are a conversation, and a routine has its own runs
-    if (!now && (routine || jobWork('', written, false).steps.length === 0)) continue
+    // and the chat that is only answering, or handing work over, is not a job either: its sign is in the chat
+    if (jobWork('', written, false).steps.length === 0 ? !(now && live === 'waiting') && !(now && routine) : !now && routine) continue
     const status = now ? live : endOf(written, at === opened.at(-1))
     const title = routine ? routineTitleOf(opening.meta) ?? '' : jobTitle(modelEnvelopeDisplay(opening.content))
     jobs.push({

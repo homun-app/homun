@@ -433,14 +433,6 @@ msgstr "{0} via Composio"
 msgid "{0} tramite Composio ({1})"
 msgstr "{0} via Composio ({1})"
 
-#. placeholder {0}: i18n.t(fmtAgo(sub.startedAt ?? sub.createdAt, now))
-#. placeholder {1}: sub.steps
-#. placeholder {2}: sub.steps === 1 ? t`passo` : t`passi`
-#. placeholder {3}: sub.status === 'done' && sub.summary ? ` — ${sub.summary.slice(0, 120)}` : ''
-#: src/renderer/src/components/SubagentCard.tsx
-msgid "{0} trascorsi · {1} {2}{3}"
-msgstr "{0} elapsed · {1} {2}{3}"
-
 #. placeholder {0}: r.botName
 #: src/renderer/src/components/CenterCard.tsx
 msgid "{0} vuole inviare un messaggio"
@@ -1549,7 +1541,6 @@ msgstr "Acts without confirmation, even when changing data. Blocks and mandatory
 msgid "aiutante"
 msgstr "helper"
 
-#: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Aiutante"
 msgstr "Helper"
@@ -1973,7 +1964,6 @@ msgstr "open"
 #: src/renderer/src/components/plugin/skill-editor.tsx
 #: src/renderer/src/components/settings/BotPage.tsx
 #: src/renderer/src/components/settings/ModelsPage.tsx
-#: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/TaskCard.tsx
 #: src/renderer/src/galleria/componenti.tsx
 msgid "Apri"
@@ -2285,6 +2275,7 @@ msgstr "waiting for you"
 #: src/renderer/src/bot/bot-state.ts
 #: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/BotColumn.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
 #: src/renderer/src/components/ui/job-sign.tsx
@@ -3357,6 +3348,10 @@ msgstr "Ask a bot for something: the job shows here, also when it is finished."
 msgid "Chiedi un piano"
 msgstr "Request a plan"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Chiedi una modifica a questo lavoro"
+msgstr "Ask for a change to this job"
+
 #: src/renderer/src/components/GuideView.tsx
 msgid "Chiedimi prima"
 msgstr "Ask me first"
@@ -3827,10 +3822,6 @@ msgstr "Task"
 #: src/renderer/src/components/BriefCard.tsx
 msgid "Compito affidato"
 msgstr "Assigned task"
-
-#: src/renderer/src/components/BotColumn.tsx
-msgid "Compito affidato a un aiutante"
-msgstr "Work given to a helper"
 
 #: src/renderer/src/components/BriefCard.tsx
 msgid "Compito affidato da {parentName}"
@@ -4975,6 +4966,8 @@ msgstr "Where do you want to start?"
 msgid "Da dove viene"
 msgstr "Where it comes from"
 
+#: src/renderer/src/components/AgentSteps.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Da fare"
 msgstr "To do"
@@ -5081,6 +5074,10 @@ msgstr "since {day}"
 #: src/renderer/src/components/Decisions.tsx
 msgid "dall’{day}"
 msgstr "since {day}"
+
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Dalla chat al centro"
+msgstr "From the chat"
 
 #: src/renderer/src/components/TeamColumn.tsx
 msgid "Dalla chat della squadra"
@@ -5917,6 +5914,7 @@ msgstr "Failed"
 
 #: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/BotRoutines.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 #: src/renderer/src/components/plugin/developers-content.tsx
 #: src/renderer/src/components/ui/step-row.tsx
 msgid "Fatto"
@@ -5935,7 +5933,6 @@ msgid "Fatture in scadenza"
 msgstr "Invoices due"
 
 #: src/renderer/src/components/BotColumn.tsx
-#: src/renderer/src/components/SubagentCard.tsx
 #: src/renderer/src/components/ui/composer.tsx
 msgid "Ferma"
 msgstr "Stop"
@@ -7276,6 +7273,10 @@ msgstr "On Mondays, the ones to pay"
 msgid "mp.notObject"
 msgstr "the marketplace is not an object"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Il messaggio non è partito. Riprova."
+msgstr "The message was not sent. Try again."
+
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Il messaggio resta nella chat della squadra. Anche il coordinatore riceve la menzione."
 msgstr "The message stays in the team chat. The coordinator also receives the mention."
@@ -7829,6 +7830,7 @@ msgstr "in progress"
 
 #: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/BotColumn.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
 #: src/renderer/src/components/TeamMap.tsx
@@ -8122,6 +8124,7 @@ msgid "interrotto"
 msgstr "interrupted"
 
 #: src/renderer/src/components/AgentSteps.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 msgid "Interrotto"
 msgstr "Interrupted"
 
@@ -8143,6 +8146,7 @@ msgstr "headers: {0}"
 msgid "Intestazioni: {0}"
 msgstr "Headers: {0}"
 
+#: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/CenterCard.tsx
 #: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/DraftCard.tsx
@@ -10419,6 +10423,7 @@ msgstr "failed"
 #: src/renderer/src/components/AgentSteps.tsx
 #: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/ConnectorCard.tsx
+#: src/renderer/src/components/JobPlanSteps.tsx
 #: src/renderer/src/components/LibraryJobs.tsx
 #: src/renderer/src/components/plugin/app-row.tsx
 #: src/renderer/src/components/ui/job-sign.tsx
@@ -11036,14 +11041,6 @@ msgstr "Draft passage"
 #: src/renderer/src/lib/approvals-center.ts
 msgid "Passate da sole"
 msgstr "Passed on their own"
-
-#: src/renderer/src/components/SubagentCard.tsx
-msgid "passi"
-msgstr "steps"
-
-#: src/renderer/src/components/SubagentCard.tsx
-msgid "passo"
-msgstr "step"
 
 #. placeholder {0}: String(p.step)
 #. placeholder {1}: String(p.steps)
@@ -13505,6 +13502,10 @@ msgstr "Write to {0}"
 msgid "Scrivi a {name}"
 msgstr "Write to {name}"
 
+#: src/renderer/src/components/BotColumn.tsx
+msgid "Scrivi a questo lavoro"
+msgstr "Write to this job"
+
 #: src/renderer/src/components/TeamChat.tsx
 msgid "Scrivi a tutti"
 msgstr "Write to everyone"
@@ -15131,10 +15132,6 @@ msgstr "Last step: connect {0}"
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Ultimo uso"
 msgstr "Last used"
-
-#: src/renderer/src/components/BotColumn.tsx
-msgid "Un aiutante: {doing}"
-msgstr "A helper: {doing}"
 
 #: src/renderer/src/components/LibraryJobs.tsx
 msgid "Un altro bot"

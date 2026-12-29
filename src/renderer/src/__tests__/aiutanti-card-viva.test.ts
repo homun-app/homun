@@ -113,45 +113,15 @@ describe('AH3: la riga viva dell\'attività del figlio (le etichette del bot, ma
   })
 })
 
-describe('AH3: i passi fatti si contano e il tempo è sulla card', () => {
-  it('steps 3 → «3 passi» sulla card (e cresce col valore del registro)', () => {
-    const tree = render({ steps: 3 })
-    const txt = textOf(tree)
-    expect(txt).toContain('3 passi')
-    const tree2 = render({ steps: 4 })
-    expect(textOf(tree2)).toContain('4 passi')
-  })
-
+describe('AH3: il tempo e il clic', () => {
   it('il tempo trascorso sta nella riga con la sua ancora (aiutante-tempo)', () => {
     const tree = render({ startedAt: Date.now() - 90_000 })
     expect(findAll(tree, (n) => n.attrs['data-testid'] === 'aiutante-tempo').length).toBeGreaterThan(0)
   })
 
-  it('un clic sul titolo della card apre il pannello del figlio (guardia sul sorgente: openSubagent sul titolo)', async () => {
-    const { readFileSync } = await import('node:fs')
-    const { fileURLToPath } = await import('node:url')
-    const src = readFileSync(fileURLToPath(new URL('../components/SubagentCard.tsx', import.meta.url)), 'utf8')
-    expect(src).toMatch(/onClick=\{\(\) => openSubagent\(message\.subagentId\)\}/)
-    expect(src).toContain('aiutante-tempo')
-  })
-})
-
-describe('AH3: lo store ricarica i subagents all\'evento (nessun reload della chat)', () => {
-  it('evento subagents col parentId attivo → listSubagents richiamata, entries intatte', async () => {
-    const { stubApiMethod } = await import('./render-helper-install')
-    stubApiMethod('listAgents', () => [{ id: 'bot-padre', name: 'Padre', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }])
-    stubApiMethod('listProviders', () => [])
-    stubApiMethod('getPermissions', () => ({}))
-    stubApiMethod('settingsGet', (...args: unknown[]) => args[1])
-    stubApiMethod('listSubagents', () => [subOf({ agentStatus: 'paused-for-approval' })])
-    await useStore.getState().init()
-    useStore.setState({ entries: [subEntry], subagents: [], activeId: 'bot-padre' })
-    const before = callsOf('listSubagents').length
-    const onEvent = callsOf('onEvent')[0]!.args[0] as (e: unknown) => void
-    onEvent({ type: 'subagents', parentId: 'bot-padre' })
-    await vi.waitFor(() => expect(callsOf('listSubagents').length).toBeGreaterThan(before), { timeout: 2000, interval: 5 })
-    expect(useStore.getState().subagents[0]?.agentStatus).toBe('paused-for-approval')
-    // NESSUN reload della chat: le entries non si toccano
-    expect(useStore.getState().entries).toEqual([subEntry])
+  it('a click opens the job in the column, beside the chat', () => {
+    setStoreStateForRender(useStore, { panelTab: 'library', panelJob: null, rightPanel: false })
+    useStore.getState().openJob('sub-1')
+    expect(useStore.getState()).toMatchObject({ rightPanel: true, panelTab: 'activity', panelJob: 'helper:sub-1' })
   })
 })

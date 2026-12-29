@@ -138,6 +138,25 @@ export function PageView({ initial }: { initial?: PageViewInitial } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info?.id, reload])
 
+  // While its author works the page grows here, without losing the place where you are reading.
+  const growing = useStore((s) => s.agents.some((a) => a.id === item?.authorAgentId && (a.status === 'running' || a.status === 'thinking')))
+  const seen = content ? Math.max(...content.versions) : 0
+  useEffect(() => {
+    if (!info || !seen) return
+    let alive = true
+    const read = (): void => void api.libraryGet(info.id).then((c) => {
+      const latest = Math.max(...c.versions)
+      if (!alive || latest <= seen) return
+      setContent(c)
+      setPageMeta({ title: useStore.getState().openPageInfo?.title ?? info.id, version: latest })
+      void api.librarySeen(info.id, latest).catch(() => undefined)
+    }).catch(() => undefined)
+    read()
+    const clock = growing ? setInterval(read, 3000) : undefined
+    return () => { alive = false; clearInterval(clock) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info?.id, growing, seen])
+
   // Esc chiude la pagina — in FASE BOLLA e SOLO se nessun altro l'ha già
   // consumato: l'Esc di un menu Radix, di un foglio o dell'elenco / chiude
   // QUELLO, non la pagina (il gestore guarda il target e defaultPrevented)

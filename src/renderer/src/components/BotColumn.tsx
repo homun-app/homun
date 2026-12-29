@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { Trans, useLingui } from '@lingui/react/macro'
 import { modelEnvelopeDisplay, parseSubagentBrief } from '../../../shared/agent-message'
 import { describeTrigger } from '../../../shared/cron-human'
+import { jobPlan } from '../../../shared/job-plan'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, TranscriptEntry } from '../../../shared/types'
 import type { LayoutResult } from '../layout'
@@ -13,10 +14,12 @@ import { activityOutcome, durationWords, elapsedWords } from '../lib/activity-ro
 import { botJobs, jobTalk, jobWork, pageBefore, type BotJob, type JobGroup } from '../lib/bot-jobs'
 import { computerCardState, type ComputerCardView } from '../lib/computer-card'
 import { jobSign } from '../lib/job-signs'
-import { requestText } from '../lib/ui-text'
+import { isProfileChange } from '../lib/chat-rows'
+import { requestText, uiTextOf } from '../lib/ui-text'
 import { capital, useWhen } from '../lib/use-when'
 import { api, useStore } from '../store'
 import { AgentSteps } from './AgentSteps'
+import { JobPlanSteps } from './JobPlanSteps'
 import { BotRoutines } from './BotRoutines'
 import { BotScreen } from './BotScreen'
 import { SuggestionsBlock } from './BotSuggestions'
@@ -25,14 +28,16 @@ import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
 import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
 import { KindWord, LibraryPreview } from './LibraryPanel'
+import { openPreferences } from './TeamMap'
 import { LiveScreen, useBrowser } from './TeamColumn'
 import { Button } from './ui/button'
+import { ComposerLine } from './ui/composer'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
-import { Ellipsis, File, ListChecks, ListFilter, Monitor, RefreshCw } from './ui/glyphs'
+import { Ellipsis, File, ListChecks, ListFilter, Monitor, RefreshCw, Settings } from './ui/glyphs'
 import { Icon } from './ui/icon'
 import { JobSign } from './ui/job-sign'
 import { PanelTabs, PanelTabsEnd } from './ui/panel-tabs'
-import { PanelAlert, PanelAsk, PanelBack, PanelBody, PanelButton, PanelColumn, PanelEmpty, PanelFresh, PanelGroup, PanelIcon, PanelList, PanelMore, PanelRow, PanelSearch, PanelStatus, PanelStep, PanelThumb, PanelTitle, PanelToggle, PanelWaiting } from './ui/side-panel'
+import { PanelAlert, PanelAsk, PanelBack, PanelBody, PanelButton, PanelColumn, PanelEmpty, PanelFoot, PanelFresh, PanelGroup, PanelIcon, PanelList, PanelMore, PanelNote, PanelRow, PanelSearch, PanelStatus, PanelStep, PanelThumb, PanelTitle, PanelToggle, PanelUnder, PanelWaiting, WorkChip } from './ui/side-panel'
 import { Text } from './ui/text'
 
 /** What the column reads by itself, for scenes and tests. */
@@ -137,6 +142,17 @@ function useBotWork(agentId: string, initial: BotColumnInitial): Work {
   const [failed, setFailed] = useState({ jobs: false, items: false })
   const [again, setAgain] = useState(0)
   const status = agents.find((a) => a.id === agentId)?.status
+  // a helper writes its document while it works: it is here as it grows
+  const helping = subagents.some((h) => h.parentId === agentId && (h.status === 'queued' || h.status === 'running'))
+  useEffect(() => {
+    if (!helping) return
+    const clock = setInterval(() => {
+      setAgain((n) => n + 1)
+      void api.listSubagents(agentId).then((all) => { if (useStore.getState().activeId === agentId) useStore.setState({ subagents: all }) }).catch(() => undefined)
+    }, 5000)
+    return () => clearInterval(clock)
+  }, [agentId, helping])
+  const helped = subagents.filter((h) => h.parentId === agentId).map((h) => h.id + h.status).join()
   const mine = tasks.filter((x) => x.agentId === agentId).map((x) => x.id + x.status).join()
   useEffect(() => {
     let live = true
@@ -144,7 +160,7 @@ function useBotWork(agentId: string, initial: BotColumnInitial): Work {
     void api.libraryList().then((all) => { if (live) { setItems(all); say({ items: false }) } }).catch(() => say({ items: true }))
     void api.activityGlobal(300).then((all) => { if (live) { setData(all); say({ jobs: false }) } }).catch(() => say({ jobs: true }))
     return () => { live = false }
-  }, [agentId, status, mine, again])
+  }, [agentId, status, mine, helped, again])
   const state = status === 'paused-for-approval' ? 'waiting' : BUSY.has(status ?? '') ? 'working' : 'still'
   const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state }), [agentId, entries, tasks, subagents, data, state])
   // its helpers sign with their own name: what they made is here too
@@ -176,7 +192,7 @@ function useJobDetail(agentId: string): (j: BotJob) => string {
     }
     if (!j.now) return t`In coda, comincia dopo`
     const doing = capital(i18n.t(activityPhrase(activity[who] ?? null, 'present', lang))).replace(/…$/, '')
-    return j.helper ? t`Un aiutante: ${doing}` : doing
+    return doing
   }
 }
 
@@ -249,7 +265,7 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
     const enter = (): void => useStore.setState({ panelJob: j.key })
     const sign = jobSign(j)
     if (j.group !== 'done') return <PanelRow key={j.key} testId="bot-job" state={j.row.status} mark={<JobSign sign={sign} />} name={j.title} detail={detail(j)} waiting={j.group === 'waiting'} hint={j.title}
-      when={j.row.startedAt > 0 && (j.now || j.group === 'waiting') ? elapsedWords(now - j.row.startedAt, (m) => i18n._(m)) : undefined} onClick={enter} below={j.group === 'working' && j.now && !j.helper && <LiveScreen id={agentId} onOpen={enter} />} />
+      when={j.row.startedAt > 0 && (j.now || j.group === 'waiting') ? elapsedWords(now - j.row.startedAt, (m) => i18n._(m)) : undefined} onClick={enter} below={j.helper ? <MadeBy work={work} id={j.helper.id} /> : j.group === 'working' && j.now && <LiveScreen id={agentId} onOpen={enter} />} />
     const wrong = sign === 'failed'
     return <PanelRow key={j.key} testId="bot-job" state={j.row.status} mark={<JobSign sign={sign} />} name={j.title} bad={wrong}
       hint={`${j.title}, ${activityOutcome(j.row, (m) => i18n._(m)).text.toLowerCase()}, ${when(j.row.at)}`}
@@ -288,9 +304,46 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
           </PanelList>
         </PanelGroup>
       })}
+      {whole && <ProfileChanged agentId={agentId} />}
       {whole && <SuggestionsBlock agentId={agentId} />}
     </PanelBody>
   </>
+}
+
+/** The last time the bot changed its own profile: here, so that the chat says only what you asked for. */
+function ProfileChanged({ agentId }: { agentId: string }): ReactNode {
+  const when = useWhen()
+  const last = useStore((s) => s.entries.findLast(isProfileChange))
+  return last && <PanelRow testId="bot-profile-changed" mark={<Icon icon={Settings} />} name={uiTextOf(last)}
+    when={when(last.createdAt)} onClick={() => openPreferences(agentId)} />
+}
+
+/** The document of a job at work, one click away. */
+function MadeBy({ work, id }: { work: Work; id: string }): ReactNode {
+  const sheets = work.sheets.filter((s) => s.item.authorAgentId === id).slice(0, 2)
+  return sheets.length > 0 && <PanelUnder>
+    {sheets.map((s) => <WorkChip key={s.key} testId="bot-job-document" mark={<Icon icon={File} />} onClick={s.open}>{s.name}</WorkChip>)}
+  </PanelUnder>
+}
+
+/** What you write to a job, from inside it: it reads it at its next step, or starts again from there. */
+function JobReply({ id, open }: { id: string; open: boolean }): ReactNode {
+  const { t } = useLingui()
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const send = (): void => {
+    const said = text.trim()
+    if (!said || sending) return
+    setSending(true)
+    setFailed(false)
+    api.messageSubagent(id, said).then(() => setText(''), () => setFailed(true)).finally(() => setSending(false))
+  }
+  return <PanelFoot>
+    {failed && <PanelNote error><Trans>Il messaggio non è partito. Riprova.</Trans></PanelNote>}
+    <ComposerLine data-testid="bot-job-reply" aria-label={t`Scrivi a questo lavoro`} placeholder={open ? t`Scrivi a questo lavoro` : t`Chiedi una modifica a questo lavoro`} value={text}
+      onChange={(e) => setText(e.target.value)} onSend={send} send={{ label: t`Invia`, disabled: sending || !text.trim(), testId: 'bot-job-reply-send' }} />
+  </PanelFoot>
 }
 
 /** The transcript of a helper, read again while it works. */
@@ -349,18 +402,19 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, all, open, job.key])
   const steps = parts.at(-1)!.work
+  const plan = helper ? jobPlan(entries) ?? helper.plan : null
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   const opening = talk[0]?.role === 'user' ? talk[0] : undefined
   const ask = routine?.prompt ?? (opening ? parseSubagentBrief(opening.content)?.body ?? modelEnvelopeDisplay(opening.content) : job.title)
   const own = job.from.kind === 'chat' || job.from.kind === 'task'
   const from = job.from.kind === 'routine' ? (routine ? t`Routine, ${describeTrigger(routine.trigger ?? null, routine.schedule, lang)}` : t`Routine`)
-    : job.from.kind === 'bot' ? t`Da ${job.from.name}` : job.from.kind === 'helper' ? t`Compito affidato a un aiutante` : undefined
+    : job.from.kind === 'bot' ? t`Da ${job.from.name}` : job.from.kind === 'helper' ? t`Dalla chat al centro` : undefined
   const said = talk.filter((e) => e !== opening)
   const summary = !open && row.summary && !said.some((e) => e.content.trim() === row.summary!.trim()) ? row.summary : null
   const outcome = activityOutcome(row, (m) => i18n._(m))
   const sign = jobSign(job)
   const began = entries[0]?.createdAt ?? row.startedAt
-  const made = open ? [] : work.sheets.filter((s) => s.at >= began && s.at <= row.at + 60_000 && (!helper || s.item.authorAgentId === helper.id))
+  const made = helper ? work.sheets.filter((s) => s.item.authorAgentId === helper.id) : open ? [] : work.sheets.filter((s) => s.at >= began && s.at <= row.at + 60_000)
   const inChat = helper ? () => useStore.getState().openSubagent(helper.id) : row.taskId !== null ? () => useStore.getState().openTask(row.taskId) : undefined
   const stop = !open ? undefined : helper ? () => useStore.getState().stopSubagent(helper.id) : row.taskId !== null ? () => useStore.getState().cancelTask(row.taskId!)
     : job.now ? () => void api.interrupt(agentId).catch(() => undefined) : undefined
@@ -385,8 +439,9 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {sign === 'failed' && <PanelAlert tone="bad" testId="bot-job-failed">{outcome.text}</PanelAlert>}
         {sign === 'unsure' && <PanelAlert tone="care" testId="bot-job-failed"><Trans>L’azione potrebbe essere già avvenuta. Controlla prima di ripeterla.</Trans></PanelAlert>}
         {sign === 'cancelled' && <Text tone="muted">{outcome.text}</Text>}
+        {plan && <JobPlanSteps plan={plan} state={job.group === 'waiting' ? 'waiting' : open ? 'working' : row.status === 'done' ? 'done' : 'stopped'} />}
         {parts.map((part, i) => <Fragment key={i}>
-          {part.talk.filter((e) => e !== opening && e.role === 'user').map((e) => <PanelAsk key={e.id} own>{modelEnvelopeDisplay(e.content)}</PanelAsk>)}
+          {part.talk.filter((e) => e !== opening && e.role === 'user').map((e) => <PanelAsk key={e.id} own from={helper && !e.content.startsWith('<messaggio_nel_lavoro>') ? t`Dalla chat al centro` : undefined}>{modelEnvelopeDisplay(e.content)}</PanelAsk>)}
           {!(open && part.last) && <AgentSteps work={part.work} />}
           {part.talk.filter((e) => e.role !== 'user').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
@@ -403,6 +458,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
       {job.group === 'working' && <PanelStatus testId="bot-job-status" end={stop && <PanelButton onClick={stop}>{job.now ? <Trans>Ferma</Trans> : <Trans>Annulla</Trans>}</PanelButton>}>
         {job.now ? (going ? t`Al lavoro da ${going}` : t`Al lavoro da poco`) : before ? t`Comincia dopo «${before.title}»` : t`In coda`}
       </PanelStatus>}
+      {helper && (open || helper.status === 'done' || helper.status === 'failed') && <JobReply id={helper.id} open={open} />}
     </>
   )
 }

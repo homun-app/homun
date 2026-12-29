@@ -56,6 +56,13 @@ describe('the jobs of a bot', () => {
     expect(jobTalk(all[0]!.entries).map((e) => e.content)).toEqual(['Confronta treno e pullman', 'Non prima delle 8'])
   })
 
+  it('gives one job to a request that was handed over: the helper, not the chat that answered', () => {
+    id = 0
+    const entries = [you('Come torno a Napoli?'), entry('tool-call', 'assistant', 'spawn_subagent', { id: 'a' }), entry('tool-result', 'tool', 'ok', { callId: 'a' })]
+    expect(jobs({ entries, state: 'working' })).toEqual([])
+    expect(jobs({ entries: [...entries, says('Cerco e ti preparo il documento')] })).toEqual([])
+  })
+
   it('ties a run of a routine to what was written then, once', () => {
     id = 0
     const entries = [you('Fai il riepilogo', { initiator: 'ROUTINE', routineTitle: 'Novità' }), says('Tre novità'), you('Grazie')]
