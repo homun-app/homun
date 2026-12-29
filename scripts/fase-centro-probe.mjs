@@ -545,8 +545,38 @@ try {
     await sonda.attendi(`${WAITING} === 4 && ![...document.querySelectorAll('[data-testid="approvals-center-card"], [data-testid="approvals-next-row"]')].some((c) => c.textContent.includes('Archivio'))`, { entro: 5_000, motivo: 'la card di Archivio via dalla vista' }).catch(() => false))
   check('«Rimanda» è solo vista: la barra conta ancora 5', await sonda.attendi(`(document.querySelector('[data-testid="sidebar-approvals"]')?.textContent ?? '').includes('5')`, { entro: 5_000, motivo: 'la barra conta ancora 5' }).catch(() => false))
 
+  // a request that comes back never takes the place of the one being read
+  const OPEN_ID = `document.querySelector('[data-testid="approvals-center-card"]')?.dataset.approvalId`
+  const reading = await sonda.eval(`return ${OPEN_ID}`)
+  await sonda.clic('approvals-unsnooze')
+  check('la richiesta che ritorna va in «Poi»: quella che si sta leggendo resta aperta', !!reading &&
+    await sonda.attendi(`${WAITING} === 5`, { entro: 5_000, motivo: 'la richiesta rimandata torni' }).catch(() => false) &&
+    await sonda.eval(`return ${OPEN_ID} === ${JSON.stringify(reading)}`))
+  check('la si rimanda di nuovo', await clickInCard('Archivio', 'approval-snooze') &&
+    await sonda.attendi(`${WAITING} === 4`, { entro: 5_000, motivo: 'la card di Archivio di nuovo via' }).catch(() => false))
+
   // =========== 4/5. la decisione dal centro sblocca il turno e chiude la card ===========
-  check('si decide dal centro: «Consenti una volta» sulla card di Turismo', await clickInCard('Turismo', 'approval-allow-once'))
+  // Two real clicks: the second one falls on the first answer of the next request, as soon as that one appears.
+  const answerPoint = async () => sonda.eval(`
+    const b = document.querySelector('[data-testid="approvals-center-card"]')?.querySelector('[data-testid="approval-allow-once"], [data-testid="approval-draft-send"], [data-testid="approval-deny"]')
+    if (!b) return null
+    b.scrollIntoView({ block: 'center' })
+    const r = b.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+  const press = async (point, clickCount) => {
+    for (const type of ['mousePressed', 'mouseReleased']) await sonda.mouse({ type, ...point, button: 'left', clickCount })
+  }
+  const turismoOpen = await openRequest('Turismo')
+  await new Promise((r) => setTimeout(r, 1_000)) // the time to read it
+  const decided = await sonda.eval(`return ${OPEN_ID}`)
+  await press(await answerPoint(), 1)
+  check('si decide dal centro: «Consenti una volta» sulla card di Turismo', turismoOpen &&
+    await sonda.attendi(`!!${OPEN_ID} && ${OPEN_ID} !== ${JSON.stringify(decided)}`, { entro: 5_000, passo: 20, motivo: 'la richiesta dopo si apra' }).catch(() => false))
+  const following = await sonda.eval(`return ${OPEN_ID}`)
+  await press(await answerPoint(), 2)
+  await new Promise((r) => setTimeout(r, 1_500))
+  check('un doppio clic approva UNA richiesta: quella dopo aspetta ancora', following !== decided &&
+    await sonda.eval(`return ${OPEN_ID} === ${JSON.stringify(following)} && (await window.sandbot.approvalsPendingAll()).some((r) => r.approvalId === ${JSON.stringify(following)})`))
   const sbloccato = await sonda.attendi(`(await window.sandbot.getEntries(${JSON.stringify(turismo.id)})).some((e) => e.kind === 'send-message' && String(e.content).includes('Modulo del museo compilato'))`, { entro: 90_000, passo: 500, motivo: 'il turno di Turismo si sblocchi' }).catch(() => false)
   check('la decisione dal centro SBLLOCA il turno del bot', sbloccato)
   const cardDecisa = await sonda.attendi(`(await window.sandbot.getEntries(${JSON.stringify(turismo.id)})).some((e) => e.meta?.approvalId && e.meta?.status === 'allowed')`, { entro: 30_000, passo: 500, motivo: 'la card passi a decisa' }).catch(() => false)

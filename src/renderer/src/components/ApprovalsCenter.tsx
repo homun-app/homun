@@ -1,7 +1,7 @@
 // «To approve» (mockups approved on 29 December 2026): first what waits for you, then what was already decided,
 // then what the bots may do without asking. Nothing here approves many things at once.
 import { Trans, Plural, useLingui } from '@lingui/react/macro'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { defaultAvatar } from '../../../shared/avatar'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
 import type { ApprovalLogRow, ApprovalsCenterRow } from '../../../shared/types'
@@ -124,7 +124,11 @@ export function ApprovalsCenter({ registroInitial }: { registroInitial?: Registr
   const waitingRows = byUrgency(kind === 'all' ? rows : rows.filter((r) => r.category === kind))
   const held = useRef<string | null>(null)
   const first = openRequest(waitingRows, chosen, held.current)
-  useEffect(() => { held.current = first?.approvalId ?? null })
+  useLayoutEffect(() => {
+    // the one you picked went away, perhaps put off: when it comes back it waits its turn like the others
+    if (chosen !== null && held.current === chosen && first?.approvalId !== chosen) useStore.setState({ approvalsFocusId: null })
+    held.current = first?.approvalId ?? null
+  })
   const expired = expiredToResume(log ?? [], now)
   const putOff = approvalsAll.length - rows.length
 
