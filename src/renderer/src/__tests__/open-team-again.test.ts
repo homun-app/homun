@@ -9,12 +9,12 @@ const get = useStore.getState
 stubApiMethod('groupMessages', () => new Promise(() => undefined))
 
 it('keeps the messages of the open team, and still closes the page that covers it', () => {
-  for (const page of [{ activityOpen: true }, { openLibraryId: '' }, { pluginOpen: true }, { approvalsOpen: true }]) {
+  for (const page of [{ openLibraryId: '' }, { pluginOpen: true }, { approvalsOpen: true }]) {
     useStore.setState({ openGroupId: 7, groupMessages: rows, ...page })
     get().openGroup(7)
     get().openGroup(7)
     expect(get().groupMessages).toBe(rows)
-    expect([get().activityOpen, get().openLibraryId, get().pluginOpen, get().approvalsOpen]).toEqual([false, null, false, false])
+    expect([get().openLibraryId, get().pluginOpen, get().approvalsOpen]).toEqual([null, false, false])
   }
 })
 

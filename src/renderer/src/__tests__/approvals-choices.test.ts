@@ -143,7 +143,7 @@ function renderCenter(row: ApprovalsCenterRow): string {
   setStoreStateForRender(useStore, {
     approvalsAll: [row], approvalsSnoozed: {}, approvalsOpen: true, approvalsFocusId: null,
     approvalsBannerCollapsed: false, groups: [], agents: [], entries: [], activeId: 'a-bot',
-    openGroupId: null, activityOpen: false, openLibraryId: null, approvalsQueueOpen: false
+    openGroupId: null, openLibraryId: null, approvalsQueueOpen: false
   })
   return renderHtml(createElement(ApprovalsCenter))
 }

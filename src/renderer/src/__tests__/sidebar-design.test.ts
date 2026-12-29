@@ -98,7 +98,7 @@ function renderSidebar(layout: typeof layoutFull | typeof layoutDrawer, patch: R
     mainAgentId: 'main', activeId: 'main', openGroupId: 2,
     previews: {}, turnEnds: {}, lastSendAt: {}, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
     approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-    activityOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false,
+    openLibraryId: null, approvalsOpen: false, pluginOpen: false,
     subagents: [], activity: {}, windowWidth: 1400, sidebarArchivedOpen: false, sidebarSearchOpen: false, removedUndo: null,
     ...patch
   })

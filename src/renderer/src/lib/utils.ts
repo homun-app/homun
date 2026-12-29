@@ -22,7 +22,7 @@ const merge = extendTailwindMerge({
   extend: {
     theme: {
       // le otto dimensioni di testo (A1: aggiunto label 11/16)
-      text: ['label', 'caption', 'small', 'body', 'chat', 'bubble', 'reading', 'title', 'page', 'figure'],
+      text: ['label', 'caption', 'small', 'body', 'chat', 'bubble', 'reading', 'title', 'page', 'heading', 'figure'],
       // i raggi con nome (rounded-full è di fabbrica)
       radius: ['badge', 'control', 'button', 'field', 'segment', 'menu', 'choice', 'surface', 'composer', 'dialog'],
       // le distanze con nome, e le larghezze del contenuto (le legge max-w-)

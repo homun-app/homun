@@ -27,7 +27,7 @@ const row = (message: unknown, over: Partial<ApprovalsCenterRow> = {}): Approval
 })
 const state = (rows: ApprovalsCenterRow[], patch: Record<string, unknown> = {}): void => setStoreStateForRender(useStore, {
   approvalsAll: rows, approvalsSnoozed: {}, approvalsOpen: true, approvalsFocusId: null, groups: [], agents: [], entries: [] as TranscriptEntry[],
-  activeId: 'a-bot', openGroupId: null, activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, ...patch
+  activeId: 'a-bot', openGroupId: null, openLibraryId: null, approvalsQueueOpen: false, ...patch
 })
 const center = (rows: ApprovalsCenterRow[], patch?: Record<string, unknown>) => {
   seen.els.length = 0

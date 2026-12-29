@@ -75,7 +75,7 @@ function renderSidebar(patch: Record<string, unknown> = {}): ReturnType<typeof p
     mainAgentId: 'main', activeId: 'main', openGroupId: null,
     previews: {}, turnEnds: {}, lastSendAt: {}, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
     approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-    activityOpen: false, openLibraryId: null, approvalsOpen: false,
+    openLibraryId: null, approvalsOpen: false,
     subagents: [], activity: {}, windowWidth: 1400,
     ...patch
   })

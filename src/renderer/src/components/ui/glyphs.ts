@@ -135,3 +135,9 @@ export const Network = createLucideIcon('network', [['rect', { x: '9', y: '3.500
 
 /** Filtra */
 export const ListFilter = createLucideIcon('list-filter', [['path', { d: 'M5 7.500h14M8 12h8M10.500 16.500h3', key: '0' }]])
+
+/** Griglia */
+export const LayoutGrid = createLucideIcon('layout-grid', [['rect', { x: '4.500', y: '4.500', width: '6', height: '6', rx: '1.500', key: '0' }], ['rect', { x: '13.500', y: '4.500', width: '6', height: '6', rx: '1.500', key: '1' }], ['rect', { x: '4.500', y: '13.500', width: '6', height: '6', rx: '1.500', key: '2' }], ['rect', { x: '13.500', y: '13.500', width: '6', height: '6', rx: '1.500', key: '3' }]])
+
+/** Calendario */
+export const Calendar = createLucideIcon('calendar', [['rect', { x: '4', y: '5.500', width: '16', height: '14.500', rx: '2', key: '0' }], ['path', { d: 'M4 10h16M8.500 3.500v4M15.500 3.500v4', key: '1' }]])

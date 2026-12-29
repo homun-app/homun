@@ -115,13 +115,43 @@ export function PanelToggle({ pressed, caret, children, testId, ...rest }: { pre
 }
 
 /** What one thing is, in words, then its facts: a name on the left and its value on the right. */
-export function PanelFacts({ text, rows }: { text?: ReactNode; rows: ReadonlyArray<{ label: string; value: ReactNode } | false | null | undefined> }): ReactNode {
+export function PanelFacts({ text, rows, flat }: { text?: ReactNode; /** the place already has its margins */ flat?: boolean; rows: ReadonlyArray<{ label: string; value: ReactNode } | false | null | undefined> }): ReactNode {
   return (
-    <div className="flex flex-col gap-row-gap px-row-inset pt-label-gap">
+    <div className={cn('flex flex-col gap-row-gap', !flat && 'px-row-inset pt-label-gap')}>
       {text && <Text shrink={false} className="whitespace-pre-wrap wrap-anywhere">{text}</Text>}
       <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2">
         {rows.map((row) => row && <Fragment key={row.label}><dt className="text-muted-foreground">{row.label}</dt><dd className="min-w-0 wrap-anywhere">{row.value}</dd></Fragment>)}
       </dl>
+    </div>
+  )
+}
+
+/** The name of what is open and, under it, one small line about it. */
+export function PanelHeading({ title, hint, testId, children }: { title: string; hint?: string; testId?: string; children?: ReactNode }): ReactNode {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Text as="h2" size="title" weight="semibold" shrink={false} className="wrap-anywhere" title={hint} testId={testId}>{title}</Text>
+      {typeof children === 'string' ? <Text size="small" tone="muted">{children}</Text> : children}
+    </div>
+  )
+}
+
+/** The small line under a title when it opens something. */
+export function PanelLine({ expanded, onClick, disabled, testId, children }: { expanded: boolean; onClick(): void; disabled?: boolean; testId?: string; children: ReactNode }): ReactNode {
+  return <button type="button" data-testid={testId} aria-expanded={expanded} disabled={disabled} onClick={onClick} className="cursor-pointer rounded-control text-left text-small text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">{children}</button>
+}
+
+/** A short choice on one line, with what you can do with it at the end. */
+export function PanelChoices<T extends string | number>({ label, value, options, onChange, disabled, end }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onChange(value: T): void; disabled?: boolean; end?: ReactNode }): ReactNode {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <div role="group" aria-label={label} className="flex min-w-0 flex-1 flex-wrap gap-1">
+        {options.map((o) => (
+          <Button key={o.value} variant="ghost" size="sm" aria-pressed={o.value === value} disabled={disabled} onClick={() => onChange(o.value)}
+            className={cn('h-chip rounded-control px-row-inset font-normal', o.value === value ? 'bg-sidebar-accent text-foreground' : 'text-muted-foreground')}>{o.label}</Button>
+        ))}
+      </div>
+      {end}
     </div>
   )
 }
@@ -295,15 +325,15 @@ export function PanelSegments<T extends string>({ label, value, options, onChang
 }
 
 /** A command of the column, in words. */
-export function PanelButton({ primary, className, ...rest }: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'> & { primary?: boolean }): ReactNode {
-  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" className={cn('h-chip gap-label-gap rounded-control px-row-gap font-normal [&_svg]:size-4', !primary && 'bg-background', className)} {...rest} />
+export function PanelButton({ primary, danger, className, ...rest }: Omit<React.ComponentProps<typeof Button>, 'variant' | 'size' | 'icon' | 'surface'> & { primary?: boolean; danger?: boolean }): ReactNode {
+  return <Button variant={primary ? 'primary' : 'secondary'} size="sm" className={cn('h-chip gap-label-gap rounded-control px-row-gap font-normal [&_svg]:size-4', !primary && 'bg-background', danger && 'text-destructive hover:text-destructive', className)} {...rest} />
 }
 
 /** One line that says what is wrong, what is going on or what was done, with what you can do. Always under the search. */
-export function PanelAlert({ tone = 'plain', sign, children, end, testId }: { tone?: 'plain' | 'care' | 'bad'; sign?: JobState; children: ReactNode; end?: ReactNode; testId?: string }): ReactNode {
+export function PanelAlert({ tone = 'plain', sign, icon, children, end, testId }: { tone?: 'plain' | 'care' | 'bad'; sign?: JobState; /** what a plain line is about */ icon?: LucideIcon; children: ReactNode; end?: ReactNode; testId?: string }): ReactNode {
   return (
     <div data-testid={testId} role={tone === 'bad' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-x-nav-inset gap-y-2 rounded-field py-row-inset pl-row-gap pr-row-inset', tone === 'bad' ? 'bg-destructive/8' : tone === 'care' ? 'bg-waiting/9' : 'bg-muted')}>
-      {sign ? <span aria-hidden="true"><JobSign sign={sign} /></span> : tone !== 'plain' && <Icon icon={TriangleAlert} className={cn('size-4 shrink-0', tone === 'bad' ? 'text-destructive' : 'text-waiting')} />}
+      {sign ? <span aria-hidden="true"><JobSign sign={sign} /></span> : (icon || tone !== 'plain') && <Icon icon={icon ?? TriangleAlert} className={cn('size-4 shrink-0', tone === 'bad' ? 'text-destructive' : tone === 'care' ? 'text-waiting' : 'text-muted-foreground')} />}
       <span className="min-w-0 flex-1 basis-40 wrap-anywhere">{children}</span>
       {end && <span className="flex flex-wrap gap-2">{end}</span>}
     </div>

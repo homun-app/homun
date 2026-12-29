@@ -60,7 +60,7 @@ import { Trans } from '@lingui/react/macro'
 import { Bot } from '../bot/Bot'
 import { WidgetCard } from '../components/WidgetCard'
 import { ChatHead } from '../components/ui/chat-head'
-import { File as FileIcon, ListChecks } from '../components/ui/glyphs'
+import { File as FileIcon, LayoutGrid, List, ListChecks, RefreshCw } from '../components/ui/glyphs'
 import { JobSign } from '../components/ui/job-sign'
 import { PanelTabs, PanelTabsEnd } from '../components/ui/panel-tabs'
 import { SideAction, SideEdit, SideSection, SideUndo } from '../components/ui/side-list'
@@ -97,6 +97,8 @@ import { Code } from '../components/ui/code'
 import { TechDetails } from '../components/ui/tech-details'
 import { catalogLogoUrl } from '../lib/app-logos'
 import { ListPage } from '../components/ui/list-page'
+import { PageEmpty, PageFilter, PageGroup, PageIdea, PageIdeas, PageMark, PageRow, PageSearch, PageViews, WidePage } from '../components/ui/wide-page'
+import { WeekBoard, WeekDay, WeekStart } from '../components/ui/week-board'
 import { DetailPage } from '../components/ui/detail-page'
 import { DetailColumn } from '../components/ui/detail-column'
 import { DocumentPage } from '../components/ui/document-page'
@@ -238,6 +240,7 @@ export const SEZIONI = [
   { id: 'modelli', titolo: 'ModelPicker e ModelSelect', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'modelli-aperto', titolo: 'i selettori APERTI', componenti: ['ModelPicker', 'ModelSelect'] },
   { id: 'pillole', titolo: 'pillole e badge', componenti: [] },
+  { id: 'pagina-larga', titolo: 'wide-page: Libreria e Da approvare', componenti: ['wide-page', 'week-board'] },
   { id: 'gusci', titolo: 'page-shell, list-page, detail-page, document-page e detail-column', componenti: ['page-shell', 'list-page', 'detail-page', 'document-page', 'detail-column'] },
   { id: 'anteprime', titolo: 'Allegati locali in bozza', componenti: ['chat-files', 'draft-sheets', 'sheet-grid', 'preview-tools', 'media-preview', 'text-preview'] },
   { id: 'markdown-1', titolo: 'DocumentBody — titoli, grassetti ed elenchi', componenti: [] },
@@ -897,6 +900,29 @@ const Sezione = ({ id }: { id: IdSezione }) => {
         </Section>
       )}
 
+      {id === 'pagina-larga' && (
+        <div className="relative h-120 overflow-hidden rounded-surface border border-border">
+          <WidePage title="Libreria" value="recent" onChange={() => undefined} testId="galleria-wide-page"
+            search={<PageSearch label="Cerca nella Libreria" value="" onChange={() => undefined} />}
+            tabs={[{ id: 'recent', label: 'Recenti' }, { id: 'jobs', label: 'Lavori', count: 2, countLabel: '2 lavori' }]}
+            end={<>
+              <PageFilter label="Bot" value="" onChange={() => undefined} options={[{ value: '', label: 'Tutti i bot' }, { value: 'a', label: 'Lia' }]} />
+              <PageViews label="Vista" value="grid" onChange={() => undefined} options={[{ value: 'grid', label: 'Griglia', icon: LayoutGrid }, { value: 'list', label: 'Elenco', icon: List }]} />
+            </>}>
+            <PageGroup title="Oggi">
+              <PageRow mark={<PageMark icon={RefreshCw} />} name="Prezzi delle farine" detail="Lia · Rossi è il più basso" when="09:12" onClick={() => undefined} />
+              <PageRow mark={<PageMark icon={RefreshCw} />} name="Ordine al mulino" detail="Aspetta il tuo sì" tone="waiting" when="08:40" onClick={() => undefined} />
+              <PageRow mark={<PageMark icon={RefreshCw} />} name="Riepilogo della posta" detail="Non riuscito" tone="destructive" when="08:00" onClick={() => undefined} />
+            </PageGroup>
+            <WeekBoard>
+              <WeekDay name="mar 29" label="martedì 29" today><WeekStart when="08:00" hint="Apri" onClick={() => undefined}>Riepilogo della posta</WeekStart></WeekDay>
+              <WeekDay name="mer 30" label="mercoledì 30">{null}</WeekDay>
+            </WeekBoard>
+            <PageIdeas><PageIdea icon={RefreshCw} name="Riepilogo della posta" detail="Ogni mattina, quello che aspetta te" onClick={() => undefined} /></PageIdeas>
+            <PageEmpty title="Nessuna routine" end={<PanelButton primary>Nuova routine</PanelButton>}>Un lavoro che il bot fa da solo, agli orari che dici tu.</PageEmpty>
+          </WidePage>
+        </div>
+      )}
       {id === 'gusci' && (
         <Section title="page-shell e list-page — i gusci e il modello di elenco" testId="galleria-section-shell">
           <div className="mb-2">
@@ -950,7 +976,7 @@ const Sezione = ({ id }: { id: IdSezione }) => {
             <Etichetta>list-page con la colonna a destra (detail-column): l'elenco prende il resto dell'area</Etichetta>
             <div className="relative h-56 overflow-hidden rounded-surface border border-border">
               <ListPage
-                titolo="Attività" testId="galleria-list-page-column" headName="componenti"
+                titolo="Registro" testId="galleria-list-page-column" headName="componenti"
                 indietro={{ onClick: () => undefined, label: 'Torna alla chat' }}
                 ricerca={<SearchField value="" onChange={() => undefined} placeholder="Cerca nei lavori" className="min-w-0 flex-1" />}
                 vista={<Segmented options={[{ value: 'all', label: 'Tutti' }, { value: 'mine', label: 'Da te' }]} value="all" onChange={() => undefined} label="Filtro" />}

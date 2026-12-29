@@ -139,6 +139,8 @@
   --text-bubble--line-height: 23px;
   --text-title: 20px;
   --text-title--line-height: 28px;
+  --text-heading: 26px;
+  --text-heading--line-height: 34px;
   --text-page: 24px;
   --text-page--line-height: 32px;
   /* the cost of the period in «Uso e costi» */
@@ -209,8 +211,8 @@
   --w-page: 804px;
   --w-settings: 664px;
   --w-usage: 704px;
-  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 36% of the window, from 380 to 640 (not a content width: --w-* stay the page ones) */
-  --panel-width: clamp(380px, 36vw, 640px);
+  /* DetailColumn (approved mockups of 27 December 2026): the width of the right column of a page — 29% of the window, from 380 to 640 (not a content width: --w-* stay the page ones) */
+  --panel-width: clamp(380px, 29vw, 640px);
   --container-reading: var(--w-reading);
   --container-chat: var(--w-chat);
   --container-composer: var(--w-composer);
@@ -796,6 +798,12 @@
 
 /* the right column: its bar shows only under the pointer, a live screen hangs from its row, who works turns */
 .panel-scroll > * { flex-shrink: 0; }
+/* The large title of a page stands under the buttons that float on the left when the sidebar is closed */
+.wide-head { padding-top: clamp(30px, calc(var(--riserva-sinistra, 0px) * 100), 52px) }
+/* the bar of what scrolls takes 6: the same on the head keeps one column */
+.wide-column > :not(.panel-scroll) { border-right: 6px solid transparent; background-clip: padding-box }
+.wide-tabs { column-gap: 22px }
+.wide-body { padding-top: 18px; row-gap: 22px }
 .panel-scroll { scrollbar-gutter: stable }
 .panel-scroll:not(:hover)::-webkit-scrollbar-thumb { background: transparent }
 .panel-branch::before { content: ''; position: absolute; left: -18px; top: -8px; width: 12px; height: 52px; border: solid var(--input); border-width: 0 0 1px 1px; border-bottom-left-radius: 8px }
@@ -852,6 +860,10 @@
 .page-prose h2 { font-family: var(--font-display); font-size: var(--text-title); line-height: var(--text-title--line-height); font-weight: 600; scroll-margin-top: 90px; }
 .page-prose h3 { font-size: var(--text-reading); line-height: var(--text-reading--line-height); font-weight: 600; scroll-margin-top: 90px; }
 .page-prose a { color: var(--primary); }
+/* in a column the words are those of the column */
+.page-panel .page-prose, .page-panel .page-prose > .text-reading { gap: var(--spacing-side-group); font-size: var(--text-body); line-height: var(--text-body--line-height); }
+.page-panel .page-prose :is(h1, h2) { font-size: var(--text-chat); line-height: var(--text-chat--line-height); }
+.page-panel .page-prose h3 { font-size: var(--text-body); line-height: var(--text-body--line-height); }
 
 ::highlight(chat-hits) {
   background-color: #ffe193;

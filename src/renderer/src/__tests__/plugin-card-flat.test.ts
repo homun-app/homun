@@ -366,9 +366,9 @@ describe('the column is the DetailColumn of the catalog', () => {
       expect(has(h3, 'text-label')).toBe(true)
       expect(has(h3, 'text-muted-foreground')).toBe(true)
     }
-    // the panels are siblings in the column of the content, 16 apart (gap-block)
+    // the panels are siblings in the column of the content, 14 apart (gap-side-group)
     const content = accounts.parent!
-    for (const cls of ['flex', 'flex-col', 'gap-block']) expect(has(content, cls)).toBe(true)
+    for (const cls of ['flex', 'flex-col', 'gap-side-group']) expect(has(content, cls)).toBe(true)
     expect(content.children.map((n) => n.attrs['data-testid'])).toEqual([undefined, 'plugin-overview', 'plugin-permissions', 'plugin-accounts'])
   })
 

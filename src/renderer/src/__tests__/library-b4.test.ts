@@ -106,7 +106,7 @@ const click = async (id: string): Promise<void> => {
 
 function renderLibrary(initial: Record<string, unknown> = {}): HtmlNode {
   capture.els.length = 0
-  setStoreStateForRender(useStore, { openLibraryId: '', openPageInfo: null, agents: [BOT] })
+  setStoreStateForRender(useStore, { openLibraryId: '', libraryTab: 'artifacts', openPageInfo: null, agents: [BOT] })
   return parseHtml(renderHtml(createElement(LibraryPanel, { initial } as never)))
 }
 function renderPage(initial: Record<string, unknown> = {}, from: 'chat' | 'library' = 'library'): HtmlNode {
@@ -305,14 +305,13 @@ describe('B4 render: Elimina — la conferma dell\'app, mai il confirm() del bro
 })
 
 describe('B4 render: Archivia e il filtro «Archiviati»', () => {
-  it('il filtro «Archiviati» è in testata: un interruttore (aria-pressed), spento di default', () => {
-    const root = renderLibrary({ items: [DOC] })
-    const toggle = byId(root, 'library-filter-archived')[0]
-    expect(toggle).toBeTruthy()
-    expect(toggle!.tag).toBe('button')
-    expect(toggle!.attrs['aria-pressed']).toBe('false')
-    expect(textOf(toggle!)).toBe('Archiviati')
-    expect(typeof el('library-filter-archived')!.props.onClick).toBe('function')
+  it('gli archiviati stanno nei tre puntini della scheda Artefatti: «Mostra gli archiviati», e da lì «Torna agli altri»', () => {
+    expect(textOf(byId(renderLibrary({ items: [DOC] }), 'library-filter-archived')[0]!)).toBe('Mostra gli archiviati')
+    expect(typeof el('library-filter-archived')!.props.onSelect).toBe('function')
+    const root = renderLibrary({ items: [DOC, ARCH], archived: true })
+    expect(textOf(byId(root, 'library-filter-archived')[0]!)).toBe('Torna agli altri')
+    expect(textOf(byId(root, 'library-archived')[0]!)).toContain('Stai guardando gli archiviati')
+    expect(textOf(byId(root, 'library-archived-back')[0]!)).toBe('Torna agli altri')
   })
 
   it('nella vista normale le archiviate NON si vedono (nemmeno se la lista le contiene)', () => {
@@ -321,9 +320,8 @@ describe('B4 render: Archivia e il filtro «Archiviati»', () => {
     expect(textOf(root)).not.toContain('Vecchio progetto')
   })
 
-  it('col filtro acceso (aria-pressed="true"): SOLO le archiviate, col «Ripristina» al posto di «Archivia»', () => {
+  it('tra gli archiviati: SOLO le archiviate, col «Ripristina» al posto di «Archivia»', () => {
     const root = renderLibrary({ items: [DOC, ARCH], archived: true })
-    expect(byId(root, 'library-filter-archived')[0]!.attrs['aria-pressed']).toBe('true')
     expect(cardIds(root, 'card')).toEqual(['lib_z'])
     expect(six(root, 'grid', 'lib_z')).toEqual(['Apri', 'Rinomina', 'Fissa', 'Esporta', 'Ripristina', 'Elimina'])
     expect(byId(root, 'library-menu-archive-lib_z')).toHaveLength(0)
@@ -332,10 +330,10 @@ describe('B4 render: Archivia e il filtro «Archiviati»', () => {
 
   it('nessuna archiviata: lo dice, con una frase sua (non quella della libreria vuota)', () => {
     const root = renderLibrary({ items: [DOC], archived: true })
-    expect(textOf(root)).toContain('Nessun documento archiviato.')
-    expect(textOf(root)).not.toContain('La libreria è vuota')
+    expect(textOf(root)).toContain('Niente di archiviato')
+    expect(textOf(root)).not.toContain('Ancora nessun artefatto')
     const normale = renderLibrary({ items: [DOC] })
-    expect(textOf(normale)).not.toContain('Nessun documento archiviato.')
+    expect(textOf(normale)).not.toContain('Niente di archiviato')
   })
 
   it('«Ripristina» del menu chiama library:archive(id, false) e rilegge la lista', async () => {
@@ -353,8 +351,8 @@ describe('B4 render: Archivia e il filtro «Archiviati»', () => {
       archived: true
     })
     expect(cardIds(root, 'card')).toEqual(['lib_z', 'lib_z2'])
-    const voci = findAll(byId(root, 'library-filter-bot')[0]!, (n) => n.tag === 'option').map(textOf)
-    expect(voci).toEqual(['Tutti i bot', 'Competitoor', 'altro'])
+    const voci = findAll(byId(root, 'library-filter-bot')[0]!.parent!.parent!, (n) => n.attrs['data-mock'] === 'dropdown-radio-item').map(textOf)
+    expect(voci).toEqual(['Tutti i bot', 'Competitoor', 'Bot eliminato'])
   })
 })
 
@@ -393,18 +391,14 @@ describe('B4 render: Rinomina', () => {
 })
 
 describe('B4 render: la selezione multipla', () => {
-  it('in LISTA ogni riga ha la casella (checkbox, «Seleziona <titolo>»); in GRIGLIA no — si seleziona con ⌘/Maiusc + clic', () => {
-    const lista = renderLibrary({ items: [DOC, DOC2], view: 'list' })
-    const boxes = findAll(lista, (n) => (n.attrs['data-testid'] ?? '').startsWith('library-select-'))
-    expect(boxes.map((b) => b.attrs['data-testid'])).toEqual(['library-select-lib_2', 'library-select-lib_1'])
-    for (const b of boxes) {
-      expect(b.tag).toBe('input')
-      expect(b.attrs.type).toBe('checkbox')
-      expect(b.attrs['aria-label']).toBe(`Seleziona ${b.attrs['data-testid'] === 'library-select-lib_1' ? 'Pastiera napoletana' : 'Ricettario — indice'}`)
-      expect(b.attrs.checked).toBeUndefined()
+  it('le caselle («Seleziona <titolo>») compaiono quando si comincia a scegliere, in griglia e in lista', () => {
+    for (const view of ['grid', 'list']) {
+      expect(findAll(renderLibrary({ items: [DOC, DOC2], view }), (n) => n.attrs.type === 'checkbox'), view).toHaveLength(0)
+      const boxes = findAll(renderLibrary({ items: [DOC, DOC2], view, selected: ['lib_1'] }), (n) => n.attrs.type === 'checkbox')
+      expect(boxes.map((b) => [b.attrs['data-testid'], b.attrs['aria-label'], b.attrs.checked !== undefined]), view).toEqual([
+        ['library-select-lib_2', 'Seleziona Ricettario — indice', false], ['library-select-lib_1', 'Seleziona Pastiera napoletana', true]
+      ])
     }
-    const griglia = renderLibrary({ items: [DOC, DOC2] })
-    expect(findAll(griglia, (n) => n.attrs.type === 'checkbox')).toHaveLength(0)
   })
 
   it('un clic normale apre la pagina; ⌘-clic, Ctrl-clic e Maiusc-clic NON aprono (selezionano)', () => {

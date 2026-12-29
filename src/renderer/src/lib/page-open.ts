@@ -1,6 +1,10 @@
 import { useStore } from '../store'
 
-/** A page of the sidebar is over the chat: «Da approvare», Plugin, Attività or Libreria. The chat below is not where you are. */
+type Pages = Pick<ReturnType<typeof useStore.getState>, 'approvalsOpen' | 'pluginOpen' | 'openLibraryId'>
+
+/** A page of the sidebar is over the chat: «Da approvare», Plugin or Libreria. The chat below is not where you are. */
+export const pageOpen = (s: Pages): boolean => s.approvalsOpen || s.pluginOpen || s.openLibraryId !== null
+
 export function usePageOpen(): boolean {
-  return useStore((s) => s.approvalsOpen || s.pluginOpen || s.activityOpen || s.openLibraryId !== null)
+  return useStore(pageOpen)
 }

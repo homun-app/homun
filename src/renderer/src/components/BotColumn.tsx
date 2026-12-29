@@ -23,8 +23,8 @@ import { SuggestionsBlock } from './BotSuggestions'
 import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
-import { ArtifactMenu, ArtifactSheet, ArtifactStrip, artifactKind, type SheetOf } from './PanelArtifacts'
-import { LibraryPreview } from './LibraryPanel'
+import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
+import { KindWord, LibraryPreview } from './LibraryPanel'
 import { LiveScreen, useBrowser } from './TeamColumn'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
@@ -194,7 +194,7 @@ function LatestJob({ work, agentId }: { work: Work; agentId: string }): ReactNod
 }
 
 function BotArtifacts({ name, work }: { name: string; work: Work }): ReactNode {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const when = useWhen()
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
@@ -202,7 +202,7 @@ function BotArtifacts({ name, work }: { name: string; work: Work }): ReactNode {
   const rows = work.made.filter((i) => !q || i.title.toLowerCase().includes(q))
   const pinned = rows.filter((i) => i.pinned)
   const list = (some: readonly LibraryItemInfo[]): ReactNode => <PanelList>
-    {some.map((i) => <PanelRow key={i.id} testId="bot-artifact" tall mark={<PanelThumb><LibraryPreview item={i} /></PanelThumb>} name={i.title} detail={i18n.t(artifactKind(i))}
+    {some.map((i) => <PanelRow key={i.id} testId="bot-artifact" tall mark={<PanelThumb><LibraryPreview item={i} /></PanelThumb>} name={i.title} detail={<KindWord item={i} />}
       when={i.isNew ? <PanelFresh label={t`Nuovo`}>{when(i.updatedAt)}</PanelFresh> : when(i.updatedAt)}
       onClick={() => openItem(i)} menu={<ArtifactMenu item={i} onOpen={() => openItem(i)} onChanged={() => { setError(''); work.read() }} onError={setError} />} />)}
   </PanelList>

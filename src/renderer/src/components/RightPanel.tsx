@@ -1,6 +1,7 @@
 // The right column: of the open team (TeamColumn) or of the open bot (BotColumn), beside the chat or
 // as a sheet over it when the window is narrow. The choice of the model of a bot is here too, once,
 // for the row under the text and for its page in Settings.
+import { pageOpen } from '../lib/page-open'
 import { useEffect, useRef, useState } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
@@ -98,7 +99,7 @@ export function RightPanel({ layout }: { layout: LayoutResult }) {
   useEffect(() => {
     if (layout.panel !== 'overlay') return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !useStore.getState().activityOpen) close()
+      if (e.key === 'Escape' && !e.defaultPrevented && !pageOpen(useStore.getState())) close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

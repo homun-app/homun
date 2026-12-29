@@ -135,7 +135,7 @@ describe('R5: i componenti usano la palette dei puntini', () => {
       agents: [{ id: 'main', name: 'Bot', description: '', providerId: null, model: null, status: 'idle', unread: 0, createdAt: 1 }, agentC7],
       groups: [], mainAgentId: 'main', activeId: 'main', openGroupId: null,
       previews: {}, turnEnds: {}, lastSendAt: {}, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
-      approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {}, activityOpen: false, openLibraryId: null,
+      approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {}, openLibraryId: null,
       approvalsOpen: false, pluginOpen: false, subagents: [], activity: {}, windowWidth: 1400,
       sidebarArchivedOpen: false, removedUndo: null
     })

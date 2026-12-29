@@ -27,6 +27,8 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--text-bubble--line-height` | 23px | the line height that goes with text-bubble |
 | `--text-title` | 20px | dialog, card and panel titles; large section titles |
 | `--text-title--line-height` | 28px | the line height that goes with text-title |
+| `--text-heading` | 26px | the name of a page: Library, To approve |
+| `--text-heading--line-height` | 34px | the line height that goes with text-heading |
 | `--text-page` | 24px | the large title of the guide and of an open document |
 | `--text-page--line-height` | 32px | the line height that goes with text-page |
 | `--text-figure` | 30px | the one large number of a page: the cost of the period |
@@ -112,7 +114,7 @@ The values are the literals of `styles.css`: the light-theme colors live in `:ro
 | `--w-page` | 804px | lists: To approve, Activity, Plugins (860 with its margins) |
 | `--w-settings` | 664px | settings and forms (720 with its margins) |
 | `--w-usage` | 704px | “Usage and costs”, a table of five columns (760 with its margins) |
-| `--panel-width` | clamp(380px, 36vw, 640px) | the right column of a page (DetailColumn): 36% of the window, from 380 to 640 — not a content width |
+| `--panel-width` | clamp(380px, 29vw, 640px) | the right column of a page (DetailColumn): 29% of the window, from 380 to 640 — not a content width |
 | `--container-reading` | var(--w-reading) | the same measure as a container (max-w-reading) |
 | `--container-chat` | var(--w-chat) | the same measure as a container (max-w-chat) |
 | `--container-composer` | var(--w-composer) | the same measure as a container (max-w-composer) |
@@ -566,7 +568,7 @@ The TEMPLATE of the Library document: shell at `reading` width (744 — the docu
 Gallery: gusci.
 
 ### detail-column
-The RIGHT COLUMN of a page (the panel of the approved mockups of 27 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”) and below the body that scrolls on the panel lines (`inset="panel-scroll"`: 20 on the left, the hairline on the right), 16 above, 24 below, its blocks 16 apart. Wide `--panel-width` (36% of the window, 380–640); under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`. The plugin's column (PluginCard) pins on top of the scroll, in one block with its own ground (`sticky top-0`), what must not scroll away: the mark at 32, the grey line, the «Acceso» switch and the tabs; the tab under it scrolls.
+The RIGHT COLUMN of a page (mockups approved on 29 December 2026): `DetailColumn` with the title of what is open (`text-body` 500, truncates; a string is the accessible name of the column), the ✕ (ghost icon button, 32, “Chiudi la colonna”), a hairline, and below the body that scrolls: 16 on the left, 14 above, 20 below, its blocks 14 apart. `foot` holds what must stay in view under the scroll, such as the field to ask the bot. Wide `--panel-width`; under 860 px of area it lies over the page (styles.css, `.page-panel`) instead of squeezing the list. Its head is a ColumnHead named `colonna` (46). Pass it to `PageShell`/`ListPage` as `panel`, or to `WidePage` as `detail`. The plugin's column (PluginCard) pins on top of the scroll, in one block with its own ground (`sticky top-0`), what must not scroll away: the mark at 32, the grey line, the «Acceso» switch and the tabs; the tab under it scrolls.
 Gallery: gusci.
 
 ### detail-page
@@ -574,8 +576,16 @@ The TEMPLATE of the detail page of a thing (plugin, server): the list page heade
 Gallery: gusci.
 
 ### list-page
-The TEMPLATE of the list page (Plugins, Activity, Library, To approve, Log): header with the title and the main action (`indietro`: the discreet ‹ of a page opened over the chat) → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
+The TEMPLATE of the list page (Plugins, Log): header with the title and the main action (`indietro`: the discreet ‹ of a page opened over the chat) → ONE toolbar with the tabs (UnderlineTabs, ONE level) on the left — or the search when there are no tabs — plus pills and view on the right → the scrolling body with ListGroup/ListRow or DataTable. ONE width, `page` (804), or `wide` for tables. No description under the title (the sentence goes in the EmptyState or in the field help), never two toolbar rows. The page is filled, not redrawn.
 Gallery: gusci.
+
+### week-board
+The days of a week side by side: `WeekBoard` with one `WeekDay` for each day (its short name, 500 on today) and a `WeekStart` for each thing that starts in it, tinted like the person's own bubble. `tight` narrows the padding when the weekend is in view. Used by the calendar of the routines in the Library and in Settings.
+Gallery: pagina-larga.
+
+### wide-page
+A whole page opened from the sidebar (Library, To approve), on the mockups approved on 29 December 2026: `WidePage` with the name and its search (`PageSearch`, 240, ⌘F), ONE line of tabs with the filters of the open tab at its end (`PageFilter`, `PageViews`), then the content in one column of 860 with 32 at its sides. Rows of two lines (`PageRow`: a mark, a name in 500, a grey line, the time; what acts on the row shows under the pointer), under small grey titles (`PageGroup`: a day, a state). Artifacts are pictures (`PageGrid`, `PageCard`), four on a line and two when the area is narrow. `PageEmpty` says why there is nothing and the one thing to do; `PageIdea` is something ready to be used. What is open stands on the right in a DetailColumn (`detail`). No boxes around lists, no coloured words except amber for who waits for the person and red for what failed.
+Gallery: pagina-larga.
 
 ### page-shell
 The shell of every full-area page: `PageShell` (root pinned to the area, fixed header/description/toolbar, scrolling body as direct child of the root, scrollbar on the edge; `panel` is the right column, DetailColumn: with it the page becomes a column beside it and takes the rest of the area) and `PageColumn` (gutter with the page margin, content centered at settings/reading/page/wide with 28 px at the sides, 20 above and 40 below; `inset="panel"` and `inset="panel-scroll"` align right-panel fixed bars and scrolling lists to `--spacing-panel-edge` 20 px on both L and R; K3: `sottoTestata` makes the column start below the floating chat header, 64 px, for the first item of the flow). Do not use it for the column chat and the side panels, and do not center the body by hand: the shell gives the width.

@@ -113,7 +113,7 @@ function renderSidebar(layout: typeof layoutFull = layoutFull, patch: Record<str
     mainAgentId: 'main', activeId: 'main', openGroupId: null,
     previews: {}, turnEnds: {}, lastSendAt: { b2: NOW - 60_000, b3: NOW - 3_600_000 }, typingAgentId: null, lastDeltaAt: {}, nowTick: NOW,
     approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-    activityOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false,
+    openLibraryId: null, approvalsOpen: false, pluginOpen: false,
     subagents: [], activity: {}, windowWidth: 1400, sidebarArchivedOpen: false, removedUndo: null,
     ...patch
   })

@@ -70,7 +70,7 @@ function renderBar(layout: typeof layoutFull, patch: Record<string, unknown> = {
     previews: {}, turnEnds: {}, lastSendAt: {}, typingAgentId: null, lastDeltaAt: {},
     nowTick: 0,
     approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-    activityOpen: false, openLibraryId: null, approvalsOpen: false,
+    openLibraryId: null, approvalsOpen: false,
     subagents: [], activity: {}, windowWidth: 1400,
     ...patch
   })
@@ -223,7 +223,7 @@ describe('R2 + BC9: la pillola di attenzione — i segni di stato per aspetta te
       previews: {}, turnEnds: { d: { value: 'FINISHED', sendAt: Date.now() - 100 } },
       lastSendAt: {}, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
       approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-      activityOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false,
+      openLibraryId: null, approvalsOpen: false, pluginOpen: false,
       subagents: [], activity: {}, windowWidth: 1400
     })
     const tree = parseHtml(renderHtml(createElement(SidebarAttentionGroup, { layout: layoutHidden })))

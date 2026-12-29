@@ -18,7 +18,7 @@ const look = () => { before = asked(); get().markSeen(); return since() }
 beforeEach(() => {
   focused = true
   useStore.setState({ agents: [bot('a'), bot('b'), bot('c')] as never, groups: [team(1), team(2)] as never, activeId: 'a', openGroupId: null, entries: rows, groupMessages: [], openPageInfo: null, approvalsQueueOpen: false, onboarding: null,
-    conversations: {}, settingsOpen: false, activityOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false })
+    conversations: {}, settingsOpen: false, openLibraryId: null, approvalsOpen: false, pluginOpen: false })
 })
 
 it('clears the open chat and the one beside it, once', () => {
@@ -44,7 +44,6 @@ it('clears the open team and not the bot chat behind it', () => {
 it.each([
   ['the window is behind another one', () => { focused = false }],
   ['the settings cover the chat', () => useStore.setState({ settingsOpen: true })],
-  ['the activity covers the chat', () => useStore.setState({ activityOpen: true })],
   ['the library covers the chat', () => useStore.setState({ openLibraryId: '' })],
   ['the requests cover the chat', () => useStore.setState({ approvalsOpen: true })],
   ['the plugins cover the chat', () => useStore.setState({ pluginOpen: true })],

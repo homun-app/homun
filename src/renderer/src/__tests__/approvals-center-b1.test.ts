@@ -31,7 +31,7 @@ const groups = [{
 function shellState(patch: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     onboarding, agents: [agentA, agentB], activeId: 'a-turismo', entries: [],
-    groups, groupMessages: [], openGroupId: null, activityOpen: false, openLibraryId: null,
+    groups, groupMessages: [], openGroupId: null, openLibraryId: null,
     approvalsAll: [], approvalsSnoozed: {}, approvalsOpen: false, approvalsFocusId: null,
     approvalsQueueOpen: false, approvalsBannerCollapsed: false,
     settingsOpen: false, appsOpen: false, skillsOpen: false, pluginOpen: false, rightPanel: false,
@@ -73,7 +73,7 @@ describe('B1: il centro «Da approvare» si disegna solo quando è aperto', () =
       return area.attrs.inert === undefined
     }
     expect(reachable({})).toBe(true)
-    for (const patch of [{ approvalsOpen: true }, { activityOpen: true }, { openLibraryId: '' }, { pluginOpen: true }, { openGroupId: 1, approvalsQueueOpen: true }]) expect(reachable(patch), JSON.stringify(patch)).toBe(false)
+    for (const patch of [{ approvalsOpen: true }, { openLibraryId: '' }, { pluginOpen: true }, { openGroupId: 1, approvalsQueueOpen: true }]) expect(reachable(patch), JSON.stringify(patch)).toBe(false)
     // the page of a team, left open, covers nothing once you are in the chat of a bot
     expect(reachable({ approvalsQueueOpen: true })).toBe(true)
     setStoreStateForRender(useStore, shellState())
@@ -139,13 +139,13 @@ describe('B1: il centro «Da approvare» si disegna solo quando è aperto', () =
     expect(textOf(tree)).toContain('Libreria')
   })
 
-  it('dal centro aperto, Attività → il centro sparisce', () => {
+  it('dal centro aperto, un lavoro della Libreria → il centro sparisce', () => {
     setStoreStateForRender(useStore, shellState({ approvalsOpen: true }))
-    useStore.getState().setActivityOpen(true)
+    useStore.getState().setLibraryTab('jobs')
     expect(useStore.getState().approvalsOpen).toBe(false)
     syncServerState()
     const tree = renderApp()
     expect(centerIn(tree)).toHaveLength(0)
-    expect(textOf(tree)).toContain('Attività')
+    expect(textOf(tree)).toContain('Lavori')
   })
 })

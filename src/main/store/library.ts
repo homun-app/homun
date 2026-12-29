@@ -158,8 +158,8 @@ export function markLibrarySeen(id: string, version: number): void {
  * archiviate no; `true` SOLO le archiviate (il filtro «Archiviati» della
  * Libreria); `'all'` tutte. Vale anche per `list_library` del bot.
  */
-export function listLibraryItems(opts: { query?: string; kind?: LibraryKind; limit?: number; archived?: boolean | 'all' } = {}): LibraryItem[] {
-  const limit = Math.min(20, Math.max(1, opts.limit ?? 20))
+export function listLibraryItems(opts: { query?: string; kind?: LibraryKind; limit?: number; archived?: boolean | 'all'; /** every item: for the person, never for a model */ all?: boolean } = {}): LibraryItem[] {
+  const limit = opts.all ? Infinity : Math.min(20, Math.max(1, opts.limit ?? 20))
   const rows = db()
     .prepare('SELECT * FROM library_items ORDER BY pinned DESC, updated_at DESC')
     .all() as unknown as LibraryRow[]

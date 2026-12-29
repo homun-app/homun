@@ -18,6 +18,7 @@ export function libraryMethods(ctx: ApiContext): Record<string, (params: unknown
     'library:list': async ([query, kind, archived]) => {
       const libraryStore = await import('../../main/store/library')
       return libraryStore.listLibraryItems({
+        all: true,
         ...(typeof query === 'string' && query.trim() ? { query } : {}),
         ...(kind === 'document' || kind === 'chart' || kind === 'file' ? { kind } : {}),
         ...(archived === true || archived === 'all' ? { archived } : {})

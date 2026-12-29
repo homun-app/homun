@@ -77,7 +77,7 @@ function renderCenter(patch: Record<string, unknown> = {}, registroInitial?: { l
     entries: [],
     activeId: 'a-bot',
     openGroupId: null,
-    activityOpen: false,
+    
     openLibraryId: null,
     approvalsQueueOpen: false,
     ...patch
@@ -202,9 +202,9 @@ describe('A2: il segmento Registro nel centro', () => {
     expect(textOf(tree)).toContain('Ricerche può aprire rossi.exampleDal 22 dicembre · scade alle 10:10')
   })
 
-  it('«Guarda il registro» apre il Registro, NON Attività', () => {
+  it('«Guarda il registro» apre il Registro, NON la Libreria', () => {
     expect(clickRendered(() => renderCenter(), (props) => (props['data-testid'] ?? '') === 'approvals-open-registro')).toBe(true)
-    expect(useStore.getState().activityOpen).toBe(false)
+    expect(useStore.getState().openLibraryId).toBeNull()
     expect(useStore.getState().approvalsView).toBe('registro')
     expect(useStore.getState().approvalsOpen).toBe(true)
     expect(textOf(renderCenter({ approvalsView: 'registro' }, { log: ROWS(), grants: [grant(), grant({ id: 8, tool: 'mcp__notion__*', target: '*', scope: 'readOnly', agentId: 'a-bot' })] }))).toContain('decisione precedente al registro')

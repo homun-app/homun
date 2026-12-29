@@ -356,7 +356,7 @@ export interface SandbotApi {
   /** fase 19b (T4): la coda dell'output di UNA voce (shell) o l'errore (azione) */
   activityOutput(agentId: string, id: string): Promise<{ text: string }>
   /** fase 16c (C5): i dati del feed globale Attività (task, routine, attese) */
-  activityGlobal(limit?: number): Promise<GlobalActivityData>
+  activityGlobal(limit?: number, requests?: boolean): Promise<GlobalActivityData>
   /** fase 16c (C4): ricerca di sola lettura nel registro MCP (finestra Collega app) */
   connectorsSearchRegistry(query: string): Promise<AppsRegistryResult[]>
   // memoria (fase 4): sezione nella vista dell'agente, modifica ed eliminazione

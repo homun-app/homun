@@ -26,30 +26,22 @@ async function store() {
 }
 
 describe('navigazione: la barra riporta alla chat', () => {
-  it('Attività aperta → clic su un bot chiude Attività', async () => {
-    const useStore = await store()
-    useStore.setState({ activityOpen: true, openLibraryId: null })
-    await useStore.getState().select('a1')
-    expect(useStore.getState().activityOpen).toBe(false)
-    expect(useStore.getState().activeId).toBe('a1')
-  })
-
   it('Libreria aperta (lista o voce) → clic su un bot chiude la Libreria', async () => {
     const useStore = await store()
     for (const open of ['', 'item-1']) {
-      useStore.setState({ activityOpen: false, openLibraryId: open })
+      useStore.setState({ openLibraryId: open })
       await useStore.getState().select('a2')
       expect(useStore.getState().openLibraryId).toBeNull()
     }
   })
 
-  it('Attività o Libreria aperta → aprire una squadra le chiude; chiuderla (null) no', async () => {
+  it('Libreria aperta → aprire una squadra la chiude; chiuderla (null) no', async () => {
     const useStore = await store()
-    useStore.setState({ activityOpen: true, openLibraryId: '' })
+    useStore.setState({ openLibraryId: '' })
     useStore.getState().openGroup(7)
-    expect(useStore.getState()).toMatchObject({ activityOpen: false, openLibraryId: null, openGroupId: 7 })
-    useStore.setState({ activityOpen: true })
+    expect(useStore.getState()).toMatchObject({ openLibraryId: null, openGroupId: 7 })
+    useStore.setState({ openLibraryId: '' })
     useStore.getState().openGroup(null)
-    expect(useStore.getState().activityOpen).toBe(true)
+    expect(useStore.getState().openLibraryId).toBe('')
   })
 })

@@ -18,7 +18,6 @@ import { Settings } from './components/Settings'
 import { GuideView } from './components/GuideView'
 import { LibraryPanel } from './components/LibraryPanel'
 // fase 16c (C5/C4): la vista Attività
-import { ActivityPanel } from './components/ActivityPanel'
 // PL1 (fase plugin): la pagina «Plugin» — la casa unica di connettori,
 // server MCP e skill (tavola 8); copre l'area centrale come Libreria e
 // Attività, con lo stesso comportamento di apertura e chiusura (B1)
@@ -253,7 +252,6 @@ export function App() {
   const sidebarWidth = useStore((s) => s.sidebarWidth)
   const [previewGroup, setPreviewGroup] = useState<number | null>(null)
   const showPreview = openGroupId !== null && openGroupId === previewGroup
-  const activityOpen = useStore(s => s.activityOpen)
   const rightPanel = useStore((s) => s.rightPanel) && !showPreview
   const panelWide = useStore((s) => s.panelWide)
   // Q2 (fase squadra): la coda «Da approvare» copre l'area centrale Solo quando è APERTA
@@ -299,7 +297,7 @@ export function App() {
       <div className="relative flex min-h-0 flex-1">
       <Sidebar layout={layout} />
       {/* under a column that takes its place the chat stays mounted, with what you are writing */}
-      <div className={cn('relative min-w-0 flex-1', panelWide && layout.panel === 'docked' ? 'hidden' : 'flex')}>
+      <div className={cn('relative min-w-0 flex-1', panelWide && !pageOpen && layout.panel === 'docked' ? 'hidden' : 'flex')}>
         {/* under a page that covers it the chat stays mounted, but nobody can reach it: not with the keyboard, not with a screen reader */}
         <div className="contents" data-testid="chat-area" inert={pageOpen || (openGroupId !== null && approvalsQueueOpen)}>
           {openGroupId === null ? <Chat key={activeBot} layout={layout} imageDrafts={images} /> : <TeamChat key={composerKey} composer={composerKey ? drafts.get(composerKey) : undefined} onPreview={setPreviewGroup} />}
@@ -315,12 +313,11 @@ export function App() {
             condizionale qui; openPlugin nello store chiude le altre viste */}
         {pluginOpen && <PluginPanel />}
         <LibraryPanel />
-        <ActivityPanel />
         {/* la riga UNA VOLTA del passaggio da Homun 2: sospesa in alto a destra dell'area principale */}
         <LegacyHomun2Notice />
       </div>
-      {/* Keep unsaved panel edits mounted while viewing the global activity feed. */}
-      {!showPreview && <div className={activityOpen ? 'hidden' : 'contents'}><RightPanel layout={layout} /></div>}
+      {/* a page has the whole width: what you were writing in the column stays, out of sight */}
+      {!showPreview && <div className={pageOpen ? 'hidden' : 'contents'}><RightPanel layout={layout} /></div>}
       {settingsOpen && <Settings />}
       {/* U2/BC2/BC3/FC1: fascia sospesa in alto a sinistra quando la barra non
           occupa colonna — DEVE stare DOPO la colonna centrale nel documento

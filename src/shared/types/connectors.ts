@@ -198,6 +198,10 @@ export interface GlobalActivityData {
   }>
   /** i bot che aspettano te (approvazione o card in sospeso): i loro id */
   waiting: string[]
+  /** the latest rows of every chat, without what the tools answered: only when asked for */
+  requests?: import('./messages').TranscriptEntry[]
+  /** the same for the chats of the teams */
+  teams?: Array<{ id: number; name: string; coordinatorId: string | null; busy: boolean; messages: Array<{ id: number; own: boolean; text: string; at: number }> }>
 }
 
 /** Fase 16c (C4): una riga «dal registro» della ricerca in Collega app. */

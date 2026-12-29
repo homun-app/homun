@@ -342,3 +342,13 @@ it('keeps reader annotations out of the document and removes them with the page'
   await call('library:delete', id)
   expect(db().prepare('SELECT * FROM page_marks WHERE page=?').get(id)).toBeUndefined()
 })
+
+describe('library:list for the person', () => {
+  it('gives every item, while a bot still gets twenty at a time', async () => {
+    const before = (await listIds()).length
+    for (let n = 0; n < 25; n++) storeLibrary.insertLibraryItem({ ...storeLibrary.getLibraryItem(OLD_ID)!, archived: false, id: `lib_tanti_${n}` })
+    expect(await listIds()).toHaveLength(before + 25)
+    expect(storeLibrary.listLibraryItems()).toHaveLength(20)
+    expect(storeLibrary.listLibraryItems({ limit: 500 })).toHaveLength(20)
+  })
+})

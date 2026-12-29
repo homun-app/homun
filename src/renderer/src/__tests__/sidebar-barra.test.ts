@@ -199,7 +199,7 @@ function renderSidebar(layout: typeof layoutFull, patch: Record<string, unknown>
     previews: { main: 'Ciao come va', b1: 'Sto cercando…' },
     turnEnds: {}, lastSendAt: { b1: Date.now() - 60_000 }, typingAgentId: null, lastDeltaAt: {}, nowTick: 0,
     approvalsAll: [], approvalsBotCount: {}, groupPendingCount: {},
-    activityOpen: false, openLibraryId: null, approvalsOpen: false,
+    openLibraryId: null, approvalsOpen: false,
     subagents: [], activity: {}, windowWidth: 1400,
     ...patch
   })

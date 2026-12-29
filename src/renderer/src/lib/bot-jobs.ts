@@ -51,6 +51,11 @@ export function jobTitle(request: string): string {
   return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:.]+$/, '')}…`
 }
 
+/** Whether it was you who stopped it. */
+export function stoppedByYou(written: readonly TranscriptEntry[]): boolean {
+  return written.findLast((e) => e.kind === 'event' && typeof e.meta?.turnEnd === 'string')?.meta?.stoppedByUser === true
+}
+
 /** How a request in the chat ended, from the mark its last turn left. Only the last one can still wait for an answer. */
 function endOf(written: readonly TranscriptEntry[], last: boolean): ActivityRow['status'] {
   const meta = written.findLast((e) => e.kind === 'event' && typeof e.meta?.turnEnd === 'string')?.meta
@@ -60,7 +65,7 @@ function endOf(written: readonly TranscriptEntry[], last: boolean): ActivityRow[
   return 'done'
 }
 
-export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
+export function botJobs({ agentId, entries, tasks, subagents, data, state, latest: many = LATEST }: {
   agentId: string
   entries: readonly TranscriptEntry[]
   tasks: readonly TaskInfo[]
@@ -69,6 +74,8 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
   data: GlobalActivityData | null
   /** what the bot is doing as a whole */
   state: 'still' | 'working' | 'waiting'
+  /** how many finished jobs to keep */
+  latest?: number
 }): BotJob[] {
   const automatic = new Map(data?.tasks.map((t) => [t.id, t.automatic]))
   const rows = activityRows({
@@ -133,7 +140,7 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state }: {
   return [
     ...jobs.filter((j) => j.group === 'waiting').sort(newest),
     ...jobs.filter((j) => j.group === 'working').sort((a, b) => Number(b.now) - Number(a.now) || newest(a, b)),
-    ...jobs.filter((j) => j.group === 'done').sort(newest).slice(0, LATEST)
+    ...jobs.filter((j) => j.group === 'done').sort(newest).slice(0, many)
   ]
 }
 

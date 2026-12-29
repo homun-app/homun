@@ -70,7 +70,7 @@ function render(library = true, props: Record<string, unknown> = {}): { root: Ht
   capture.els.length = 0
   setStoreStateForRender(useStore, {
     openLibraryId: library ? '' : null,
-    openPageInfo: library ? null : { id: (props.initial as { id?: string } | undefined)?.id ?? 'lib_1', from: 'chat', title: '', version: 0 },
+    libraryTab: 'artifacts', openPageInfo: library ? null : { id: (props.initial as { id?: string } | undefined)?.id ?? 'lib_1', from: 'chat', title: '', version: 0 },
     agents: [BOT], activeId: 'bot'
   })
   const html = renderHtml(createElement(library ? LibraryPanel : PageView, props as never))
@@ -81,7 +81,7 @@ const renderLibrary = (initial: Record<string, unknown> = {}): { root: HtmlNode;
 /** La vista di UNA voce della Libreria. */
 const renderItemView = (id: string, initial: LibraryPanelInitial = {}): { root: HtmlNode; html: string } => {
   capture.els.length = 0
-  setStoreStateForRender(useStore, { openLibraryId: id, openPageInfo: null, agents: [BOT], activeId: 'bot' })
+  setStoreStateForRender(useStore, { openLibraryId: id, libraryTab: 'artifacts', openPageInfo: null, agents: [BOT], activeId: 'bot' })
   const html = renderHtml(createElement(LibraryPanel, { initial }))
   return { root: parseHtml(html), html }
 }
@@ -129,83 +129,56 @@ const click = async (id: string): Promise<void> => {
 
 beforeEach(() => { capture.els.length = 0 })
 
-describe('DS4 Libreria: il guscio (PageShell, larghezza «wide»)', () => {
-  it('la radice è il guscio: il testid resta su di lei, sta sopra la chat (z-20) ed è no-drag', () => {
+/** The page as it opens on one of its tabs, with nothing asked to the engine yet. */
+const renderTab = (libraryTab: string, initial: Record<string, unknown> = {}): HtmlNode => {
+  capture.els.length = 0
+  setStoreStateForRender(useStore, { openLibraryId: '', libraryTab: libraryTab as never, openPageInfo: null, agents: [BOT], activeId: 'bot', mainAgentId: 'bot', approvalsAll: [] })
+  return parseHtml(renderHtml(createElement(LibraryPanel, { initial } as never)))
+}
+const NO_JOBS = { tasks: [], runs: [], waiting: [], requests: [], teams: [] }
+
+describe('Library: the page (mockups approved on 29 December 2026)', () => {
+  it('covers the chat, drags the window from its head and scrolls under one line of tabs', () => {
     const { root } = renderLibrary({ items: [DOC] })
-    const shell = byId(root, 'library-panel')[0]!
-    expect(shell.attrs['data-page-shell']).toBe('root')
-    hasAll(shell, ['no-drag', 'absolute', 'inset-0', 'z-20', 'bg-background'])
-    // UNA radice sola con quel testid (lo cerca la sonda per misurare l'area)
-    expect(byId(root, 'library-panel')).toHaveLength(1)
+    const page = byId(root, 'library-panel')
+    expect(page).toHaveLength(1)
+    hasAll(page[0]!, ['no-drag', 'absolute', 'inset-0', 'z-20', 'bg-background'])
+    const h1 = findAll(root, (n) => n.tag === 'h1')
+    expect(h1.map(textOf)).toEqual(['Libreria'])
+    expect(hasAncestor(h1[0]!, (n) => has(n, 'drag-region'))).toBe(true)
+    expect(findAll(root, (n) => n.attrs.role === 'tab').map((n) => [textOf(n), n.attrs['aria-selected']])).toEqual([['Recenti', 'false'], ['Artefatti', 'true'], ['Lavori', 'false'], ['Routine', 'false']])
+    hasAll(bySlot(root, 'scroll')[0]!, ['flex-1', 'min-h-0', 'overflow-y-auto'])
   })
 
-  it('il corpo scorre sotto la testata e contiene una colonna centrata con i margini della Libreria', () => {
-    const { root } = renderLibrary({ items: [DOC] })
-    const shell = byId(root, 'library-panel')[0]!
-    const area = shell.children[0]!
-    expect(area.children.map((c) => c.attrs['data-page-shell'])).toEqual(['header', 'scroll'])
-    const scroll = bySlot(root, 'scroll')[0]!
-    expect(scroll.parent).toBe(area)
-    hasAll(scroll, ['flex-1', 'min-h-0', 'overflow-y-auto'])
-    const columns = columnsOf(scroll)
-    expect(columns).toHaveLength(1)
-    hasAll(columns[0]!, ['mx-auto', 'w-full', 'flex', 'flex-col', 'gap-5', 'pt-5', 'pb-10'])
-    expect(columns[0]!.attrs.style).toContain('max-width:var(--w-wide)')
-    hasAll(columns[0]!.parent!, ['w-full', 'min-w-0', 'px-page-margin', '@max-[900px]:px-page-margin-narrow'])
+  it('has the search of the page, the filters and the two views, and says which one is on', () => {
+    for (const view of ['grid', 'list']) {
+      const { root } = renderLibrary({ items: [DOC], view })
+      expect(byId(root, 'library-search')[0]!.attrs['aria-label']).toBe('Cerca nella Libreria')
+      expect(['library-filter-kind', 'library-filter-bot'].map((id) => byId(root, id)[0]!.attrs['aria-label'])).toEqual(['Tipo: Ogni tipo', 'Bot: Tutti i bot'])
+      expect(['library-grid', 'library-list'].map((id) => byId(root, id)[0]!.attrs['aria-checked'])).toEqual([String(view === 'grid'), String(view === 'list')])
+    }
   })
 
-  it('la vista di una voce (un grafico, un file, lo storico di un documento) è lo stesso guscio, con lo stesso testid alla radice', () => {
-    const { root } = renderItemView('lib_c')
-    const shell = byId(root, 'library-panel')[0]!
-    expect(shell.attrs['data-page-shell']).toBe('root')
-    hasAll(shell, ['no-drag', 'absolute', 'inset-0', 'z-20'])
-    expect(columnsOf(bySlot(root, 'scroll')[0]!)[0]!.attrs.style).toContain('max-width:var(--w-wide)')
-  })
-})
-
-describe('DS4 Libreria: la testata', () => {
-  it('è la testata di PageHeader sulla riga dei 46 (la fascia che trascina la finestra), larga quanto l’area: il titolo a sinistra, le azioni al bordo destro', () => {
-    const { root } = renderLibrary({ items: [DOC] })
-    const h = head(root)
-    hasAll(h, ['drag-region', 'h-col-head', 'shrink-0', 'items-center'])
-    // la testata sta nello slot «header» del guscio (fra lei e lo slot, la radice di PageHeader)
-    expect(h.parent!.parent!.attrs['data-page-shell']).toBe('header')
-    // nessuna colonna centrata dentro: la riga è la testata stessa, larga quanto l'area, col filetto sotto
-    expect(findAll(h, (n) => 'data-page-gutter' in n.attrs)).toHaveLength(0)
-    hasAll(h, ['flex', 'border-b', 'border-border', 'pl-5', 'pr-3'])
-    hasAll(findAll(h, (n) => n.tag === 'h1')[0]!, ['min-w-0', 'flex-1'])
+  it('tells loading, a first day, a search without results and an empty archive apart', () => {
+    const loading = renderLibrary().root
+    expect(findAll(loading, (n) => n.attrs['aria-label'] === 'Caricamento…')).toHaveLength(1)
+    expect(textOf(loading)).not.toContain('Ancora nessun artefatto')
+    const empty = renderLibrary({ items: [] }).root
+    expect(textOf(byId(empty, 'library-empty')[0]!)).toBe('Ancora nessun artefattoQuello che i bot scrivono per te arriva qui.')
+    // nothing to filter, but the archive stays a click away
+    expect(byId(empty, 'library-filter-kind')).toHaveLength(0)
+    expect(byId(empty, 'library-filter-archived')).toHaveLength(1)
+    const none = renderLibrary({ items: [], query: 'xyz' }).root
+    expect(textOf(byId(none, 'library-nothing')[0]!)).toContain('Niente per «xyz»')
+    expect(byId(none, 'library-search')[0]!.attrs.value).toBe('xyz')
+    expect(byId(renderLibrary({ items: [], archived: true }).root, 'library-no-archived')).toHaveLength(1)
   })
 
-  it('mostra il ritorno alla chat, il titolo e Archiviati nella fascia trascinabile', () => {
-    const { root } = renderLibrary({ items: [DOC] })
-    const h = head(root)
-    const buttons = buttonsIn(h)
-    expect(buttons.map((b) => b.attrs['aria-label'] ?? textOf(b))).toEqual(['Torna alla chat', 'Archiviati'])
-    expect(buttonsIn(root)[0]).toBe(buttons[0])
-    hasAll(buttons[0]!, ['h-control-sm', 'no-drag'])
-    hasAll(buttons[1]!, ['h-control', 'no-drag', 'rounded-button'])
-    expect(buttons[1]!.attrs['aria-pressed']).toBe('false')
-    expect(svgsIn(h).filter((n) => !hasAncestor(n, (p) => p.tag === 'button'))).toHaveLength(0)
-    const titles = findAll(h, (n) => n.tag === 'h1')
-    expect(titles.map(textOf)).toEqual(['Libreria'])
-    hasAll(titles[0]!, ['text-chat', 'font-medium'])
-    expect(findAll(h, (n) => n.tag === 'select' || n.tag === 'input')).toHaveLength(0)
-    const back = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Torna alla chat')!
-    ;(back.props.onClick as () => void)()
-    expect(useStore.getState().openLibraryId).toBeNull()
-  })
-})
-
-describe('Libreria, ricerca e filtri', () => {
-  it('mantiene i file delle altre chat dopo i documenti e riusa quello della squadra giusta', () => {
+  it('keeps the files of the chats after the artifacts and reuses one in its own team', () => {
     const file = { group: 7, root: 91, index: 2, team: 'Acquisti', createdAt: 1, file: { name: 'Listino.pdf', size: 12 } }
     const { root } = renderLibrary({ items: [DOC], uploads: [file] })
-    const column = columnsOf(bySlot(root, 'scroll')[0]!)[0]!
-    const files = column.children.at(-1)!
-    expect(files.attrs['aria-label']).toBe('File della chat')
-    expect(textOf(files)).toContain('Acquisti')
-    expect(textOf(files)).toContain('Listino.pdf')
-    expect(textOf(files)).toContain('Vai al messaggio')
+    const files = byId(root, 'library-uploads')[0]!
+    for (const words of ['File della chat', 'Acquisti', 'Listino.pdf', 'Vai al messaggio']) expect(textOf(files)).toContain(words)
     const reuse = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Riusa nella chat · Listino.pdf')!
     ;(reuse.props.onClick as () => void)()
     expect(useStore.getState().openGroupId).toBe(file.group)
@@ -214,148 +187,66 @@ describe('Libreria, ricerca e filtri', () => {
     setStoreStateForRender(useStore, { openGroupId: null, fileIntent: undefined })
   })
 
-  it('la ricerca, i due filtri e la vista sono in ordine sopra le voci e scorrono insieme', () => {
-    for (const view of ['grid', 'list']) {
-      const { root } = renderLibrary({ items: [DOC], view })
-      const column = columnsOf(bySlot(root, 'scroll')[0]!)[0]!
-      const bar = column.children[0]!
-      hasAll(bar, ['flex', 'gap-2', 'flex-wrap', 'items-center'])
-      const [field, bot, kind, toggle] = bar.children
-      expect(bar.children).toHaveLength(4)
-      expect(byId(field!, 'library-search')[0]!.attrs.placeholder).toBe('Cerca per titolo')
-      hasAll(field!, ['flex-1', 'min-w-45', 'h-row-side', 'rounded-field', 'border-input', 'bg-popover'])
-      hasAll(svgsIn(field!)[0]!, ['size-4'])
-      expect([bot, kind].map((n) => n!.tag)).toEqual(['select', 'select'])
-      expect([bot, kind].map((n) => n!.attrs['aria-label'])).toEqual(['Bot', 'Tipo'])
-      expect(bot!.children.map(textOf)).toEqual(['Tutti i bot', 'Competitoor'])
-      expect(kind!.children.map(textOf)).toEqual(['Tutti i tipi', 'Pagine', 'Grafici', 'File'])
-      for (const menu of [bot, kind]) hasAll(menu!, ['w-auto', 'h-control', 'rounded-button', 'border-input'])
-      expect(toggle!.attrs['aria-label']).toBe('Vista')
-      hasAll(toggle!, ['rounded-segment', 'p-seg-pad', 'h-row-side'])
-      expect(buttonsIn(toggle!).map(textOf)).toEqual(['Griglia', 'Elenco'])
-      expect(buttonsIn(toggle!).filter((b) => b.attrs['aria-checked'] === 'true').map(textOf)).toEqual([view === 'grid' ? 'Griglia' : 'Elenco'])
-      for (const mode of ['grid', 'list']) expect(el('library-' + mode)!.props.onClick).toBeTypeOf('function')
-      expect(openButtonIn(column.children[1]!).attrs['data-testid']).toBe('library-open-lib_1')
-    }
-  })
-
-  it('distingue il caricamento, il primo avvio, la ricerca senza risultati e gli archivi vuoti', () => {
-    const loading = renderLibrary().root
-    expect(textOf(loading)).toContain('Caricamento…')
-    expect(textOf(loading)).not.toContain('Ancora nessun documento')
-    const empty = renderLibrary({ items: [] }).root
-    expect(textOf(bySlot(empty, 'scroll')[0]!)).toContain('Ancora nessun documento')
-    expect(textOf(empty)).toContain('Quello che i bot scrivono per te arriva qui.')
-    expect(byId(empty, 'library-search')).toHaveLength(0)
-    expect(byId(empty, 'library-filter-archived')).toHaveLength(1)
-    const noMatches = renderLibrary({ items: [], query: 'xyz' }).root
-    expect(textOf(noMatches)).toContain('Nessun risultato')
-    expect(textOf(noMatches)).not.toContain('Ancora nessun documento')
-    expect(byId(noMatches, 'library-search')[0]!.attrs.value).toBe('xyz')
-    expect(textOf(renderLibrary({ items: [], archived: true }).root)).toContain('Nessun documento archiviato.')
-  })
-})
-
-describe('Libreria, griglia', () => {
-  it('ordina i fissati per primi e dispone le schede su colonne da almeno 200 px', async () => {
-    const { root } = renderLibrary({ items: [DOC, DOC2] })
+  it('shows a card as its picture, its title and who made it when; pinned first, with their sign', () => {
+    const { root, html } = renderLibrary({ items: [DOC, { ...DOC2, tainted: true }] })
     const cards = byId(root, 'library-card')
     expect(cards.map((c) => c.attrs['data-id'])).toEqual(['lib_2', 'lib_1'])
-    const grid = cards[0]!.parent!
-    hasAll(grid, ['grid', 'gap-side-group'])
-    const css = squashed(await compileRenderer(grid.attrs.class!.split(' ')))
-    expect(css).toContain('--spacing: 0.25rem;')
-    expect(css).toContain('--spacing-side-group: 14px;')
-    expect(css).toContain('--w-wide: 924px;')
-    expect(css).toMatch(/grid-template-columns: repeat\(auto-fill,\s*minmax\(min\(100%,\s*calc\(var\(--spacing\)\s*\*\s*50\)\),\s*1fr\)\)/)
-    for (const card of cards) {
-      hasAll(card, ['relative', 'flex', 'flex-col', 'rounded-menu'])
-      const open = openButtonIn(card)
-      expect(open.tag).toBe('button')
-      expect(open.parent).toBe(card)
-      hasAll(open, ['flex-col', 'w-full', 'text-start', 'border-input', 'rounded-menu', 'p-0', 'overflow-hidden'])
-    }
-  })
-
-  it('mostra il foglio, poi il titolo su una riga e il bot con la data', () => {
-    const { root } = renderLibrary({ items: [{ ...DOC2, updatedAt: Date.now() }] })
-    const open = byId(root, 'library-open-lib_2')[0]!
-    expect(open.children).toHaveLength(2)
-    const [preview, caption] = open.children
-    expect(svgsIn(preview!)[0]!.attrs.viewBox).toBe('0 0 140 84')
-    hasAll(caption!, ['border-t', 'px-3', 'py-item-pad'])
-    const [title, meta] = caption!.children
-    hasAll(title!, ['text-body', 'font-medium'])
-    const label = title!.children.at(-1)!
-    hasAll(label, ['truncate'])
-    expect(textOf(label)).toBe(DOC2.title)
-    expect(label.attrs.title).toBe(DOC2.title)
-    expect(textOf(meta!)).toBe('Competitoor, oggi')
-    hasAll(meta!, ['text-small', 'text-muted-foreground'])
-  })
-
-  it('la stella compare solo sul fissato e gli avvisi hanno icone', () => {
-    const { root, html } = renderLibrary({ items: [{ ...DOC2, tainted: true }, DOC] })
+    expect(svgsIn(cards[0]!)[0]!.attrs.viewBox).toBe('0 0 140 84')
+    expect(textOf(openButtonIn(cards[0]!))).toMatch(/^Ricettario — indiceCompetitoor · \d+ \w+$/)
+    expect(svgsIn(root).filter((n) => n.attrs['aria-label'] === 'Fissato')).toHaveLength(1)
+    expect(svgsIn(cards[0]!).some((n) => n.attrs['aria-label'] === 'Proveniente da dati esterni')).toBe(true)
     expect(html).not.toMatch(/[★⚠↩]/)
-    const stars = svgsIn(root).filter((n) => n.attrs['aria-label'] === 'Fissato')
-    expect(stars).toHaveLength(1)
-    expect(hasAncestor(stars[0]!, (n) => n.attrs['data-testid'] === 'library-open-lib_2')).toBe(true)
-    hasAll(stars[0]!, ['size-4', 'fill-current', 'text-muted-foreground'])
   })
 
-  it('il «⋯» della scheda è il bottone tondo da 32 di Button, no-drag, in alto a destra — e senza ombra (dopo un clic del mouse nessun anello)', () => {
-    const { root } = renderLibrary({ items: [DOC] })
-    const trigger = byId(root, 'library-menu-grid-lib_1')[0]!
-    hasAll(trigger, ['h-control-sm', 'w-control-sm', 'rounded-control', 'no-drag'])
-    // il contenitore del menu (sopra il bottone e il menu passante dei test) è quello inchiodato all'angolo della scheda
-    hasAll(trigger.parent!.parent!.parent!, ['absolute', 'top-2', 'right-2'])
-    expect((trigger.attrs.class ?? '').split(/\s+/).filter((c) => /^(shadow|ring)/.test(c))).toEqual([])
+  it('shows a row as its picture, its title, what it is and who made it, and the day', () => {
+    const { root } = renderLibrary({ items: [DOC, CHART, FILE], view: 'list' })
+    const rows = byId(root, 'library-row')
+    expect(rows.map((r) => textOf(openButtonIn(r)).replace(/\d+ \w+$/, ''))).toEqual(['Pastiera napoletanaDocumento · Competitoor', 'Vendite Q1Grafico · Competitoor', expect.stringMatching(/Grafico esportato.* · Competitoor$/)])
+  })
+
+  it('keeps the menu out of the button that opens, in the cards and in the rows', () => {
+    for (const view of ['grid', 'list']) {
+      const { root } = renderLibrary({ items: [DOC], view })
+      const open = byId(root, 'library-open-lib_1')[0]!, menu = byId(root, `library-menu-${view}-lib_1`)[0]!
+      expect(hasAncestor(menu, (n) => n === open)).toBe(false)
+      expect(hasAncestor(menu, (n) => n.attrs['data-id'] === 'lib_1')).toBe(true)
+    }
   })
 })
 
-describe('DS4 Libreria: la lista', () => {
-  it('le righe hanno il foglio da 48 px, titolo, bot e data a destra', () => {
-    const { root } = renderLibrary({ items: [DOC, CHART, FILE], view: 'list' })
-    const rows = byId(root, 'library-row')
-    expect(rows.map((r) => r.attrs['data-id'])).toEqual(['lib_1', 'lib_c', 'lib_f'])
-    hasAll(rows[0]!.parent!, ['flex-col', 'gap-1'])
-    for (const [index, row] of rows.entries()) {
-      const open = openButtonIn(row)
-      expect(open.tag).toBe('button')
-      hasAll(open, ['w-full', 'items-center', 'gap-row-gap', 'px-3', 'py-item-pad', 'rounded-field'])
-      const [preview, text, date] = open.children
-      hasAll(preview!, ['w-12', 'border-input', 'overflow-hidden'])
-      hasAll(text!.children[0]!, ['text-chat', 'font-medium'])
-      expect(textOf(text!.children[0]!)).toBe([DOC, CHART, FILE][index]!.title)
-      hasAll(text!.children[1]!, ['truncate', 'text-body', 'text-muted-foreground'])
-      expect(textOf(text!.children[1]!)).toBe('Competitoor')
-      hasAll(date!, ['text-small', 'text-muted-foreground'])
-      expect(textOf(date!)).toMatch(/^\d+ \w+$/)
-    }
+describe('Library: Recent, Jobs and Routines', () => {
+  const at = Date.now() - 3 * 60_000
+  const jobs = { ...NO_JOBS, tasks: [{ id: 1, agentId: 'bot', title: 'Prezzi delle farine', status: 'done', createdAt: at, updatedAt: at + 60_000, startedAt: at, endedAt: at + 60_000, summary: 'Rossi è il più basso', automatic: 0 }] }
+
+  it('Recent joins what was made and what was done; a job that left something is there once', () => {
+    const root = renderTab('recent', { items: [{ ...DOC, updatedAt: at + 30_000 }], jobs })
+    expect(byId(root, 'library-recent').map((n) => n.attrs['data-id'])).toEqual(['lib_1'])
+    expect(byId(root, 'library-job')).toHaveLength(0)
+    const other = renderTab('recent', { items: [], jobs })
+    expect(textOf(byId(other, 'library-job')[0]!)).toContain('Prezzi delle farineCompetitoor · Rossi è il più basso')
   })
 
-  it('la casella di selezione e il «⋯» stanno FUORI dal bottone che apre; il bottone ha l\'evento del clic (⌘/Ctrl/Maiusc) e il mousedown della selezione', () => {
-    const { root } = renderLibrary({ items: [DOC], view: 'list' })
-    const row = byId(root, 'library-row')[0]!
-    const open = byId(root, 'library-open-lib_1')[0]!
-    expect(open.parent).toBe(row)
-    expect(byId(root, 'library-select-lib_1')[0]!.parent).toBe(row)
-    const menu = byId(root, 'library-menu-list-lib_1')[0]!
-    // (un bottone dentro un altro non è HTML valido, e il clic sul menu aprirebbe la voce)
-    expect(hasAncestor(menu, (n) => n === open)).toBe(false)
-    expect(hasAncestor(menu, (n) => n === row)).toBe(true)
-    const props = el('library-open-lib_1')!.props
-    expect(props.onClick).toBeTypeOf('function')
-    expect(props.onMouseDown).toBeTypeOf('function')
+  it('a search in Recent looks in everything', () => {
+    const routines = [{ id: 1, agent_id: 'bot', title: 'Prezzi di Bianchi', prompt: 'x', schedule: '0 9 * * 1', enabled: 0, last_run: null, created_at: 1 }]
+    const root = renderTab('recent', { items: [item('p', { title: 'Prezzi' })], jobs, routines, query: 'prezzi' })
+    expect(findAll(root, (n) => n.tag === 'h2').map(textOf)).toEqual(['Artefatti', 'Lavori', 'Routine'])
   })
 
-  it('una voce che viene da dati esterni: l\'icona dell\'avviso al posto del «⚠», col testo «esterno» e il suggerimento di prima', () => {
-    const { root, html } = renderLibrary({ items: [{ ...DOC, tainted: true, currentVersion: 3 }], view: 'list' })
-    expect(html).not.toContain('⚠')
-    const badge = findAll(root, (n) => n.attrs.title === 'Proveniente da dati esterni')[0]!
-    expect(textOf(badge)).toBe('esterno')
-    hasAll(badge, ['text-destructive'])
-    hasAll(svgsIn(badge)[0]!, ['size-4'])
+  it('the first day says what comes here and leads to the main bot', () => {
+    expect(textOf(byId(renderTab('recent', { items: [], jobs: NO_JOBS }), 'library-first')[0]!)).toBe('Qui trovi quello che fanno i botLavori, documenti e tabelle arrivano da soli.Scrivi a Competitoor')
+    expect(textOf(byId(renderTab('jobs', { items: [], jobs: NO_JOBS }), 'library-no-jobs')[0]!)).toContain('Ancora nessun lavoro')
+  })
+
+  it('without routines there are four ideas: a click opens one already written, to be checked, and starts nothing', () => {
+    const root = renderTab('routines', { items: [], jobs: NO_JOBS, routines: [] })
+    const ideas = findAll(root, (n) => (n.attrs['data-testid'] ?? '').startsWith('routine-idea-'))
+    expect(ideas.map(textOf)).toEqual(['Riepilogo della postaOgni mattina, quello che aspetta te', 'Prezzi dei fornitoriUna volta la settimana, con le differenze', 'Fatture in scadenzaIl lunedì, quelle da pagare', 'Notizie del settoreIl venerdì, in dieci righe'])
+    const made = callsOf('createRoutine').length
+    ;(el(ideas[0]!.attrs['data-testid']!)!.props.onClick as () => void)()
+    expect(useStore.getState().settingsOpen).toBe(true)
+    expect(useStore.getState().routineToEdit).toMatchObject({ idea: expect.anything() })
+    expect(callsOf('createRoutine')).toHaveLength(made)
+    setStoreStateForRender(useStore, { settingsOpen: false, routineToEdit: null })
   })
 })
 
@@ -388,7 +279,7 @@ describe('Libreria, colonna del documento', () => {
     const panel = byId(root, 'page-view')[0]!
     expect(textOf(byId(panel, 'page-version')[0]!)).toBe('Versione 1 di Competitoor')
     expect(buttonsIn(panel).filter((b) => b.attrs['aria-pressed'] === 'true').map(textOf)).toEqual(['v1'])
-    expect(buttonsIn(panel).map(textOf)).toContain('Ripristina v1 come nuova versione')
+    expect(buttonsIn(panel).map(textOf)).toContain('Ripristina v1')
     const before = callsOf('libraryRestoreVersion').length
     await click('library-view-export-pdf')
     expect(callsOf('libraryExport').at(-1)!.args).toEqual([DOC.id, 'pdf', 1])
@@ -402,11 +293,11 @@ describe('Libreria, colonna del documento', () => {
     expect(panel.tag).toBe('aside')
     expect(shell.children[1]).toBe(panel)
     hasAll(panel, ['page-panel', 'border-l', 'flex-col'])
-    expect(textOf(head(root))).toContain('Libreria')
-    const close = buttonsIn(panel).find((b) => b.attrs['aria-label'] === 'Chiudi il pannello')!
+    expect(findAll(root, (n) => n.tag === 'h1').map(textOf)).toEqual(['Libreria'])
+    const close = buttonsIn(panel).find((b) => b.attrs['aria-label'] === 'Chiudi la colonna')!
     hasAll(close, ['h-control-sm', 'w-control-sm', 'no-drag'])
-    expect(textOf(panel)).toContain('Caricamento…')
-    const button = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Chiudi il pannello')!
+    expect(findAll(panel, (n) => n.attrs['aria-label'] === 'Caricamento…')).toHaveLength(1)
+    const button = capture.els.find((e) => e.type === 'button' && e.props['aria-label'] === 'Chiudi la colonna')!
     ;(button.props.onClick as () => void)()
     expect(useStore.getState().openLibraryId).toBe('')
   })
@@ -417,14 +308,14 @@ describe('Libreria, colonna del documento', () => {
     expect(byId(root, 'library-open-lib_1')[0]!.attrs['aria-expanded']).toBe('true')
     const h = findAll(panel, (n) => n.attrs['data-col-head'] === 'colonna')[0]!
     expect(textOf(byId(h, 'page-title-pill')[0]!)).toBe(DOC.title)
-    expect(buttonsIn(h).map((b) => b.attrs['aria-label'])).toEqual(['Esporta', 'Altre azioni', 'Chiudi il pannello'])
+    expect(buttonsIn(h).map((b) => b.attrs['aria-label'])).toEqual(['Esporta', 'Altre azioni', 'Chiudi la colonna'])
     const scroll = findAll(panel, (n) => n.attrs['data-detail-column'] === 'scroll')[0]!
     expect(textOf(scroll).split(DOC.title)).toHaveLength(2)
     hasAll(byId(scroll, 'page-title')[0]!, ['text-title', 'font-semibold'])
     expect(textOf(byId(scroll, 'page-version')[0]!)).toMatch(/^Versione 1, aggiornata il \d+ \w+ da Competitoor$/)
     expect(textOf(scroll)).toContain('Grano, ricotta, cidro.')
-    expect(byId(scroll, 'library-request')[0]!.attrs.placeholder).toBe('Chiedi a Competitoor di cambiarlo')
-    const send = byId(scroll, 'library-send')[0]!
+    expect(byId(panel, 'library-request')[0]!.attrs.placeholder).toBe('Chiedi a Competitoor di cambiarlo')
+    const send = byId(panel, 'library-send')[0]!
     expect(send.attrs['aria-label']).toBe('Invia')
     // the one of the chat: round, and grey until something is written
     expect(send.attrs.disabled).toBeDefined()

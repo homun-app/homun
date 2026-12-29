@@ -179,7 +179,7 @@ describe('BC9 + BC10 nella vista: SidebarAttentionGroup (pillola unica e riquadr
       openGroupId: null,
       approvalsOpen: false,
       pluginOpen: false,
-      activityOpen: false,
+      
       openLibraryId: null,
       approvalsAll: [{ id: 'a1' }, { id: 'a2' }] as never[],
       turnEnds: {},
@@ -383,13 +383,12 @@ describe('BC4: il cassetto (finestra sotto 1000 px)', () => {
     expect(narrowHtml).toContain(`width:${320 - 48}px`)
   })
 
-  it('si chiude da solo quando scegli conversazione, squadra, Plugin, Da approvare, Attività, Libreria o Impostazioni', () => {
+  it('si chiude da solo quando scegli conversazione, squadra, Plugin, Da approvare, Libreria o Impostazioni', () => {
     const actions: Array<[string, () => void]> = [
       ['select', () => { void useStore.getState().select('b1').catch(() => undefined) }],
       ['openGroup', () => useStore.getState().openGroup(1)],
       ['openPlugin', () => useStore.getState().openPlugin()],
       ['setApprovalsOpen', () => useStore.getState().setApprovalsOpen(true)],
-      ['setActivityOpen', () => useStore.getState().setActivityOpen(true)],
       ['openLibrary', () => useStore.getState().openLibrary('')],
       ['setSettingsOpen', () => useStore.getState().setSettingsOpen(true)]
     ]

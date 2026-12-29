@@ -2,14 +2,14 @@
 // row, and inside each what it does, when, and how the last times went. They are written in Settings.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { describeTrigger } from '../../../shared/cron-human'
 import type { RoutineInfo } from '../../../shared/types'
 import { activityOutcome } from '../lib/activity-rows'
 import type { BotJob } from '../lib/bot-jobs'
-import { formatDate, formatTime } from '../lib/i18n'
+import { formatTime } from '../lib/i18n'
 import { jobSign } from '../lib/job-signs'
 import { previewLines } from '../lib/page-view'
-import { capital, useWhen } from '../lib/use-when'
+import { useRoutineWords } from '../lib/use-routine-words'
+import { useWhen } from '../lib/use-when'
 import { api, useStore } from '../store'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu'
@@ -22,7 +22,7 @@ import { Switch } from './ui/switch'
 const TIMES = 5
 
 export function BotRoutines({ agentId, name, jobs, onJob, initial }: { agentId: string; name: string; jobs: readonly BotJob[]; onJob(key: string): void; initial?: RoutineInfo[] }): ReactNode {
-  const { t, i18n } = useLingui()
+  const { t } = useLingui()
   const [rows, setRows] = useState(initial ?? null)
   const [failed, setFailed] = useState(false)
   const [unsaved, setUnsaved] = useState<RoutineInfo | null>(null)
@@ -31,18 +31,16 @@ export function BotRoutines({ agentId, name, jobs, onJob, initial }: { agentId: 
   const [removing, setRemoving] = useState(false)
   const read = (): Promise<void> => api.listRoutines(agentId).then((all) => { setRows(all); setFailed(false) }).catch(() => setFailed(true))
   useEffect(() => { void read() }, [agentId, jobs[0]?.key])
-  const lang = i18n.locale === 'en' ? 'en' : 'it'
-  const write = (): void => { useStore.getState().setSettingsTab('routine'); useStore.getState().setSettingsOpen(true) }
+  const write = (): void => useStore.getState().editRoutine('new')
   const turn = (r: RoutineInfo): void => {
     setUnsaved(null)
     void api.updateRoutine(r.id, { enabled: r.enabled ? 0 : 1 }).then(read).catch(() => setUnsaved(r))
   }
-  const every = (r: RoutineInfo): string => capital(describeTrigger(r.trigger ?? null, r.schedule, lang))
+  const { every, next, trouble } = useRoutineWords()
   const times = (r: RoutineInfo): BotJob[] => jobs.filter((j) => j.from.kind === 'routine' && j.from.id === r.id)
   const wrongOf = (r: RoutineInfo): string | null => {
-    if (r.priceIssues) return t`Ultima lettura con dati mancanti, discordanti o oltre il limite. Verifica il listino.`
-    if (r.pollFailures) return r.trigger?.type === 'folder_watch' ? t`Controllo non riuscito. Verifica la cartella e i permessi del bot.`
-      : r.pollFailures >= 5 ? t`5 chiamate fallite. Controlla il connettore prima di riattivare la routine.` : t`L’ultimo controllo non è riuscito.`
+    const wrong = trouble(r)
+    if (wrong) return wrong
     const last = times(r).find((j) => j.group === 'done')
     return last && jobSign(last) === 'failed' ? t`L’ultima volta non è riuscita` : null
   }
@@ -55,19 +53,10 @@ export function BotRoutines({ agentId, name, jobs, onJob, initial }: { agentId: 
     if (r.provenance === 'agent' && !r.last_run) return { text: t`Proposta da ${name}. ${every(r)}`, waiting: true }
     return { text: t`${every(r)}, in pausa` }
   }
-  const nextOf = (r: RoutineInfo): string | null => {
-    if (!r.enabled) return r.paused_for_away ? t`Quando torni` : t`In pausa`
-    if (r.waitingForBot) return t`Quando ${name} finisce`
-    if (!r.next_run) return r.trigger ? t`Quando succede` : null
-    const day = new Date(r.next_run).toDateString(), time = formatTime(r.next_run)
-    if (day === new Date().toDateString()) return t`Oggi alle ${time}`
-    if (day === new Date(Date.now() + 86_400_000).toDateString()) return t`Domani alle ${time}`
-    return t`${formatDate(r.next_run, { weekday: 'long', day: 'numeric', month: 'long' })} alle ${time}`
-  }
   const notSaved = unsaved && <PanelAlert tone="bad" end={<PanelButton onClick={() => turn(unsaved)}><Trans>Riprova</Trans></PanelButton>}><Trans>Non ho salvato la modifica</Trans></PanelAlert>
 
   const one = rows?.find((r) => r.id === open)
-  if (one) return <InsideRoutine routine={one} runs={times(one).slice(0, TIMES)} every={every(one)} next={nextOf(one)} wrong={wrongOf(one)} notSaved={notSaved} onJob={onJob} onTurn={() => turn(one)} onBack={() => { setOpen(null); setRemoving(false) }}
+  if (one) return <InsideRoutine routine={one} runs={times(one).slice(0, TIMES)} every={every(one)} next={next(one, name)} wrong={wrongOf(one)} notSaved={notSaved} onJob={onJob} onTurn={() => turn(one)} onBack={() => { setOpen(null); setRemoving(false) }}
     removing={removing} onRemoving={setRemoving} onRemove={() => void api.deleteRoutine(one.id).then(() => { setOpen(null); setRemoving(false); return read() }).catch(() => setUnsaved(one))} />
 
   const q = query.trim().toLowerCase()

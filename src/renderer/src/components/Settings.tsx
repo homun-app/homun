@@ -2,6 +2,8 @@
 // search and the sections; on the right the head of the section, and under it the only part that
 // scrolls, 664 px wide. Under 1000 px the left column hides behind a button. It is still a dialog:
 // Esc closes, the keyboard stays inside, and the first focus goes to the sections.
+import { RoutineCalendar } from './RoutineCalendar'
+import type { RoutineIdea } from '../lib/routine-ideas'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLingui, Trans } from '@lingui/react/macro'
 import { msg, plural } from '@lingui/core/macro'
@@ -21,7 +23,7 @@ import { sendForm, useGone } from '../lib/send-form'
 import { api, useStore } from '../store'
 import { formatDate, formatTime } from '../lib/i18n'
 import { SUPPORTED_UI_LANGUAGES, type UiLanguageSetting } from '../../../shared/ui-language'
-import { agenda, dayStart, isCheck } from '../lib/routine-agenda'
+import { agenda, isCheck } from '../lib/routine-agenda'
 import { withMailSearch } from '../lib/mail-search'
 import { describeTrigger } from '../../../shared/cron-human'
 // fase 17c (C5/C6): lingua attiva per le descrizioni; fiducia e template dai codici
@@ -989,7 +991,7 @@ type RoutineModel = { providerId?: string | null; model?: string | null; thinkin
 type Owner = { id: string; name: string }
 
 /** What the card on top is for: a routine still to write, one written in chat, or one to change. */
-type RoutineForm = { draft?: { agentId: string; value: PollDraft }; routine?: RoutineInfo }
+type RoutineForm = { draft?: { agentId: string; value: PollDraft }; routine?: RoutineInfo; idea?: RoutineIdea; agentId?: string }
 
 /** The starting data of «Routine» (the tests run no effect). */
 export interface RoutinesTabInitial {
@@ -1083,12 +1085,16 @@ function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
     setDrafts(({ [agentId]: _gone, ...rest }) => rest)
   }
   const open = (next: RoutineForm): void => { setSuggesting(false); setForm(next) }
-  // «Modifica» on a card in chat asks for one routine: its form opens as soon as the list is read
+  // the Library and a card in chat ask for one routine, new, prepared or to change: its form opens as soon as the list is read
   const asked = useStore(s => s.routineToEdit)
   useEffect(() => {
     if (asked === null || rows === null) return
-    const routine = rows.find(r => r.id === asked)
-    if (routine) open({ routine })
+    if (asked === 'suggest') { setForm(null); setSuggesting(true) }
+    else if (asked === 'new') open({})
+    else if (typeof asked === 'number') {
+      const routine = rows.find(r => r.id === asked)
+      if (routine) open({ routine })
+    } else open(asked)
     useStore.setState({ routineToEdit: null })
   }, [asked, rows])
   const show = (id: number): void => { setView('list'); setDetails(id) }
@@ -1104,10 +1110,11 @@ function RoutinesTab({ initial }: { initial?: RoutinesTabInitial }) {
         </span>
       </div>
       {form && <TriggerEditor
-        key={form.routine?.id ?? form.draft?.agentId ?? 'new'}
+        key={form.routine?.id ?? form.draft?.agentId ?? form.idea?.title ?? 'new'}
         owners={owners}
-        agentId={form.routine?.agent_id ?? form.draft?.agentId ?? usual}
+        agentId={form.routine?.agent_id ?? form.draft?.agentId ?? form.agentId ?? usual}
         routine={form.routine}
+        idea={form.idea}
         draft={form.draft?.value ?? null}
         connectors={connectors}
         manualServers={manualServers}
@@ -1236,40 +1243,6 @@ function RoutineRow({ routine: r, owner, open, onToggle, onEnabled, onEdit, onDe
   )
 }
 
-/** Seven days, each with what starts in it. Saturday and Sunday appear only when they have something. */
-function RoutineCalendar({ rows, now, week, onOpen }: { rows: RoutineInfo[]; now: number; week: number; onOpen(id: number): void }) {
-  const { t } = useLingui()
-  const days = Array.from({ length: 7 }, (_, i) => dayStart(now, week * 7 + i)).map((day) => {
-    const starts = new Map<number, { routine: RoutineInfo; at: number; times: number; more: boolean }>()
-    for (const { routine, at, more } of agenda(rows, now, day)) {
-      if (at === null) continue
-      const known = starts.get(routine.id)
-      starts.set(routine.id, { routine, at: known?.at ?? at, times: (known?.times ?? 0) + 1, more: !!more || !!known?.more })
-    }
-    return { day, starts: [...starts.values()] }
-  }).filter(({ day, starts }) => starts.length > 0 || ![0, 6].includes(new Date(day).getDay()))
-  // with the weekend in view the columns are narrower: the words keep the room
-  const tight = days.length > 5
-  return (
-    <div className="flex divide-x divide-border overflow-x-auto rounded-menu border border-input" data-testid="routine-week">
-      {days.map(({ day, starts }) => (
-        <section key={day} aria-label={formatDate(day, { dateStyle: 'full' })} className={cn('flex min-h-48 min-w-22 flex-1 flex-col gap-nav-inset py-nav-inset', tight ? 'px-1' : 'px-nav-inset')}>
-          <Text size="small" tone="muted" className={cn('first-letter:uppercase', tight && 'px-2')}>{formatDate(day, { weekday: 'short', day: 'numeric' })}</Text>
-          {starts.map(({ routine: r, at, times, more }) => (
-            <button key={r.id} type="button" title={t`Apri ${r.title} nell’elenco`} onClick={() => onOpen(r.id)}
-              className={cn('rounded-menu bg-muted py-2 text-left text-small hover:bg-accent', tight ? 'px-2' : 'px-nav-inset', FOCUS_RING)}>
-              <span className="block text-muted-foreground">
-                {formatTime(at, { hour: 'numeric', minute: '2-digit' })}{more ? t` e più volte` : times > 1 ? t` e altre ${times - 1}` : isCheck(r) ? t`, controllo` : ''}
-              </span>
-              <span className="block wrap-anywhere">{r.title}</span>
-            </button>
-          ))}
-        </section>
-      ))}
-    </div>
-  )
-}
-
 /** Routines the bot finds in its own chat: one bot at a time, because reading costs. */
 function RoutineSuggestions({ owners, usual, initial, onClose, onAdded }: {
   owners: Owner[]
@@ -1330,6 +1303,8 @@ function TriggerEditor(props: {
   /** the bot it starts from */
   agentId: string
   routine?: RoutineInfo
+  /** a routine already written to start from: nothing is saved until you say so */
+  idea?: RoutineIdea
   draft?: PollDraft | null
   connectors: ConnectorInfo[]
   manualServers: McpServerInfo[]
@@ -1343,8 +1318,8 @@ function TriggerEditor(props: {
   const r = props.routine
   const [kind, setKind] = useState<TriggerKind>(props.draft ? 'connector_poll' : kindOf(r?.trigger, r?.schedule))
   const [owner, setOwner] = useState(props.agentId)
-  const [title, setTitle] = useState(r?.title ?? props.draft?.title ?? '')
-  const [prompt, setPrompt] = useState(r?.prompt ?? props.draft?.prompt ?? '')
+  const [title, setTitle] = useState(r?.title ?? props.draft?.title ?? props.idea?.title ?? '')
+  const [prompt, setPrompt] = useState(r?.prompt ?? props.draft?.prompt ?? props.idea?.prompt ?? '')
   const macZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const [timezone, setTimezone] = useState(r?.timezone || macZone)
   const [err, setErr] = useState('')
@@ -1360,7 +1335,7 @@ function TriggerEditor(props: {
     : { providerId: null, model: null, thinking: null }
 
   // schedule: recovery is on for a new routine, one created before this rule keeps its own choice
-  const initialSchedule = r?.trigger?.type === 'schedule' ? r.trigger : null
+  const initialSchedule = r?.trigger?.type === 'schedule' ? r.trigger : props.idea?.trigger ?? null
   const recoversByDefault = !r || r.catch_up_since != null, initialEvery = initialSchedule?.kind === 'every' ? initialSchedule : null
   const [secondCron, setSecondCron] = useState(initialSchedule?.secondCron ?? '')
   const [recover, setRecover] = useState(initialSchedule?.recoverWhenBusy ?? recoversByDefault)
@@ -1369,9 +1344,9 @@ function TriggerEditor(props: {
   const [useCron, setUseCron] = useState(savedCron !== '')
   const [cron, setCron] = useState(savedCron)
   const [every, setEvery] = useState<'day' | 'weekday' | 'week' | 'month' | 'hour'>(
-    r?.trigger?.type === 'schedule' && r.trigger.kind === 'every' ? r.trigger.every : 'day'
+    initialEvery?.every ?? 'day'
   )
-  const [at, setAt] = useState(r?.trigger?.type === 'schedule' && r.trigger.kind === 'every' ? (r.trigger.at ?? '09:00') : '09:00')
+  const [at, setAt] = useState(initialEvery?.at ?? '09:00')
   const [weekday, setWeekday] = useState(initialEvery?.weekday ?? 1)
   const [monthDay, setMonthDay] = useState(initialEvery?.monthDay ?? 1)
   const [mode, setMode] = useState<'at' | 'around'>(initialEvery?.mode ?? 'at')

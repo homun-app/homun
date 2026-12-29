@@ -906,6 +906,23 @@ export function latestActions(agentId: string, limit: number): Array<Pick<Transc
   }))
 }
 
+/** What the requests written in a chat are told from: who asked, the steps by name and how each turn ended. Only the marks that are needed leave the engine. */
+const REQUEST_MARKS = ['initiator', 'respondedTo', 'retryOf', 'routineTitle', 'fromAgentId', 'fromAgentName', 'taskId', 'groupId', 'squadId', 'missionRoot', 'turnEnd', 'stopReason', 'stoppedByUser'] as const
+const REQUEST_TEXT = 600
+export function latestRequests(agentId: string, limit: number): TranscriptEntry[] {
+  const rows = db()
+    .prepare("SELECT id, kind, role, content, meta, created_at FROM entries WHERE agent_id = ? AND kind IN ('message', 'send-message', 'tool-call', 'event') ORDER BY id DESC LIMIT ?")
+    .all(agentId, limit) as Array<{ id: number; kind: string; role: string; content: string; meta: string | null; created_at: number }>
+  return rows.reverse().map((r) => {
+    const all = r.meta ? JSON.parse(openChatMeta(db(), agentId, r.id, r.meta)) as Record<string, unknown> : {}
+    return {
+      id: r.id, agentId, kind: r.kind as TranscriptEntry['kind'], role: r.role as TranscriptEntry['role'], createdAt: r.created_at,
+      content: openChatText(db(), 'entries', agentId, r.id, r.content).slice(0, REQUEST_TEXT),
+      meta: Object.fromEntries(REQUEST_MARKS.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]))
+    }
+  })
+}
+
 export function updateEntryContent(id: number, content: string): void {
   db().prepare('UPDATE entries SET content = ? WHERE id = ?').run(content, id)
 }

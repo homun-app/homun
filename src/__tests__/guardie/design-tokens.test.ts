@@ -19,6 +19,7 @@ export const TEXT_SIZES: Readonly<Record<string, [number, number]>> = {
   chat: [15, 22], bubble: [16, 23],
   reading: [16, 26],
   title: [20, 28],
+  heading: [26, 34],
   page: [24, 32],
   figure: [30, 38]
 }

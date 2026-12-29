@@ -65,12 +65,11 @@ describe("PP3: chi chiede ancora la scheda 'app' arriva alla pagina Plugin", () 
     expect(useStore.getState().settingsOpen).toBe(false)
   })
 
-  it("la pagina si apre come dagli altri rimandi: chiude Attività e Libreria (regola B1)", () => {
-    setStoreStateForRender(useStore, { settingsOpen: false, settingsTab: null, pluginOpen: false, activityOpen: true, openLibraryId: '' })
+  it("la pagina si apre come dagli altri rimandi: chiude la Libreria (regola B1)", () => {
+    setStoreStateForRender(useStore, { settingsOpen: false, settingsTab: null, pluginOpen: false, openLibraryId: '' })
     useStore.getState().setSettingsTab('app')
     const s = useStore.getState()
     expect(s.pluginOpen).toBe(true)
-    expect(s.activityOpen).toBe(false)
     expect(s.openLibraryId).toBe(null)
   })
 })

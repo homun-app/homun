@@ -129,7 +129,7 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
      * (routine_runs) e i bot che aspettano te. L'ordine, i filtri e la ricerca
      * li fa la funzione pura activityRows del renderer — qui solo i dati.
      */
-    'activity:global': async ([limit]) => {
+    'activity:global': async ([limit, requests]) => {
       const { listRoutineRuns } = await import('../../main/store/routine-runs')
       const cap = typeof limit === 'number' && limit > 0 ? Math.min(Math.floor(limit), 500) : 200
       const tasks = store.listTasks().slice(0, cap).map((t) => ({
@@ -154,7 +154,17 @@ export function chatMethods(ctx: ApiContext): Record<string, (params: unknown[])
       }))
       // i bot che aspettano te: approvazione o card in sospeso
       const waiting = store.listAgents().filter((a) => a.status === 'paused-for-approval').map((a) => a.id)
-      return { tasks, runs, waiting }
+      if (requests !== true) return { tasks, runs, waiting }
+      // what was asked in a chat has no row of its own: the page that shows every job reads it from there
+      const teams = await import('../../main/store/groups')
+      return {
+        tasks, runs, waiting,
+        requests: store.listAgents().filter((a) => !a.parentId && !a.archivedAt && !a.deletedAt).flatMap((a) => store.latestRequests(a.id, 600)),
+        teams: teams.listGroups().filter((g) => !g.archived_at && !g.deleted_at).map((g) => ({
+          id: g.id, name: g.name, coordinatorId: g.coordinator_id, busy: teams.activeGroupTurnCount(g.id) > 0,
+          messages: teams.groupMessages(g.id).slice(-200).map((m) => ({ id: m.id, own: m.author_kind === 'user', text: m.text.slice(0, 600), at: m.created_at }))
+        }))
+      }
     },
 
     // ---- fase 3: risposta ai widget ask_user ----

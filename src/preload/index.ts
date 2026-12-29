@@ -86,7 +86,7 @@ const api: SandbotApi = {
   activityList: (agentId, limit) => ipcRenderer.invoke('activity:list', agentId, limit),
   activityOutput: (agentId, id) => ipcRenderer.invoke('activity:output', agentId, id),
   // fase 16c (C5): il feed globale Attività; (C4) la ricerca nel registro MCP
-  activityGlobal: (limit) => ipcRenderer.invoke('activity:global', limit),
+  activityGlobal: (limit, requests) => ipcRenderer.invoke('activity:global', limit, requests),
   connectorsSearchRegistry: (query) => ipcRenderer.invoke('connectors:search-registry', query),
   draftSend: (agentId, entryId, body, expectedBody, token) => ipcRenderer.invoke('draft:send', agentId, entryId, body, expectedBody, token),
   draftDiscard: (agentId, entryId, expectedBody) => ipcRenderer.invoke('draft:discard', agentId, entryId, expectedBody),

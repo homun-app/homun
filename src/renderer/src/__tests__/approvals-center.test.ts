@@ -65,7 +65,7 @@ function renderCenter(rows: ApprovalsCenterRow[], patch: Record<string, unknown>
     entries: [],
     activeId: 'a-turismo',
     openGroupId: null,
-    activityOpen: false,
+    
     openLibraryId: null,
     approvalsQueueOpen: false,
     ...patch
@@ -248,11 +248,11 @@ describe('A2: il centro «Da approvare» (tavola 4)', () => {
     const { useStore: st } = await import('../store')
     // il gestore dell'evento lo registra init(); qui si chiama direttamente
     // l'azione che il case 'open-approvals' usa, con l'evento simulato
-    st.setState({ approvalsOpen: false, approvalsFocusId: null, activityOpen: true })
+    st.setState({ approvalsOpen: false, approvalsFocusId: null, openLibraryId: '' })
     st.getState().setApprovalsOpen(true, 'ap-9')
     expect(st.getState().approvalsOpen).toBe(true)
     expect(st.getState().approvalsFocusId).toBe('ap-9')
-    expect(st.getState().activityOpen).toBe(false)
+    expect(st.getState().openLibraryId).toBeNull()
   })
 
   it('0 richieste: il messaggio vuoto, nessun gruppo', () => {

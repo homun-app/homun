@@ -25,7 +25,6 @@ import { RADICE } from './sorgenti'
 const PAGINE_ELENCO = [
   'src/renderer/src/components/PluginPanel.tsx',
   'src/renderer/src/components/LibraryPanel.tsx',
-  'src/renderer/src/components/ActivityPanel.tsx',
   'src/renderer/src/components/ApprovalsCenter.tsx',
   'src/renderer/src/components/ApprovalsQueue.tsx'
 ]

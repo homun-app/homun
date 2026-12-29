@@ -49,7 +49,7 @@ export const AREE = [
   // le impostazioni e i plugin (la pagina «Plugin» sta nelle Impostazioni)
   { nome: 'impostazioni', file: ['components/Settings.tsx', 'components/VaultSettings.tsx'], prefissi: ['components/settings/', 'components/plugin/'] },
   // le viste che occupano il centro come la Libreria e l'elenco dei plugin
-  { nome: 'elenchi', file: ['components/LibraryPanel.tsx', 'components/ActivityPanel.tsx', 'components/PluginPanel.tsx', 'components/PluginCard.tsx', 'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 'components/DecidedRow.tsx'] },
+  { nome: 'elenchi', file: ['components/LibraryPanel.tsx', 'components/LibraryJobs.tsx', 'components/LibraryRoutines.tsx', 'components/PluginPanel.tsx', 'components/PluginCard.tsx', 'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 'components/DecidedRow.tsx'] },
   { nome: 'chat e card', resto: true }
 ]
 

@@ -115,7 +115,7 @@ function renderCenter(meta: Record<string, unknown>): HtmlNode {
   setStoreStateForRender(useStore, {
     approvalsAll: [rowOf(meta)], approvalsSnoozed: {}, approvalsOpen: true, approvalsFocusId: null,
     approvalsBannerCollapsed: false, groups: [], agents: [], entries: [], activeId: 'a-bot',
-    openGroupId: null, activityOpen: false, openLibraryId: null, approvalsQueueOpen: false
+    openGroupId: null, openLibraryId: null, approvalsQueueOpen: false
   })
   return parseHtml(renderHtml(createElement(ApprovalsCenter)))
 }

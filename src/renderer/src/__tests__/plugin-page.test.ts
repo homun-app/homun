@@ -111,19 +111,18 @@ describe('PL1: lo store — pluginOpen e la regola B1', () => {
     expect(src).toMatch(/setPluginOpen\(v\)/)
   })
 
-  it('openPlugin chiude Attività, Libreria e il centro; e le altre viste chiudono Plugin', async () => {
+  it('openPlugin chiude la Libreria e il centro; e le altre viste chiudono Plugin', async () => {
     const { useStore } = await import('../store')
-    setStoreStateForRender(useStore, { activityOpen: true, openLibraryId: '', approvalsOpen: false })
+    setStoreStateForRender(useStore, { openLibraryId: '', approvalsOpen: false })
     useStore.getState().openPlugin()
     const s = useStore.getState()
     expect(s.pluginOpen).toBe(true)
-    expect(s.activityOpen).toBe(false)
     expect(s.openLibraryId).toBe(null)
     // il punto di arrivo si può chiedere (i rimandi)
     useStore.getState().openPlugin({ kind: 'mcp' })
     expect(useStore.getState().pluginAt).toEqual({ kind: 'mcp' })
     // le altre viste centrali chiudono la pagina Plugin
-    useStore.getState().setActivityOpen(true)
+    useStore.getState().setLibraryTab('jobs')
     expect(useStore.getState().pluginOpen).toBe(false)
     useStore.getState().openPlugin()
     useStore.getState().openLibrary('')

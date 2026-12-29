@@ -46,7 +46,6 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 const { ApprovalsCenter } = await import('../components/ApprovalsCenter')
 const { ApprovalsQueue } = await import('../components/ApprovalsQueue')
 const { ApprovalsBannerElsewhere } = await import('../components/ApprovalsBanner')
-const { ActivityPanel } = await import('../components/ActivityPanel')
 const { useStore } = await import('../store')
 
 // ---- come si guarda l'albero ----
@@ -161,7 +160,7 @@ function renderCenter(patch: Record<string, unknown> = {}, registroInitial?: { l
   setStoreStateForRender(useStore, {
     approvalsAll: [] as ApprovalsCenterRow[], approvalsSnoozed: {}, approvalsOpen: true, approvalsFocusId: null, approvalsView: 'richieste',
     approvalsBannerCollapsed: false, agents: [], entries: [], activeId: 'a-turismo', groups: [], openGroupId: null,
-    activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, ...patch
+    openLibraryId: null, approvalsQueueOpen: false, ...patch
   })
   return parseHtml(renderHtml(createElement(ApprovalsCenter, registroInitial ? ({ registroInitial } as never) : undefined)))
 }
@@ -523,169 +522,7 @@ describe('DS4: la coda «Da approvare» della squadra', () => {
   })
 })
 
-// ==================== «Attività» ====================
-
-const ATTIVITÀ = (): GlobalActivityData => ({
-  tasks: [
-    { id: 1, agentId: 'a-lavoro', title: 'Fatture ottobre', status: 'working', automatic: 0, createdAt: 100, updatedAt: Date.now(), summary: null },
-    { id: 2, agentId: 'a-fatto', title: 'Rassegna stampa', status: 'done', automatic: 1, createdAt: 50, updatedAt: Date.now() - 3_600_000, summary: '3 link verificati e riassunti in una pagina' },
-    { id: 3, agentId: 'a-fallito', title: 'Avviso Bitcoin', status: 'failed', automatic: 0, createdAt: 40, updatedAt: Date.now() - 60_000, summary: null }
-  ],
-  runs: [],
-  waiting: ['a-attesa']
-})
-
-/** La vista aperta; senza dati iniziali mostra «caricamento…» (l'effect non gira nel render statico). */
-function renderAttività(activityInitial?: GlobalActivityData): HtmlNode {
-  capture.els.length = 0
-  setStoreStateForRender(useStore, {
-    activityOpen: true, select: vi.fn(), openTask: vi.fn(),
-    agents: [agente('a-lavoro', 'Lavoro'), agente('a-fatto', 'Fatto'), agente('a-fallito', 'Fallito'), agente('a-attesa', 'Attesa')]
-  })
-  return parseHtml(renderHtml(createElement(ActivityPanel, activityInitial ? ({ activityInitial } as never) : undefined)))
-}
-
-describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
-  /** The REAL handler of a row (a div with role=button: the ListRow of the catalog), as nativeOf does for buttons. */
-  function nativeDivOf(root: HtmlNode, pred: (n: HtmlNode) => boolean): Record<string, unknown> {
-    const divs = all(root, (n) => n.tag === 'div' && n.attrs.role === 'button')
-    const i = divs.findIndex(pred)
-    expect(i, 'la riga cercata').toBeGreaterThan(-1)
-    const nativi = capture.els.filter((e) => e.type === 'div' && (e.props as Record<string, unknown>).role === 'button')
-    expect(nativi, 'le righe rese sono quelle dell\'HTML, nello stesso ordine').toHaveLength(divs.length)
-    return nativi[i]!.props
-  }
-
-  it('chiusa non c\'è; aperta è la pagina di elenco (ListPage: activity-panel, largo page: 804) con la testata: l\'indietro discreto «Torna alla chat» e il titolo «Attività», senza icona', () => {
-    setStoreStateForRender(useStore, { activityOpen: false })
-    expect(renderHtml(createElement(ActivityPanel))).toBe('')
-    const root = renderAttività()
-    expectGuscio(root, 'activity-panel', 'page')
-    const { head, back } = expectTestata(root, { label: 'Torna alla chat' })
-    expect(back.attrs['data-testid']).toBeUndefined()
-    const h1 = first(head, (n) => n.tag === 'h1')
-    expect(textOf(h1)).toBe('Attività')
-    expectHasAll(h1, ['text-chat', 'font-medium'])
-    expect(all(head, (n) => n.tag === 'svg' && (n.attrs.class ?? '').includes('lucide-activity'))).toHaveLength(0)
-    // indietro torna alla chat
-    ;(nativeOf(root, (n) => n.tag === 'button' && n.attrs['aria-label'] === 'Torna alla chat').onClick as () => void)()
-    expect(useStore.getState().activityOpen).toBe(false)
-  })
-
-  it('nel toolbar: la ricerca (SearchField, 34 px, «Cerca nei lavori») e a destra il selettore a segmenti (radiogroup «Filtro»: Tutti · Da te · Routine · Non riusciti, Tutti acceso)', () => {
-    const root = renderAttività()
-    const toolbar = slot(root, 'toolbar')
-    const input = first(toolbar, (n) => n.tag === 'input')
-    expect(input.attrs.placeholder).toBe('Cerca nei lavori')
-    expectHasAll(input, ['text-body', 'outline-none'])
-    expectHasAll(input.parent!, ['h-row-side', 'rounded-field', 'border-input', 'bg-popover', 'flex-1'])
-    expect(has(first(toolbar, (n) => n.tag === 'svg'), 'size-4')).toBe(true)
-    const seg = byTestid(toolbar, 'activity-filter')
-    expect(seg.attrs.role).toBe('radiogroup')
-    expect(seg.attrs['aria-label']).toBe('Filtro')
-    expectHasAll(seg, ['h-row-side', 'rounded-segment', 'p-seg-pad', 'border-input'])
-    const voci = all(seg, (n) => n.tag === 'button')
-    expect(voci.map((v) => textOf(v))).toEqual(['Tutti', 'Da te', 'Routine', 'Non riusciti'])
-    expect(voci.map((v) => v.attrs['aria-checked'])).toEqual(['true', 'false', 'false', 'false'])
-    for (const [i, v] of voci.entries()) {
-      expectHasAll(v, ['h-full', 'rounded-control', 'px-3', 'text-body'])
-      expect(v.attrs['data-testid']).toBe(`activity-filter-${['all', 'mine', 'routines', 'failed'][i]}`)
-      if (i === 0) expectHasAll(v, ['bg-secondary'])
-      else expect(has(v, 'bg-secondary')).toBe(false)
-    }
-    // la ricerca cresce e i segmenti stanno a destra: nella barra (PageToolbar) la vista è l'ultimo elemento
-    const barra = first(toolbar, (n) => has(n, 'min-h-control') && has(n, 'w-full'))
-    expectHasAll(barra.children.at(-1)!, ['ml-auto'])
-    expect(first(barra.children.at(-1)!, (n) => n.attrs['data-testid'] === 'activity-filter')).toBeDefined()
-  })
-
-  it('i gruppi nell\'ordine dei mockup (Aspetta te · In corso · Oggi), il titolo semplice senza il conteggio; la riga è ListRow: il volto da 24 col nome del bot, il titolo in evidenza media, sotto l\'esito in 14/20, a destra l\'ora', () => {
-    const root = renderAttività(ATTIVITÀ())
-    const corpo = slot(root, 'scroll')
-    const titoli = all(corpo, (n) => n.tag === 'h3')
-    // in cima chi aspetta e chi lavora; poi i giorni (il lavoro di un'ora fa è «Oggi», o «Ieri» se è mezzanotte passata da poco)
-    expect(titoli.slice(0, 2).map(textOf)).toEqual(['Aspetta te', 'In corso'])
-    for (const giorno of titoli.slice(2)) expect(['Oggi', 'Ieri']).toContain(textOf(giorno))
-    for (const titolo of titoli) {
-      expectHasAll(titolo, ['text-label', 'text-muted-foreground', 'px-3'])
-      expect(textOf(titolo)).not.toMatch(/\d/)
-    }
-    const righe = all(corpo, (n) => n.tag === 'div' && n.attrs.role === 'button')
-    // l'ordine è quello del modello (activityRows): chi aspetta te, chi lavora, poi per data
-    expect(righe.map((r) => textOf(first(r, (n) => has(n, 'font-medium'))))).toEqual(['Attesa', 'Fatture ottobre', 'Avviso Bitcoin', 'Rassegna stampa'])
-    for (const r of righe) {
-      expectHasAll(r, ['flex', 'w-full', 'items-center', 'gap-row-gap', 'py-item-pad', 'px-3', 'rounded-field', 'cursor-pointer'])
-      expectHasAll(r.children[0]!, ['grid', 'min-w-6', 'place-items-center'])
-    }
-    // il volto: 24, col nome accessibile e col testo al passaggio
-    const volto = first(righe[1]!, (n) => n.tag === 'div' && n.attrs.role === 'img')
-    expect(first(volto, (n) => n.tag === 'svg').attrs.width).toBe('24')
-    expect(String(volto.attrs['aria-label'])).toContain('Lavoro')
-    expect(volto.parent!.attrs.title).toBe('Lavoro')
-    // il titolo del lavoro in evidenza media; chi non ha titolo (aspetta te) dice il nome del bot
-    expectHasAll(ofText(righe[1]!, 'Fatture ottobre'), ['text-chat', 'font-medium', 'truncate'])
-    // l'esito in 14/20: grigio, color attesa se aspetta te, rosso se non riuscito; una routine dice «Routine, completata»
-    expectHasAll(ofText(righe[1]!, 'Al lavoro').parent!, ['text-body', 'truncate'])
-    expectHasAll(ofText(righe[1]!, 'Al lavoro'), ['text-muted-foreground'])
-    expectHasAll(ofText(righe[0]!, 'Ha bisogno di te'), ['text-waiting'])
-    expectHasAll(ofText(righe[2]!, 'Non riuscito'), ['text-destructive'])
-    expectHasAll(ofText(righe[3]!, 'Routine, completata'), ['text-muted-foreground'])
-    // a destra l'ora in text-small grigio; chi aspetta te dice «adesso»
-    expectHasAll(ofText(righe[0]!, 'adesso'), ['text-small', 'text-muted-foreground'])
-    expect(ofText(righe[3]!, 'Routine, completata').parent!.attrs.class).not.toContain('text-small')
-    // il clic sulla riga NON apre più la chat: sceglie la riga (la pagina resta aperta, nessun lavoro si apre)
-    ;(nativeDivOf(root, (n) => textOf(n).includes('Fatture ottobre')).onClick as () => void)()
-    expect(useStore.getState().openTask).not.toHaveBeenCalled()
-    expect(useStore.getState().activityOpen).toBe(true)
-    expect(byTestid(root, 'activity-detail')).toBeUndefined()
-  })
-
-  it('la colonna a destra (DetailColumn): la riga dei 46 «colonna» col titolo del lavoro e la ✕ «Chiudi la colonna», chi (volto e nome), il riassunto intero, i fatti (Inizio · Durata); «Apri la chat» chiama chi apre la chat del bot sul lavoro', async () => {
-    const { ActivityColumn } = await import('../components/ActivityPanel')
-    const { activityRows } = await import('../lib/activity-rows')
-    const now = Date.now()
-    const righe = activityRows({
-      tasks: [{ id: 7, agentId: 'a-fatto', title: 'Confronto dei tre listini', status: 'done', automatic: 0, createdAt: now - 4 * 60_000, updatedAt: now - 60_000, summary: 'Per la farina conviene Rossi, 18,40 €. Per l’olio Bianchi, 36,80 €.' }],
-      runs: [], waiting: []
-    }, 'all', '')
-    setStoreStateForRender(useStore, { activityOpen: true, agents: [agente('a-fatto', 'Fatto')] })
-    const apri = vi.fn()
-    const colonna = parseHtml(renderHtml(createElement(ActivityColumn, { row: righe[0]!, onClose: vi.fn(), onOpenChat: apri } as never)))
-    const aside = byTestid(colonna, 'activity-detail')
-    expect(aside.tag).toBe('aside')
-    expect(aside.attrs['aria-label']).toBe('Confronto dei tre listini')
-    expectHasAll(aside, ['page-panel', 'flex-col', 'border-l', 'border-border', 'bg-background', 'text-body'])
-    const testa = first(colonna, isColHead)
-    expectHasAll(testa, ['drag-region', 'h-col-head', 'shrink-0'])
-    expect(testa.attrs['data-col-head']).toBe('colonna')
-    expect(textOf(first(testa, (n) => n.tag === 'span'))).toBe('Confronto dei tre listini')
-    const chiudi = first(testa, (n) => n.tag === 'button')
-    expect(chiudi.attrs['aria-label']).toBe('Chiudi la colonna')
-    expectHasAll(chiudi, ['no-drag', 'h-control-sm', 'w-control-sm'])
-    // chi: il volto (nome accessibile e al passaggio) e il nome del bot
-    const volto = first(aside, (n) => n.tag === 'div' && n.attrs.role === 'img')
-    expect(first(volto, (n) => n.tag === 'svg').attrs.width).toBe('24')
-    expect(String(volto.attrs['aria-label'])).toContain('Fatto')
-    expect(volto.parent!.attrs.title).toBe('Fatto')
-    expect(ofText(aside, 'Fatto')).toBeDefined()
-    // il riassunto INTERO (non troncato) in 15/22
-    expectHasAll(ofText(aside, 'Per la farina conviene Rossi, 18,40 €. Per l’olio Bianchi, 36,80 €.'), ['text-chat'])
-    // il corpo scorre alle linee del pannello
-    const corpo = first(aside, (n) => n.attrs['data-detail-column'] === 'scroll')
-    expectHasAll(corpo, ['min-h-0', 'flex-1', 'overflow-y-auto'])
-    expectHasAll(first(corpo, isContent), ['pt-4', 'pb-6'])
-    expect(first(corpo, (n) => 'data-page-gutter' in n.attrs).attrs.class).toContain('panel-edge-scroll')
-    // i fatti: Inizio · Durata (la definizione è il pezzo del catalogo); il costo non c'è: il motore non lo manda
-    const dl = first(aside, (n) => n.tag === 'dl')
-    expect(all(dl, (n) => n.tag === 'dt').map(textOf)).toEqual(['Inizio', 'Durata'])
-    expect(all(dl, (n) => n.tag === 'dd').map(textOf)[1]).toBe('3 minuti')
-    // «Apri la chat» è un Button secondario e chiama chi apre la chat sul lavoro
-    const bottone = first(aside, (n) => n.tag === 'button' && textOf(n) === 'Apri la chat')
-    expectHasAll(bottone, ['h-control-sm', 'border-input'])
-    ;(nativeOf(colonna, (n) => n.tag === 'button' && textOf(n) === 'Apri la chat').onClick as () => void)()
-    expect(apri).toHaveBeenCalledWith(righe[0])
-  })
-
+describe('DS4: una pagina di elenco con la colonna a destra', () => {
   it('con una colonna aperta la pagina le cede il posto: la radice è in riga, il corpo della pagina prende il resto e la colonna sta a destra; senza, la radice resta la colonna di sempre', async () => {
     const { ListPage } = await import('../components/ui/list-page')
     const pannello = createElement('aside', { 'data-testid': 'galleria-colonna' }, 'il dettaglio')
@@ -696,18 +533,6 @@ describe('DS4: «Attività» (i mockup approvati il 27 dicembre 2026)', () => {
     expectHasAll(radice.children[0]!, ['flex', 'flex-col', 'flex-1', 'min-w-0'])
     expect(slot(aperta, 'scroll').parent).toBe(radice.children[0]!)
     expect(radice.children[1]!.attrs['data-testid']).toBe('galleria-colonna')
-  })
-
-  it('senza lavori lo dice coi mockup (EmptyState: «Ancora nessun lavoro» e la sua frase; nel corpo nessuna riga, e niente da cercare o filtrare: il toolbar non c\'è); finché carica lo dice', () => {
-    const vuota = renderAttività({ tasks: [], runs: [], waiting: [] })
-    expect(all(slot(vuota, 'scroll'), (n) => n.tag === 'div' && n.attrs.role === 'button')).toHaveLength(0)
-    expect(all(vuota, (n) => n.attrs['data-page-shell'] === 'toolbar')).toHaveLength(0)
-    const vuoto = byTestid(vuota, 'activity-empty')
-    expect(vuoto).toBeDefined()
-    expectHasAll(vuoto, ['flex-col', 'items-center', 'py-empty', 'text-center'])
-    expect(textOf(first(vuoto, (n) => n.tag === 'p'))).toBe('Ancora nessun lavoro')
-    expect(textOf(vuoto)).toContain('I compiti dei bot e le loro routine finiscono qui.')
-    expect(textOf(slot(renderAttività(), 'scroll'))).toContain('caricamento…')
   })
 })
 
@@ -756,7 +581,7 @@ describe('DS4: il riquadro «+N altrove» in cima alle chat', () => {
 describe('DS4: le classi scritte nei file di queste pagine', () => {
   // Include the surfaces and controls that now own the page styles.
   const FILES = [
-    'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 'components/ActivityPanel.tsx',
+    'components/ApprovalsCenter.tsx', 'components/ApprovalsQueue.tsx', 'components/ApprovalsBanner.tsx', 
     'components/ui/card.tsx', 'components/ui/select.tsx', 'components/ui/empty-state.tsx', 'components/settings/SettingsRow.tsx',
     'components/ui/detail-column.tsx', 'components/ui/list-row.tsx', 'components/ui/list-group.tsx'
   ]

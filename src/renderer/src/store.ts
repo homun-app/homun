@@ -3,6 +3,7 @@ import { restoreSnapshot, type RestoreIssue } from './lib/restore-snapshot'
 // State renderer: agenti, transcript dell'agente attivo, eventi dal main.
 import { useMemo } from 'react'
 import { create } from 'zustand'
+import type { RoutineAsk } from './lib/routine-ideas'
 import type { Agent, TranscriptEntry, SandbotEvent, OnboardingStatus, OnboardingStepId, ProviderConfig, ProviderPublic, PermissionsConfig, ConnectorInfo, TaskInfo, GroupInfo, GroupMessageInfo, SubagentInfo, AgentAvatar, TurnEnd, ScreenStatus, BoxRuntime, MainModel, ComposioStatusInfo, ComposioGatewayStatusInfo, ReadingPageRef, BoxSetupState, GroupAutonomy, SquadPendingApprovalInfo, ApprovalsCenterRow } from '../../shared/types'
 // A2 (fase centro-autorizzazioni): l'ora dei «Rimanda» del centro
 import { APPROVALS_SNOOZE_MS } from './lib/approvals-center'
@@ -14,6 +15,8 @@ import { resolveAgentModel, type ResolvedAgentModel } from '../../shared/agent-m
 import { buildSidebarModel, visibleSectionOrder, moveKey, renameSectionKey, sectionKey, type SidebarDropEffect } from './sidebar-utils'
 
 /** Fase 19b (T1): le schede del pannello «Computer» del bot. */
+/** The tabs of the Library. */
+export type LibraryTab = 'recent' | 'artifacts' | 'jobs' | 'routines'
 export type ComputerTab = 'screen' | 'terminal' | 'files' | 'activity'
 
 /**
@@ -514,8 +517,8 @@ interface Store {
   botSettingsFocus: 'folders' | 'description' | null
   openBotSettings(focus?: 'folders' | 'description'): void
   /** The routine whose form Settings › Routine opens, asked by its card in chat. */
-  routineToEdit: number | null
-  editRoutine(id: number): void
+  routineToEdit: RoutineAsk | null
+  editRoutine(ask: RoutineAsk): void
   /** the model of the open bot, in the row under the text: «Scegli un modello» in a notice opens it too */
   botModelOpen: boolean
   openBotModel(): void
@@ -685,9 +688,9 @@ interface Store {
   pluginAt: PluginPoint | null
   openPlugin(at?: PluginPoint): void
   setPluginOpen(v: boolean): void
-  /** fase 16c (C5): la vista centrale «Attività» (false = chat) */
-  activityOpen: boolean
-  setActivityOpen(v: boolean): void
+  /** the open tab of the Library */
+  libraryTab: LibraryTab
+  setLibraryTab(tab: LibraryTab): void
   /** fase 16c (C3.2): cambia il modello principale e ricarica i bot che lo seguono */
   setMainModel(m: MainModel | null): Promise<void>
   /** fase 12: bottone Ferma sulla card del sottoagente */
@@ -863,7 +866,7 @@ export const useStore = create<Store>((set, get) => ({
   // PL1 (fase plugin): la pagina Plugin (chiusa), col punto dei rimandi
   pluginOpen: false,
   pluginAt: null,
-  activityOpen: false,
+  libraryTab: 'recent',
   // fase 16
   theme: 'system',
   // fase 17a (L2)
@@ -1286,7 +1289,7 @@ export const useStore = create<Store>((set, get) => ({
     // fase 16b (S5): la squadra aperta lascia il posto alla chat del bot
     // verifica impostazioni (navigazione): scegliere un bot riporta alla sua
     // chat — Attività e Libreria si chiudono (prima restavano sopra la chat)
-    set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, panelJob: null, botModelOpen: false, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], activityOpen: false, openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
+    set({ activeId: agentId, entryJump: jump, entries: [], openTaskId: null, openSubagentId: null, panelJob: null, botModelOpen: false, subEntries: [], typingAgentId: null, openGroupId: null, messageJump: undefined, fileIntent: undefined, groupMessages: [], openLibraryId: null, openPageInfo: null, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false })
     try {
       await loadEntries(set, agentId)
     } catch (error) {
@@ -1640,7 +1643,7 @@ export const useStore = create<Store>((set, get) => ({
       groupActivity: [], groupReviewerPassed: [], teamView: TEAM_VIEW, teamMap: false })
     set(id !== null ? { openGroupId: id, entryJump: undefined,
       fileIntent: undefined, messageJump: post == null ? undefined : { group: id, post, state: 'loading' },
-      groupMessages: id === get().openGroupId ? get().groupMessages : [], activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
+      groupMessages: id === get().openGroupId ? get().groupMessages : [], openLibraryId: null, approvalsQueueOpen: false, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openGroupId: id, groupMessages: [], approvalsQueueOpen: false })
     if (id !== null) {
       get().refreshGroupMessages(id)
       void api.groupApprovalCards(id).then((groupCards) => get().openGroupId === id && set({ groupCards })).catch(() => undefined)
@@ -1669,7 +1672,8 @@ export const useStore = create<Store>((set, get) => ({
   openLibrary(id) {
     // A2: aprire la Libreria chiude il centro «Da approvare» (come Attività);
     // PL1 (fase plugin): chiude anche la pagina Plugin — una vista centrale
-    set(id !== null ? { messageJump: undefined, openLibraryId: id, approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id, sidebarDrawerOpen: false })
+    // from the sidebar it opens on what is recent, from a document on the artifacts; inside, the tab stays
+    set(id !== null ? { messageJump: undefined, openLibraryId: id, ...(get().openLibraryId === null ? { libraryTab: id ? 'artifacts' as const : 'recent' as const } : {}), approvalsOpen: false, approvalsFocusId: null, pluginOpen: false, sidebarDrawerOpen: false } : { openLibraryId: id, sidebarDrawerOpen: false })
   },
 
   // PL1 (fase plugin): la pagina Plugin — apre CHIUDENDO le altre viste
@@ -1679,7 +1683,6 @@ export const useStore = create<Store>((set, get) => ({
     set({
       pluginOpen: true,
       pluginAt: at ?? null,
-      activityOpen: false,
       openLibraryId: null,
       approvalsOpen: false,
       approvalsFocusId: null,
@@ -1692,11 +1695,9 @@ export const useStore = create<Store>((set, get) => ({
     set({ pluginOpen: v })
   },
 
-  // fase 16c (C5): la vista centrale «Attività» — A2: aprire lei chiude il
-  // centro «Da approvare» e la Libreria (una vista centrale alla volta);
-  // PL1 (fase plugin): chiude anche la pagina Plugin
-  setActivityOpen(v) {
-    set(v ? { activityOpen: true, approvalsOpen: false, approvalsFocusId: null, openLibraryId: null, pluginOpen: false, sidebarDrawerOpen: false } : { activityOpen: false, sidebarDrawerOpen: false })
+  setLibraryTab(tab) {
+    get().openLibrary('')
+    set({ libraryTab: tab })
   },
 
   // fase 16c (C3.2): il modello principale cambia → lo ricordano i bot che lo
@@ -1854,8 +1855,8 @@ export const useStore = create<Store>((set, get) => ({
     if (get().typingAgentId !== agentId) set({ typingAgentId: agentId })
   },
 
-  editRoutine(id) {
-    set({ settingsOpen: true, settingsTab: 'routine', routineToEdit: id, sidebarDrawerOpen: false })
+  editRoutine(ask) {
+    set({ settingsOpen: true, settingsTab: 'routine', routineToEdit: ask, sidebarDrawerOpen: false })
   },
   openBotSettings(focus) {
     const id = get().activeId
@@ -2020,7 +2021,7 @@ export const useStore = create<Store>((set, get) => ({
 
   markSeen() {
     const s = get()
-    if (!document.hasFocus() || s.onboarding?.guideOpen || s.settingsOpen || s.activityOpen || s.openLibraryId !== null || s.openPageInfo || s.approvalsOpen || s.pluginOpen) return
+    if (!document.hasFocus() || s.onboarding?.guideOpen || s.settingsOpen || s.openLibraryId !== null || s.openPageInfo || s.approvalsOpen || s.pluginOpen) return
     // Rows on screen, not just an open chat: they may still be loading, or have failed to.
     const shown = [...(s.openGroupId === null && s.activeId && s.entries.length ? [s.activeId] : []), ...Object.keys(s.conversations).filter((id) => s.conversations[id]!.length)].filter((id) => !behind.has(id))
     const bots = s.agents.filter((a) => a.unread && shown.includes(a.id)).map((a) => a.id)
@@ -2065,7 +2066,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   setApprovalsOpen(open, focusId = null) {
-    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', activityOpen: false, openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false, sidebarDrawerOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste', sidebarDrawerOpen: false })
+    set(open ? { approvalsOpen: true, approvalsFocusId: focusId, approvalsView: 'richieste', openLibraryId: null, approvalsQueueOpen: false, pluginOpen: false, sidebarDrawerOpen: false } : { approvalsOpen: false, approvalsFocusId: null, approvalsView: 'richieste', sidebarDrawerOpen: false })
     if (open) get().refreshSquadData({ forceBadges: true })
   },
 
