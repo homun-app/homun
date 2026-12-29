@@ -289,7 +289,7 @@ export function MemoryPanel({ agentId, onClose, initial }: {
           : <EmptyState titolo={<Trans>Nessuna memoria</Trans>} frase={<Trans>Chiedi al bot di ricordare una preferenza.</Trans>} />}
         {!!notes && more && <div className="my-3"><Button size="sm" variant="secondary" onClick={() => setLimit(limit + PAGE)}><Trans>Mostra altre</Trans></Button></div>}
       </SettingsGroup>}
-      <Text size="small" tone="muted" shrink={false}><Trans>Homun tiene fino a cinque copie precedenti agli aggiornamenti.</Trans></Text>
+      <Text size="small" tone="muted" shrink={false}><Trans>Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: qui vedi le ultime cinque.</Trans></Text>
       <SettingsAdvanced defaultOpen={initial?.advanced}>
         <SettingsGroup>
           <SettingsRow title={<Trans>Quali mostrare</Trans>} description={<Trans>Alcune il bot le ha sempre presenti, le altre le cerca quando servono.</Trans>}

@@ -6413,10 +6413,6 @@ msgstr "Homun non riesce a leggere le chiavi che proteggono i tuoi segreti. Se m
 msgid "Homun si sta aprendo"
 msgstr "Homun si sta aprendo"
 
-#: src/renderer/src/components/MemoryPanel.tsx
-msgid "Homun tiene fino a cinque copie precedenti agli aggiornamenti."
-msgstr "Homun tiene fino a cinque copie precedenti agli aggiornamenti."
-
 #: src/renderer/src/components/VaultSettings.tsx
 msgid "https://rossi.example"
 msgstr "https://rossi.example"
@@ -10919,6 +10915,10 @@ msgstr "Prima di chiedere, il bot ha letto contenuti esterni: controlla che sia 
 #: src/shared/ui-messages.ts
 msgid "kick.5"
 msgstr "Prima di offrire i connettori, controlla con search_connectors quali sono già connessi."
+
+#: src/renderer/src/components/MemoryPanel.tsx
+msgid "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: qui vedi le ultime cinque."
+msgstr "Prima di un aggiornamento Homun copia la memoria. Le copie restano sul Mac: qui vedi le ultime cinque."
 
 #: src/renderer/src/components/PluginPanel.tsx
 msgid "Prima la strada più diretta. Per ogni servizio Homun usa, in quest'ordine: il server del fornitore, un server verificato nel computer isolato, e Composio solo per i servizi che non ne hanno uno."
