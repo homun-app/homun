@@ -726,6 +726,8 @@ interface Store {
   setBoxRuntime(runtime: BoxRuntime): void
   /** CCK1: la LETTURA della RPC box:runtime (la risposta entra nello store). */
   readBoxRuntime(): Promise<void>
+  /** a preparation that was already waiting when the window opened; an event that arrived first wins */
+  readBoxSetup(): Promise<void>
   /** CCK1: la lettura della modalità sandbox della card «Computer». */
   readBoxInUse(): Promise<void>
   /** fase 16: tema (classe dark su <html>) e pannello destro */
@@ -1761,6 +1763,10 @@ export const useStore = create<Store>((set, get) => ({
   async readBoxRuntime() {
     const r = await api.boxRuntime().catch(() => null)
     if (r !== null) get().setBoxRuntime(r)
+  },
+  async readBoxSetup() {
+    const setup = await api.boxSetupState().catch(() => null)
+    if (setup && get().boxSetup === null) set({ boxSetup: setup })
   },
   async readBoxInUse() {
     const mode = await api.settingsGet<string>('sandbox.mode', 'host').catch(() => null)

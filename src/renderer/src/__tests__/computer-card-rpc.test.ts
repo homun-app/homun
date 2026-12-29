@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { renderHtml, setStoreStateForRender, parseHtml, findAll, dialogPassThroughMock } from './render-helper'
 import { stubApiMethod, callsOf } from './render-helper-install'
-import type { SandbotEvent, BoxRuntime } from '../../../shared/types'
+import type { SandbotEvent, BoxRuntime, BoxSetupState } from '../../../shared/types'
 
 vi.mock('../components/ui/dialog', () => dialogPassThroughMock())
 vi.mock('../components/ComputerPanel', () => ({ ComputerPanel: (p: { status?: unknown }) => p.status ?? null }))
@@ -87,6 +87,7 @@ describe('CCK1: la risposta della RPC box:runtime ENTRA nello store', () => {
     const SRC = readFileSync(fileURLToPath(new URL('../components/BotColumn.tsx', import.meta.url)), 'utf8')
     expect(SRC).toContain('readBoxRuntime()')
     expect(SRC).toContain('readBoxInUse()')
+    expect(SRC).toContain('readBoxSetup()')
     expect(SRC).not.toContain('void api.boxRuntime()')
   })
 })
@@ -116,5 +117,26 @@ describe('CCK1: l\'ORDINE — vince il `since` più recente, attraverso la STESS
     stubApiMethod('boxRuntime', () => ({ state: 'running', since: 9_000 } satisfies BoxRuntime))
     await useStore.getState().readBoxRuntime()
     expect(useStore.getState().boxRuntime).toEqual({ state: 'running', since: 9_000 })
+  })
+})
+
+describe('a preparation that was already waiting when the window opened', () => {
+  const setup = (phase: BoxSetupState['phase']) => ({ phase, bytes: null, total: null, buildPhase: null, error: null, startedAt: 1, neededBytes: 0, skipped: [], phaseStartedAt: null }) as BoxSetupState
+  beforeEach(() => { useStore.setState({ boxSetup: null }) })
+
+  it('is read without an event, and the tab says the computer is being prepared', async () => {
+    stubApiMethod('boxSetupState', () => setup('awaiting-installer'))
+    await useStore.getState().readBoxSetup()
+    const { tree } = renderPanel({ boxSetup: useStore.getState().boxSetup })
+    expect(cardStatusOf(tree)).toBe('In preparazione')
+  })
+
+  it('never replaces what an event has said in the meantime', async () => {
+    stubApiMethod('boxSetupState', () => {
+      useStore.setState({ boxSetup: setup('starting-service') })
+      return setup('awaiting-installer')
+    })
+    await useStore.getState().readBoxSetup()
+    expect(useStore.getState().boxSetup?.phase).toBe('starting-service')
   })
 })

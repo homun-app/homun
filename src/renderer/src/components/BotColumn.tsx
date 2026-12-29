@@ -109,6 +109,7 @@ export function useComputerState(agentId: string): ComputerCardView {
     let live = true
     void api.screenStatus(agentId).then((s) => { if (live) setBrowser(s.browser) }).catch(() => undefined)
     void useStore.getState().readBoxRuntime()
+    void useStore.getState().readBoxSetup()
     void useStore.getState().readBoxInUse()
     return () => { live = false }
   }, [agentId])
