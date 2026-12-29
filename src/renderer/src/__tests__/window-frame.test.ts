@@ -116,13 +116,19 @@ describe('DS3: ogni fascia di trascinamento è una testata (e ogni testata è un
 
   // the bot's computer in your hands covers the whole window: two lines, 56 px (mockups of 27 December 2026)
   // fase gerarchia-pannello (G2/G3): il pannello destro ha la riga del bot alta 48 px (h-12); tutte le altre colonne restano a 52 (h-col-head)
-  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'pannello' ? 'h-12' : e.head === 'controllo' ? 'h-14' : 'h-col-head')
+  // la pagina larga (Libreria, Da approvare: mockup approvati il 29 dicembre 2026) ha in cima il titolo grande da 26, non la
+  // riga da 46: la sua altezza sta in una regola sola di styles.css, .wide-head, controllata qui sotto
+  const expectedHeadHeight = (e: { head: string | null }): string => (e.head === 'larga' ? 'wide-head' : e.head === 'pannello' ? 'h-12' : e.head === 'controllo' ? 'h-14' : 'h-col-head')
 
   it('nessuna fascia alta a mano: 52 px (h-col-head) su ogni colonna, 48 px (h-12) solo sulla riga del bot del pannello destro (G2/G3)', () => {
     const bands = elements().filter((e) => has(e.cls, 'drag-region'))
     expect(bands.length, 'le fasce di trascinamento').toBeGreaterThan(3)
     const bad = bands.filter((e) => !has(e.cls, expectedHeadHeight(e))).map((e) => `${e.file}: ${e.cls}`)
     expect(bad).toEqual([])
+  })
+  it('la testata alta è una sola, quella della pagina larga, e il suo spazio in cima sta in .wide-head', () => {
+    expect(elements().filter((e) => e.head === 'larga' || has(e.cls, 'wide-head')).map((e) => [e.file.split('/').pop(), e.head])).toEqual([['wide-page.tsx', 'larga']])
+    expect(readFileSync(join(SRC, 'styles.css'), 'utf8')).toMatch(/^\.wide-head \{ padding-top: clamp\(30px, .+, 52px\) \}$/m)
   })
   it('ogni fascia è marcata come testata (data-col-head) e ogni testata è una fascia con la sua altezza', () => {
     const all = elements()

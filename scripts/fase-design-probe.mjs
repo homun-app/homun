@@ -482,6 +482,11 @@ export const violationsOf = (m, { width = null, heads = true, edges = true } = {
   if (heads) {
     if (!m.heads?.length) { out.testate += 1; out.dettaglio.push('nessuna testata misurata') }
     for (const h of m.heads ?? []) {
+      // la pagina larga (mockup del 29 dicembre 2026) ha in cima il titolo grande: comincia a 0 come le altre, ma non è la riga delle icone
+      if (h.name === 'larga') {
+        if (Math.abs(h.top) > 1) { out.testate += 1; out.dettaglio.push(`testata larga comincia a ${h.top} px (atteso 0)`) }
+        continue
+      }
       if (Math.abs(h.height - HEAD_HEIGHT) > 1) { out.testate += 1; out.dettaglio.push(`testata ${h.name} alta ${h.height} (attesi ${HEAD_HEIGHT})`) }
       // con barra nascosta/cassetto chiuso la barra non ha colonna propria
       if (h.name === 'barra' && m.sidebarHidden) continue

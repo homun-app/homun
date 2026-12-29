@@ -35,7 +35,7 @@ export function WidePage<T extends string>({ title, search, tabs, value, onChang
   return (
     <div data-testid={testId} data-page-shell="root" className="no-drag @container absolute inset-0 z-20 flex bg-background text-body">
       <div className="wide-column @container flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="wide-head drag-region shrink-0">
+        <header data-col-head="larga" className="wide-head drag-region shrink-0">
           <div className={cn(COLUMN, 'flex items-center gap-3 pb-side-group')}>
             <h1 className="min-w-0 flex-1 truncate text-heading font-semibold">{title}</h1>
             {search}

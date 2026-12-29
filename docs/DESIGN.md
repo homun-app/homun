@@ -388,7 +388,7 @@ The single button of the interface: primary/secondary/ghost/destructive, 32 px h
 Gallery: da-approvare (Allow pill, destructive Reject), dialogo-nuovo, card-in-chat (link), scelta (the secondary on the card: surface="card").
 
 ### column-head
-The 46 px row at the top of EVERY column (sidebar, chat, team, pages): it is the window drag strip, marked `data-col-head` so the probe recognizes it. The right panel keeps the same strip at 48 px (`h-12`, the bot row of the panel: mascot 20 · model pill · ⋯ · ✕), with its content starting below at `pt-12`. Do not use it for content rows or outside the top of a column; every control inside carries `no-drag`.
+The 46 px row at the top of EVERY column (sidebar, chat, team, pages): it is the window drag strip, marked `data-col-head` so the probe recognizes it. The right panel keeps the same strip at 48 px (`h-12`, the bot row of the panel: mascot 20 · model pill · ⋯ · ✕), with its content starting below at `pt-12`. A wide page (Library, To approve) has its large title there instead: the strip is marked `larga` and its height is that of `.wide-head`. Do not use it for content rows or outside the top of a column; every control inside carries `no-drag`.
 Gallery: chat, barra.
 
 ### data-table
