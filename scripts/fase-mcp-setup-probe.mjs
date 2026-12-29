@@ -773,7 +773,7 @@ const toggleSameRowCheck = async (r, width) => {
   const m = await r.pageEval(`return (() => {
     const list = document.querySelector('[data-testid="plugin-card-bots"]')
     if (!list) return { found: false }
-    const name = [...list.querySelectorAll('div')].find((s) => s.textContent.trim() === 'Tutti i bot')
+    const name = [...list.querySelectorAll('div, span')].find((s) => s.children.length === 0 && s.textContent.trim() === 'Tutti i bot')
     const toggle = list.querySelector('button[role="switch"][aria-label="Tutti i bot"]')
     if (!name || !toggle) return { found: false }
     const n = name.getBoundingClientRect()
