@@ -88,6 +88,13 @@ describe('the column of a bot', () => {
     expect(useStore.getState().openTaskId).toBe(4)
     expect(textOf(show({ ...waiting, approvalsAll: [{ approvalId: 'p', agentId: 'n', botId: 'n', phrase: 'Vuole inviare una mail' }] }))).toContain('Rivedi')
   })
+  it('a helper that asks a permission offers to review it, also before the queue has it', () => {
+    const helper = { id: 'h', parentId: 'n', title: 'Prezzi', status: 'running', summary: null, reportPath: null, createdAt: 1, startedAt: 1, finishedAt: null, agentStatus: 'paused-for-approval', steps: 1,
+      pendingApprovals: [{ id: 9, agentId: 'h', kind: 'approval', role: 'system', content: 'echo richiede approvazione', meta: { approvalId: 'p' }, createdAt: 2 }] }
+    const status = at(show({ subagents: [helper], panelJob: 'helper:h' }), 'bot-job-status')[0]!
+    expect(textOf(status)).toContain('Rivedi')
+    expect(textOf(status)).not.toContain('Rispondi')
+  })
   it('lists its routines, and a pause is one press', () => {
     const root = show({ panelTab: 'routines', panelTabs: ['routines'] })
     expect(at(root, 'bot-routine').map(textOf).map((x) => x.includes(', in pausa'))).toEqual([false, true])
