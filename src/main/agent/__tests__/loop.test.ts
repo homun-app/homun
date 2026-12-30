@@ -6417,6 +6417,37 @@ describe('fase 11 (punto 2): web_search e web_fetch nel loop', () => {
     }
   })
 
+  it('two jobs of the same bot waiting for a yes: each answer reaches its own, and the other goes on waiting', async () => {
+    h.db.settings.set('permissions.timeoutMs', 60_000)
+    h.db.entries.length = 0
+    subagentsState.rows.length = 0
+    const ids = ['sub_yes1', 'sub_yes2']
+    for (const id of ids) {
+      h.db.agents.set(id, { id, name: 'Nanna · ' + id, description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 1, parentId: AGENT })
+      subagentsState.rows.push({ ...subagentsState.rows[0], id, parent_id: AGENT, parent_task_id: null, batch_id: 'b-yes', title: id, brief: 'b', status: 'running', created_at: 1, started_at: 1, finished_at: null, deadline_at: Date.now() + 1_200_000 } as never)
+    }
+    const card = (id: string) => h.db.entries.find((e) => e.kind === 'approval' && e.agentId === id)
+    const ran = h.sandboxMock.exec.calls
+    const turns: Promise<unknown>[] = []
+    for (const id of ids) {
+      h.llm.queue = [{ toolCalls: [{ id: 'c-' + id, name: 'run-command', arguments: JSON.stringify({ command: 'curl https://esempio' }) }] }]
+      turns.push(runTurn(id, 'brief', emit, undefined, { source: 'user', subagent: { id, parentId: AGENT } }))
+      await vi.waitFor(() => { expect(card(id)?.meta?.status).toBe('pending') })
+    }
+    const over = { toolCalls: [{ id: 'w', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+    h.llm.queue = [over, over]
+    resolveApproval('sub_yes1', String(card('sub_yes2')!.meta?.approvalId), 'allow', 'once')
+    expect(card('sub_yes2')!.meta?.status).toBe('pending')
+    resolveApproval('sub_yes1', String(card('sub_yes1')!.meta?.approvalId), 'deny', 'once')
+    await turns[0]
+    expect([card('sub_yes1')!.meta?.status, card('sub_yes2')!.meta?.status]).toEqual(['denied', 'pending'])
+    expect(h.sandboxMock.exec.calls).toBe(ran)
+    resolveApproval('sub_yes2', String(card('sub_yes2')!.meta?.approvalId), 'allow', 'once')
+    await turns[1]
+    expect(card('sub_yes2')!.meta?.status).toBe('allowed')
+    expect(h.sandboxMock.exec.calls).toBe(ran + 1)
+  })
+
   it('a job stopped halfway keeps the mark of what it had read, and of who wrote to it', async () => {
     const HELPER = 'sub_mark'
     h.db.agents.set(HELPER, { id: HELPER, name: 'Nanna · Ricerca', description: '', providerId: 'prov', model: 'm1', status: 'idle', unread: 0, createdAt: 1, parentId: AGENT })

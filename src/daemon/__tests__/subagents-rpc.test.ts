@@ -93,6 +93,22 @@ describe('fase 12 (punto 7): RPC subagents:list e subagents:stop', () => {
     expect(events.some((e) => e.type === 'subagents' && e.parentId === parent.id)).toBe(true)
   })
 
+  it('stopping one of two jobs leaves the other at work, and does not wake their bot yet', async () => {
+    interrupted.length = 0
+    const parent = createAgent('Padre5', '')
+    const { updateSubagent } = await import('../../main/store/subagents')
+    for (const id of ['sub_two1', 'sub_two2']) {
+      createAgent('Padre5 · ' + id, id, { parentId: parent.id, id })
+      insertSubagent(db(), { id, parentId: parent.id, parentTaskId: null, batchId: 'b-two', title: id, brief: 'b', deadlineAt: 9e15, createdAt: 1000 })
+      updateSubagent(db(), id, { status: 'running' })
+    }
+    sealBatch(db(), 'b-two')
+    await api['subagents:stop']!(['sub_two1'])
+    expect(interrupted).toEqual(['sub_two1'])
+    expect(['sub_two1', 'sub_two2'].map((id) => getSubagent(db(), id)!.status)).toEqual(['stopped', 'running'])
+    expect(listJobs(db()).some((j) => j.agent_id === parent.id)).toBe(false)
+  })
+
   it('what you write inside a job reaches it at work, opens it again when it is over, and never when you stopped it', async () => {
     events = []
     const parent = createAgent('Padre4', '')
