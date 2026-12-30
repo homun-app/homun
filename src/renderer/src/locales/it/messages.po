@@ -9612,6 +9612,7 @@ msgstr "mostra meno"
 #: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/settings/ApprovalsPage.tsx
 #: src/renderer/src/components/Sidebar.tsx
+#: src/renderer/src/components/ui/side-panel.tsx
 msgid "Mostra meno"
 msgstr "Mostra meno"
 
@@ -9653,6 +9654,10 @@ msgstr "Mostra tutti ({0})"
 #: src/renderer/src/components/BriefCard.tsx
 msgid "mostra tutto"
 msgstr "mostra tutto"
+
+#: src/renderer/src/components/ui/side-panel.tsx
+msgid "Mostra tutto"
+msgstr "Mostra tutto"
 
 #: src/renderer/src/components/BotColumn.tsx
 msgid "Mostra un altro"

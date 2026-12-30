@@ -1,9 +1,9 @@
 // The pieces of the right column, on the mockups approved on 29 December 2026: a search, a strip of
 // sheets, groups that open and close, rows of two lines for what is alive and of one for what is over,
 // and the line that brings you back. The first line, with the tabs, is in panel-tabs.
-import { Fragment, type ReactNode, type Ref } from 'react'
+import { Fragment, useState, type ReactNode, type Ref } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
@@ -11,6 +11,9 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2, Searc
 import { Icon } from './icon'
 import { JobSign, type JobState } from './job-sign'
 import { Text } from './text'
+
+const ASK_LONG = 420
+const ASK_LINES = 6
 
 /** The column itself: one line of tabs and commands on top, the rest below. */
 export function PanelColumn({ ref, label, overlay, width, head, children, testId }: {
@@ -296,9 +299,15 @@ export function PanelBack({ name, mark, onBack, label, children }: { name: strin
 
 /** What someone asked, on the right as in a chat, with who asked it. */
 export function PanelAsk({ children, from, own }: { children: ReactNode; from?: ReactNode; own?: boolean }): ReactNode {
+  const [all, setAll] = useState(false)
+  // what the bot writes to a job is long: the first lines say it, the rest opens
+  const long = typeof children === 'string' && (children.length > ASK_LONG || children.split('\n').length > ASK_LINES + 2)
   return (
     <div className="flex max-w-[86%] flex-col items-end gap-1 self-end">
-      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-row-pad py-2', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>{children}</div>
+      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-row-pad py-2', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>
+        {long ? <div className={all ? undefined : 'line-clamp-6'}>{children}</div> : children}
+      </div>
+      {long && <PanelMore open={all} onClick={() => setAll(!all)}>{all ? <Trans>Mostra meno</Trans> : <Trans>Mostra tutto</Trans>}</PanelMore>}
       {from && <Text as="span" size="small" tone="muted">{from}</Text>}
     </div>
   )
