@@ -32,7 +32,7 @@ const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 
 const TO_A_JOB = new Set(['spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent'])
 const LOOKS = new Set(['read_document', 'recall_memory', 'search_history', 'read_result'])
 const aboutAJob = (written: readonly TranscriptEntry[], steps: readonly MemberWorkStep[]): boolean =>
-  steps.every((s) => LOOKS.has(s.tool)) && written.some((e) => e.kind === 'tool-call' && TO_A_JOB.has(e.content))
+  steps.every((s) => s.failed || LOOKS.has(s.tool)) && written.some((e) => e.kind === 'tool-call' && TO_A_JOB.has(e.content))
 const LATEST = 20
 
 const groupOf = (status: ActivityRow['status']): JobGroup => status === 'waiting' ? 'waiting' : status === 'running' ? 'working' : 'done'
@@ -120,11 +120,14 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
   })
 
   for (const at of opened) {
-    const now = at === latest
+    // what a job brings back is about that job, not about the last thing you said: only a question for you stays in sight here
+    const whole = from(at)
+    const back = whole.findIndex((e) => e.meta?.initiator === 'SUBAGENTS_DONE')
+    const now = at === latest && (back < 0 || live === 'waiting')
     if (now && shown) continue
     const opening = chat[at]!
     const routine = opening.meta?.initiator === 'ROUTINE'
-    const written = from(at)
+    const written = back < 0 || now ? whole : whole.slice(0, back)
     // what is over stays, if the bot did something for it: words alone are a conversation, and a routine has its own runs
     // and the chat that is only answering, or handing work over, is not a job either: its sign is in the chat
     const did = jobWork('', written, false).steps

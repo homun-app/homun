@@ -85,6 +85,16 @@ describe('the jobs of a bot', () => {
     expect(jobs({ entries }).map((j) => j.title)).toEqual(['E intanto cerca un hotel', 'Leggi il contratto'])
   })
 
+  it('leaves out what was refused and what a job brings back later, unless it waits for you', () => {
+    id = 0
+    const call = (n: string, more: object = {}): TranscriptEntry[] => { const k = n + ++id; return [entry('tool-call', 'assistant', n, { id: k }), entry('tool-result', 'system', 'x', { callId: k, ...more })] }
+    const asked = [you('dammi quello che hai'), ...call('check_subagent'), ...call('use-app', { notRun: true }), says('Finora ho questo')]
+    const back = [you('<risultati_sottoagenti>', { initiator: 'SUBAGENTS_DONE' }), ...call('edit_document')]
+    expect(jobs({ entries: [...asked, ...back] })).toEqual([])
+    expect(jobs({ entries: [...asked, ...back], state: 'working' })).toEqual([])
+    expect(jobs({ entries: [...asked, ...back], state: 'waiting' }).map((j) => j.group)).toEqual(['waiting'])
+  })
+
   it('lists its helpers, and the ones that need an answer wait', () => {
     const helper = (n: string, over: object): SubagentInfo => ({ id: n, parentId: 'n', title: n, status: 'running', summary: null, createdAt: 1, startedAt: 1, finishedAt: null, agentStatus: 'running', pendingApprovals: [], ...over }) as never
     const all = jobs({ subagents: [helper('a', {}), helper('b', { agentStatus: 'paused-for-approval' }), helper('c', { status: 'stopped', finishedAt: 5 }), helper('d', { parentId: 'altro' })] })
