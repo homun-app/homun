@@ -314,6 +314,8 @@ export async function runSubagentTool(
         } catch {
           activity = String(lastCall.meta?.name ?? '')
         }
+        // After outside content the target is a word of the page, not of the job: the name of the tool is enough.
+        if (fresh.contaminated || fresh.untrusted) activity = String(lastCall.meta?.name)
       }
       const now = Date.now()
       const elapsed = Math.max(0, Math.round((now - fresh.created_at) / 60_000))
@@ -330,10 +332,16 @@ export async function runSubagentTool(
       }
       return lines.join('\n')
     }
+    // A result carries the marks of the job that made it, as when it arrives by itself.
+    const marks = (): Pick<SubagentToolResult, 'contaminated' | 'untrusted'> => {
+      const fresh = getSubagent(database, row.id, root) ?? row
+      if (subagentInProgress(fresh.status)) return {}
+      return { ...(fresh.contaminated ? { contaminated: true } : {}), ...(fresh.untrusted ? { untrusted: true } : {}) }
+    }
     if (!subagentInProgress(row.status)) {
       // terminale: la risposta di oggi, immediata
       subagentEmptyWaits.delete(`${agentId}:${row.id}`)
-      return { output: render() }
+      return { output: render(), ...marks() }
     }
     if (deps.atOnce) return { output: `${render()}\nIt goes on by itself: answer the user now with what is above.`, meta: { subagentNews: true } }
     const wait = await waitForSubagentChange({
@@ -347,7 +355,7 @@ export async function runSubagentTool(
     if (wait.changed) {
       // la novità azzera le attese a vuoto
       subagentEmptyWaits.delete(key)
-      return { output, meta: { subagentNews: true } }
+      return { output, meta: { subagentNews: true }, ...marks() }
     }
     const empty = noNewsWaitCount(subagentEmptyWaits.get(key) ?? 0, wait)
     subagentEmptyWaits.set(key, empty)

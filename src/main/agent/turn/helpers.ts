@@ -103,7 +103,7 @@ const add = (e: AppendEntry): import('../../../shared/types').TranscriptEntry =>
   const failSubagent = (reason: string): void => {
     if (!base.opts.subagent || base.controller.signal.aborted) return
     const closed = closeSubagent(db(), base.opts.subagent.id, {
-      status: 'failed', summary: reason, finishedAt: Date.now()
+      status: 'failed', summary: reason, contaminated: st.contaminated, finishedAt: Date.now()
     })
     if (closed) onSubagentTerminal(db(), base.opts.subagent.id, base.emit)
   }

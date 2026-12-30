@@ -331,6 +331,9 @@ export interface SubagentToolResult {
   changed?: boolean
   /** T1 (fase web-strategia): meta del tool-result (subagentNews per la serie del loop-guard) */
   meta?: Record<string, unknown>
+  /** the marks of the job whose result this is: the turn that reads it takes them on */
+  contaminated?: boolean
+  untrusted?: boolean
 }
 
 export async function runTurn(agentId: string, userText: string, emit: Emitter, images?: string[], opts: RunTurnOptions = {}): Promise<void> {

@@ -3699,6 +3699,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (result.changed && call.name !== 'stop_subagent') handedOver++
         // T1: il meta del result (subagentNews) attraversa e alimenta la
         // serie del loop-guard (l'attesa su un figlio che avanza non conta)
+        // The result of a job that read outside content is outside content here too, and takes away the grants of the turn.
+        if (result.contaminated || result.untrusted) {
+          result.output = formatExternalDataEvidence('subagent', result.output)
+          ctx.run.turnAllows.clear()
+          ctx.run.turnGrantEpoch++
+          st.contaminated = true
+          if (result.untrusted) ctx.untrustedTurn = true
+        }
         const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: result.output, meta: { callId: call.id, ...(result.meta ?? {}) } })
           emit({ type: 'entries', agentId, entries: [res] })
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: result.output })
