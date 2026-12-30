@@ -30,7 +30,7 @@ const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 
   'spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent', 'update_job', 'wake_parent', 'update_self'])
 /** A word to a job on the way, or a look at how it goes and at what it wrote so far, is part of that job. */
 const TO_A_JOB = new Set(['spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent'])
-const LOOKS = new Set(['read_document', 'recall_memory', 'search_history', 'read_result'])
+const LOOKS = new Set(['read_document', 'recall_memory', 'update_memory', 'search_history', 'read_result'])
 const aboutAJob = (written: readonly TranscriptEntry[], steps: readonly MemberWorkStep[]): boolean =>
   steps.every((s) => s.failed || LOOKS.has(s.tool)) && written.some((e) => e.kind === 'tool-call' && TO_A_JOB.has(e.content))
 const LATEST = 20

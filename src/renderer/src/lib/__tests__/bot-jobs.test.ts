@@ -88,7 +88,7 @@ describe('the jobs of a bot', () => {
   it('leaves out what was refused and what a job brings back later, unless it waits for you', () => {
     id = 0
     const call = (n: string, more: object = {}): TranscriptEntry[] => { const k = n + ++id; return [entry('tool-call', 'assistant', n, { id: k }), entry('tool-result', 'system', 'x', { callId: k, ...more })] }
-    const asked = [you('dammi quello che hai'), ...call('check_subagent'), ...call('use-app', { notRun: true }), says('Finora ho questo')]
+    const asked = [you('dammi quello che hai'), ...call('check_subagent'), ...call('update_memory'), ...call('use-app', { notRun: true }), says('Finora ho questo')]
     const back = [you('<risultati_sottoagenti>', { initiator: 'SUBAGENTS_DONE' }), ...call('edit_document')]
     expect(jobs({ entries: [...asked, ...back] })).toEqual([])
     expect(jobs({ entries: [...asked, ...back], state: 'working' })).toEqual([])
