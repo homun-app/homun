@@ -9,7 +9,7 @@
 //       confirm a known purchase, deny, revoke and retry the synthetic input.
 //   P4  l'aiutante col compito d'acquisto si ferma sulla card del «Conferma
 //       acquisto»: la card «Aiutante» nel padre mostra «aspetta te» con la
-//       frase e «Decidi», il segno della barra segna aspetta-te, «Decidi»
+//       frase e la richiesta sopra la casella, il segno della barra segna aspetta-te, «Rivedi»
 //       apre il centro SU quella richiesta e da lì si rifiuta; l'aiutante
 //       consegna e il padre riferisce. Di passaggio: il pannello dell'aiutante
 //       mostra il compito come card «Compito affidato da <bot>» (P5), niente
@@ -424,28 +424,23 @@ try {
   })()
   check('P4: l\'aiutante si ferma sulla card del «Conferma acquisto»', childId !== null)
 
-  // la card del padre mostra «aspetta te», la FRASE della richiesta e «Decidi»
-  const waitingBlock = await waitDom(`!!document.querySelector('[data-testid="card-aiutante-aspetta-te"]')`, 10_000)
-  const waitingText = waitingBlock ? await pageEval(`return document.querySelector('[data-testid="card-aiutante-aspetta-te"]').textContent`) : ''
-  check('P4: la card dell\'aiutante mostra «aspetta te» con la frase della richiesta', waitingBlock && waitingText.includes('aspetta te') && waitingText.includes('Conferma acquisto'),
-    `testo: «${String(waitingText).trim().slice(0, 120)}»`)
-  const decidiThere = await waitDom(`!!document.querySelector('[data-testid="aiutante-decidi"]')`, 5_000)
-  check('P4: il bottone «Decidi» è nella card', decidiThere)
+  // the line of the job says it waits, and the request is above the text field, once
+  const waitingThere = await waitDom(`(document.querySelector('[data-testid="card-aiutante-stato"]')?.textContent ?? '').includes('aspetta te')`, 10_000)
+  check('P4: la riga dell\'aiutante dice «aspetta te»', waitingThere)
+  const askedOnce = await waitDom(`[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Consenti').length === 1 && (document.querySelector('[data-testid="composer-approval-card"]')?.innerText ?? '').includes('Conferma acquisto') && !document.querySelector('[data-testid="aiutante-card-figlio"]')`, 10_000)
+  check('P4: la richiesta è sopra la casella, una volta sola', askedOnce)
   // il segno della barra: la riga del bot PRINCIPALE porta lo stato «aspetta te»
   const sideWaiting = await waitDom(`[...document.querySelectorAll('aside [aria-label], aside button[title]')].some((b) => (b.getAttribute('aria-label') ?? b.getAttribute('title') ?? '').includes('aspetta te'))`, 5_000)
   check('P4: il segno della barra segna «aspetta te» sulla riga del bot', sideWaiting)
   await shot('p4-card-aiutante-aspetta-te.png')
 
-  // «Decidi» apre il centro «Da approvare» SU quella richiesta
-  const opened = decidiThere && await pageEval(`
-    const b = document.querySelector('[data-testid="aiutante-decidi"]')
-    if (!b) return false
-    b.click()
-    return true
-  `)
+  // «Rivedi», inside the job, opens «Da approvare» on that request
+  await pageEval(`document.querySelector('[data-testid="card-aiutante"] button')?.click(); return true`)
+  const opened = await waitDom(`document.querySelector('[data-testid="bot-job-status"] button')?.textContent.trim() === 'Rivedi'`, 8_000)
+    && await pageEval(`document.querySelector('[data-testid="bot-job-status"] button').click(); return true`)
   const centerThere = opened && await waitDom(`!!document.querySelector('[data-testid="approvals-center-card"]')`, 8_000)
   const centerText = centerThere ? await pageEval(`return document.querySelector('[data-testid="approvals-center-card"]').textContent`) : ''
-  check('P4: «Decidi» apre il centro «Da approvare» sulla richiesta dell\'aiutante', centerThere && centerText.includes('Conferma acquisto'),
+  check('P4: «Rivedi» apre il centro «Da approvare» sulla richiesta dell\'aiutante', centerThere && centerText.includes('Conferma acquisto'),
     `testo centro: «${String(centerText).trim().slice(0, 100)}»`)
   await shot('p4-centro-decidi.png')
 

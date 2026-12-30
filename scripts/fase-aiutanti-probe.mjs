@@ -315,8 +315,9 @@ try {
   await shot('aiutante-card-in-attesa.png')
 
   // ---- AH7.2b: la card del FIGLIO compare nella chat del padre ----
-  const childCardInChat = await waitDom(`!!document.querySelector('[data-testid="aiutante-card-figlio"]')`, 5000)
-  check('la card del figlio compare nella chat del padre', childCardInChat)
+  // asked once: above the text field, and no second copy among the messages
+  const childCardInChat = await waitDom(`[...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Consenti').length === 1 && !document.querySelector('[data-testid="aiutante-card-figlio"]')`, 5000)
+  check('la richiesta del figlio compare nella chat del padre, una volta sola', childCardInChat)
   await shot('aiutante-card-figlio-in-chat.png')
 
   // ---- AH3: il tempo scorre (l'elapsed cambia entro ~1,5 s) ----
