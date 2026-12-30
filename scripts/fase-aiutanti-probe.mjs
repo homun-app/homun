@@ -51,6 +51,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const chatRequests = []
 const chunkOf = (delta, finish = null) =>
   `data: ${JSON.stringify({ id: 'chatcmpl-finto', object: 'chat.completion.chunk', created: 1, model: 'finto', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`
+// a command that stays in the bot's own space no longer asks: these ask to run outside it
 const ECHO1 = 'echo aiutanti-primo'
 const ECHO2 = 'echo aiutanti-secondo'
 const parentSteps = []
@@ -65,8 +66,8 @@ pushTool(parentSteps, 'spawn_subagent', {
 pushText(parentSteps, 'Ho lanciato l’aiutante per i due echo: ti faccio sapere quando consegna.')
 pushText(parentSteps, 'L’aiutante ha finito: entrambi gli echo sono stati approvati ed eseguiti.')
 // figlio: run-command #1 → run-command #2 → wake_parent → parola finale
-pushTool(childSteps, 'run-command', { command: ECHO1, workingDirectory: TMP })
-pushTool(childSteps, 'run-command', { command: ECHO2, workingDirectory: TMP })
+pushTool(childSteps, 'run-command', { command: ECHO1, workingDirectory: TMP, outside: true })
+pushTool(childSteps, 'run-command', { command: ECHO2, workingDirectory: TMP, outside: true })
 pushTool(childSteps, 'wake_parent', { summary: 'Entrambi gli echo eseguiti: aiutanti-primo e aiutanti-secondo.' })
 pushText(childSteps, 'Fatto.')
 const chatOf = (req, res) => {
@@ -304,25 +305,19 @@ try {
     const deadline = Date.now() + 2000
     while (Date.now() < deadline) {
       const txt = await pageEval(`return document.querySelector('[data-testid="card-aiutante-stato"]')?.textContent ?? ''`)
-      if (txt.includes('in attesa della tua conferma')) return true
+      if (txt.includes('aspetta te')) return true
       await sleep(150)
     }
     return false
   })()
   const statoTxt = await pageEval(`return document.querySelector('[data-testid="card-aiutante-stato"]')?.textContent ?? ''`)
-  check(`la card «Aiutante» dice «in attesa della tua conferma» entro 2 s`, waitingWithin2s, `testo visto: «${statoTxt.trim()}»`)
+  check(`la riga del lavoro dice «aspetta te» entro 2 s`, waitingWithin2s, `testo visto: «${statoTxt.trim()}»`)
   await shot('aiutante-card-in-attesa.png')
 
   // ---- AH7.2b: la card del FIGLIO compare nella chat del padre ----
   const childCardInChat = await waitDom(`!!document.querySelector('[data-testid="aiutante-card-figlio"]')`, 5000)
   check('la card del figlio compare nella chat del padre', childCardInChat)
   await shot('aiutante-card-figlio-in-chat.png')
-
-  // ---- AH3: la riga viva dell'aiutante (attività in parole) ----
-  const liveText = () => pageEval(`return document.querySelector('[data-testid="aiutante-attivita"]')?.textContent ?? ''`)
-  const live1 = await liveText()
-  check('la riga viva dell’aiutante mostra l’attività (run-command)', live1.trim().length > 0, `riga: «${live1.trim()}»`)
-  await shot('aiutante-riga-viva.png')
 
   // ---- AH3: il tempo scorre (l'elapsed cambia entro ~1,5 s) ----
   const tempoTick = await (async () => {
@@ -339,9 +334,8 @@ try {
   // ---- AH7.2c: il clic su «Consenti» NELLA CHAT DEL PADRE fa ripartire il
   // figlio → la SECONDA card (run-command #2) arriva
   const clickConsentiInChat = await pageEval(`
-    const card = document.querySelector('[data-testid="aiutante-card-figlio"]')
-    if (!card) return 'card assente'
-    const btn = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Consenti')
+    // the request is decided above the text field of the chat
+    const btn = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Consenti' && !b.disabled)
     if (!btn) return 'bottone Consenti assente'
     btn.click()
     return 'consentito'
@@ -357,26 +351,22 @@ try {
   })()
   check('il clic su «Consenti» nella chat del padre sblocca il figlio (seconda card)', clickConsentiInChat === 'consentito' && secondPending, `clic: ${clickConsentiInChat}`)
 
-  // ---- AH7.2d: la SECONDA card si approva dal PANNELLO del figlio ----
-  // (il pannello si apre col bottone «Apri» della card Aiutante)
+  // ---- AH7.2d: la SECONDA richiesta si raggiunge dalla colonna: la riga del
+  // lavoro porta dentro il lavoro, e il suo stato porta alla richiesta
   const openPanel = await pageEval(`
-    const card = document.querySelector('[data-testid="card-aiutante"]')
-    if (!card) return 'card assente'
-    const btn = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Apri')
-    if (!btn) return 'bottone Apri assente'
-    btn.click()
+    const row = document.querySelector('[data-testid="card-aiutante"] button')
+    if (!row) return 'riga assente'
+    row.click()
     return 'aperto'
   `)
-  await sleep(600)
-  const panelConsenti = await pageEval(`
-    const pend = [...document.querySelectorAll('[data-testid="card-approvazione"]')].filter((c) => c.querySelector('button'))
-    if (pend.length === 0) return 'nessuna card pendente nel pannello'
-    const btn = [...pend[pend.length - 1].querySelectorAll('button')].find((b) => b.textContent.trim() === 'Consenti')
-    if (!btn) return 'bottone Consenti assente'
-    btn.click()
-    return 'consentito'
-  `)
-  check('la seconda card, approvata dal pannello del figlio, viene cliccata', openPanel === 'aperto' && panelConsenti === 'consentito', `pannello: ${openPanel}, clic: ${panelConsenti}`)
+  const inside = await waitDom(`!!document.querySelector('[data-testid="bot-job-inside"]') && document.querySelector('[data-testid="bot-job-status"] button')?.textContent.trim() === 'Rivedi'`, 8000)
+  await shot('aiutante-dentro-il-lavoro.png')
+  const secondId = (await entriesOf(childId)).findLast((e) => e.kind === 'approval' && e.meta?.status === 'pending')?.meta.approvalId
+  await pageEval(`document.querySelector('[data-testid="bot-job-status"] button')?.click(); return true`)
+  const reached = await waitDom(`document.querySelector('[data-testid="approvals-center-card"]')?.dataset.approvalId === ${JSON.stringify(secondId)}`, 8000)
+  await shot('aiutante-seconda-richiesta.png')
+  await rpc(`resolveApproval(${JSON.stringify(childId)}, ${JSON.stringify(secondId)}, 'allow', 'once', 'chat')`)
+  check('dentro il lavoro lo stato porta alla sua seconda richiesta', openPanel === 'aperto' && inside && reached, `riga: ${openPanel}, dentro: ${inside}, richiesta: ${reached}`)
 
   // ---- il figlio finisce: wake_parent → done ----
   const childDone = await (async () => {
@@ -391,10 +381,8 @@ try {
   })()
   check('il figlio finisce done (dopo entrambe le approvazioni)', childDone === true, `esito: ${childDone}`)
 
-  // ---- la riga viva cambia almeno una volta (attività ≠ attività iniziale,
-  // o stato finale diverso): si confronta con la prima lettura ----
-  const live2 = await liveText()
-  check('la riga viva cambia almeno una volta durante il giro', live2.trim() !== live1.trim(), `prima «${live1.trim()}» poi «${live2.trim()}»`)
+  // ---- finito il lavoro, la sua riga al centro lo dice ----
+  check('la riga del lavoro dice «finito»', await waitDom(`(document.querySelector('[data-testid="card-aiutante-stato"]')?.textContent ?? '').includes('finito')`, 8000))
 
   // ---- il padre chiude il cerchio (risveglio SUBAGENTS_DONE) ----
   const parentFinal = await (async () => {
@@ -406,6 +394,60 @@ try {
     return false
   })()
   check('il padre riferisce la consegna dell’aiutante', parentFinal)
+
+  // ============ ciò che scrivi al lavoro prende il posto del permesso ============
+  pushTool(parentSteps, 'spawn_subagent', {
+    title: 'Secondo giro di prova',
+    brief: 'Obiettivo: scrivere una riga nella cartella temporanea della sonda e riferire. Confini: non usare la rete, non toccare file fuori dalla cartella temporanea, nessun altro comando oltre a quello richiesto. Se la persona scrive qualcosa, vale quello che scrive. Risultato: una riga con ciò che è stato fatto davvero.'
+  })
+  childSteps.length = 0 // a job that delivered has no more words to say
+  pushText(parentSteps, 'Ho affidato il secondo giro.')
+  pushText(parentSteps, 'Il secondo giro è chiuso senza comandi.')
+  pushTool(childSteps, 'run-command', { command: ECHO1, workingDirectory: TMP, outside: true })
+  pushTool(childSteps, 'wake_parent', { status: 'done', summary: 'Nessun comando eseguito, come chiesto.', closing: 'Non ho eseguito comandi.' })
+  await rpc(`sendMessage(${JSON.stringify(bot.id)}, 'Fai il secondo giro.')`)
+  const second = await (async () => {
+    for (let i = 0; i < 60; i++) {
+      const open = (await subagentsOf(bot.id)).find((x) => x.id !== childId && x.status === 'running')
+      const ask = open && (await entriesOf(open.id)).find((e) => e.kind === 'approval' && e.meta?.status === 'pending')
+      if (ask) return { id: open.id, approval: ask.id }
+      await sleep(400)
+    }
+    return null
+  })()
+  await page.send('Page.reload')
+  await sleep(1500)
+  await waitDom(`document.querySelectorAll('[data-testid="card-aiutante"] button').length === 2`, 20_000)
+  await pageEval(`[...document.querySelectorAll('[data-testid="card-aiutante"] button')].at(-1)?.click(); return true`)
+  const field = await waitDom(`!!document.querySelector('textarea[data-testid="bot-job-reply"], input[data-testid="bot-job-reply"], [data-testid="bot-job-reply"]')`, 8000)
+  await shot('aiutante-permesso-aperto.png')
+  await pageEval(`
+    const at = document.querySelector('[data-testid="bot-job-reply"]')
+    const box = at?.matches('textarea,input') ? at : at?.querySelector('textarea,input')
+    if (!box) return false
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(box), 'value').set.call(box, 'Lascia stare il comando e chiudi.')
+    box.dispatchEvent(new Event('input', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 150))
+    document.querySelector('[data-testid="bot-job-reply-send"]')?.click()
+    return true
+  `)
+  const closed = second && await (async () => {
+    for (let i = 0; i < 60; i++) {
+      const me = (await subagentsOf(bot.id)).find((x) => x.id === second.id)
+      if (me && !['queued', 'running'].includes(me.status)) return me.status
+      await sleep(400)
+    }
+    return 'ancora aperto'
+  })()
+  await sleep(3000)
+  const inJob = second ? await entriesOf(second.id) : []
+  const ran = inJob.some((e) => e.kind === 'tool-result' && String(e.content).includes('aiutanti-primo'))
+  const delivered = (await entriesOf(bot.id)).filter((e) => e.kind === 'send-message' && String(e.content).includes('Il secondo giro è chiuso')).length
+  check('il lavoro chiede il permesso e nella colonna si può scrivergli', second !== null && field)
+  check('il permesso è sostituito dalle tue parole, non dato', inJob.find((e) => e.id === second?.approval)?.meta?.status === 'superseded' && !ran, `stato: ${inJob.find((e) => e.id === second?.approval)?.meta?.status}, comando eseguito: ${ran}`)
+  check('il lavoro legge le tue parole e finisce', closed === 'done' && inJob.some((e) => e.role === 'user' && String(e.content).includes('Lascia stare il comando')), `esito: ${closed}`)
+  check('il risultato arriva al centro una volta sola', delivered === 1, `volte: ${delivered}`)
+  await shot('aiutante-parole-al-posto-del-permesso.png')
 
   // ---- AH7.2f: nel log del daemon NESSUN «non in attesa» ----
   const dlog = daemonLogText()
