@@ -81,6 +81,7 @@ export const wakeParentToolDef: ToolDef = {
     properties: {
       status: { type: 'string', enum: ['done', 'failed'], description: 'Final outcome' },
       summary: { type: 'string', description: 'The condensed summary for the parent, with verified links' },
+      closing: { type: 'string', description: 'For the user: the result in 1-3 plain sentences. No ids, headings or steps' },
       report_path: { type: 'string', description: 'Path of the detailed report in the shared home (convention: subagents/<your id>/report.md)' }
     },
     required: ['status', 'summary']
