@@ -74,6 +74,12 @@ if (argv[0] === 'exec') {
     process.exit(0)
   }
 }
+// the bots' network has an address this Mac always has, or Homun rightly spends 20 s repairing it
+if (argv[0] === 'network' && argv[1] === 'inspect') {
+  const r = spawnSync(process.execPath, [${JSON.stringify(fakeCliSrc)}, ...argv], { encoding: 'utf8' })
+  process.stdout.write(r.stdout.replaceAll('192.168.128.1"', '127.0.0.1"'))
+  process.exit(r.status ?? 1)
+}
 const r = spawnSync(process.execPath, [${JSON.stringify(fakeCliSrc)}, ...argv], { stdio: 'inherit' })
 process.exit(r.status ?? 1)
 `

@@ -384,7 +384,7 @@ try {
     const LAV = 'Sto cercando le preferenze nel catalogo dei ricordi'
     const FIN3 = 'Trovato: risposte brevi.'
     script.push({ text: LAV, toolCalls: [{ name: 'recall_memory', arguments: { query: 'preferenze' } }] })
-    pushSlow(['Trovato: ', 'risposte brevi.'], 900)
+    pushSlow(['Trovato: ', 'risposte', ' ', 'brevi', '.'], 2500)
     await uiSend('Le mie preferenze?')
     // durante il SECONDO stream: la riga di lavoro mostra il testo della
     // CHIAMATA CON STRUMENTI (R3) mentre la bolla trasmette la risposta (R6)
@@ -392,8 +392,11 @@ try {
       `[...document.querySelectorAll('div,p')].some((d) => { const t = d.textContent.trim().replace(/\\s+/g, ' '); return t.startsWith('Trovato:') && t !== ${JSON.stringify(FIN3)} })`,
       20_000
     )
-    const riga = await pageEval(`return [...document.querySelectorAll('span')].some((s) => s.textContent.trim() === ${JSON.stringify(LAV)})`)
-    check('T3 la riga di lavoro mostra il testo scritto prima dello strumento', riga === true)
+    // the centre keeps to the answer: what the bot does while working is a step of its job, on the right
+    const alCentro = await pageEval(`return [...document.querySelectorAll('main *')].some((x) => !x.closest('[data-testid="bot-panel"]') && !x.children.length && x.textContent.trim() === ${JSON.stringify(LAV)})`)
+    await pageEval(`const row = document.querySelector('[data-testid="bot-job"]'); (row?.matches('button') ? row : row?.querySelector('button'))?.click(); return true`)
+    const riga = await waitDom(`(document.querySelector('[data-testid="bot-job-inside"]')?.innerText ?? '').includes('Ha ricordato')`, 6_000)
+    check('T3 il passo sta dentro il lavoro, e il testo scritto prima dello strumento non è al centro', riga === true && !alCentro, `nel lavoro: ${riga}, al centro: ${alCentro}, visto: ${await pageEval(`return (document.querySelector('[data-testid="bot-panel"]')?.innerText ?? '').slice(0, 300)`)}`)
     await shot('riga-di-lavoro-1440-chiaro.png')
     await setDark(true)
     await shot('riga-di-lavoro-1440-scuro.png')
