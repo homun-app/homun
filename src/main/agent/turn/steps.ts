@@ -338,6 +338,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let formRetries = 0
   let continueNudges = 0
   let sourceNudged = false
+  // what the person wrote and nobody has in hand yet
+  let unanswered = 1
   let firstSilenceNudged = false
   let closingPassRefused = false
   let unreadNudged = false
@@ -501,6 +503,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         formState = 'unknown'
         st.lastFreeText = ''
         // New words deserve an answer of their own, even after a job has started, and the way to reach that job is at hand.
+        unanswered++
         if (st.spawnSucceededThisTurn) turnPrep.activateInTurn(['subagents'])
         st.spawnSucceededThisTurn = false
         ctx.run.turnAllows.clear()
@@ -1096,6 +1099,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let openedPage = false
     // calls that gave the work to a helper, or told one what changes
     let handedOver = 0
+    let stillToDo = false
     // notes, tools looked up and words already said: no answer waits for them once the work is handed over
     const aside = final.toolCalls.filter(c => ['update_self', 'update_state', 'find_tools', 'memory', 'recall_memory', 'update_memory', 'message_user', 'send_to_user'].includes(c.name)).length
     const saidBefore = ctx.deliveredTexts.length
@@ -3712,6 +3716,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         if (result.changed) subagentsChanged(agentId, emit)
         if (result.changed && call.name !== 'stop_subagent') handedOver++
+        if (typeof input.still_to_do === 'string' && input.still_to_do.trim()) stillToDo = true
         // T1: il meta del result (subagentNews) attraversa e alimenta la
         // serie del loop-guard (l'attesa su un figlio che avanza non conta)
         // The result of a job that read outside content is outside content here too, and takes away the grants of the turn.
@@ -5128,10 +5133,21 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (st.streakStop) break
     // The work is in other hands and the sentence for the person is already written: the chat is free again
     // now, without asking the model for the same sentence once more.
+    const say = (): boolean => {
+      // the sentence of this step, not a second one about a job already announced
+      st.spawnSucceededThisTurn = false
+      return ctx.deliverFinalText(text, entry)
+    }
     if (ctx.userDelegationTurn && handedOver > 0 && handedOver + aside === final.toolCalls.length &&
-        (ctx.deliveredTexts.length > saidBefore || ctx.deliverFinalText(text, entry)) && !midTurnDeliveries.get(agentId)?.length) {
-      turnPrep.finished = true
-      break
+        (ctx.deliveredTexts.length > saidBefore || say())) {
+      unanswered = Math.max(0, unanswered - handedOver)
+      if (!unanswered && !stillToDo && !midTurnDeliveries.get(agentId)?.length) {
+        turnPrep.finished = true
+        break
+      }
+      // something else was asked, and what is said about it is not the same sentence again
+      st.spawnSucceededThisTurn = false
+      turnPrep.activateInTurn(['subagents'])
     }
     // correzione C1: pass ha chiuso il turno di gruppo (niente altre chiamate).
     // fase 12: anche wake_parent chiude il turno del FIGLIO lì

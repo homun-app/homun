@@ -4,6 +4,9 @@
 import type { ToolDef } from '../llm'
 import { WAKE_SUMMARY_MAX_CHARS } from '../subagents'
 
+/** Handing work over closes the turn, so the chat is free: what the bot still means to do in it has to be said. */
+const STILL_TO_DO = { type: 'string', description: 'Only if you still have part of the request to do here right after this call: what it is' }
+
 export const subagentsDefs: ToolDef[] = [
   {
     name: 'spawn_subagent',
@@ -12,7 +15,8 @@ export const subagentsDefs: ToolDef[] = [
       type: 'object',
       properties: {
         title: { type: 'string', description: 'Short work title (shown in the card)' },
-        brief: { type: 'string', description: 'goal, boundaries, result format (min 200 characters)' }
+        brief: { type: 'string', description: 'goal, boundaries, result format (min 200 characters)' },
+        still_to_do: STILL_TO_DO
       },
       required: ['title', 'brief']
     }
@@ -33,7 +37,8 @@ export const subagentsDefs: ToolDef[] = [
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Subagent id (sub_…)' },
-        text: { type: 'string', description: 'The message for the subagent (updates, corrections, questions)' }
+        text: { type: 'string', description: 'The message for the subagent (updates, corrections, questions)' },
+        still_to_do: STILL_TO_DO
       },
       required: ['id', 'text']
     }

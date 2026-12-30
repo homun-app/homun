@@ -12117,6 +12117,25 @@ describe('fase token·nucleo (R8): le righe fisse nei result e il gruppo subagen
     expect(said).toContain('Va bene, solo partenze dopo le 8.')
   })
 
+  it('two messages written while the bot thinks are both taken in hand, and so is what it says it still has to do', async () => {
+    h.llm.queue = [
+      async () => {
+        const { deliverToRunningTurn } = await import('../loop')
+        for (const text of ['non prima delle 8', 'e cinque idee per cena']) deliverToRunningTurn(AGENT, { jobId: null, text } as never)
+        return { text: 'Confronto treno e pullman.', toolCalls: [{ id: 'tb1', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Rientro a Napoli', brief: LONG_BRIEF }) }] }
+      },
+      async () => ({ text: 'Solo partenze dopo le 8, poi penso alla cena.', toolCalls: [
+        { id: 'tb2', name: 'message_subagent', arguments: JSON.stringify({ id: subagentsState.rows.find((r) => r.title === 'Rientro a Napoli')!.id, text: 'non prima delle 8' }) }] }),
+      { text: 'Preparo cinque idee, e ti ricordo la spesa.', toolCalls: [{ id: 'tb3', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Cena leggera', brief: LONG_BRIEF, still_to_do: 'il promemoria per la spesa' }) }] },
+      { text: 'Quando vuoi il promemoria?' }
+    ]
+    await runTurn(AGENT, 'come torno a Napoli?', emit)
+    expect(h.llm.calls).toHaveLength(4)
+    expect(subagentsState.rows.map((r) => r.title)).toEqual(expect.arrayContaining(['Rientro a Napoli', 'Cena leggera']))
+    const said = h.db.entries.filter((e) => e.agentId === AGENT && e.kind === 'send-message').map((e) => String(e.content))
+    expect(said).toEqual(expect.arrayContaining(['Solo partenze dopo le 8, poi penso alla cena.', 'Preparo cinque idee, e ti ricordo la spesa.', 'Quando vuoi il promemoria?']))
+  })
+
   it('a request handed over with its sentence closes the turn in one call: sentence, job, chat free', async () => {
     h.llm.queue = [
       { text: 'Cerco treni e pullman del 4 gennaio e ti preparo il documento.', toolCalls: [{ id: 'sy1', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Viaggio del 4 gennaio', brief: LONG_BRIEF }) }] },
