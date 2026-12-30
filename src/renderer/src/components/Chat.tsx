@@ -350,6 +350,8 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
   const { t } = useLingui()
   // The cost stays in view. Only the copy action waits for the pointer or the focus.
   const shown = 'order-last opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100'
+  // the cost is there for who looks for it, and among the details of the job: the chat stays for the words
+  const quiet = 'whitespace-nowrap tabular-nums opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100'
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
     void navigator.clipboard?.writeText(entry.content).then(
@@ -368,8 +370,8 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
       </Button>
       {cost
         // An answer written before each call was linked to its job: read on demand from its time window.
-        ? <CostText cost={cost} />
-        : <JobCost id={entry.id} agentId={entry.agentId} />
+        ? <CostText cost={cost} className={quiet} />
+        : <JobCost id={entry.id} agentId={entry.agentId} className={quiet} />
       }
     </div>
   )

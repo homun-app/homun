@@ -26,6 +26,7 @@ import { SuggestionsBlock } from './BotSuggestions'
 import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
+import { WholeJobCost } from './JobCost'
 import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
 import { KindWord, LibraryPreview } from './LibraryPanel'
 import { openPreferences } from './TeamMap'
@@ -403,6 +404,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, all, open, job.key])
   const steps = parts.at(-1)!.work
+  const workKey = entries.findLast((e) => typeof e.meta?.workKey === 'string')?.meta?.workKey as string | undefined
   const plan = helper ? jobPlan(entries) ?? helper.plan : null
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   const opening = talk[0]?.role === 'user' ? talk[0] : undefined
@@ -447,6 +449,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
           {part.talk.filter((e) => e.role !== 'user').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
         {summary && <div><BotMarkdown text={summary} /></div>}
+        {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
         {made.length > 0 && <div className="flex flex-wrap gap-2">{made.map((s) => <ArtifactSheet key={s.key} sheet={s} when={when(s.at)} />)}</div>}
         {screen && <BotScreen agentId={agentId} />}
         {open && (steps.steps.length > 0 ? <AgentSteps work={steps} waiting={job.group === 'waiting'} />
