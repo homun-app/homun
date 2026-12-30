@@ -446,7 +446,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
   const before = work.jobs.find((j) => j.now && j !== job)
   const going = durationWords(now - (steps.startedAt ?? row.startedAt), (m) => i18n._(m))
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, waiting.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, waiting.length, made.length])
   return (
     <>
       <PanelBack name={job.title} label={t`Torna all’elenco`} onBack={() => useStore.setState({ panelJob: null })}>
@@ -471,8 +471,8 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
           {part.talk.filter((e) => e.role !== 'user' && !['document', 'subagent'].includes((e.meta?.message as { type?: string } | undefined)?.type ?? '')).map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
         {summary && <div><BotMarkdown text={summary} /></div>}
-        {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
         {made.length > 0 && <div className="flex flex-wrap gap-2">{made.map((s) => <ArtifactSheet key={s.key} sheet={s} when={when(s.at)} />)}</div>}
+        {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
         {screen && <BotScreen agentId={agentId} />}
         {open && (steps.steps.length > 0 ? <AgentSteps work={steps} waiting={job.group === 'waiting'} />
           : job.now && job.group === 'working' && <PanelStep sign="running" said={t`In corso`}>{detail(job)}</PanelStep>)}
