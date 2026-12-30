@@ -519,8 +519,8 @@ vi.mock('../../store/groups', async () => {
     ...groups,
     postGroupMessage(input: Parameters<typeof groups.addGroupMessage>[0]) {
       const message = groups.addGroupMessage(input)
-      groups.scheduleTurnsForMessage(message, () => undefined)
-      return message
+      const { plan } = groups.scheduleTurnsForMessage(message, () => undefined)
+      return { ...message, wakes: plan.turns.length + plan.skipped.length > 0 }
     }
   }
 })
@@ -5652,6 +5652,25 @@ describe('fase 10 (§3): post_to_group, pass e turni di gruppo nel loop', () => 
     // le entry del turno portano meta.groupId
     const postCall = h.db.entries.find((e) => e.kind === 'tool-call' && e.content === 'post_to_group')
     expect(postCall?.meta?.groupId).toBe(1)
+  })
+
+  it('a mission delivery is said to be waiting for the user, never stopped by a limit of the team', async () => {
+    setupGroup()
+    h.db.groupsState.groups[0]!.coordinator_id = AGENT
+    h.db.groupsState.messages.push({ id: 50, group_id: 1, author_kind: 'user', author_id: null, author_name: 'user', text: 'inizio', reply_to: null, root_id: 50, depth: 0, automatic: 0, created_at: 1 })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'fd1', name: 'post_to_group', arguments: JSON.stringify({ text: 'FINAL: il menu completo, con @Coordinatore' }) }] },
+      { text: 'fine' }
+    ]
+    const { inMission } = await import('../../store/mission-context')
+    await inMission(50, () => runTurn(AGENT, 'apertura', emit, undefined, {
+      groupTurn: { groupId: 1, readMaxDepth: 0, rootId: 50 }, untrusted: true
+    }))
+    expect(h.db.groupsState.messages.at(-1)).toMatchObject({ text: 'il menu completo, con @Coordinatore', summary: 1 })
+    expect(h.db.jobs.some((j) => j.kind === 'group-turn')).toBe(false)
+    const said = h.llm.calls.at(-1)!.filter((m) => m.role === 'tool').map((m) => String(m.content)).join('\n')
+    expect(said).toContain('the delivery the user reviews')
+    expect(said).not.toContain('limit of the team')
   })
 
   it('the numbers of a team turn say which team they are of, never the private chat of the bot', async () => {

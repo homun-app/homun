@@ -4063,6 +4063,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
             emit({ type: 'groups' })
             result = `Published in the group "${g.name}": "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}". ${
               beside ? 'Only the user and the coordinator can read it: no member is called.'
+                : finalDraft ? 'It is the delivery the user reviews: no member is called.'
                 : g.coordinator_id === agentId && !currentMission() && !named
                 ? 'It names nobody, so no member will work on it.'
                 : sent.wakes === false ? 'It called nobody: a limit of the team was reached.'
