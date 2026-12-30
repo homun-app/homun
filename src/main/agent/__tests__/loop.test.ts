@@ -9092,8 +9092,23 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     const { formatExternalDataEvidence } = await import('../../../shared/agent-message')
     const [head] = formatExternalDataEvidence('subagent', '§').split('§')
     expect(result.content.startsWith(head!)).toBe(true)
+    expect(result.meta).toMatchObject({ externalData: true, untrusted: true })
     // and what the turn does next starts from there
     expect(subagentsState.rows.find((r) => r.title === 'Seguito')).toMatchObject({ contaminated: 1, untrusted: 1 })
+  })
+
+  it('a turn that a restart takes up again after such a result still has both marks', async () => {
+    const at = Date.now()
+    const push = (e: Record<string, unknown>): number => { const id = h.db.nextId++; h.db.entries.push({ id, agentId: AGENT, createdAt: at, ...e } as never); return id }
+    const opening = push({ kind: 'message', role: 'user', content: 'come è andata' })
+    push({ kind: 'tool-call', role: 'assistant', content: 'check_subagent', meta: { id: 'r1', name: 'check_subagent', arguments: '{}' } })
+    push({ kind: 'tool-result', role: 'system', content: '<dato_esterno fonte="subagent">x</dato_esterno>', meta: { callId: 'r1', externalData: true, untrusted: true } })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'r2', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Ripresa', brief: 'b'.repeat(220) }) }] },
+      { text: 'ok' }
+    ]
+    await runTurn(AGENT, 'come è andata', emit, undefined, { source: 'user', resume: { entryId: opening } })
+    expect(subagentsState.rows.find((r) => r.title === 'Ripresa')).toMatchObject({ contaminated: 1, untrusted: 1 })
   })
 
   it('while such a job goes on, the chat reads which tool it uses and not the words of the page', async () => {

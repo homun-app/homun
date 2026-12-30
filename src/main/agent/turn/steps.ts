@@ -277,6 +277,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let sawWeb = priorWeb?.sawWeb ?? false
   let observedPage = priorWeb?.page ?? ''
   if (priorWeb?.contaminated) st.contaminated = true
+  if (opts.resume && turnPrep.scopedEntries().some(e => e.id > st.turnEntryId && e.kind === 'tool-result' && e.meta?.untrusted === true)) ctx.untrustedTurn = true
   for (const result of priorWeb?.links ?? []) noteSeenUrls(ctx.run.seenUrls, result)
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
@@ -3702,6 +3703,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // The result of a job that read outside content is outside content here too, and takes away the grants of the turn.
         if (result.contaminated || result.untrusted) {
           result.output = formatExternalDataEvidence('subagent', result.output)
+          // written on the result too: a turn that a restart takes up again starts from the same marks
+          result.meta = { ...result.meta, externalData: true, ...(result.untrusted ? { untrusted: true } : {}) }
           ctx.run.turnAllows.clear()
           ctx.run.turnGrantEpoch++
           st.contaminated = true
