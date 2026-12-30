@@ -28,7 +28,9 @@ Quasi tutti gli assistenti AI sono una chat sola, con un modello solo, sul serve
 ## Cosa puoi fare
 
 **Bot e squadre**
-- Ogni bot ha un nome, un aspetto, un compito e un modello. Se gli scrivi mentre lavora, ti legge al prossimo passaggio.
+- Ogni bot ha un nome, un aspetto, un compito e un modello.
+- **La chat resta libera mentre un lavoro va avanti.** Le richieste più lunghe diventano un lavoro a parte, che puoi seguire a destra con i suoi passi e il suo documento. Intanto in chat puoi aggiungere un dettaglio, chiedere altro o chiedere che cosa c’è finora.
+- Puoi scrivere a un solo lavoro dal suo pannello. Fermi solo quello da lì, o scrivendolo in chat, per esempio «ferma il viaggio». Con un modello sul tuo Mac o sulla tua rete il bot lavora nella chat, una cosa alla volta.
 - Se il modello o la connessione non rispondono, il bot dice che cosa aveva già fatto e **Riprova** continua da lì.
 - Raggruppi i bot in una **squadra**: il coordinatore pianifica, i membri eseguono e la chat di squadra racconta il lavoro.
 - Puoi affidare a una squadra una **missione**: il coordinatore propone un piano, il lavoro parte quando lo confermi, e controlli la consegna sui criteri che hai scritto tu.

@@ -31,7 +31,9 @@ Most AI assistants are one chat with one model on someone else's server. Homun i
 ## What you can do
 
 **Bots and teams**
-- Give each bot a name, a look, a job and a model. Write while it works and it reads you at the next step.
+- Give each bot a name, a look, a job and a model.
+- **The chat stays free while a job runs.** Longer work becomes a job of its own, and you can follow it on the right with its steps and its document. Meanwhile you can add a detail in the chat, ask for something else or ask what there is so far.
+- Write to a single job from its own panel. Stop just that one from there, or by writing it in the chat, such as "stop the trip". With a model on your Mac or your network, the bot works in the chat, one thing at a time.
 - When a model or the connection fails, the bot says what it had already done and **Retry** continues from there.
 - Group bots into a **team**: a coordinator plans, members execute, and the team chat tells the story of the work.
 - Assign a team a **mission**: the coordinator proposes a plan, the work starts when you confirm it, and you check the delivery against your own criteria.
