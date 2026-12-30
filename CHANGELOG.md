@@ -6,6 +6,71 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1003-beta.26] — 2026-12-30
+
+Homun has a new look, teams of bots that work on longer jobs, and routines
+that tell you when something went wrong. Mac with Apple silicon only.
+
+### What's new
+
+- **A new look, everywhere.** The sidebar, the chat, the right column, the
+  Library, To approve and Settings were redrawn. Bots and teams have their own
+  lists, and one window searches bots, teams and messages.
+- **The chat stays free while a job runs.** Longer work goes to a job of its
+  own, linked under the answer with the step it is on. You can add a detail,
+  ask for something else or ask what there is so far without waiting. With the
+  model that runs on your Mac, the bot still works in the chat, one thing at a
+  time.
+- **Follow a job on the right.** See its steps, the sites it reads and its
+  document as it grows, write to that job, or stop only that one. You can also
+  write "stop the trip" in the chat. If it is not clear which job you mean, the
+  bot asks you, or says which one it stopped.
+- **Teams.** Give a team an icon and a color. When a message names nobody,
+  the coordinator answers. You can also write to one bot of the team beside
+  the team chat: the coordinator can read that too.
+- **Missions.** Ask a team for a longer job: you confirm the plan first, and
+  the delivery is checked before it reaches you. You can set how much it may
+  spend.
+- **The bot's computer in the right column.** Screen, files, commands and
+  terminal are in one place. You can take control of the screen and give it
+  back.
+- **Files from and to websites.** A bot can download a file from a site.
+  Sending one to a site asks you every time.
+- **Take your Homun with you.** Save bots, teams, conversations, memory,
+  documents and files to a folder of plain files, and open it on another Mac.
+- **What each job cost.** The cost is among the details of the job, when the
+  provider reports one.
+
+### Improvements
+
+- **Requests in plain words.** A request says what the bot wants to do and
+  what your yes covers. It stays open for 30 minutes, and you can take up an
+  expired one. In a bot's chat, a job asks once, above the text field.
+- **Stricter permissions.** A blocked command stays blocked when another
+  program starts it, and a command asks again when part of it is hidden.
+- **Routines you can rely on.** Results arrive at once with a notification. A
+  missed time is recovered once and marked as late. A routine that keeps
+  failing is paused.
+- **Quitting stops everything.** When you quit, bots, routines and their
+  computer stop. Homun asks first if a bot is working.
+- **Honest answers from the web.** The bot says which sites it asked, and when
+  a search never started or a detail is not confirmed.
+- **The first setup has no dead ends.** It asks before preparing the bots'
+  computer, says how much space it needs and offers a first job.
+- **Space on disk.** Preparing the bots' computer for the first time needs
+  about 19 GB free. The tool that builds it is removed afterwards.
+- **A document says when it is incomplete.** If a job is stopped or runs out of
+  time, what it wrote is kept and marked.
+
+### Fixes
+
+- The memory opens again after an interruption while a permission was
+  changing, and is copied before a new engine version opens it.
+- The bots' network comes back by itself when it falls.
+- After a model error, "Try again" goes on without repeating finished work.
+- Looking at a bot's Computer tab no longer turns its browser on.
+- A bot whose browser cannot start says so instead of trying forever.
+
 ## [0.3.1003-beta.2] — 2026-12-15
 
 A tidier bot panel and a Commands list you can read at a glance: everything
