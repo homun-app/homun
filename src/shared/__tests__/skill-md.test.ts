@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import yaml from 'js-yaml'
 import {
   parseSkillMd, buildSkillMd, isValidSkillName, humanizeSkillName,
-  SKILL_NAME_MAX, SKILL_DESCRIPTION_MAX
+  SKILL_NAME_MAX, SKILL_DESCRIPTION_MAX, SKILL_MD_MAX
 } from '../skill-md'
 
 describe('S1: nomi validi e non (tabella)', () => {
@@ -154,6 +154,19 @@ describe('S1: parse', () => {
     const due = parseSkillMd('---\nname: --\ndescription: ""\n---\ncorpo')
     expect(due.ok).toBe(false)
     if (!due.ok) expect(due.issues.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('a file over the limit is refused before its YAML is read', () => {
+    const r = parseSkillMd(`---\nname: [broken\n---\n${'x'.repeat(SKILL_MD_MAX)}`)
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.issues.map(i => i.english).join()).toContain('too large')
+  })
+
+  it('repeated aliases in a key do not expand in memory', () => {
+    const base = 'x'.repeat(20_000)
+    const r = parseSkillMd(`---\nname: a\ndescription: b\nbase: &a ${base}\n? [${'*a,'.repeat(2_000)}]\n: 1\n---\nBody.`)
+    const longest = r.ok ? Math.max(...Object.keys(r.skill.frontmatter).map(k => k.length)) : 0
+    expect(longest).toBeLessThan(1_000_000)
   })
 
   it('K10: description che non è testo (un numero) → «la descrizione deve essere testo», NON «mancante»', () => {

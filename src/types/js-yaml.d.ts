@@ -1,4 +1,4 @@
-// Dichiarazione locale di js-yaml 4.3.2 (fase skill S1): il pacchetto non
+// Dichiarazione locale di js-yaml 4.3.3 (fase skill S1): il pacchetto non
 // porta i tipi suoi e @types/js-yaml non è fra le dipendenze ammesse. Qui
 // c'è SOLO la superficie usata da shared/skill-md: load con uno schema
 // standard (JSON_SCHEMA / FAILSAFE_SCHEMA — mai tipi custom) e dump.

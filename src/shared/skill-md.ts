@@ -109,6 +109,13 @@ function isStringMap(v: unknown): v is Record<string, string> {
  */
 export function parseSkillMd(text: string): ParseSkillMdResult {
   const cleaned = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+  // The size is checked before YAML reads anything: a small file can expand a lot in memory.
+  if (cleaned.length > SKILL_MD_MAX) {
+    return { ok: false, issues: [issue({
+      english: `SKILL.md is too large: at most ${SKILL_MD_MAX} characters (now ${cleaned.length}).`,
+      ui: ui(UI.skillBodyTooLarge, { n: cleaned.length })
+    })] }
+  }
   const match = FRONTMATTER_FENCE.exec(cleaned)
   if (!match) {
     return { ok: false, issues: [issue({
@@ -134,12 +141,6 @@ export function parseSkillMd(text: string): ParseSkillMdResult {
   const issues = skillMdIssues({ name: record.name, description: record.description, frontmatter: record })
   if (issues.length > 0) return { ok: false, issues }
   const body = cleaned.slice(match[0].length).replace(/^\n/, '')
-  if (cleaned.length > SKILL_MD_MAX) {
-    return { ok: false, issues: [...issues, issue({
-      english: `SKILL.md is too large: at most ${SKILL_MD_MAX} characters (now ${cleaned.length}).`,
-      ui: ui(UI.skillBodyTooLarge, { n: cleaned.length })
-    })] }
-  }
   const name = String(record.name).trim()
   const description = String(record.description).trim()
   const allowedRaw = record['allowed-tools']
