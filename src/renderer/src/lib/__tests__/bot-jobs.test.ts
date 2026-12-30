@@ -77,6 +77,14 @@ describe('the jobs of a bot', () => {
     expect(jobs({ entries: [you('Controlla', { groupId: 3 })], state: 'working' })).toEqual([])
   })
 
+  it('does not make a job of a look at the one on the way, but keeps what was really done besides', () => {
+    id = 0
+    const call = (n: string): TranscriptEntry => entry('tool-call', 'assistant', n, { id: n + id })
+    const entries = [you('dammi quello che hai'), call('check_subagent'), call('read_document'), says('Finora ho questo'),
+      you('Leggi il contratto'), call('read_document'), says('Dice così'), you('E intanto cerca un hotel'), call('check_subagent'), call('web_search'), says('Eccoli')]
+    expect(jobs({ entries }).map((j) => j.title)).toEqual(['E intanto cerca un hotel', 'Leggi il contratto'])
+  })
+
   it('lists its helpers, and the ones that need an answer wait', () => {
     const helper = (n: string, over: object): SubagentInfo => ({ id: n, parentId: 'n', title: n, status: 'running', summary: null, createdAt: 1, startedAt: 1, finishedAt: null, agentStatus: 'running', pendingApprovals: [], ...over }) as never
     const all = jobs({ subagents: [helper('a', {}), helper('b', { agentStatus: 'paused-for-approval' }), helper('c', { status: 'stopped', finishedAt: 5 }), helper('d', { parentId: 'altro' })] })
