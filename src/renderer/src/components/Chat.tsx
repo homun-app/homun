@@ -51,7 +51,9 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
 import { groupDecisions } from '../lib/decision-rows'
-import { stoppedByYou } from '../lib/bot-jobs'
+import { jobTitle, justAsked, stoppedByYou } from '../lib/bot-jobs'
+import { JobSign } from './ui/job-sign'
+import { JobLink } from './ui/side-panel'
 import { groupChatRows, isSystemChatRow, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
@@ -437,11 +439,23 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
       {waiting.map((e) => <EntryRow key={e.id} entry={e} showReasoning={showReasoning} debugSteps={debugSteps} />)}
       {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
       <LiveReplyBubble agentId={agentId} />
+      {working && <JustAsked agentId={agentId} entries={entries} sent={waiting} />}
       {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
       {working && <ActivityRow agentId={agentId} entries={entries} />}
       {!working && <StillGoing agentId={agentId} entries={entries} />}
     </>
   )
+}
+
+/** What you have just asked leads to its place in the column at once: the job that takes it on comes in its stead. */
+function JustAsked({ agentId, entries, sent }: { agentId: string; entries: TranscriptEntry[]; sent: TranscriptEntry[] }) {
+  const { t } = useLingui()
+  const own = useStore((s) => s.agents.some((a) => a.id === agentId && !a.parentId && a.status !== 'paused-for-approval'))
+  const asked = own ? justAsked(entries, sent) : null
+  // under an answer it would say nothing more
+  if (!asked || entries.some((e) => e.id > asked.id && asked.id > 0 && e.kind === 'send-message')) return null
+  return <JobLink testId="chat-just-asked" name={jobTitle(modelEnvelopeDisplay(asked.content))} mark={<JobSign sign="running" />}
+    says={<Text as="span" size="small" tone="muted">{t`in corso`}</Text>} onClick={() => useStore.getState().openWork(`chat:${asked.id}`)} />
 }
 
 /** Stop ends the answer in the chat, not the jobs already handed over: say so, with the way to stop them too. */

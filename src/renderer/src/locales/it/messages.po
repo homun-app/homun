@@ -7844,6 +7844,7 @@ msgstr "In coda per {name} · parte alle {0}"
 msgid "In coda, comincia dopo"
 msgstr "In coda, comincia dopo"
 
+#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "in corso"
 msgstr "in corso"

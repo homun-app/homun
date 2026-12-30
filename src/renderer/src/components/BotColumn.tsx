@@ -11,7 +11,7 @@ import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, Su
 import type { LayoutResult } from '../layout'
 import { activityPhrase } from '../lib/activity'
 import { activityOutcome, durationWords, elapsedWords } from '../lib/activity-rows'
-import { botJobs, jobTalk, jobWork, pageBefore, type BotJob, type JobGroup } from '../lib/bot-jobs'
+import { botJobs, jobAt, jobTalk, jobWork, pageBefore, type BotJob, type JobGroup } from '../lib/bot-jobs'
 import { computerCardState, type ComputerCardView } from '../lib/computer-card'
 import { jobSign } from '../lib/job-signs'
 import { isProfileChange } from '../lib/chat-rows'
@@ -27,7 +27,7 @@ import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
 import { WholeJobCost } from './JobCost'
-import { unread, yoursInJob } from '../lib/just-sent'
+import { sentRow, unread, yoursInJob } from '../lib/just-sent'
 import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
 import { KindWord, LibraryPreview } from './LibraryPanel'
 import { openPreferences } from './TeamMap'
@@ -164,7 +164,8 @@ function useBotWork(agentId: string, initial: BotColumnInitial): Work {
     return () => { live = false }
   }, [agentId, status, mine, helped, again])
   const state = status === 'paused-for-approval' ? 'waiting' : BUSY.has(status ?? '') ? 'working' : 'still'
-  const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state }), [agentId, entries, tasks, subagents, data, state])
+  const justSent = useStore((s) => s.justSent[agentId])
+  const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state, sent: unread(justSent ?? [], entries).map((m) => sentRow(agentId, m)) }), [agentId, entries, tasks, subagents, data, state, justSent])
   // its helpers sign with their own name: what they made is here too
   const made = useMemo(() => {
     const authors = new Set([agentId, ...agents.filter((a) => a.parentId === agentId).map((a) => a.id), ...subagents.filter((h) => h.parentId === agentId).map((h) => h.id)])
@@ -254,7 +255,8 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
   const [filter, setFilter] = useState<Filter>('all')
   const [all, setAll] = useState(false)
   const { jobs } = work
-  const job = jobs.find((j) => j.key === opened)
+  const written = useStore((s) => s.entries)
+  const job = jobAt(opened, jobs, written)
   if (job) return <InsideJob key={job.key} job={job} agentId={agentId} work={work} initial={initial} />
 
   const filters: Record<Filter, string> = { all: t`Tutti i lavori`, failed: t`Solo non riusciti`, routines: t`Solo dalle routine` }

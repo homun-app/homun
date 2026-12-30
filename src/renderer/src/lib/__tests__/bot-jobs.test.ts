@@ -1,7 +1,7 @@
 // The jobs of a bot come from what is written: nothing invented, nothing lost, the one in its hands on top.
 import { describe, expect, it } from 'vitest'
 import type { GlobalActivityData, SubagentInfo, TaskInfo, TranscriptEntry } from '../../../../shared/types'
-import { botJobs, jobTalk, jobTitle, jobWork, pageBefore } from '../bot-jobs'
+import { botJobs, jobAt, jobTalk, jobTitle, jobWork, pageBefore } from '../bot-jobs'
 
 let id = 0
 const entry = (kind: string, role: string, content: string, meta: object = {}): TranscriptEntry =>
@@ -61,6 +61,31 @@ describe('the jobs of a bot', () => {
     const entries = [you('Come torno a Napoli?'), entry('tool-call', 'assistant', 'spawn_subagent', { id: 'a' }), entry('tool-result', 'tool', 'ok', { callId: 'a' })]
     expect(jobs({ entries, state: 'working' })).toEqual([])
     expect(jobs({ entries: [...entries, says('Cerco e ti preparo il documento')] })).toEqual([])
+  })
+
+  it('shows what you have just asked at once, and leads to the job that takes it on', () => {
+    id = 0
+    const call = (n: string, args: object = {}): TranscriptEntry => entry('tool-call', 'assistant', n, { id: n + id, arguments: JSON.stringify(args) })
+    const card = (sub: string): TranscriptEntry => entry('send-message', 'assistant', sub, { message: { type: 'subagent', subagentId: sub, title: sub } })
+    const helper = (n: string): SubagentInfo => ({ id: n, parentId: 'n', title: n, status: 'running', summary: null, createdAt: 1, startedAt: 1, finishedAt: null, agentStatus: 'running', pendingApprovals: [] }) as never
+    const unreadYet = { ...you('Come torno a Napoli?'), id: -1 } as TranscriptEntry
+    expect(jobs({ sent: [unreadYet] }).map((j) => [j.key, j.title, j.group, j.now])).toEqual([['chat:-1', 'Come torno a Napoli?', 'working', true]])
+    const first = you('Come torno a Napoli?')
+    const thinking = [first, call('find_tools')]
+    expect(jobs({ entries: thinking, state: 'working', sent: [] }).map((j) => [j.key, j.title])).toEqual([[`chat:${first.id}`, 'Come torno a Napoli?']])
+    expect(jobAt('chat:-1', jobs({ entries: thinking, state: 'working', sent: [] }), thinking)?.key).toBe(`chat:${first.id}`)
+    const given = [...thinking, call('spawn_subagent'), card('napoli')]
+    const after = jobs({ entries: given, state: 'working', sent: [], subagents: [helper('napoli')] })
+    expect(after.map((j) => j.key)).toEqual(['helper:napoli'])
+    expect(jobAt(`chat:${first.id}`, after, given)?.key).toBe('helper:napoli')
+    // what you add meanwhile has its own line until the bot gives it to somebody
+    const more = you('Non prima delle 8', { revisionOf: first.id })
+    const added = [...given, more]
+    expect(jobs({ entries: added, state: 'working', sent: [], subagents: [helper('napoli')] }).map((j) => j.title)).toEqual(['Non prima delle 8', 'napoli'])
+    const told = [...added, call('message_subagent', { id: 'napoli', text: 'x' })]
+    expect(jobAt(`chat:${more.id}`, jobs({ entries: told, state: 'working', sent: [], subagents: [helper('napoli')] }), told)?.key).toBe('helper:napoli')
+    // an answer in words leaves nothing behind
+    expect(jobs({ entries: [you('Ciao'), says('Ciao a te'), entry('event', 'system', 'x', { turnEnd: 'FINISHED' })], sent: [] })).toEqual([])
   })
 
   it('ties a run of a routine to what was written then, once', () => {

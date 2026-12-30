@@ -75,7 +75,71 @@ function endOf(written: readonly TranscriptEntry[], last: boolean): ActivityRow[
   return 'done'
 }
 
-export function botJobs({ agentId, entries, tasks, subagents, data, state, latest: many = LATEST }: {
+const wroteIt = (e: TranscriptEntry): boolean => e.kind === 'message' && e.role === 'user' && !e.meta?.initiator && !e.meta?.fromAgentId
+
+/** Your last words, while the bot is still on them: until its turn ends, or a job of their own takes them on. */
+export function justAsked(entries: readonly TranscriptEntry[], sent: readonly TranscriptEntry[] = []): TranscriptEntry | null {
+  const waiting = sent.at(-1)
+  if (waiting) return waiting
+  const chat = entries.filter((e) => taskOf(e) === null && !elsewhere(e))
+  const at = chat.findLastIndex((e) => e.kind === 'message' && e.role === 'user')
+  if (at < 0 || !wroteIt(chat[at]!)) return null
+  const taken = chat.slice(at + 1).some((e) => (e.kind === 'tool-call' && TO_A_JOB.has(e.content)) || typeof e.meta?.turnEnd === 'string')
+  return taken ? null : chat[at]!
+}
+
+/** Where a job opened from the chat is now: what you had just asked may have become a job of its own, or gone to one on the way. */
+export function jobAt(key: string | null, jobs: readonly BotJob[], entries: readonly TranscriptEntry[]): BotJob | undefined {
+  const same = jobs.find((j) => j.key === key)
+  if (same || !key?.startsWith('chat:')) return same
+  const id = Number(key.slice(5))
+  // words not read yet have no number of their own: they are the last ones
+  const at = id < 0 ? entries.findLastIndex(wroteIt) : entries.findIndex((e) => e.id === id)
+  if (at < 0) return undefined
+  const next = entries.findIndex((e, i) => i > at && opens(e))
+  const after = entries.slice(at + 1, next < 0 ? undefined : next)
+  const helper = after.map((e) => cardOf(e) ?? (e.kind === 'tool-call' && e.content === 'message_subagent' ? argumentsOf(e).id : undefined)).find((x) => typeof x === 'string')
+  return jobs.find((j) => j.key === `chat:${entries[at]!.id}` || (helper !== undefined && j.key === `helper:${String(helper)}`)) ?? jobs.find((j) => j.entries.some((e) => e.id === entries[at]!.id))
+}
+
+function argumentsOf(e: TranscriptEntry): Record<string, unknown> {
+  try {
+    const read: unknown = JSON.parse(String(e.meta?.arguments ?? '{}'))
+    return read && typeof read === 'object' ? read as Record<string, unknown> : {}
+  } catch {
+    return {}
+  }
+}
+
+const cardOf = (e: TranscriptEntry): string | undefined => {
+  const message = e.meta?.message as { type?: string; subagentId?: string } | undefined
+  return message?.type === 'subagent' ? message.subagentId : undefined
+}
+
+/** The words of yours behind what the bot told a job: what it wrote for the job itself is not for you to read. */
+export function yourWords(chat: readonly TranscriptEntry[], helper: string, told?: TranscriptEntry): TranscriptEntry | null {
+  const text = told && modelEnvelopeDisplay(told.content)
+  const at = told === undefined ? chat.findIndex((e) => cardOf(e) === helper)
+    : chat.findLastIndex((e) => {
+      if (e.kind !== 'tool-call' || e.content !== 'message_subagent') return false
+      const said = argumentsOf(e)
+      return said.id === helper && String(said.text ?? '').trim() === text
+    })
+  // what a job brings back is not a request: the one before it still is
+  const asked = chat.slice(0, Math.max(0, at)).findLast((e) => e.kind === 'message' && e.role === 'user' && e.meta?.initiator !== 'SUBAGENTS_DONE')
+  return asked && wroteIt(asked) ? asked : null
+}
+
+/** The last words of a finished job for you. Without them, what it told the bot: no internal names, and only the start when a document says the rest. */
+export function jobClosing(entries: readonly TranscriptEntry[], summary: string | null, document: boolean): string | null {
+  const end = entries.findLast((e) => e.kind === 'tool-call' && e.content === 'wake_parent')
+  const closing = end ? argumentsOf(end).closing : undefined
+  const own = typeof closing === 'string' ? closing.trim() : ''
+  const text = (own || (summary ?? '')).replace(/\s*\(?\b(?:lib|sub)_[0-9a-z]+\b(?: v\d+)?\)?/g, '').replace(/#{1,6} +/g, '').trim()
+  return (!own && document ? text.split(/\n\s*\n/)[0]! : text) || null
+}
+
+export function botJobs({ agentId, entries, tasks, subagents, data, state, sent, latest: many = LATEST }: {
   agentId: string
   entries: readonly TranscriptEntry[]
   tasks: readonly TaskInfo[]
@@ -84,6 +148,8 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
   data: GlobalActivityData | null
   /** what the bot is doing as a whole */
   state: 'still' | 'working' | 'waiting'
+  /** what you have just written and the bot has not read yet; without it, only what is written counts */
+  sent?: readonly TranscriptEntry[]
   /** how many finished jobs to keep */
   latest?: number
 }): BotJob[] {
@@ -138,6 +204,16 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
       key: `chat:${opening.id}`, title, group: groupOf(status), now, entries: written,
       from: routine ? { kind: 'routine' } : opening.meta?.fromAgentId ? { kind: 'bot', name: String(opening.meta.fromAgentName ?? '') } : { kind: 'chat' },
       row: { key: `chat:${opening.id}`, kind: routine ? 'routine' : 'task', agentId, title, status, at: now ? opening.createdAt : written.at(-1)!.createdAt, startedAt: opening.createdAt, summary: null, reason: null, taskId: null, routine }
+    })
+  }
+
+  // what you have just asked is in sight at once, under your own words, before the bot knows who will do it
+  const asked = sent && ((state === 'working' && inTask === null) || sent.length > 0) ? justAsked(entries, sent) : null
+  if (asked && !jobs.some((j) => j.now)) {
+    const title = jobTitle(modelEnvelopeDisplay(asked.content))
+    jobs.push({
+      key: `chat:${asked.id}`, title, group: 'working', now: true, from: { kind: 'chat' }, entries: [asked],
+      row: { key: `chat:${asked.id}`, kind: 'task', agentId, title, status: 'running', at: asked.createdAt, startedAt: asked.createdAt, summary: null, reason: null, taskId: null, routine: false }
     })
   }
 
