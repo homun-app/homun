@@ -4,10 +4,8 @@ import { useLingui, Trans } from '@lingui/react/macro'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import type { TranscriptEntry, SendMessageMeta, SendMessagePayload, SubagentInfo } from '../../../shared/types'
-import { ApprovalCard } from './ApprovalCard'
+import { ApprovalCard, useDocked } from './ApprovalCard'
 import { activityPhrase } from '../lib/activity'
-import { Button } from './ui/button'
-import { Notice } from './ui/notice'
 import { JobSign, type JobState } from './ui/job-sign'
 import { JobLink } from './ui/side-panel'
 import { JobPlanSteps } from './JobPlanSteps'
@@ -56,9 +54,6 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
   const { t, i18n } = useLingui()
   const subagents = useStore((s) => s.subagents)
   const openJob = useStore((s) => s.openJob)
-  // P4 (fase uso-permessi): «Decidi» apre il centro «Da approvare» SU quella
-  // richiesta — l'utente decide senza aprire l'aiutante
-  const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
   const meta = (entry.meta ?? {}) as Partial<SendMessageMeta>
   const message = meta.message as Extract<SendMessagePayload, { type: 'subagent' }> | undefined
   // AH3: l'attività corrente del figlio (gli eventi activity arrivano per il
@@ -105,39 +100,21 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
         </>}
         more={sub?.plan && <JobPlanSteps plan={sub.plan} state={waiting ? 'waiting' : open ? 'working' : status === 'done' ? 'done' : 'stopped'} />}
       />
-        {/* P4 (fase uso-permessi): l'aiutante che aspetta una decisione si VEDE
-            qui, nella chat del padre — «aspetta te» (lo stato della barra) con
-            la FRASE della richiesta e «Decidi» che apre il centro su di essa */}
-        {waiting && (sub?.pendingApprovals?.length ?? 0) > 0 && (
-          <Notice
-            fill
-            tone="warning"
-            testId="card-aiutante-aspetta-te"
-            description={sub!.pendingApprovals![0]!.content}
-            action={
-              <Button
-                variant="secondary"
-                data-testid="aiutante-decidi"
-                onClick={() => setApprovalsOpen(true, String(sub!.pendingApprovals![0]!.meta?.approvalId ?? ''))}
-              >
-                <Trans>Decidi</Trans>
-              </Button>
-            }
-          >
-            <Trans>aspetta te</Trans>
-          </Notice>
-        )}
-      {/* AH2: le approvazioni del figlio, la STESSA card del suo transcript —
-          decisa qui si risolve sul FIGLIO (entry.agentId) e, decisa altrove,
-          sparisce da qui (il daemon emette subagents alla risoluzione) */}
-      {(sub?.pendingApprovals ?? []).map((ap) => (
-        <div key={ap.id} data-testid="aiutante-card-figlio" className="mt-3">
-          <Text size="small" tone="muted" className="mb-2">
-            <Trans>L’aiutante «{message.title}» chiede:</Trans>
-          </Text>
-          <ApprovalCard entry={ap} ownerName={message.title} />
-        </div>
-      ))}
+      {(sub?.pendingApprovals ?? []).map((ap) => <HelperRequest key={ap.id} entry={ap} message={message} />)}
     </>
+  )
+}
+
+/** What a helper asks, asked once: above the text field when it is there, otherwise here, with the same choices. */
+function HelperRequest({ entry, message }: { entry: TranscriptEntry; message: { title: string } }) {
+  const docked = useDocked(entry.meta?.approvalId as string | undefined)
+  if (docked) return null
+  return (
+    <div data-testid="aiutante-card-figlio" className="mt-3">
+      <Text size="small" tone="muted" className="mb-2">
+        <Trans>L’aiutante «{message.title}» chiede:</Trans>
+      </Text>
+      <ApprovalCard entry={entry} ownerName={message.title} />
+    </div>
   )
 }

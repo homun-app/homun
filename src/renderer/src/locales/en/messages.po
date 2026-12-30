@@ -5135,10 +5135,6 @@ msgstr "Data and computer"
 msgid "dati letti da una fonte esterna"
 msgstr "data read from an external source"
 
-#: src/renderer/src/components/SubagentCard.tsx
-msgid "Decidi"
-msgstr "Decide"
-
 #: src/renderer/src/components/ApprovalCard.tsx
 msgid "Decidi la bozza"
 msgstr "Review the draft"
