@@ -5,7 +5,7 @@ import { currentMission } from '../../store/mission-context'
 // qui perché le fasi non dipendano da loop.ts (niente cicli tra i moduli).
 import * as permissions from '../permissions'
 import { db, getSetting, getAgent, createAgent, updateAgent, getEntries } from '../../store/db'
-import { DEFAULT_SUBAGENT_DEADLINE_MIN, openSubagentsOf, newSubagentId, insertSubagent, getSubagent, updateSubagent, closeSubagent } from '../../store/subagents'
+import { DEFAULT_SUBAGENT_DEADLINE_MIN, openSubagentsOf, listSubagentsOf, newSubagentId, insertSubagent, getSubagent, updateSubagent, closeSubagent } from '../../store/subagents'
 import { subagentBriefError, MAX_SPAWNS_PER_TURN, MAX_OPEN_SUBAGENTS, type SubagentCheckSnapshot, subagentInProgress, waitForSubagentChange, noNewsWaitCount, CHECK_SUBAGENT_NOTHING_NEW_LINE, CHECK_SUBAGENT_CLOSE_TURN_LINE } from '../subagents'
 import { activityOf } from '../loop-guard'
 import { onSubagentTerminal } from '../../../daemon/subagent-ops'
@@ -283,7 +283,9 @@ export async function runSubagentTool(
   const row = getSubagent(database, id, root)
   // solo figli PROPRI: il registro lo dice, non serve listAgents
   if (!row || row.parent_id !== agentId) {
-    return { output: `Subagent not found ("${id}"): the ids are the sub_… returned by spawn_subagent, and only YOUR own children.` }
+    const open = listSubagentsOf(database, agentId).filter((r) => subagentInProgress(r.status) && getSubagent(database, r.id, root))
+    const known = open.length ? ` Still open: ${open.map((r) => `"${r.title}" (id ${r.id})`).join(', ')}.` : ''
+    return { output: `Subagent not found ("${id}"): the ids are the sub_… returned by spawn_subagent, and only YOUR own children.${known}` }
   }
 
   if (call.name === 'check_subagent') {

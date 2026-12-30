@@ -9299,6 +9299,20 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     expect(String(res.content)).toContain('stopped')
   })
 
+  it('an unknown job id stops nothing and names only the jobs still open', async () => {
+    seedOpen()
+    subagentsState.rows.push({ ...subagentsState.rows.find((r) => r.id === CHILD)!, id: 'sub_over', title: 'Vecchia', status: 'done' })
+    h.llm.queue = [
+      { toolCalls: [{ id: 'nf1', name: 'stop_subagent', arguments: JSON.stringify({ id: 'sub_wrong' }) }] },
+      { toolCalls: [{ id: 'nf2', name: 'send_to_user', arguments: JSON.stringify({ text: 'ok' }) }] }
+    ]
+    await runTurn(AGENT, 'ferma', emit)
+    expect(subagentsState.rows.find((r) => r.id === CHILD)!.status).toBe('running')
+    const res = String(h.llm.calls[1]!.find((m) => m.role === 'tool')!.content)
+    expect(res).toContain(`Still open: "Ricerca" (id ${CHILD}).`)
+    expect(res).not.toContain('sub_over')
+  })
+
   it('rifiuti sugli id dei FIGLI: update_agent, delete_agent, send_to_agent dicono "non è un bot: è un sottoagente di…"', async () => {
     seedOpen()
     h.db.settings.set('permissions', { default: 'always_allow', rules: [] })
