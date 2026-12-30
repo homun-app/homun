@@ -167,6 +167,9 @@ describe('inside a job', () => {
   it('a step you gave up is left halfway: neither done nor gone wrong', () => {
     id = 0
     const step = (n: string, content: string, meta: object): TranscriptEntry[] => [entry('tool-call', 'assistant', 'run-command', { id: n }), entry('tool-result', 'system', content, { callId: n, ...meta })]
+    // the job goes on: the command it gave up is not shown as running
+    const going = jobWork('k', [you('Vai'), ...step('a', 'Superseded by a new user message', { notRun: true })], true)
+    expect(going.steps[0]!.stopped).toBe(true)
     const { steps } = jobWork('k', [you('Vai'), ...step('a', 'Superseded by a new user message', { notRun: true }), ...step('b', 'Interrupted by the user', {}), ...step('c', 'x', { notRun: true })], false)
     expect(steps.map((s) => [s.doneAt !== null, s.failed])).toEqual([[false, false], [false, false], [true, true]])
   })

@@ -17,7 +17,7 @@ export function signsOf(work: MemberWork, waiting: boolean): Shown[] {
   const lastDone = work.steps.findLastIndex((s) => s.doneAt !== null)
   return work.steps.map((step, i) => ({
     step,
-    sign: step.failed ? 'failed' : step.doneAt !== null ? 'done' : !work.running || i < lastDone ? 'stopped' : waiting ? 'waiting' : 'running'
+    sign: step.failed ? 'failed' : step.doneAt !== null ? 'done' : step.stopped || !work.running || i < lastDone ? 'stopped' : waiting ? 'waiting' : 'running'
   }))
 }
 

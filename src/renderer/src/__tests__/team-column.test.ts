@@ -14,7 +14,7 @@ vi.mock('react/jsx-dev-runtime', async (orig) => {
 })
 const jobs = vi.hoisted(() => ({ works: [] as unknown[], now: 130_000 }))
 vi.mock('../components/AgentSteps', async (orig) => ({ ...(await orig()) as object, useMemberWork: () => jobs }))
-const { AgentSteps } = await import('../components/AgentSteps')
+const { AgentSteps, signsOf } = await import('../components/AgentSteps')
 const { TeamColumn } = await import('../components/TeamColumn')
 const { teamTimeline } = await import('../lib/team-timeline')
 const { teamArtifacts } = await import('../lib/team-artifacts')
@@ -135,6 +135,10 @@ describe('the steps of a job', () => {
     expect(steps(work)).toMatch(/Non riuscito.*Esegue un comando/)
     // the request is said once, at the foot of the column
     expect(steps(work, true)).toMatch(/^1 passo fatto, 1 non riuscito/)
+  })
+  it('never shows as going on a step the person gave up', () => {
+    const step = { tool: 'run-command', target: '', at: 1, doneAt: null, failed: false }
+    expect(signsOf(job([{ ...step, stopped: true }, step], true), false).map((x) => x.sign)).toEqual(['stopped', 'running'])
   })
   it('says nothing for a job without steps', () => { expect(steps(job([], true))).toBe('') })
 })

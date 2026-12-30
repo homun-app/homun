@@ -278,7 +278,8 @@ export function jobWork(key: string, entries: readonly TranscriptEntry[], runnin
     } else if (e.kind === 'tool-result') {
       const step = calls.get(meta.callId)
       if (step?.tool.startsWith('browser_') && isPage(e)) page = e.content
-      if (step && !YOUR_CHOICE.has(e.content)) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
+      if (step && YOUR_CHOICE.has(e.content)) step.stopped = true
+      else if (step) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
     }
   }
   return { key, message: null, startedAt: entries[0]?.createdAt ?? null, endedAt: running ? null : entries.at(-1)?.createdAt ?? null, running, steps }

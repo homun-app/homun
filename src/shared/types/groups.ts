@@ -314,6 +314,8 @@ export interface MemberWorkStep {
   /** null while it is going on, or when the job stopped before its result */
   doneAt: number | null
   failed: boolean
+  /** given up by the person: it did not run, whatever the job does next */
+  stopped?: true
 }
 
 /** One job of a member for a team. */

@@ -447,6 +447,8 @@ try {
   check('il permesso è sostituito dalle tue parole, non dato', inJob.find((e) => e.id === second?.approval)?.meta?.status === 'superseded' && !ran, `stato: ${inJob.find((e) => e.id === second?.approval)?.meta?.status}, comando eseguito: ${ran}`)
   check('il lavoro legge le tue parole e finisce', closed === 'done' && inJob.some((e) => e.role === 'user' && String(e.content).includes('Lascia stare il comando')), `esito: ${closed}`)
   check('il risultato arriva al centro una volta sola', delivered === 1, `volte: ${delivered}`)
+  const inPanel = await pageEval(`return document.querySelector('[data-testid="bot-job-inside"]')?.innerText ?? ''`)
+  check('il comando a cui hai rinunciato è «Interrotto», non un errore', inPanel.includes('Interrotto') && !inPanel.includes('Non riuscito'), inPanel.replace(/\\s+/g, ' ').slice(0, 200))
   await shot('aiutante-parole-al-posto-del-permesso.png')
 
   // ---- AH7.2f: nel log del daemon NESSUN «non in attesa» ----
