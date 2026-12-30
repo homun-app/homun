@@ -27,6 +27,7 @@ import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
 import { WholeJobCost } from './JobCost'
+import { unread, yoursInJob } from '../lib/just-sent'
 import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
 import { KindWord, LibraryPreview } from './LibraryPanel'
 import { openPreferences } from './TeamMap'
@@ -329,7 +330,7 @@ function MadeBy({ work, helper }: { work: Work; helper: SubagentInfo }): ReactNo
 }
 
 /** What you write to a job, from inside it: it reads it at its next step, or starts again from there. */
-function JobReply({ id, open }: { id: string; open: boolean }): ReactNode {
+function JobReply({ id, open, after }: { id: string; open: boolean; after: number }): ReactNode {
   const { t } = useLingui()
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -339,7 +340,8 @@ function JobReply({ id, open }: { id: string; open: boolean }): ReactNode {
     if (!said || sending) return
     setSending(true)
     setFailed(false)
-    api.messageSubagent(id, said).then(() => setText(''), () => setFailed(true)).finally(() => setSending(false))
+    setText('')
+    useStore.getState().writeToJob(id, said, after).catch(() => { setFailed(true); setText((now) => now || said) }).finally(() => setSending(false))
   }
   return <PanelFoot>
     {failed && <PanelNote error><Trans>Il messaggio non è partito. Riprova.</Trans></PanelNote>}
@@ -392,6 +394,8 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
     return () => clearInterval(clock)
   }, [open])
   const talk = jobTalk(entries)
+  const justSent = useStore((s) => helper && s.justSent[helper.id])
+  const waiting = useMemo(() => unread(justSent ?? [], entries, yoursInJob), [justSent, entries])
   const all = useStore((s) => s.entries)
   // every request of the same job has its own steps, under its own words
   const parts = useMemo(() => {
@@ -424,7 +428,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
   const before = work.jobs.find((j) => j.now && j !== job)
   const going = durationWords(now - (steps.startedAt ?? row.startedAt), (m) => i18n._(m))
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, waiting.length])
   return (
     <>
       <PanelBack name={job.title} label={t`Torna all’elenco`} onBack={() => useStore.setState({ panelJob: null })}>
@@ -446,7 +450,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {parts.map((part, i) => <Fragment key={i}>
           {part.talk.filter((e) => e !== opening && e.role === 'user').map((e) => <PanelAsk key={e.id} own from={helper && !e.content.startsWith('<messaggio_nel_lavoro>') ? t`Dalla chat al centro` : undefined}>{modelEnvelopeDisplay(e.content)}</PanelAsk>)}
           {!(open && part.last) && <AgentSteps work={part.work} />}
-          {part.talk.filter((e) => e.role !== 'user').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
+          {part.talk.filter((e) => e.role !== 'user' && (e.meta?.message as { type?: string } | undefined)?.type !== 'document').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
         {summary && <div><BotMarkdown text={summary} /></div>}
         {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
@@ -454,6 +458,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {screen && <BotScreen agentId={agentId} />}
         {open && (steps.steps.length > 0 ? <AgentSteps work={steps} waiting={job.group === 'waiting'} />
           : job.now && job.group === 'working' && <PanelStep sign="running" said={t`In corso`}>{detail(job)}</PanelStep>)}
+        {waiting.map((m) => <PanelAsk key={-m.id} own>{m.text}</PanelAsk>)}
         <div ref={end} />
       </PanelBody>
       {job.group === 'waiting' && <PanelStatus waiting testId="bot-job-status" end={request
@@ -462,7 +467,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
       {job.group === 'working' && <PanelStatus testId="bot-job-status" end={stop && <PanelButton onClick={stop}>{job.now ? <Trans>Ferma</Trans> : <Trans>Annulla</Trans>}</PanelButton>}>
         {job.now ? (going ? t`Al lavoro da ${going}` : t`Al lavoro da poco`) : before ? t`Comincia dopo «${before.title}»` : t`In coda`}
       </PanelStatus>}
-      {helper && (open || helper.status === 'done' || helper.status === 'failed') && <JobReply id={helper.id} open={open} />}
+      {helper && (open || helper.status === 'done' || helper.status === 'failed') && <JobReply id={helper.id} open={open} after={entries.at(-1)?.id ?? 0} />}
     </>
   )
 }

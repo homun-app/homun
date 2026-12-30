@@ -356,6 +356,8 @@ interface Store {
   liveReply: Record<string, { entryId: number; text: string }>
   /** what you wrote to each bot and it has not read yet: in sight from the moment it leaves */
   justSent: Record<string, JustSent[]>
+  /** writes to a job from inside it */
+  writeToJob(id: string, text: string, after: number): Promise<void>
   /** fase 16c (C1): MAI la chiave — la vista pubblica del provider */
   providers: ProviderPublic[]
   /** fase 16c (C3.3): il modello principale («il cervello dei bot», models.main) */
@@ -818,6 +820,17 @@ export const useStore = create<Store>((set, get) => ({
   reasoning: {},
   liveReply: {},
   justSent: {},
+  async writeToJob(id, text, after) {
+    const sent: JustSent = { id: ++sentCount, text, at: Date.now(), after }
+    const mine = (): JustSent[] => get().justSent[id] ?? []
+    set({ justSent: { ...get().justSent, [id]: [...mine(), sent] } })
+    try {
+      await api.messageSubagent(id, text)
+    } catch (err) {
+      set({ justSent: { ...get().justSent, [id]: mine().filter((m) => m !== sent) } })
+      throw err
+    }
+  },
   providers: [],
   mainModel: null,
   permissions: null,
