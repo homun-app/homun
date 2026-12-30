@@ -657,6 +657,7 @@ const subagentsState = vi.hoisted(() => ({
   nextId: 1,
   terminal: [] as string[],
   changed: [] as string[],
+  news: [] as string[],
   /** correzione J2: i lotti sigillati alla fine dei turni del padre */
   sealedBatches: [] as string[]
 }))
@@ -750,6 +751,7 @@ vi.mock('../../store/subagents', () => {
 })
 vi.mock('../../../daemon/subagent-ops', () => ({
   onSubagentTerminal: (_db: unknown, id: string) => { subagentsState.terminal.push(id) },
+  onSubagentNews: (_db: unknown, _row: unknown, news: string) => { subagentsState.news.push(news) },
   sealTurnBatch: (_db: unknown, batchId: string) => { subagentsState.sealedBatches.push(batchId) },
   subagentsChanged: (parentId: string) => { subagentsState.changed.push(parentId) }
 }))
@@ -9109,6 +9111,18 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     ]
     await runTurn(AGENT, 'come è andata', emit, undefined, { source: 'user', resume: { entryId: opening } })
     expect(subagentsState.rows.find((r) => r.title === 'Ripresa')).toMatchObject({ contaminated: 1, untrusted: 1 })
+  })
+
+  it('a job brings its first result to the chat once: every news is a turn of the model', async () => {
+    seedOpen()
+    subagentsState.news.length = 0
+    h.llm.queue = [
+      { toolCalls: [{ id: 'n1', name: 'update_job', arguments: JSON.stringify({ news: 'tre soluzioni' }) }] },
+      { toolCalls: [{ id: 'n2', name: 'update_job', arguments: JSON.stringify({ news: 'ancora tre' }) }] },
+      { toolCalls: [{ id: 'n3', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+    ]
+    await runTurn(CHILD, 'brief', emit, undefined, { source: 'user', subagent: { id: CHILD, parentId: AGENT } })
+    expect(subagentsState.news).toEqual(['tre soluzioni'])
   })
 
   it('while such a job goes on, the chat reads which tool it uses and not the words of the page', async () => {

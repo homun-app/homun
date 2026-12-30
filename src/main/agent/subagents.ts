@@ -16,8 +16,8 @@ export const MAX_OPEN_SUBAGENTS = 6
 /** Punto 3: il summary di wake_parent al massimo 2.000 caratteri (condensato). */
 export const WAKE_SUMMARY_MAX_CHARS = 2_000
 
-/** How many times a job can bring something useful to the chat before its end: the chat stays quiet. */
-export const MAX_JOB_NEWS = 2
+/** How many times a job can bring something useful to the chat before its end: each one is a turn of the model. */
+export const MAX_JOB_NEWS = 1
 export const JOB_NEWS_MAX_CHARS = 1_200
 
 /** La nota della chiusura automatica (il figlio non ha chiamato wake_parent). */
