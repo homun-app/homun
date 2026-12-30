@@ -66,7 +66,6 @@ describe('a job in the chat is one line that leads to it', () => {
     expect(conId(link, 'aiutante-tempo')).toBeTruthy()
     expect(findAll(link, (n) => n.tag === 'button')).toHaveLength(1)
     expect(findAll(link, (n) => n.attrs.role === 'tooltip')).toHaveLength(0)
-    expect(conId(t, 'card-aiutante-aspetta-te')).toBeUndefined()
     expect(conId(t, 'aiutante-card-figlio')).toBeUndefined()
   })
 
@@ -91,16 +90,16 @@ describe('a job in the chat is one line that leads to it', () => {
     expect(findAll(more, (n) => n.attrs['data-sign'] !== undefined && n.tag === 'div').map((n) => n.attrs['data-sign'])).toEqual(['done', 'running', 'next'])
   })
 
-  it('aspetta te: il riquadro in evidenza con la FRASE della richiesta e «Decidi», poi la card del figlio', () => {
-    const t = render({ agentStatus: 'paused-for-approval', pendingApprovals: [childApproval] })
-    const riquadro = conId(t, 'card-aiutante-aspetta-te')!
-    expect(riquadro).toBeTruthy()
-    for (const k of ['rounded-menu', 'bg-muted', 'text-chat', 'px-4', 'py-btn-inset']) expect(cls(riquadro), k).toContain(k)
-    expect(findAll(riquadro, n => n.tag === 'svg')[0]!.parent!.attrs.class).toContain('text-waiting')
-    expect(textOf(riquadro)).toContain('aspetta te')
-    expect(textOf(riquadro)).toContain('Devo elencare i file della cartella Preventivi')
-    expect(textOf(conId(riquadro, 'aiutante-decidi')!)).toBe('Decidi')
-    expect(textOf(conId(t, 'aiutante-card-figlio')!)).toContain('L’aiutante «Riepiloga i preventivi 2026» chiede:')
+  it('waiting for you: asked once, above the text field or, when it is not there, under its line', () => {
+    const asks = { agentStatus: 'paused-for-approval', pendingApprovals: [childApproval] }
+    const queued = { approvalId: childApproval.meta!.approvalId, agentId: 'sub-1', botId: 'bot-padre', botName: 'Padre', phrase: 'x', category: 'sito-interattivo', when: 950, fromSubagent: true }
+    const there = render(asks, { approvalsAll: [queued], approvalsSnoozed: {}, openGroupId: null })
+    expect(textOf(conId(there, 'card-aiutante-stato')!)).toBe('aspetta te')
+    expect(conId(there, 'aiutante-card-figlio')).toBeUndefined()
+    const later = render(asks, { approvalsAll: [], approvalsSnoozed: {}, openGroupId: null })
+    const card = conId(later, 'aiutante-card-figlio')!
+    expect(textOf(card)).toContain('L’aiutante «Riepiloga i preventivi 2026» chiede:')
+    expect(findAll(card, (n) => n.tag === 'button').map(textOf)).toEqual(expect.arrayContaining(['Consenti', 'Rifiuta']))
   })
 })
 
