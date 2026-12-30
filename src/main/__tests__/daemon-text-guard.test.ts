@@ -62,6 +62,10 @@ const ALLOWED_LITERALS: ReadonlyArray<{ file: string; text: string }> = [
   { file: 'src/shared/agent-message.ts', text: '<messaggio_da' },
   { file: 'src/shared/agent-message.ts', text: 'messaggio_da' },
   { file: 'src/shared/agent-message.ts', text: '</messaggio_da' },
+  // the same mark for what the person writes inside a job (<messaggio_nel_lavoro>)
+  { file: 'src/shared/agent-message.ts', text: '<messaggio_nel_lavoro' },
+  { file: 'src/shared/agent-message.ts', text: 'messaggio_nel_lavoro' },
+  { file: 'src/shared/agent-message.ts', text: '</messaggio_nel_lavoro' },
   // fase 19a (V5): il marcatore invariante della nota dell'utente nella
   // ripresa dopo la presa di controllo (come <messaggio_da_agente>)
   { file: 'src/main/agent/screen.ts', text: '\n\n<nota_utente>' },
