@@ -154,8 +154,8 @@ describe('M4a — ruoli.json sul repo vero', () => {
     const casi: Array<[string, string]> = [
       ['components/Sidebar.tsx:150', 'icona'], ['App.tsx:85', 'icona'], ['components/ImageGalleryCard.tsx:53', 'area'],
       ['GuideView.tsx:163', 'scelta'], ['components/Sidebar.tsx:755', 'scelta'], ['components/plugin/skill-editor.tsx:276', 'riga'],
-      ['GuideView.tsx:147', 'tessera'], ['GuideView.tsx:172', 'a-mano/colore-bot'], ['Chat.tsx:810', 'sospesa'],
-      ['DocumentMarkdown.tsx:161', 'codice'], ['GuideModelStep.tsx:448', 'indicatore'], ['components/PageView.tsx:253', 'azione-discreta'],
+      ['GuideView.tsx:147', 'tessera'], ['GuideView.tsx:172', 'a-mano/colore-bot'], ['Chat.tsx:833', 'sospesa'],
+      ['DocumentMarkdown.tsx:161', 'codice'], ['GuideModelStep.tsx:448', 'indicatore'], ['components/PageView.tsx:272', 'azione-discreta'],
       ['plugin/skill-editor.tsx:420', 'avviso'], ['App.tsx:78', 'azione-principale']
     ]
     for (const [dove, ruolo] of casi) {
