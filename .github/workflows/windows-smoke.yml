@@ -19,7 +19,7 @@ jobs:
     env:
       SANDBOT_TEST_NO_LOCAL_MODELS: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -89,14 +89,14 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
       # The commit pinned in vendor/engramma/engramma.lock.json (v0.8.0-beta.8).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: homun-app/engramma
           ref: f4684afa26496da42b6d712103442a7a648de4f9
