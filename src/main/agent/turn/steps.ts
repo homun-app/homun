@@ -23,7 +23,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, timeLeftWarningChild, JOB_WRAP_UP_MS, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, getRoutine, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -51,7 +51,8 @@ import { followExternalFile, readsExternalFile } from '../external-files'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
-import { LATE_ANSWER_MS } from '../approval-wait'
+import { LATE_ANSWER_MS, answerWaitMs } from '../approval-wait'
+import { jobPlan } from '../../../shared/job-plan'
 
 /** What the card of a routine shows: a change here means the person approved something else. */
 const routineAsShown = (id: unknown): string => {
@@ -96,9 +97,10 @@ import { ensureLocalTurnProvider } from '../../../daemon/local-model'
 import { argGuardVerdict, redactGuardedArgs, userChatTextsOf } from '../arg-guard'
 import { builtinGroupOf } from '../core-tools'
 import { type Approval, type SendMessagePayload } from '../../../shared/types'
-import { subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
-import { closeSubagent, newSubagentBatchId } from '../../store/subagents'
-import { onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
+import { JOB_NEWS_MAX_CHARS, MAX_JOB_NEWS, subagentToolDenyReason, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
+import { documentsBy } from '../../store/library'
+import { updateSubagent, closeSubagent, getSubagent, newSubagentBatchId, subagentsOfBatch } from '../../store/subagents'
+import { onSubagentNews, onSubagentTerminal, subagentsChanged } from '../../../daemon/subagent-ops'
 import { formatUi, ui, UiError } from '../../../shared/ui-text'
 import { keepEnds, TOOL_RESULT_MAX_CHARS } from '../../../shared/keep-ends'
 import { UI } from '../../../shared/ui-messages'
@@ -228,6 +230,18 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   doneBefore = new Map(opts.resume ? doneActions(turnPrep.scopedEntries(), st.turnEntryId).filter(a => !a.name.startsWith('browser_')).flatMap(a => {
     try { return [[refusedCallKey(a.name, JSON.parse(a.arguments)), { once: onlyOnce(a.name), unknown: a.unknown }] as const] } catch { return [] }
   }) : [])
+  // What a job leaves is in reach where you read that it is ready: the last version of each document, once.
+  const showJobDocuments = () => {
+    const batch = opts.extraMeta?.subagentBatch
+    if (opts.initiator !== 'SUBAGENTS_DONE' || typeof batch !== 'string' || opts.extraMeta?.subagentNews || opts.taskId !== undefined) return
+    const rows = subagentsOfBatch(db(), batch)
+    const began = new Map(rows.map(row => [row.id, row.started_at ?? row.created_at]))
+    const finished = new Set(rows.filter(row => row.status === 'done').map(row => row.id))
+    for (const item of documentsBy(began)) {
+      appendSend(agentId, { id: `job_${item.id}_${item.currentVersion}`, name: 'write_document', arguments: '{}' },
+        { type: 'document', id: item.id, title: item.title, version: item.currentVersion, ...(finished.has(item.authorAgentId ?? '') ? {} : { partial: true }) }, emit)
+    }
+  }
   let started = false
   const startWork = () => {
     if (!work || started) return
@@ -266,6 +280,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let sawWeb = priorWeb?.sawWeb ?? false
   let observedPage = priorWeb?.page ?? ''
   if (priorWeb?.contaminated) st.contaminated = true
+  if (opts.resume && turnPrep.scopedEntries().some(e => e.id > st.turnEntryId && e.kind === 'tool-result' && e.meta?.untrusted === true)) ctx.untrustedTurn = true
   for (const result of priorWeb?.links ?? []) noteSeenUrls(ctx.run.seenUrls, result)
   const failures = new BrowserFailures()
   const checkReport = (text:string) => {
@@ -323,6 +338,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   let formRetries = 0
   let continueNudges = 0
   let sourceNudged = false
+  // what the person wrote and nobody has in hand yet
+  let unanswered = 1
   let firstSilenceNudged = false
   let closingPassRefused = false
   let unreadNudged = false
@@ -442,6 +459,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       verifiedRequest: true
     }) === 'allow'
   }
+  let marked = false
   for (let step = 0; step < MAX_STEPS; step++) {
     if (ctx.controller.signal.aborted) break
     assertAttempt()
@@ -466,6 +484,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         }
         const delivered = store && d.jobId !== null ? deliveryTransaction(store,append) : append()
         if (!delivered) continue
+        // the grants of the turn go away just below, as after any outside content
+        if (d.contaminated) st.contaminated = true
+        if (d.untrusted) ctx.untrustedTurn = true
         reading = d.readingPage
         pages?.clear()
         if (pages) turnPrep.turnTools = turnPrep.turnTools.filter(t => t !== readResultTool)
@@ -481,6 +502,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         createdLogin = undefined
         formState = 'unknown'
         st.lastFreeText = ''
+        // New words deserve an answer of their own, even after a job has started, and the way to reach that job is at hand.
+        unanswered++
+        if (st.spawnSucceededThisTurn) turnPrep.activateInTurn(['subagents'])
+        st.spawnSucceededThisTurn = false
         ctx.run.turnAllows.clear()
         ctx.run.turnGrantEpoch++
         noteSeenUrls(ctx.run.seenUrls, d.text)
@@ -490,6 +515,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         // prima del timbro, la riga della pagina letta
         turnPrep.messages.push({ role: 'user', content: stampedUserContent(d.text, delivered.createdAt, turnPrep.sentZone, d.readingPage ?? null), ...(d.images?.length ? { images: d.images } : {}) })
       }
+    }
+    // What this job has read is written down before the model sees it: however it ends, whoever takes the result knows.
+    if (opts.subagent && !marked && (st.contaminated || ctx.untrustedTurn)) {
+      updateSubagent(db(), opts.subagent.id, { contaminated: st.contaminated, untrusted: ctx.untrustedTurn })
+      marked = st.contaminated && ctx.untrustedTurn
     }
     // lo stream ha un abort dedicato: la scadenza ferma SOLO lui, non il turno
     const streamAbort = new AbortController()
@@ -703,7 +733,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       break
     }
     const pendingRevision = midTurnDeliveries.get(agentId)
-    if (pendingRevision?.length && (started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
+    // A request already understood goes to its job even if the person has written again meanwhile: the new
+    // words are read right after, and reach that job or open another. Thrown away, every addition would start
+    // it over.
+    const takesCharge = (name: string) => ctx.userDelegationTurn && name === 'spawn_subagent'
+    if (pendingRevision?.length && !final.toolCalls?.some(c => takesCharge(c.name)) && (opts.subagent || started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
       updateEntryContent(entry.id,'')
       if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
       startWork()
@@ -912,7 +946,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // R1: consegna con le regole comuni; se il turno la declina
           // (doppione, tetto) il testo resta ragionamento nella entry
           await turnPrep.access.check()
-          if (ctx.deliverFinalText(reply, entry)) reportSources(reply)
+          if (ctx.deliverFinalText(reply, entry)) {
+            reportSources(reply)
+            showJobDocuments()
+          }
           else updateEntryContent(entry.id, text)
           // Q3 (fase squadra): il testo finale di un turno aperto da un
           // altro bot torna da solo al mittente del filo (a fine turno)
@@ -1060,11 +1097,17 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let seriesStopped = false
     // The browser shows one page: a second one opened in the same message replaces the first
     let openedPage = false
+    // calls that gave the work to a helper, or told one what changes
+    let handedOver = 0
+    let stillToDo = false
+    // notes, tools looked up and words already said: no answer waits for them once the work is handed over
+    const aside = final.toolCalls.filter(c => ['update_self', 'update_state', 'find_tools', 'memory', 'recall_memory', 'update_memory', 'message_user', 'send_to_user'].includes(c.name)).length
+    const saidBefore = ctx.deliveredTexts.length
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
       assertAttempt()
-      if (midTurnDeliveries.get(agentId)?.length) {
+      if (midTurnDeliveries.get(agentId)?.length && !takesCharge(call.name)) {
         turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Request changed. This action was not executed.'})
         continue
       }
@@ -3570,6 +3613,28 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       // fase 12 (punto 3): la CONSEGNA del figlio — chiude il sottoagente
       // (status, summary, report_path) e passa al controllo del lotto (punto
       // 5). Il turno del figlio termina lì, come pass
+      if (call.name === 'update_job') {
+        const news = typeof input.news === 'string' ? input.news.trim().slice(0, JOB_NEWS_MAX_CHARS) : ''
+        const told = news ? turnPrep.scopedEntries().filter(e => e.kind === 'tool-call' && e.content === 'update_job' && e.meta?.news === true).length : 0
+        // with the last step at hand the result itself is about to arrive: said twice, it is the same thing
+        const plan = jobPlan([...turnPrep.scopedEntries(), { kind: 'tool-call', content: 'update_job', meta: { arguments: call.arguments } }])
+        const nearlyOver = plan !== null && plan.done >= plan.steps.length - 1
+        const send = !!opts.subagent && !!news && told < MAX_JOB_NEWS && !nearlyOver
+        const jobEntry = ctx.add({
+          agentId, kind: 'tool-call', role: 'assistant', content: 'update_job',
+          meta: { id: call.id, name: 'update_job', arguments: call.arguments, ...(send ? { news: true } : {}) }
+        })
+        emit({ type: 'entries', agentId, entries: [jobEntry] })
+        const row = opts.subagent && send ? getSubagent(db(), opts.subagent.id) : null
+        if (opts.subagent) subagentsChanged(opts.subagent.parentId, emit)
+        if (row) onSubagentNews(db(), { ...row, contaminated: st.contaminated || row.contaminated === 1 ? 1 : 0 }, news)
+        const output = !opts.subagent ? 'update_job is only valid inside a job.'
+          : news && !send ? (told >= MAX_JOB_NEWS ? 'Already told: go on, the rest arrives at the end with wake_parent.' : 'Not told now: you are about to finish, put it in the summary of wake_parent.') : 'ok, go on with the work'
+        const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: output, meta: { callId: call.id } })
+        emit({ type: 'entries', agentId, entries: [res] })
+        turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: output })
+        continue
+      }
       if (call.name === 'wake_parent') {
         const wakeEntry = ctx.add({
           agentId, kind: 'tool-call', role: 'assistant', content: 'wake_parent',
@@ -3625,7 +3690,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           inSubagent: opts.subagent !== undefined,
           parentTaskId: opts.taskId,
           untrustedTurn: ctx.untrustedTurn,
+          contaminated: st.contaminated,
           automatic: ctx.automatic,
+          // the person is in the chat: it never stands still to watch a job
+          atOnce: ctx.liveReplyTurn,
           // Q1 (fase squadra): il figlio di un turno di squadra ne eredita la squadra
           ...(squad ? { squadId: squad.id } : {}),
           language: turnPrep.userLang,
@@ -3647,8 +3715,20 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           st.spawnSucceededThisTurn = true
         }
         if (result.changed) subagentsChanged(agentId, emit)
+        if (result.changed && call.name !== 'stop_subagent') handedOver++
+        if (typeof input.still_to_do === 'string' && input.still_to_do.trim()) stillToDo = true
         // T1: il meta del result (subagentNews) attraversa e alimenta la
         // serie del loop-guard (l'attesa su un figlio che avanza non conta)
+        // The result of a job that read outside content is outside content here too, and takes away the grants of the turn.
+        if (result.contaminated || result.untrusted) {
+          result.output = formatExternalDataEvidence('subagent', result.output)
+          // written on the result too: a turn that a restart takes up again starts from the same marks
+          result.meta = { ...result.meta, externalData: true, ...(result.untrusted ? { untrusted: true } : {}) }
+          ctx.run.turnAllows.clear()
+          ctx.run.turnGrantEpoch++
+          st.contaminated = true
+          if (result.untrusted) ctx.untrustedTurn = true
+        }
         const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: result.output, meta: { callId: call.id, ...(result.meta ?? {}) } })
           emit({ type: 'entries', agentId, entries: [res] })
           turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: result.output })
@@ -5042,8 +5122,33 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         lastToolMsg.content = `${lastToolMsg.content}\n${warn}`
       }
     }
+    // At every step from then on: a job that goes on searching must read it again.
+    const until = opts.subagent && getSubagent(db(), opts.subagent.id)?.deadline_at
+    const timeLeft = opts.subagent && until ? until + answerWaitMs(opts.subagent.id) - Date.now() : Infinity
+    if (timeLeft < JOB_WRAP_UP_MS) {
+      const lastToolMsg = [...turnPrep.messages].reverse().find((m) => m.role === 'tool')
+      if (lastToolMsg) lastToolMsg.content = `${lastToolMsg.content}\n${timeLeftWarningChild(timeLeft)}`
+    }
     // SV7: una protezione della serie ha fermato il turno in questo passo
     if (st.streakStop) break
+    // The work is in other hands and the sentence for the person is already written: the chat is free again
+    // now, without asking the model for the same sentence once more.
+    const say = (): boolean => {
+      // the sentence of this step, not a second one about a job already announced
+      st.spawnSucceededThisTurn = false
+      return ctx.deliverFinalText(text, entry)
+    }
+    if (ctx.userDelegationTurn && handedOver > 0 && handedOver + aside === final.toolCalls.length &&
+        (ctx.deliveredTexts.length > saidBefore || say())) {
+      unanswered = Math.max(0, unanswered - handedOver)
+      if (!unanswered && !stillToDo && !midTurnDeliveries.get(agentId)?.length) {
+        turnPrep.finished = true
+        break
+      }
+      // something else was asked, and what is said about it is not the same sentence again
+      st.spawnSucceededThisTurn = false
+      turnPrep.activateInTurn(['subagents'])
+    }
     // correzione C1: pass ha chiuso il turno di gruppo (niente altre chiamate).
     // fase 12: anche wake_parent chiude il turno del FIGLIO lì
     if (turnPrep.awaitingUser || st.passedSilence || st.wakeDone || ctx.controller.signal.aborted) break

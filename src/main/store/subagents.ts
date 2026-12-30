@@ -161,7 +161,9 @@ export interface SubagentPatch {
   status?: SubagentStatus
   summary?: string
   report_path?: string
+  /** both only ever go up: a job does not become cleaner */
   contaminated?: boolean
+  untrusted?: boolean
   woken?: boolean
   /** correzione J2: la RIAPERTURA azzera anche il sigillo (nuovo lotto da sigillare) */
   sealed?: boolean
@@ -182,7 +184,7 @@ export function updateSubagent(db: DatabaseSync, id: string, patch: SubagentPatc
   if (!cur) return null
   db.prepare(`
     UPDATE subagents SET
-      status = ?, summary = ?, report_path = ?, contaminated = ?, woken = ?, sealed = ?,
+      status = ?, summary = ?, report_path = ?, contaminated = ?, untrusted = ?, woken = ?, sealed = ?,
       started_at = ?, finished_at = ?, deadline_at = ?, batch_id = ?, parent_entry_id = ?
     WHERE id = ?
   `).run(
@@ -190,6 +192,7 @@ export function updateSubagent(db: DatabaseSync, id: string, patch: SubagentPatc
     patch.summary !== undefined ? patch.summary : cur.summary,
     patch.report_path !== undefined ? patch.report_path : cur.report_path,
     patch.contaminated === true || cur.contaminated === 1 ? 1 : 0,
+    patch.untrusted === true || cur.untrusted === 1 ? 1 : 0,
     // woken NON è monotono: la riapertura con message_subagent lo azzera (il
     // lotto nuovo va svegliato di nuovo); lo stesso vale per sealed (J2)
     patch.woken !== undefined ? (patch.woken ? 1 : 0) : cur.woken,

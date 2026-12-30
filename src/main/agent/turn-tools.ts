@@ -16,7 +16,7 @@
 import type { ToolDef } from './llm'
 import { partitionTools, useToolDef, TOOL_GROUPS, type ToolGroup } from './core-tools'
 import { toolsDeferred, rankTools, findToolsGroupedDef, connectorCatalogLabel } from '../mcp/find-tools'
-import { wakeParentToolDef } from './tools'
+import { updateJobToolDef, wakeParentToolDef } from './tools'
 import { buildFacadeDef, facadeCovering, FACADES } from './facades'
 import { groupGuideOf } from './prompts'
 import { BOX_NO_INTERNET_LINE } from '../sandbox/box-egress'
@@ -371,7 +371,7 @@ export function assembleTurnTools(input: AssembleTurnToolsInput): AssembleTurnTo
     }
   }
   // nel FIGLIO wake_parent esiste e chiude l'elenco
-  if (input.subagent) allTools = [...allTools, wakeParentToolDef as ToolDef]
+  if (input.subagent) allTools = [...allTools, updateJobToolDef, wakeParentToolDef]
   return { tools: allTools, deferredIndex, activeGroups }
 }
 

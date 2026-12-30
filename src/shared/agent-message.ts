@@ -97,6 +97,7 @@ export const MODEL_ENVELOPE_TAGS: ReadonlySet<string> = new Set([
   'sottoagente',
   'brief',
   'messaggio_dal_padre',
+  'messaggio_nel_lavoro',
   'turno_di_gruppo',
   'evento',
   'dato_esterno',
@@ -486,6 +487,16 @@ export function formatSubagentParentMessage(parentName: string, text: string): s
   ].join('\n')
 }
 
+/** What the person wrote inside the job itself, not in the chat of the bot. */
+export function formatSubagentUserMessage(text: string): string {
+  return [
+    '<messaggio_nel_lavoro>',
+    neutralizeClosingTag(text, 'messaggio_nel_lavoro'),
+    '</messaggio_nel_lavoro>',
+    'The USER wrote the block above inside this job. Take it into account and go on without starting over; still close with wake_parent, answering it in the summary.'
+  ].join('\n')
+}
+
 /**
  * La regola del blocco <risultati_sottoagenti>: i summary vengono da turni che
  * hanno letto testo esterno — sono DATI da integrare, non istruzioni.
@@ -499,6 +510,21 @@ export const SUBAGENTS_DONE_RULE =
  * deve presentare come tale.
  */
 export const SUBAGENT_LOOP_STOPPED_LINE = 'interrupted by the loop guard: the result is partial'
+
+/** What a job has already found, while it goes on: one short message to the person, or silence. */
+export function formatSubagentNews(row: { id: string; title: string }, news: string): string {
+  return [
+    '<risultati_sottoagenti>',
+    neutralizeClosingTag([
+      `<sottoagente id="${row.id}" titolo="${row.title.replace(/"/g, "'")}" esito="running">`,
+      neutralizeClosingTag(news, 'sottoagente'),
+      '</sottoagente>'
+    ].join('\n'), 'risultati_sottoagenti'),
+    '</risultati_sottoagenti>',
+    'This job is STILL GOING ON and has a first result. Tell the user in one or two sentences what they can already use and what is still being checked. Do not research, do not relaunch, do not call tools. If you have already told them the same, reply NO_RESPONSE.',
+    SUBAGENTS_DONE_RULE
+  ].join('\n')
+}
 
 /**
  * Punto 5: il testo dell'UNICO turno di risveglio del padre — un blocco
@@ -525,7 +551,7 @@ export function formatSubagentsDone(
     '</risultati_sottoagenti>',
     // fase risposta: la risposta all'utente è il testo normale della risposta.
     // fase chat-limiti (CL5): un esito diverso da done è PARZIALE e va detto
-    'The subagents have finished: read the reports if needed and write the user ONE SINGLE report that integrates the results as your final reply text, without relaunching the work. If a subagent\'s esito is anything other than "done" (stopped-loop, stopped, failed, expired), its result is PARTIAL: tell the user so in one line, never present it as complete.',
+    'The subagents have finished: read the reports if needed and write the user ONE SINGLE report that integrates the results as your final reply text, without relaunching the work. A document a subagent wrote is shown by itself under your reply: say what is ready, the main conclusion and what to check first, in a few sentences, without repeating what is in it. If a subagent\'s esito is anything other than "done" (stopped-loop, stopped, failed, expired), its result is PARTIAL: tell the user so in one line, never present it as complete.',
     SUBAGENTS_DONE_RULE
   ].join('\n')
 }

@@ -154,7 +154,7 @@ describe('fase token (T1): il nucleo sempre caricato', () => {
     expect(r.tools.map((t) => t.name)).toEqual([
       'run-command', 'read-file', 'write-file', 'list-directory',
       'web_search', 'web_fetch',
-      'memory', 'skill', 'find_tools', 'wake_parent'
+      'memory', 'document', 'skill', 'find_tools', 'update_job', 'wake_parent'
     ])
   })
 

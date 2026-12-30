@@ -96,3 +96,10 @@ describe('fase 16 (U3) / 17a: testi di stato e aria-label (dal catalogo it)', ()
     expect(T(a)).toBe('Nanna è contento')
   })
 })
+
+it('a bot whose chat is free is at work while a job it handed over goes on, and what waits for you comes first', () => {
+  expect(botStateFor({ status: 'idle', openJobs: 1 })).toBe('thinking')
+  expect(botStateFor({ status: 'idle', openJobs: 0 })).toBe('idle')
+  expect(botStateFor({ status: 'paused-for-approval', openJobs: 1 })).toBe('waiting')
+  expect(botStateFor({ status: 'offline', openJobs: 1 })).toBe('idle')
+})

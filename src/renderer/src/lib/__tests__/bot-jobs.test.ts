@@ -47,6 +47,22 @@ describe('the jobs of a bot', () => {
     expect(jobs({ entries: alone }).map((j) => j.key)).toEqual(jobs({ entries: alone, state: 'working' }).map((j) => j.key))
   })
 
+  it('keeps one job when you add something while it works, with the name it had', () => {
+    id = 0
+    const first = you('Confronta treno e pullman')
+    const entries = [first, entry('tool-call', 'assistant', 'web_fetch', { id: 'a' }), entry('tool-result', 'tool', 'x', { callId: 'a' }), you('Non prima delle 8', { revisionOf: first.id }), entry('tool-call', 'assistant', 'web_fetch', { id: 'b' })]
+    const all = jobs({ entries, state: 'working' })
+    expect(all.map((j) => [j.title, j.now, j.entries.length])).toEqual([['Confronta treno e pullman', true, 5]])
+    expect(jobTalk(all[0]!.entries).map((e) => e.content)).toEqual(['Confronta treno e pullman', 'Non prima delle 8'])
+  })
+
+  it('gives one job to a request that was handed over: the helper, not the chat that answered', () => {
+    id = 0
+    const entries = [you('Come torno a Napoli?'), entry('tool-call', 'assistant', 'spawn_subagent', { id: 'a' }), entry('tool-result', 'tool', 'ok', { callId: 'a' })]
+    expect(jobs({ entries, state: 'working' })).toEqual([])
+    expect(jobs({ entries: [...entries, says('Cerco e ti preparo il documento')] })).toEqual([])
+  })
+
   it('ties a run of a routine to what was written then, once', () => {
     id = 0
     const entries = [you('Fai il riepilogo', { initiator: 'ROUTINE', routineTitle: 'Novità' }), says('Tre novità'), you('Grazie')]
@@ -59,6 +75,24 @@ describe('the jobs of a bot', () => {
   it('leaves out what it does for a team', () => {
     id = 0
     expect(jobs({ entries: [you('Controlla', { groupId: 3 })], state: 'working' })).toEqual([])
+  })
+
+  it('does not make a job of a look at the one on the way, but keeps what was really done besides', () => {
+    id = 0
+    const call = (n: string): TranscriptEntry => entry('tool-call', 'assistant', n, { id: n + id })
+    const entries = [you('dammi quello che hai'), call('check_subagent'), call('read_document'), says('Finora ho questo'),
+      you('Leggi il contratto'), call('read_document'), says('Dice così'), you('E intanto cerca un hotel'), call('check_subagent'), call('web_search'), says('Eccoli')]
+    expect(jobs({ entries }).map((j) => j.title)).toEqual(['E intanto cerca un hotel', 'Leggi il contratto'])
+  })
+
+  it('leaves out what was refused and what a job brings back later, unless it waits for you', () => {
+    id = 0
+    const call = (n: string, more: object = {}): TranscriptEntry[] => { const k = n + ++id; return [entry('tool-call', 'assistant', n, { id: k }), entry('tool-result', 'system', 'x', { callId: k, ...more })] }
+    const asked = [you('dammi quello che hai'), ...call('check_subagent'), ...call('update_memory'), ...call('use-app', { notRun: true }), says('Finora ho questo')]
+    const back = [you('<risultati_sottoagenti>', { initiator: 'SUBAGENTS_DONE' }), ...call('edit_document')]
+    expect(jobs({ entries: [...asked, ...back] })).toEqual([])
+    expect(jobs({ entries: [...asked, ...back], state: 'working' })).toEqual([])
+    expect(jobs({ entries: [...asked, ...back], state: 'waiting' }).map((j) => j.group)).toEqual(['waiting'])
   })
 
   it('lists its helpers, and the ones that need an answer wait', () => {

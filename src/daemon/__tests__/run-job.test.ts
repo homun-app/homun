@@ -30,7 +30,7 @@ beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(JOBS_DDL)
   db.exec(ROUTINE_RUNS_DDL)
-  db.exec('CREATE TABLE entries(id INTEGER PRIMARY KEY, agent_id TEXT, kind TEXT, role TEXT, meta TEXT)')
+  db.exec('CREATE TABLE entries(id INTEGER PRIMARY KEY, agent_id TEXT, kind TEXT, role TEXT, meta TEXT, created_at INTEGER)')
   db.exec('CREATE TABLE effect_receipts(root INTEGER, operation TEXT, state TEXT, PRIMARY KEY(root, operation))')
   // fase 8: il runner legge titolo e ORIGINE del task (correzione B1) dalla
   // propria connessione
@@ -473,6 +473,38 @@ describe('makeJobRunner: subagent-run', () => {
     expect(log).toHaveLength(0)
   })
 
+  it('a message that arrives after the last step opens the work again, as a batch of its own', async () => {
+    db.prepare("UPDATE subagents SET status = 'done', woken = 1 WHERE id = 'sub_k1'").run()
+    const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi' }, runAt: 0, now: 0 })!
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(job, emit)
+    expect(log[0]!.text).toContain('anche i prezzi')
+    const row = db.prepare('SELECT status, batch_id, woken, sealed FROM subagents WHERE id = ?').get('sub_k1') as Record<string, unknown>
+    expect(row).toMatchObject({ status: 'running', woken: 0, sealed: 1 })
+    expect(row.batch_id).not.toBe('b1')
+  })
+
+  it('a message left behind does not start again after the person pressed Stop in the chat, and keeps the mark of outside content', async () => {
+    const left = (at: number) => enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi', contaminated: true }, runAt: 0, now: at })!
+    const parent = (db.prepare("SELECT parent_id FROM subagents WHERE id = 'sub_k1'").get() as { parent_id: string }).parent_id
+    db.prepare("INSERT INTO entries(agent_id, kind, role, meta, created_at) VALUES (?, 'event', 'system', ?, 50)").run(parent, JSON.stringify({ turnEnd: 'STOPPED', stopReason: 'interrupt', stoppedByUser: true }))
+    db.prepare("UPDATE subagents SET status = 'done', woken = 1 WHERE id = 'sub_k1'").run()
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(left(40), emit)
+    expect(log).toHaveLength(0)
+    await makeJobRunner(db, fakeTurn(log))(left(60), emit)
+    expect(log).toHaveLength(1)
+    expect(log[0]!.opts).toMatchObject({ contaminated: true })
+  })
+
+  it('a message does not open again a work the person stopped', async () => {
+    db.prepare("UPDATE subagents SET status = 'stopped' WHERE id = 'sub_k1'").run()
+    const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', message: 'anche i prezzi' }, runAt: 0, now: 0 })!
+    const log: Seen[] = []
+    await makeJobRunner(db, fakeTurn(log))(job, emit)
+    expect(log).toHaveLength(0)
+  })
+
   it('ripresa R1: payload.entryId → resume, senza riscrivere il brief', async () => {
     const job = enqueueJob(db, { agentId: 'sub_k1', kind: 'subagent-run', payload: { subagentId: 'sub_k1', first: true, entryId: 7 }, runAt: 0, now: 0 })!
     const log: Seen[] = []
@@ -806,11 +838,11 @@ it('allows the normal retry when there is no receipt or terminal', async () => {
   const run = makeJobRunner(db, async (_agent, _text, _emit, _images, opts) => {
     if (++calls === 1) {
       opts?.onTurnEntry?.(1)
-      db.prepare("INSERT INTO entries VALUES(1,'a2','message','user',?)").run(JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Alfa' }))
+      db.prepare("INSERT INTO entries(id,agent_id,kind,role,meta) VALUES(1,'a2','message','user',?)").run(JSON.stringify({ initiator: 'ROUTINE', routineTitle: 'Alfa' }))
       throw Error('timeout')
     }
     expect(opts?.resume?.entryId).toBe(1)
-    db.prepare("INSERT INTO entries VALUES(2,'a2','event','system',?)").run(JSON.stringify({ turnEnd: 'FINISHED' }))
+    db.prepare("INSERT INTO entries(id,agent_id,kind,role,meta) VALUES(2,'a2','event','system',?)").run(JSON.stringify({ turnEnd: 'FINISHED' }))
   })
   for (const now of [10, 100000]) {
     const worker = new JobWorker(db, { now: () => now, runJob: run }, emit)

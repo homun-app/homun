@@ -108,13 +108,11 @@ import { ui } from '../../shared/ui-text'
 import { UI } from '../../shared/ui-messages'
 import {
   running,
-  midTurnDeliveries,
   takeTraceTurnId,
   sessionKeyOf,
   uiSystemEntry,
   emitLastEntry,
-  type Emitter,
-  type MidTurnDelivery
+  type Emitter
 } from './turn/shared'
 import { openTurnContext } from './turn/context'
 import { createTurnHelpers } from './turn/helpers'
@@ -127,25 +125,7 @@ export { buildMessages } from './history'
 /** B2: perché la risposta è vuota, quando lo si sa (il codice della notice; '' = non si sa). */
 export type EmptyReplyWhy = '' | 'reasoning' | 'noOutput'
 
-/**
- * M5: registra un messaggio per la consegna al turno in corso. Torna false se
- * non c'è un turno che può prenderlo (libero, fermo su un'approval, in
- * corse di chiusura): il chiamante lo lascia in coda come oggi.
- */
-export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery, store?: DatabaseSync): boolean {
-  const run = running.get(agentId)
-  if (!run || run.lookAround || run.introducing || run.controller.signal.aborted) return false
-  // fermo su un'approval → NON si consegna: vale la supersede di sempre
-  // (il messaggio sostituisce il turno, enqueue.ts lo gestisce)
-  if (run.approvals.size > 0) return false
-  afterDeliveryCommit(store, () => {
-    if (running.get(agentId) !== run || run.controller.signal.aborted) return
-    const list = midTurnDeliveries.get(agentId) ?? []
-    list.push(delivery)
-    midTurnDeliveries.set(agentId, list)
-  })
-  return true
-}
+export { deliverToRunningTurn } from './turn/shared'
 
 export function awaitingApproval(agentId: string, id: string): boolean {
   const run = running.get(agentId)
@@ -327,7 +307,11 @@ export interface SubagentToolDeps {
   /** se il turno gira in un task, i risultati del figlio tornano al task */
   parentTaskId?: number
   untrustedTurn: boolean
+  /** the turn has read outside content: what it hands over carries the mark */
+  contaminated?: boolean
   automatic: boolean
+  /** a person is in the chat: nothing here may keep it waiting */
+  atOnce?: boolean
   /** Q1 (fase squadra): la squadra del turno (il figlio eredita l'autonomia) */
   squadId?: number
   /** Q7 (fase squadra): la lingua della conversazione (il brief la porta) */
@@ -347,6 +331,9 @@ export interface SubagentToolResult {
   changed?: boolean
   /** T1 (fase web-strategia): meta del tool-result (subagentNews per la serie del loop-guard) */
   meta?: Record<string, unknown>
+  /** the marks of the job whose result this is: the turn that reads it takes them on */
+  contaminated?: boolean
+  untrusted?: boolean
 }
 
 export async function runTurn(agentId: string, userText: string, emit: Emitter, images?: string[], opts: RunTurnOptions = {}): Promise<void> {

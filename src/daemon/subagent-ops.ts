@@ -13,7 +13,7 @@ import {
   getSubagent, closeSubagent, wakeBatch, sealBatch, unsealedBatches,
   unwokenBatches, expiredSubagents, type SubagentRow
 } from '../main/store/subagents'
-import { formatSubagentsDone } from '../shared/agent-message'
+import { formatSubagentNews, formatSubagentsDone } from '../shared/agent-message'
 import { expiredSummary } from '../main/agent/subagents'
 import { answerWaitMs } from '../main/agent/approval-wait'
 import { getEntries } from '../main/store/db'
@@ -91,6 +91,29 @@ function checkBatch(db: DatabaseSync, batchId: string, emit: Emitter): boolean {
 export function sealTurnBatch(db: DatabaseSync, batchId: string, emit: Emitter): void {
   sealBatch(db, batchId)
   checkBatch(db, batchId, emit)
+}
+
+/**
+ * A job found something the person can already use: its parent tells it in the chat, and the work goes on.
+ * It travels like the final result, as data and with the same marks on where it comes from.
+ */
+export function onSubagentNews(db: DatabaseSync, row: SubagentRow, news: string): void {
+  if (row.parent_task_id != null || row.automatic) return
+  const parentEntryId = batchOrigin([row])
+  const now = Date.now()
+  enqueueJob(db, {
+    agentId: row.parent_id,
+    kind: 'user-message',
+    payload: {
+      text: formatSubagentNews(row, news),
+      initiator: 'SUBAGENTS_DONE',
+      extraMeta: { subagentBatch: row.batch_id, subagentNews: true, ...(parentEntryId ? { parentEntryId } : {}) },
+      ...(row.untrusted ? { untrusted: true } : {}),
+      ...(row.contaminated ? { contaminated: true } : {})
+    },
+    runAt: now,
+    now
+  })
 }
 
 /** Il testo del risveglio: il formatter VERO del blocco <risultati_sottoagenti>. */

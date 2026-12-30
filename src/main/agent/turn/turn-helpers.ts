@@ -14,7 +14,8 @@ import { isNeverAuto, commandKey } from '../permission-rules'
 import { proxyReadTurnKey, COMPOSIO_PROXY_EXECUTE_TOOL, toolBatchOf, batchActions, composioActionKey } from '../../connectors/tool-batch'
 import { type TurnRetry, type UiText } from '../../../shared/types'
 import { formatUi, ui } from '../../../shared/ui-text'
-import { loopUiLanguage, running } from './shared'
+import { formatSubagentParentMessage } from '../../../shared/agent-message'
+import { deliverToRunningTurn, loopUiLanguage, running } from './shared'
 import type { EmptyReplyWhy, RunTurnOptions, SubagentToolDeps, SubagentToolResult } from '../loop'
 
 /**
@@ -219,6 +220,8 @@ export async function runSubagentTool(
     return { output: 'not available to subagents: no subagents inside subagents' }
   }
   const deadlineMin = getSetting<number>('subagents.deadlineMin', DEFAULT_SUBAGENT_DEADLINE_MIN)
+  // Words written after reading outside content carry that mark into the job: they are not the person's own.
+  const origin = { ...(deps.contaminated ? { contaminated: true } : {}), ...(deps.untrustedTurn ? { untrusted: true } : {}) }
 
   if (call.name === 'spawn_subagent') {
     if (deps.inGroupTurn) {
@@ -253,11 +256,13 @@ export async function runSubagentTool(
       deadlineAt: now + deadlineMin * 60_000, createdAt: now,
       untrusted: deps.untrustedTurn, automatic: deps.automatic
     })
+    // on the row too: it holds through a restart, a deadline or a stop, and goes back to the chat with the result
+    if (deps.contaminated) updateSubagent(database, childId, origin)
     const { enqueueJob } = await import('../../store/jobs')
     enqueueJob(database, {
       agentId: childId, kind: 'subagent-run',
       payload: {
-        subagentId: childId, first: true,
+        subagentId: childId, first: true, ...origin,
         ...(deps.squadId !== undefined ? { squadId: deps.squadId } : {}),
         // Q7: il brief del figlio porta la lingua della conversazione
         ...(deps.language ? { language: deps.language } : {})
@@ -267,7 +272,7 @@ export async function runSubagentTool(
     return {
       // R8.2: il result riuscito chiude col richiamo a spawnare SUBITO gli
       // altri pezzi indipendenti, nello stesso turno
-      output: `Subagent "${title}" launched (id ${childId}): it works in parallel; the batch results all arrive together when the last one finishes. Do not wait for it in a loop.\n${SPAWN_SIBLINGS_RULE}`,
+      output: `Subagent "${title}" launched (id ${childId}): it works in parallel; the batch results all arrive together when the last one finishes. Do not wait for it in a loop.\n${deps.atOnce ? HANDED_OVER_RULE : SPAWN_SIBLINGS_RULE}`,
       card: { type: 'subagent', subagentId: childId, title },
       changed: true
     }
@@ -309,6 +314,8 @@ export async function runSubagentTool(
         } catch {
           activity = String(lastCall.meta?.name ?? '')
         }
+        // After outside content the target is a word of the page, not of the job: the name of the tool is enough.
+        if (fresh.contaminated || fresh.untrusted) activity = String(lastCall.meta?.name)
       }
       const now = Date.now()
       const elapsed = Math.max(0, Math.round((now - fresh.created_at) / 60_000))
@@ -325,11 +332,18 @@ export async function runSubagentTool(
       }
       return lines.join('\n')
     }
+    // A result carries the marks of the job that made it, as when it arrives by itself.
+    const marks = (): Pick<SubagentToolResult, 'contaminated' | 'untrusted'> => {
+      const fresh = getSubagent(database, row.id, root) ?? row
+      if (subagentInProgress(fresh.status)) return {}
+      return { ...(fresh.contaminated ? { contaminated: true } : {}), ...(fresh.untrusted ? { untrusted: true } : {}) }
+    }
     if (!subagentInProgress(row.status)) {
       // terminale: la risposta di oggi, immediata
       subagentEmptyWaits.delete(`${agentId}:${row.id}`)
-      return { output: render() }
+      return { output: render(), ...marks() }
     }
+    if (deps.atOnce) return { output: `${render()}\nIt goes on by itself: answer the user now with what is above.`, meta: { subagentNews: true } }
     const wait = await waitForSubagentChange({
       snapshot,
       sleep: subagentWaitSleep,
@@ -341,7 +355,7 @@ export async function runSubagentTool(
     if (wait.changed) {
       // la novità azzera le attese a vuoto
       subagentEmptyWaits.delete(key)
-      return { output, meta: { subagentNews: true } }
+      return { output, meta: { subagentNews: true }, ...marks() }
     }
     const empty = noNewsWaitCount(subagentEmptyWaits.get(key) ?? 0, wait)
     subagentEmptyWaits.set(key, empty)
@@ -368,12 +382,20 @@ export async function runSubagentTool(
         deadline_at: now + deadlineMin * 60_000
       })
     }
+    if (deps.contaminated || deps.untrustedTurn) updateSubagent(database, row.id, origin)
     const { enqueueJob } = await import('../../store/jobs')
-    enqueueJob(database, {
+    const job = enqueueJob(database, {
       agentId: row.id, kind: 'subagent-run',
-      payload: { subagentId: row.id, message: text },
+      payload: { subagentId: row.id, message: text, ...origin },
       runAt: now, now
     })
+    // At work it reads it at its next step, like a message of yours. The queued copy is used up there,
+    // and starts a turn of its own only if this one ends first.
+    if (!reopened && job && deliverToRunningTurn(row.id, {
+      jobId: job.id, text: formatSubagentParentMessage(getAgent(agentId)?.name ?? agentId, text), ...origin
+    }, database)) {
+      return { output: `"${row.title}" (id ${row.id}) is at work and reads this message at its next step, without starting over. Tell the user in one sentence what changes.`, changed: true }
+    }
     return {
       output: reopened
         ? `Subagent "${row.title}" (id ${row.id}) REOPENED on this message: it works and the result arrives when this turn's batch has closed.`
@@ -405,6 +427,11 @@ export const stepsLeftWarning = (left: number): string =>
 /** SV7: l'avviso per il FIGLIO (chiama wake_parent con quello che ha). */
 export const stepsLeftWarningChild = (left: number): string =>
   `[${left} steps left in this turn: wrap up now — call wake_parent with what you have.]`
+
+/** From here on a job writes down what it has: past its time it is stopped, and what is only in its head is lost. */
+export const JOB_WRAP_UP_MS = 7 * 60_000
+export const timeLeftWarningChild = (ms: number): string =>
+  `[About ${Math.max(1, Math.floor(ms / 60_000))} minutes left for this job: stop searching. Write what you have in the document now, say what is still to be checked, then call wake_parent.]`
 
 /**
  * Fase 8 (punto 2): chiave della grant "Consenti per questo turno" — lo stesso
@@ -528,6 +555,8 @@ export const toolStuckNudge = (tool: string): string =>
  * Il simulatore dell'eval la usa per lo stesso result.
  */
 export const SPAWN_SIBLINGS_RULE = 'Spawn the other independent pieces now, in this same turn; do not research them yourself.'
+/** In the chat of a person one request is one job, and the chat is theirs again at once. */
+export const HANDED_OVER_RULE = 'If the request has other independent pieces, spawn them now. Otherwise close with ONE sentence to the user: what you understood and what will be ready. Do not research it yourself.'
 
 /**
  * T1: le attese di check_subagent SENZA novità, CONSECUTIVE per figlio (chiave

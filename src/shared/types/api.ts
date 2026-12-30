@@ -300,6 +300,8 @@ export interface SandbotApi {
   // fase 12: sottoagenti del padre (card + pannello) e bottone Ferma
   listSubagents(parentId: string): Promise<SubagentInfo[]>
   stopSubagent(id: string): Promise<void>
+  /** What the person writes inside a job: read at its next step, or it opens the job again. */
+  messageSubagent(id: string, text: string): Promise<void>
   /**
    * Fase 19a (V3): lo schermo del bot. screen:open avvia il browser (lazy) e
    * torna l'URL WebSocket con una capability MONOUSO (scade in 30 s); con

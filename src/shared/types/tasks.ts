@@ -19,6 +19,8 @@ export interface TaskInfo {
 // ---- sottoagenti (fase 12, §L7/T5) ----
 
 /** Un sottoagente del padre così come lo vede la UI (tabella subagents + stato live dell'agente figlio). */
+export interface JobPlan { steps: string[]; done: number }
+
 export interface SubagentInfo {
   id: string
   parentId: string
@@ -39,6 +41,8 @@ export interface SubagentInfo {
   agentStatus: AgentStatus | null
   /** AH3 (fase aiutanti): i passi fatti (chiamate di strumento nel suo transcript) */
   steps: number
+  /** the steps the job said it would take, and how many are done; null when it said none */
+  plan?: JobPlan | null
   /**
    * AH2 (fase aiutanti): le approvazioni PENDING del figlio APERTO, lette dal
    * SUO transcript (la STESSA approvazione, nessuna copia nel DB) — la chat

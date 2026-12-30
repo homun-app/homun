@@ -217,10 +217,21 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
     // figlio è un agente con le sue entry). Un figlio già terminale (stop o
     // scadenza arrivati prima del job) non parte.
     if (job.kind === 'subagent-run') {
-      const p = job.payload as { subagentId: string; first?: boolean; message?: string; entryId?: number; squadId?: number; language?: 'it' | 'en' }
+      const p = job.payload as { subagentId: string; first?: boolean; message?: string; byUser?: boolean; contaminated?: boolean; untrusted?: boolean; entryId?: number; squadId?: number; language?: 'it' | 'en' }
       const { getSubagent, updateSubagent, isTerminalStatus } = await import('../main/store/subagents')
       const row = getSubagent(db, p.subagentId, currentMission() ?? null)
-      if (!row || row.id !== job.agent_id || isTerminalStatus(row.status)) return
+      if (!row || row.id !== job.agent_id) return
+      if (isTerminalStatus(row.status)) {
+        // What the parent added arrived after the last step: the work opens again on it, as a batch of its own.
+        if (p.message === undefined || (row.status !== 'done' && row.status !== 'failed')) return
+        // Unless the person stopped the chat in the meantime: then nothing starts again by itself.
+        const stopped = db.prepare("SELECT 1 FROM entries WHERE agent_id = ? AND kind = 'event' AND created_at >= ? AND json_extract(meta, '$.stoppedByUser') = 1 LIMIT 1").get(row.parent_id, job.created_at)
+        if (stopped && !p.byUser) return
+        const { newSubagentBatchId } = await import('../main/store/subagents')
+        const now = Date.now()
+        updateSubagent(db, row.id, { status: 'queued', batch_id: newSubagentBatchId(), parent_entry_id: row.parent_entry_id ?? undefined, woken: false, sealed: true, deadline_at: now + Math.max(60_000, row.deadline_at - row.created_at) })
+        row.status = 'queued'
+      }
       if (row.status === 'queued') {
         updateSubagent(db, row.id, { status: 'running', started_at: Date.now() })
         const { subagentsChanged } = await import('./subagent-ops')
@@ -231,7 +242,8 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
       const parent = db.prepare('SELECT name FROM agents WHERE id = ?').get(row.parent_id) as { name?: string } | undefined
       const agentMessage = await import('../shared/agent-message')
       // Q7 (fase squadra): il brief porta la lingua della conversazione
-      const opening = p.message !== undefined && parent
+      const opening = p.message !== undefined && p.byUser ? agentMessage.formatSubagentUserMessage(p.message)
+        : p.message !== undefined && parent
         ? agentMessage.formatSubagentParentMessage(parent.name ?? row.parent_id, p.message)
         : agentMessage.formatSubagentBrief(row.title, row.brief, p.language)
       await runTurnFn(row.id, opening, emit, undefined, {
@@ -239,7 +251,9 @@ export function makeJobRunner(db: DatabaseSync, runTurnFn: RunTurnFn = runTurn) 
         subagent: { id: row.id, parentId: row.parent_id },
         ...opts,
         onTurnEntry,
-        ...(row.untrusted ? { untrusted: true } : {}),
+        ...(row.untrusted || p.untrusted ? { untrusted: true } : {}),
+        // a job that had read outside content opens again with that mark
+        ...(p.contaminated || row.contaminated ? { contaminated: true } : {}),
         ...(row.automatic ? { automatic: true } : {}),
         ...(p.squadId !== undefined ? { squadId: p.squadId } : {})
       })

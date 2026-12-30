@@ -47,4 +47,10 @@ describe('chat decision history', () => {
     expect(view([card(1, 'secure-input', { status: 'allowed' }),
       { ...approval(2), meta: { autoApproved: true } }])).toMatchObject([{ kind: 'decisions' }])
   })
+
+  it('gathers what you refused on a line of its own, apart from what you allowed', () => {
+    const rows = [approval(1, 'allowed'), approval(2, 'allowed'), approval(3, 'denied'), approval(4, 'denied'), approval(5, 'denied'), approval(6, 'pending'), approval(7, 'denied')]
+    const out = groupDecisions(rows.map((entry) => ({ kind: 'row' as const, entry, repeat: 1 })))
+    expect(out.map((x) => x.kind === 'decisions' ? [x.entries.length, !!x.refused] : x.kind)).toEqual([[2, false], [3, true], 'row', 'row'])
+  })
 })

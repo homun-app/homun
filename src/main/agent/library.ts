@@ -97,6 +97,8 @@ export function writeDocument(agentId: string, input: { title?: unknown; content
   if (id) {
     const item = getLibraryItem(id)
     if (!item) return { ok: false, error: `document "${id}" not found in the library: write without an id to create a new one` }
+    const other = notItsOwn(agentId, item)
+    if (other) return { ok: false, error: other }
     if (item.kind !== 'document') return { ok: false, error: `"${id}" is not a document (it is ${item.kind === 'chart' ? 'a chart' : 'a file'}): it cannot be rewritten with write_document` }
     if (ctx.readingPage?.id === id && ctx.readingPage.version !== item.currentVersion) {
       return { ok: false, error: 'The page changed after it was opened. No changes were saved. Ask the user to reopen the latest version before editing.' }
@@ -117,6 +119,12 @@ export function writeDocument(agentId: string, input: { title?: unknown; content
   return { ok: true, value: { id: newId, title, version: 1, created: true } }
 }
 
+/** Jobs run side by side: each changes only the documents it made, so two never write the same one, and none touches a document of the person's on its own. */
+function notItsOwn(agentId: string, item: LibraryItem): string | null {
+  return item.authorAgentId !== agentId && getAgent(agentId)?.parentId
+    ? 'this document was not made in this job: do not change it here. Give the new text in the summary of wake_parent, and the change is made from the chat' : null
+}
+
 /**
  * edit_document (punto 2): le modifiche ESATTE old → new in ordine; ogni old
  * deve comparire ESATTAMENTE una volta nella versione corrente, altrimenti
@@ -128,6 +136,8 @@ export function editDocument(agentId: string, input: { id?: unknown; edits?: unk
   if (!id) return { ok: false, error: 'the document id is required (lib_…)' }
   const item = getLibraryItem(id)
   if (!item || item.kind !== 'document') return { ok: false, error: `document "${id}" not found in the library` }
+  const other = notItsOwn(agentId, item)
+  if (other) return { ok: false, error: other }
   if (ctx.readingPage?.id === id && ctx.readingPage.version !== item.currentVersion) {
     return { ok: false, error: 'The page changed after it was opened. No changes were saved. Ask the user to reopen the latest version before editing.' }
   }

@@ -1,6 +1,8 @@
 // Stato di modulo e funzioni di supporto condivise dalle fasi del turno
 // (apertura, preparazione, passi, chiusura). Stavano tutte in loop.ts: vivono
 // qui perché ogni fase le usa SENZA importare loop.ts (niente cicli).
+import type { DatabaseSync } from 'node:sqlite'
+import { afterDeliveryCommit } from '../../store/delivery'
 import { bindDraft, readDraftServers } from '../../mcp/draft-route'
 import { serverOfToolName } from '../../mcp/slug'
 import {
@@ -192,8 +194,31 @@ export interface MidTurnDelivery {
   images?: string[]
   /** fase pagine (G2/G6): la pagina che l'utente sta leggendo (meta dell'entry) */
   readingPage?: ReadingPageMeta
+  /** written by a bot whose turn had read outside content, or was not opened by its person: the turn that takes it is no freer */
+  contaminated?: boolean
+  untrusted?: boolean
 }
 export const midTurnDeliveries = new Map<string, MidTurnDelivery[]>()
+
+/**
+ * M5: registra un messaggio per la consegna al turno in corso. Torna false se
+ * non c'è un turno che può prenderlo (libero, fermo su un'approval, in
+ * corse di chiusura): il chiamante lo lascia in coda come oggi.
+ */
+export function deliverToRunningTurn(agentId: string, delivery: MidTurnDelivery, store?: DatabaseSync): boolean {
+  const run = running.get(agentId)
+  if (!run || run.lookAround || run.introducing || run.controller.signal.aborted) return false
+  // fermo su un'approval → NON si consegna: vale la supersede di sempre
+  // (il messaggio sostituisce il turno, enqueue.ts lo gestisce)
+  if (run.approvals.size > 0) return false
+  afterDeliveryCommit(store, () => {
+    if (running.get(agentId) !== run || run.controller.signal.aborted) return
+    const list = midTurnDeliveries.get(agentId) ?? []
+    list.push(delivery)
+    midTurnDeliveries.set(agentId, list)
+  })
+  return true
+}
 
 /**
  * Fase 18b (H2.3): le notice di raffreddamento già emesse, per bot e periodo

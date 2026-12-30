@@ -1,9 +1,9 @@
 // The pieces of the right column, on the mockups approved on 29 December 2026: a search, a strip of
 // sheets, groups that open and close, rows of two lines for what is alive and of one for what is over,
 // and the line that brings you back. The first line, with the tabs, is in panel-tabs.
-import { Fragment, type ReactNode, type Ref } from 'react'
+import { Fragment, useState, type ReactNode, type Ref } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { cn } from '../../lib/utils'
 import { Button } from './button'
 import { ColumnHead } from './column-head'
@@ -11,6 +11,9 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, PictureInPicture2, Searc
 import { Icon } from './icon'
 import { JobSign, type JobState } from './job-sign'
 import { Text } from './text'
+
+const ASK_LONG = 420
+const ASK_LINES = 6
 
 /** The column itself: one line of tabs and commands on top, the rest below. */
 export function PanelColumn({ ref, label, overlay, width, head, children, testId }: {
@@ -296,9 +299,15 @@ export function PanelBack({ name, mark, onBack, label, children }: { name: strin
 
 /** What someone asked, on the right as in a chat, with who asked it. */
 export function PanelAsk({ children, from, own }: { children: ReactNode; from?: ReactNode; own?: boolean }): ReactNode {
+  const [all, setAll] = useState(false)
+  // what the bot writes to a job is long: the first lines say it, the rest opens
+  const long = typeof children === 'string' && (children.length > ASK_LONG || children.split('\n').length > ASK_LINES + 2)
   return (
     <div className="flex max-w-[86%] flex-col items-end gap-1 self-end">
-      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-row-pad py-2', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>{children}</div>
+      <div className={cn('wrap-anywhere whitespace-pre-wrap rounded-menu px-row-pad py-2', own ? 'bg-(--bubble-user) text-(--bubble-user-foreground)' : 'bg-muted')}>
+        {long ? <div className={all ? undefined : 'line-clamp-6'}>{children}</div> : children}
+      </div>
+      {long && <PanelMore open={all} onClick={() => setAll(!all)}>{all ? <Trans>Mostra meno</Trans> : <Trans>Mostra tutto</Trans>}</PanelMore>}
       {from && <Text as="span" size="small" tone="muted">{from}</Text>}
     </div>
   )
@@ -402,8 +411,8 @@ export function PanelNote({ error, row, testId, children }: { error?: boolean; r
   return <Text role={error ? 'alert' : undefined} size="small" tone={error ? 'destructive' : 'muted'} className={row ? 'px-row-inset' : 'px-1'} data-testid={testId}>{children}</Text>
 }
 
-export type StepSign = 'done' | 'running' | 'waiting' | 'failed' | 'stopped'
-const STEP: Record<StepSign, JobState | null> = { done: null, running: 'running', waiting: 'waiting', failed: 'failed', stopped: 'cancelled' }
+export type StepSign = 'done' | 'running' | 'waiting' | 'failed' | 'stopped' | 'next'
+const STEP: Record<StepSign, JobState | null> = { done: null, next: 'queued', running: 'running', waiting: 'waiting', failed: 'failed', stopped: 'cancelled' }
 
 /** The steps of one job. With `title` they are over: one line that sums them up, and opens them. */
 export function PanelSteps({ title, open, onToggle, children }: { title?: string; open: boolean; onToggle(): void; children?: ReactNode }): ReactNode {
@@ -434,6 +443,27 @@ export function PanelStep({ sign, note, said, children }: { sign: StepSign; note
 /** Three dots that breathe: someone is at work. */
 export function WorkingDots(): ReactNode {
   return <span aria-hidden="true" className="working-dots"><i /><i /><i /></span>
+}
+
+/** What came out of a row, under its name. */
+export function PanelUnder({ children }: { children: ReactNode }): ReactNode {
+  return <div className="flex flex-col gap-1 pb-2 pl-8 pr-row-inset">{children}</div>
+}
+
+/** A job in the chat, one line under the words that took it on: it is alive while the job is, and leads to it. */
+export function JobLink({ mark, name, says, more, onClick, testId }: { mark: ReactNode; name: string; says?: ReactNode; /** what it shows under the pointer, or the keyboard */ more?: ReactNode; onClick(): void; testId?: string }): ReactNode {
+  return (
+    <div data-testid={testId} className="group relative max-w-full self-start">
+      <button type="button" onClick={onClick}
+        className="-ml-row-inset flex min-h-8 max-w-full cursor-pointer items-center gap-nav-inset rounded-control px-row-inset text-left text-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="flex shrink-0">{mark}</span>
+        <span className="min-w-0 truncate font-medium">{name}</span>
+        {says && <span className="flex min-w-0 shrink-0 items-center gap-1 text-muted-foreground">{says}</span>}
+        <Icon icon={ChevronRight} className="size-3 shrink-0 text-muted-foreground" />
+      </button>
+      {more && <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-20 hidden w-80 max-w-full rounded-menu border border-border bg-popover p-row-gap text-popover-foreground shadow-soft group-focus-within:block group-hover:block">{more}</div>}
+    </div>
+  )
 }
 
 /** Who is at work, who worked and what came out, in the chat: it leads to its place in the column. */

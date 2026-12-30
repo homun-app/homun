@@ -11,7 +11,7 @@ import { withSentStamp } from '../current-time'
 import { nextWithDeadline } from '../stream-deadline'
 import { wakeParentToolDef } from '../tools'
 import { subagentClosure, autoCloseSummary, SUBAGENT_RECOVERY_NUDGE, WAKE_SUMMARY_MAX_CHARS } from '../subagents'
-import { closeSubagent } from '../../store/subagents'
+import { closeSubagent, updateSubagent } from '../../store/subagents'
 import { onSubagentTerminal } from '../../../daemon/subagent-ops'
 import { ui } from '../../../shared/ui-text'
 import { UI } from '../../../shared/ui-messages'
@@ -19,6 +19,10 @@ import { uiSystemEntry, setStatus, emitLastEntry, endTurn } from './shared'
 
 export async function closeTurn(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) {
   const { agentId, emit, opts, source, sessionId, traceTurnId } = ctx
+  // The last step may have read outside content: the job says so before any of the closings below hands over its result.
+  if (opts.subagent && (st.contaminated || ctx.untrustedTurn)) {
+    updateSubagent(db(), opts.subagent.id, { contaminated: st.contaminated, untrusted: ctx.untrustedTurn })
+  }
   // ---- fase 12 (punto 3): la chiusura robusta del FIGLIO ----
   // Il turno del figlio è finito senza wake_parent (anche per MAX_STEPS o
   // risposta vuota): UNA chiamata di recupero col sollecito (solo wake_parent),

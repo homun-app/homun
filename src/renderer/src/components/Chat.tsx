@@ -51,6 +51,7 @@ import { noticeSeverity, type NoticeSeverity } from '../lib/notice-severity'
 // consecutive raccolte in una riga sola; il bottone della notice apre il
 // selettore del bot quando c'è un provider
 import { groupDecisions } from '../lib/decision-rows'
+import { stoppedByYou } from '../lib/bot-jobs'
 import { groupChatRows, isSystemChatRow, noticeTechDetailOf, type ChatTimelineItem, type SystemEventCategory } from '../lib/notice-rows'
 import { modelNoticeTarget } from '../lib/model-notice'
 import { i18n } from '../lib/i18n'
@@ -113,6 +114,7 @@ import { ComposerBar, ComposerField, ComposerFrame, ComposerSend, ComposerStop }
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 // fase design (DS4): i pezzi del sistema
 import { readingDirection } from '../lib/reading-direction'
+import { sentRow, unread } from '../lib/just-sent'
 import { BotMarkdown } from './DocumentMarkdown'
 import { PageColumn } from './ui/page-shell'
 import { Notice } from './ui/notice'
@@ -283,7 +285,7 @@ function ActivityRow({ agentId, entries }: { agentId: string; entries: Transcrip
   // c'è un'attività di strumento da raccontare (la entry in diretta non conta:
   // la mostra già la bolla di R6)
   const narration = !activity ? narrationLineOfTurn(entries, liveEntryId) : ''
-  const phrase: MessageDescriptor = info.state === 'thinking' && !activity && !narration
+  const phrase: MessageDescriptor = (info.state === 'thinking' || info.state === 'idle') && !activity && !narration
     ? msg`pensa…`
     : activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it')
   return (
@@ -348,6 +350,8 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
   const { t } = useLingui()
   // The cost stays in view. Only the copy action waits for the pointer or the focus.
   const shown = 'order-last opacity-0 transition focus-visible:opacity-100 group-hover:opacity-100'
+  // the cost is there for who looks for it, and among the details of the job: the chat stays for the words
+  const quiet = 'whitespace-nowrap tabular-nums opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100'
   const [copied, setCopied] = useState(false)
   const onCopy = () => {
     void navigator.clipboard?.writeText(entry.content).then(
@@ -366,8 +370,8 @@ function MessageActions({ entry, cost }: { entry: TranscriptEntry; cost: TurnCos
       </Button>
       {cost
         // An answer written before each call was linked to its job: read on demand from its time window.
-        ? <CostText cost={cost} />
-        : <JobCost id={entry.id} agentId={entry.agentId} />
+        ? <CostText cost={cost} className={quiet} />
+        : <JobCost id={entry.id} agentId={entry.agentId} className={quiet} />
       }
     </div>
   )
@@ -400,7 +404,10 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
 }) {
   const busy = useStore((s) => isBusy(s.agents.find((a) => a.id === agentId)?.status))
   const live = useStore((s) => Boolean(s.liveReply?.[agentId]?.text))
-  const working = busy && !live
+  const justSent = useStore((s) => s.justSent[agentId])
+  const waiting = useMemo(() => unread(justSent ?? [], entries).map((m) => sentRow(agentId, m)), [agentId, justSent, entries])
+  // a message that has left is already work, even while the bot is still getting ready for it
+  const working = (busy || waiting.length > 0) && !live
   const spots = useMemo(() => workSpots(entries, busy), [entries, busy])
   // B2: cosa si vede in chat — decide sia le righe nascoste sia il raggruppamento degli avvisi
   const rowView: ChatRowView = { showReasoning, debugSteps }
@@ -411,7 +418,7 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
         { working, debugSteps, transcript: entries }
       )).map((item) =>
         item.kind === 'decisions' ? (
-          <DecisionHistory key={`decisions-${agentId}-${item.entries[0]!.id}`} rows={item.entries} showReasoning={showReasoning} debugSteps={debugSteps} />
+          <DecisionHistory key={`decisions-${agentId}-${item.entries[0]!.id}`} rows={item.entries} refused={item.refused} showReasoning={showReasoning} debugSteps={debugSteps} />
         ) : item.kind === 'system-group' ? (
           <SystemEventsGroup key={`sg-${item.key}`} group={item} showReasoning={showReasoning} debugSteps={debugSteps} />
         ) : jump && (jump.state === 'ready' || jump.state === 'shown') && jump.entryId === item.entry.id && jump.agentId === item.entry.agentId ? (
@@ -424,14 +431,29 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
             <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
           </div>
         ) : (
-          <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums" />}</Fragment>
+          <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums opacity-0 transition hover:opacity-100" />}</Fragment>
         )
       )}</JobCosts>
+      {waiting.map((e) => <EntryRow key={e.id} entry={e} showReasoning={showReasoning} debugSteps={debugSteps} />)}
       {/* fase risposta (R6): la risposta in diretta, bolla provvisoria */}
       <LiveReplyBubble agentId={agentId} />
       {/* fase 16b (S3.3): mentre lavora, la mascotte con la mezza riga */}
       {working && <ActivityRow agentId={agentId} entries={entries} />}
+      {!working && <StillGoing agentId={agentId} entries={entries} />}
     </>
+  )
+}
+
+/** Stop ends the answer in the chat, not the jobs already handed over: say so, with the way to stop them too. */
+export function StillGoing({ agentId, entries }: { agentId: string; entries: TranscriptEntry[] }) {
+  const subagents = useStore((s) => s.subagents)
+  const stop = useStore((s) => s.stopSubagent)
+  const open = subagents.filter((h) => h.parentId === agentId && (h.status === 'queued' || h.status === 'running'))
+  if (!open.length || !stoppedByYou(entries.filter((e) => !e.meta?.taskId && !e.meta?.groupId))) return null
+  return (
+    <Notice testId="jobs-still-going" action={<Button size="sm" onClick={() => { for (const h of open) stop(h.id) }}><Plural value={open.length} one="Ferma anche il lavoro" other="Ferma anche i lavori" /></Button>}>
+      <Plural value={open.length} one="Ho fermato la risposta. Un lavoro va avanti." other="Ho fermato la risposta. # lavori vanno avanti." />
+    </Notice>
   )
 }
 
@@ -640,11 +662,12 @@ export function Chat({ layout, imageDrafts }: { layout?: LayoutResult; imageDraf
     return () => cancelAnimationFrame(frame)
   }, [jump, transcriptReady])
 
+  const justSentHere = useStore((s) => activeId ? s.justSent[activeId] : undefined)
   useEffect(() => {
     // A second snapshot arrives after opening the outbox. Preserve the result.
     if (findBarRef.current || jump) return
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [entries, jump])
+  }, [entries, jump, justSentHere])
 
   const sendNow = async (confirmed = false) => {
     if (!text.trim() || draft.busy) return
@@ -1244,8 +1267,9 @@ function SystemEventCategoryLabel({ kind, count }: { kind: SystemEventCategory; 
   }
 }
 
-function DecisionHistory({ rows, showReasoning, debugSteps }: {
+function DecisionHistory({ rows, refused, showReasoning, debugSteps }: {
   rows: TranscriptEntry[]
+  refused?: boolean
   showReasoning: boolean
   debugSteps: boolean
 }) {
@@ -1254,7 +1278,7 @@ function DecisionHistory({ rows, showReasoning, debugSteps }: {
     <div className={cn('min-w-0', BOLLA_BOT_LARGA)}>
       <Disclosure
         tone="muted"
-        testo={<Plural value={rows.length} one="# passo" other="# passaggi" />}
+        testo={refused ? <Plural value={rows.length} one="# richiesta rifiutata" other="# richieste rifiutate" /> : <Plural value={rows.length} one="# passo" other="# passaggi" />}
         aperto={open}
         onClick={() => setOpen(v => !v)}
         testId="decision-history-toggle"

@@ -56,50 +56,39 @@ const render = (over: Record<string, unknown> = {}, extra: Record<string, unknow
 
 const cls = (n: HtmlNode): string[] => (n.attrs.class ?? '').split(/\s+/).filter(Boolean)
 const conId = (root: HtmlNode, id: string): HtmlNode | undefined => findAll(root, (n) => n.attrs['data-testid'] === id)[0]
-const nomiBottoni = (root: HtmlNode): string[] => findAll(root, (n) => n.tag === 'button').map(textOf)
-/** Le classi del guscio di ChatCard, come le dà il catalogo alla radice di ogni card. */
-const GUSCIO = ['w-full', 'rounded-surface', 'border-input', 'px-card-inset', 'py-4', 'flex', 'flex-col', 'gap-nav-inset']
-
-describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
-  it('al lavoro: il compito, «Aiutante», il tempo e i passi, lo stato col suo segno, Apri e Ferma', () => {
+describe('a job in the chat is one line that leads to it', () => {
+  it('at work: its name, how it stands and for how long, and no buttons of its own', () => {
     const t = render()
-    const card = conId(t, 'card-aiutante')!
-    expect(card).toBeTruthy()
-    const testo = textOf(card)
-    for (const pezzo of ['Aiutante', 'Riepiloga i preventivi 2026', '3 passi', 'trascorsi']) expect(testo, pezzo).toContain(pezzo)
-    expect(textOf(conId(card, 'card-aiutante-stato')!)).toBe('al lavoro')
-    expect(conId(card, 'card-aiutante-segno')).toBeTruthy()
-    expect(conId(card, 'aiutante-tempo')).toBeTruthy()
-    expect(conId(card, 'aiutante-attivita')).toBeUndefined()
-    expect(nomiBottoni(card)).toEqual(['Apri', 'Ferma'])
-    expect(conId(card, 'card-aiutante-aspetta-te')).toBeUndefined()
+    const link = conId(t, 'card-aiutante')!
+    expect(textOf(link)).toContain('Riepiloga i preventivi 2026')
+    expect(textOf(conId(link, 'card-aiutante-stato')!)).toBe('al lavoro')
+    expect(conId(link, 'card-aiutante-segno')).toBeTruthy()
+    expect(conId(link, 'aiutante-tempo')).toBeTruthy()
+    expect(findAll(link, (n) => n.tag === 'button')).toHaveLength(1)
+    expect(findAll(link, (n) => n.attrs.role === 'tooltip')).toHaveLength(0)
+    expect(conId(t, 'card-aiutante-aspetta-te')).toBeUndefined()
     expect(conId(t, 'aiutante-card-figlio')).toBeUndefined()
   })
 
-  it('finito, fallito, in coda: lo stato cambia parola e COLORE, i bottoni no (solo Apri); la sintesi sta nella riga del tempo', () => {
-    const statoDi = (over: Record<string, unknown>): HtmlNode => conId(render(over), 'card-aiutante-stato')!
-    const casi: Array<[Record<string, unknown>, string, string]> = [
-      [{}, 'al lavoro', 'text-primary'],
-      [{ agentStatus: 'paused-for-approval' }, 'aspetta te', 'text-waiting'],
-      [{ status: 'done', summary: 'Preparati 12 preventivi.', agentStatus: 'idle' }, 'finito', 'text-chart-2'],
-      [{ status: 'failed', agentStatus: 'idle' }, 'fallito', 'text-destructive'],
-      [{ status: 'queued', startedAt: null, agentStatus: 'offline', steps: 0 }, 'in coda', 'text-muted-foreground'],
-      [{ status: 'stopped-loop', agentStatus: 'idle' }, 'interrotto', 'text-destructive']
+  it('each state has its word and its sign', () => {
+    const cases: Array<[Record<string, unknown>, string, string]> = [
+      [{}, 'al lavoro', 'running'],
+      [{ agentStatus: 'paused-for-approval' }, 'aspetta te', 'waiting'],
+      [{ status: 'done', agentStatus: 'idle', finishedAt: 900 }, 'finito', 'done'],
+      [{ status: 'failed', agentStatus: 'idle' }, 'fallito', 'failed'],
+      [{ status: 'queued', startedAt: null, agentStatus: 'offline' }, 'in coda', 'queued'],
+      [{ status: 'stopped-loop', agentStatus: 'idle' }, 'interrotto', 'failed']
     ]
-    for (const [over, parola, colore] of casi) {
-      const stato = statoDi(over)
-      expect(textOf(stato), JSON.stringify(over)).toBe(parola)
-      for (const k of [colore, 'text-small', 'font-medium']) expect(cls(stato), `${parola}: ${k}`).toContain(k)
+    for (const [over, word, sign] of cases) {
+      const link = conId(render(over), 'card-aiutante')!
+      expect(textOf(conId(link, 'card-aiutante-stato')!), word).toBe(word)
+      expect(findAll(link, (n) => n.attrs['data-sign'] === sign), word).toHaveLength(1)
     }
-    const failed = conId(render({ status: 'failed', agentStatus: 'idle' }), 'card-aiutante')!
-    expect(failed.attrs.role).toBe('alert')
-    expect(cls(failed)).toContain('bg-muted')
-    expect(nomiBottoni(failed)).toEqual(['Apri'])
-    expect(textOf(failed.children[0]!)).toContain('3 passi')
-    expect(textOf(failed.children[1]!)).toBe('Apri')
-    const finito = conId(render({ status: 'done', summary: 'Preparati 12 preventivi.', agentStatus: 'idle' }), 'card-aiutante')!
-    expect(nomiBottoni(finito)).toEqual(['Apri'])
-    expect(textOf(conId(finito, 'aiutante-tempo')!)).toContain('— Preparati 12 preventivi.')
+  })
+
+  it('under the pointer: the steps it said it would take, with the one going on', () => {
+    const more = findAll(render({ plan: { steps: ['Cerco i treni', 'Confronto i prezzi', 'Scrivo il documento'], done: 1 } }), (n) => n.attrs.role === 'tooltip')[0]!
+    expect(findAll(more, (n) => n.attrs['data-sign'] !== undefined && n.tag === 'div').map((n) => n.attrs['data-sign'])).toEqual(['done', 'running', 'next'])
   })
 
   it('aspetta te: il riquadro in evidenza con la FRASE della richiesta e «Decidi», poi la card del figlio', () => {
@@ -115,37 +104,18 @@ describe('K4a: SubagentCard — stessi dati, testi, azioni e testid', () => {
   })
 })
 
-describe('K4a: SubagentCard è il GUSCIO di ChatCard', () => {
-  it('la superficie, il respiro 16, la colonna dei blocchi a 8 px, fondo tenue', () => {
-    const card = conId(render(), 'card-aiutante')!
-    for (const k of GUSCIO) expect(cls(card), k).toContain(k)
-    expect(cls(card)).toContain('bg-card')
-  })
-
-  it('la testata: il compito è il TITOLO, «Aiutante» la riga grigia sotto, lo stato col segno contro il bordo destro — nella stessa riga', () => {
-    const card = conId(render(), 'card-aiutante')!
-    const testa = card.children[0]!
-    for (const k of ['flex', 'items-center', 'gap-2']) expect(cls(testa), k).toContain(k)
-    const titolo = findAll(testa, (n) => n.tag === 'p' && textOf(n) === 'Riepiloga i preventivi 2026')[0]!
-    for (const k of ['text-chat', 'font-semibold']) expect(cls(titolo), k).toContain(k)
-    // il titolo si CLICCA (apre il pannello del figlio)
-    expect(cls(titolo.children[0]!)).toContain('cursor-pointer')
-    const grigia = findAll(testa, (n) => n.tag === 'p' && n.text === 'Aiutante')[0]!
-    for (const k of ['text-small', 'text-muted-foreground']) expect(cls(grigia), k).toContain(k)
-    expect(cls(grigia)).not.toContain('truncate')
-    const stato = conId(testa, 'card-aiutante-stato')!
-    expect(stato).toBeTruthy()
-    expect(cls(stato.parent!.parent!)[0]).toBe('shrink-0')
-  })
-
-  it('le azioni (Apri, Ferma) stanno nella riga delle azioni del guscio, in fondo, dopo il corpo', () => {
-    const card = conId(render(), 'card-aiutante')!
-    const apri = findAll(card, (n) => n.tag === 'button' && textOf(n) === 'Apri')[0]!
-    const ferma = findAll(card, (n) => n.tag === 'button' && textOf(n) === 'Ferma')[0]!
-    const riga = apri.parent!
-    expect(riga).toBe(ferma.parent!)
-    for (const k of ['flex', 'flex-wrap', 'gap-2']) expect(cls(riga), k).toContain(k)
-    expect(riga.parent).toBe(card)
-    expect(card.children[card.children.length - 1]).toBe(riga)
+describe('stopping the answer in the chat', () => {
+  it('says which jobs go on, only after a Stop of yours and only while they do', async () => {
+    const { StillGoing } = await import('../components/Chat')
+    const row = (meta: Record<string, unknown>): TranscriptEntry => ({ ...subEntry, id: 9, kind: 'event', role: 'system', meta })
+    const shown = (meta: Record<string, unknown>, ...subs: Array<Record<string, unknown>>): string => {
+      setStoreStateForRender(useStore as never, { activeId: 'bot-padre', subagents: subs.map(subOf) })
+      return textOf(parseHtml(renderHtml(createElement(StillGoing, { agentId: 'bot-padre', entries: [subEntry, row(meta)] }))))
+    }
+    const stop = { turnEnd: 'STOPPED', stopReason: 'interrupt', stoppedByUser: true }
+    expect(shown(stop, {})).toContain('Un lavoro va avanti')
+    expect(shown(stop, {}, { id: 'sub-2', status: 'queued' }, { id: 'sub-3', status: 'done' })).toContain('2 lavori vanno avanti')
+    expect(shown(stop, { status: 'done' })).toBe('')
+    expect(shown({ turnEnd: 'FINISHED' }, {})).toBe('')
   })
 })

@@ -8,8 +8,10 @@ import { ApprovalCard } from './ApprovalCard'
 import { activityPhrase } from '../lib/activity'
 import { Button } from './ui/button'
 import { Notice } from './ui/notice'
-import { ChatCard } from './ui/chat-card'
-import { Text, type TextTone } from './ui/text'
+import { JobSign, type JobState } from './ui/job-sign'
+import { JobLink } from './ui/side-panel'
+import { JobPlanSteps } from './JobPlanSteps'
+import { Text } from './ui/text'
 // P6 (fase uso-permessi): lo stato col SEGNO della barra, niente emoji
 import { StateSign } from './StateSign'
 
@@ -23,16 +25,7 @@ const STATUS_LABEL: Record<SubagentInfo['status'], MessageDescriptor> = {
   'stopped-loop': msg`interrotto`,
   expired: msg`scaduto`
 }
-/** K4a: il colore dello stato è un TONO del catalogo (Text): chi lavora nell'inchiostro dell'app, finito in verde, gli esiti negativi in rosso. */
-const STATUS_TONE: Record<SubagentInfo['status'], TextTone> = {
-  queued: 'muted',
-  running: 'primary',
-  done: 'ok',
-  failed: 'destructive',
-  stopped: 'muted',
-  'stopped-loop': 'destructive',
-  expired: 'destructive'
-}
+const FAILED = new Set<SubagentInfo['status']>(['failed', 'stopped-loop', 'expired'])
 
 /**
  * P6 (fase uso-permessi): lo stato della card come stato della BARRA — lo
@@ -48,6 +41,10 @@ const STATUS_SIGN: Record<SubagentInfo['status'], 'lavora' | 'aspetta-te' | 'fin
   expired: 'fermo'
 }
 
+const JOB_SIGN: Record<SubagentInfo['status'], JobState> = {
+  queued: 'queued', running: 'running', done: 'done', failed: 'failed', stopped: 'cancelled', 'stopped-loop': 'failed', expired: 'failed'
+}
+
 function fmtAgo(at: number, now: number): MessageDescriptor {
   const s = Math.max(0, Math.round((now - at) / 1000))
   if (s < 60) return msg`${s} s`
@@ -58,8 +55,7 @@ function fmtAgo(at: number, now: number): MessageDescriptor {
 export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
   const { t, i18n } = useLingui()
   const subagents = useStore((s) => s.subagents)
-  const openSubagent = useStore((s) => s.openSubagent)
-  const stopSubagent = useStore((s) => s.stopSubagent)
+  const openJob = useStore((s) => s.openJob)
   // P4 (fase uso-permessi): «Decidi» apre il centro «Da approvare» SU quella
   // richiesta — l'utente decide senza aprire l'aiutante
   const setApprovalsOpen = useStore((s) => s.setApprovalsOpen)
@@ -82,56 +78,33 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
   // dell'utente è "in attesa di conferma" — AH3: colore e icona propri
   const waiting = sub?.status === 'running' && sub.agentStatus === 'paused-for-approval'
   const status = sub?.status ?? 'queued'
-  const failed = STATUS_TONE[status] === 'destructive'
+  const failed = FAILED.has(status)
 
   return (
     <>
-      {/* K4a: il guscio è ChatCard — il compito è il titolo (si clicca: apre il
-          figlio), «Aiutante» la riga grigia sotto, lo stato col suo segno
-          contro il bordo destro, le azioni in fondo */}
-      <ChatCard
+      {/* One line under the words that took it on: the details are in the column, one click away */}
+      <JobLink
         testId="card-aiutante"
-        tone={failed ? 'error' : 'muted'}
-        titolo={
-          <span className="cursor-pointer transition hover:underline" onClick={() => openSubagent(message.subagentId)}>
-            {message.title}
-          </span>
-        }
-        sottotitolo={<Trans>Aiutante</Trans>}
-        nota={
-          // P6: il segno della barra accanto alla parola — mai emoji di stato
-          <span className="flex items-center gap-2">
-            <StateSign state={waiting ? 'aspetta-te' : STATUS_SIGN[status]} testid="card-aiutante-segno" />
-            <Text as="span" size="small" weight="medium" tone={waiting ? 'waiting' : STATUS_TONE[status]} testId="card-aiutante-stato">
-              {waiting ? t`aspetta te` : i18n.t(STATUS_LABEL[status])}
+        name={message.title}
+        onClick={() => openJob(message.subagentId)}
+        mark={<><JobSign sign={waiting ? 'waiting' : JOB_SIGN[status]} /><StateSign state={waiting ? 'aspetta-te' : STATUS_SIGN[status]} className="sr-only" testid="card-aiutante-segno" /></>}
+        says={<>
+          <Text as="span" size="small" tone={waiting ? 'waiting' : failed ? 'destructive' : 'muted'} testId="card-aiutante-stato">
+            {waiting ? t`aspetta te` : i18n.t(STATUS_LABEL[status])}
+          </Text>
+          {sub && open && !waiting && activity && (
+            <Text as="span" size="small" tone="muted" testId="aiutante-attivita">
+              · {i18n.t(activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it'))}
             </Text>
-          </span>
-        }
-        azioni={
-          <>
-            <Button variant={failed ? 'secondary' : 'primary'} onClick={() => openSubagent(message.subagentId)}>
-              <Trans>Apri</Trans>
-            </Button>
-            {open && sub && (
-              <Button variant="secondary" onClick={() => stopSubagent(message.subagentId)}>
-                <Trans>Ferma</Trans>
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="flex flex-col gap-1">
+          )}
           {sub && (
-            <Text size="small" tone="muted" testId="aiutante-tempo">
-              <Trans>{i18n.t(fmtAgo(sub.startedAt ?? sub.createdAt, now))} trascorsi · {sub.steps} {sub.steps === 1 ? t`passo` : t`passi`}{sub.status === 'done' && sub.summary ? ` — ${sub.summary.slice(0, 120)}` : ''}</Trans>
+            <Text as="span" size="small" tone="muted" testId="aiutante-tempo">
+              · {i18n.t(fmtAgo(sub.startedAt ?? sub.createdAt, open ? now : sub.finishedAt ?? now))}
             </Text>
           )}
-          {sub && open && activity && (
-            <Text size="small" tone="muted" testId="aiutante-attivita">
-              {i18n.t(activityPhrase(activity, 'present', i18n.locale === 'en' ? 'en' : 'it'))}
-            </Text>
-          )}
-        </div>
+        </>}
+        more={sub?.plan && <JobPlanSteps plan={sub.plan} state={waiting ? 'waiting' : open ? 'working' : status === 'done' ? 'done' : 'stopped'} />}
+      />
         {/* P4 (fase uso-permessi): l'aiutante che aspetta una decisione si VEDE
             qui, nella chat del padre — «aspetta te» (lo stato della barra) con
             la FRASE della richiesta e «Decidi» che apre il centro su di essa */}
@@ -154,7 +127,6 @@ export function SubagentCard({ entry }: { entry: TranscriptEntry }) {
             <Trans>aspetta te</Trans>
           </Notice>
         )}
-      </ChatCard>
       {/* AH2: le approvazioni del figlio, la STESSA card del suo transcript —
           decisa qui si risolve sul FIGLIO (entry.agentId) e, decisa altrove,
           sparisce da qui (il daemon emette subagents alla risoluzione) */}

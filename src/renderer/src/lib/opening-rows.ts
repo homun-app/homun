@@ -93,6 +93,10 @@ export function openingRowFor(entry: Pick<TranscriptEntry, 'role' | 'meta'>): Op
     // (né bolla, né riga, né dettagli): la domanda che segue è la card ask_user
     case 'BOT_INTRO':
       return { kind: 'hidden' }
+    // The news and the result of a job speak for themselves: the bot says them right below, and what the job
+    // handed over is read inside it, on the right.
+    case 'SUBAGENTS_DONE':
+      return { kind: 'hidden' }
     default:
       return { kind: 'system', icon: Cog, label: msg`Avvio automatico` }
   }

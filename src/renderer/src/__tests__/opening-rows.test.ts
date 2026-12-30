@@ -69,7 +69,7 @@ describe('M2: openingRowFor — tabella per initiator', () => {
   })
 
   it('gli altri initiator (risvegli di sistema) → etichetta generica «Avvio automatico»', () => {
-    for (const initiator of ['GROUP_TURN', 'SHELL_DONE', 'SUBAGENTS_DONE', 'CONNECTOR_CONNECTED', 'ALTRO']) {
+    for (const initiator of ['GROUP_TURN', 'SHELL_DONE', 'CONNECTOR_CONNECTED', 'ALTRO']) {
       expect(rendered({ initiator })).toEqual({ kind: 'system', icon: 'Cog', label: 'Avvio automatico' })
     }
   })
@@ -147,9 +147,7 @@ describe('M2: openingRowFor — tabella per initiator', () => {
         {
           "initiator": "SUBAGENTS_DONE",
           "row": {
-            "icon": "Cog",
-            "kind": "system",
-            "label": "Avvio automatico",
+            "kind": "hidden",
           },
         },
         {

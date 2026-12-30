@@ -56,6 +56,18 @@ export function useLastCost(agentId: string): WorkCost | null {
   return cost
 }
 
+/** What a job that is over cost, among its details. */
+export function WholeJobCost({ work, agentId }: { work: string | undefined; agentId: string }) {
+  const [cost, setCost] = useState<WorkCost | null>(null)
+  useEffect(() => {
+    let live = true
+    setCost(null)
+    if (work) void api.workCosts([work]).then(c => { if (live) setCost(workCost(c.rows, work, agentId)) }, () => undefined)
+    return () => { live = false }
+  }, [work, agentId])
+  return cost && <CostText cost={cost} />
+}
+
 // A tenth of a cent is the last digit shown elsewhere: a smaller price must not read as zero.
 const price = (n: number, locale: string): string => n > 0 && n < 0.001
   ? '$' + n.toLocaleString(locale, { maximumSignificantDigits: 2 }) : fmtUsd(n, locale)

@@ -9,6 +9,7 @@ import { exportCopy, importCopy, previewCopy } from '../../main/templates/copy'
 import { importRole } from '../../main/templates/portable'
 import * as store from '../../main/store/db'
 import { db } from '../../main/store/db'
+import { openSubagentsOf } from '../../main/store/subagents'
 import * as providers from '../../main/agent/providers'
 import { avatarValidationError } from '../../shared/avatar'
 import { enqueueJob, failedBeforeOpening } from '../../main/store/jobs'
@@ -52,7 +53,7 @@ export function agentsMethods(ctx: ApiContext): Record<string, (params: unknown[
     // sezione «Archiviati» e il ripristino): la strada esplicita completa
     'agents:list': () => {
       const defaultApprovalMode = approvalsMode(store)
-      return store.listAgentsIncludingRemoved().map(agent => ({ ...agent, defaultApprovalMode }))
+      return store.listAgentsIncludingRemoved().map(agent => ({ ...agent, defaultApprovalMode, openJobs: openSubagentsOf(db(), agent.id) }))
     },
     'agents:create': ([name, description]) => {
       const a = store.createAgent(name as string, (description as string) ?? '', { birthName: String(name ?? '') })

@@ -321,7 +321,8 @@ describe('fase 12 (punto 6): la sezione "Subagents" nel prompt del padre', () =>
     // (~84 token stimati): i messaggi utente del figlio portano il timbro
     // fase token · nucleo (R8.1): +30 per la riga degli indici ##/### della
     // regola dei documenti (documentRule): il tetto sale a 530
-    expect(child.length / 4).toBeLessThanOrEqual(530)
+    // the planned steps, the first result and the document that grows in sight: the ceiling goes to 640
+    expect(child.length / 4).toBeLessThanOrEqual(640)
     // correzione J1: il figlio conosce il PROPRIO id e il path VERO del report
     expect(child).toContain('Your id is sub_ab12cd34')
     expect(child).toContain('subagents/sub_ab12cd34/report.md')

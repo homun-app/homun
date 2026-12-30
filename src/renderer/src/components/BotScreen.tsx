@@ -214,7 +214,9 @@ export function BotScreen({ agentId, active = true }: {
     } catch (e) {
       if (attempt !== generation.current) return
       setPhase('error')
-      setError(ipcErrorMessage(e))
+      // what went wrong is for the log: here, what you see and what you can do
+      console.error('screen:', ipcErrorMessage(e))
+      setError(t`Lo schermo non si è aperto`)
       setRefused(true)
     } finally {
       if (attempt === generation.current) opening.current = false

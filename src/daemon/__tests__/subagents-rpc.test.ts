@@ -16,9 +16,14 @@ vi.mock('../../main/agent/permissions', () => ({
 vi.mock('../../main/agent/loop', () => ({
   interrupt: (id: string) => { interrupted.push(id) },
   interruptTask: () => false,
+  deliverToRunningTurn: (id: string, d: { text: string }) => { if (atWork.has(id)) delivered.push(d.text); return atWork.has(id) },
+  supersedeIfPaused: (id: string) => paused.has(id),
   resolveApproval: () => undefined
 }))
 const interrupted = vi.hoisted(() => [] as string[])
+const atWork = vi.hoisted(() => new Set<string>())
+const paused = vi.hoisted(() => new Set<string>())
+const delivered = vi.hoisted(() => [] as string[])
 
 const { setDataDir, dataDir, db, createAgent, updateAgent } = await import('../../main/store/db')
 const { insertSubagent, getSubagent, sealBatch } = await import('../../main/store/subagents')
@@ -86,6 +91,53 @@ describe('fase 12 (punto 7): RPC subagents:list e subagents:stop', () => {
     expect(wake!.agent_id).toBe(parent.id)
     // evento di cambio stato per la UI
     expect(events.some((e) => e.type === 'subagents' && e.parentId === parent.id)).toBe(true)
+  })
+
+  it('stopping one of two jobs leaves the other at work, and does not wake their bot yet', async () => {
+    interrupted.length = 0
+    const parent = createAgent('Padre5', '')
+    const { updateSubagent } = await import('../../main/store/subagents')
+    for (const id of ['sub_two1', 'sub_two2']) {
+      createAgent('Padre5 · ' + id, id, { parentId: parent.id, id })
+      insertSubagent(db(), { id, parentId: parent.id, parentTaskId: null, batchId: 'b-two', title: id, brief: 'b', deadlineAt: 9e15, createdAt: 1000 })
+      updateSubagent(db(), id, { status: 'running' })
+    }
+    sealBatch(db(), 'b-two')
+    await api['subagents:stop']!(['sub_two1'])
+    expect(interrupted).toEqual(['sub_two1'])
+    expect(['sub_two1', 'sub_two2'].map((id) => getSubagent(db(), id)!.status)).toEqual(['stopped', 'running'])
+    expect(listJobs(db()).some((j) => j.agent_id === parent.id)).toBe(false)
+  })
+
+  it('what you write inside a job reaches it at work, opens it again when it is over, and never when you stopped it', async () => {
+    events = []
+    const parent = createAgent('Padre4', '')
+    const { updateSubagent } = await import('../../main/store/subagents')
+    createAgent('Padre4 · Viaggio', 'Viaggio', { parentId: parent.id, id: 'sub_msg' })
+    insertSubagent(db(), { id: 'sub_msg', parentId: parent.id, parentTaskId: null, batchId: 'b-msg', title: 'Viaggio', brief: 'b', deadlineAt: 601_000, createdAt: 1000 })
+    updateSubagent(db(), 'sub_msg', { status: 'running' })
+    atWork.add('sub_msg')
+    await api['subagents:message']!(['sub_msg', ' parto dopo le 8 '])
+    expect(delivered).toHaveLength(1)
+    expect(delivered[0]).toContain('<messaggio_nel_lavoro>\nparto dopo le 8\n')
+    expect(getSubagent(db(), 'sub_msg')).toMatchObject({ status: 'running', batch_id: 'b-msg' })
+    // still on a permission: your words take its place, and are read by the turn that starts at once
+    paused.add('sub_msg')
+    await api['subagents:message']!(['sub_msg', 'lascia stare quel sito'])
+    paused.clear()
+    expect(delivered).toHaveLength(1)
+    expect(getSubagent(db(), 'sub_msg')).toMatchObject({ status: 'running', batch_id: 'b-msg' })
+    expect(listJobs(db()).some((j) => j.agent_id === 'sub_msg' && j.status === 'queued' && (j.payload as { message?: string }).message === 'lascia stare quel sito')).toBe(true)
+    atWork.clear()
+    updateSubagent(db(), 'sub_msg', { status: 'done', woken: true })
+    await api['subagents:message']!(['sub_msg', 'aggiungi i prezzi'])
+    const again = getSubagent(db(), 'sub_msg')!
+    expect(again).toMatchObject({ status: 'queued', woken: 0, sealed: 1 })
+    expect(again.batch_id).not.toBe('b-msg')
+    expect(again.deadline_at).toBeGreaterThan(Date.now())
+    updateSubagent(db(), 'sub_msg', { status: 'stopped' })
+    await expect(api['subagents:message']!(['sub_msg', 'riparti'])).rejects.toThrow()
+    expect(getSubagent(db(), 'sub_msg')!.status).toBe('stopped')
   })
 
   it('stop di un sottoagente inesistente → errore chiaro', async () => {

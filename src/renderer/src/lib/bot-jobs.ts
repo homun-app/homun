@@ -25,7 +25,14 @@ export interface BotJob {
 }
 
 /** Writing to you, asking you and closing the job are not steps: they are already in sight. */
-const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 'find_tools', 'use_tool', 'update_task'])
+const NOT_STEPS = new Set(['send_to_user', 'ask_user', 'pass', 'post_to_group', 'find_tools', 'use_tool', 'update_task',
+  // giving work to a helper is not work of its own: the job is the helper's
+  'spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent', 'update_job', 'wake_parent', 'update_self'])
+/** A word to a job on the way, or a look at how it goes and at what it wrote so far, is part of that job. */
+const TO_A_JOB = new Set(['spawn_subagent', 'message_subagent', 'check_subagent', 'stop_subagent'])
+const LOOKS = new Set(['read_document', 'recall_memory', 'update_memory', 'search_history', 'read_result'])
+const aboutAJob = (written: readonly TranscriptEntry[], steps: readonly MemberWorkStep[]): boolean =>
+  steps.every((s) => s.failed || LOOKS.has(s.tool)) && written.some((e) => e.kind === 'tool-call' && TO_A_JOB.has(e.content))
 const LATEST = 20
 
 const groupOf = (status: ActivityRow['status']): JobGroup => status === 'waiting' ? 'waiting' : status === 'running' ? 'working' : 'done'
@@ -36,6 +43,9 @@ function starts(e: TranscriptEntry): boolean {
   const kind = openingRowFor(e).kind
   return e.meta?.initiator === 'ROUTINE' || kind === 'agent' || (kind === 'user' && e.meta?.respondedTo === undefined)
 }
+
+/** What you add while the bot works belongs to the job in its hands: it does not close it, and does not rename it. */
+const opens = (e: TranscriptEntry): boolean => starts(e) && typeof e.meta?.revisionOf !== 'number'
 
 const elsewhere = (e: TranscriptEntry): boolean => [e.meta?.groupId, e.meta?.squadId, e.meta?.missionRoot].some((v) => v !== undefined && v !== null)
 const taskOf = (e: TranscriptEntry): number | null => typeof e.meta?.taskId === 'number' ? e.meta.taskId : null
@@ -84,7 +94,7 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
     waiting: []
   }, 'all', '')
   const chat = entries.filter((e) => taskOf(e) === null && !elsewhere(e))
-  const opened = chat.flatMap((e, i) => starts(e) ? [i] : [])
+  const opened = chat.flatMap((e, i) => opens(e) ? [i] : [])
   const from = (at: number): TranscriptEntry[] => chat.slice(at, opened.find((i) => i > at) ?? chat.length)
   const last = entries.findLast((e) => e.kind === 'message' && e.role === 'user')
   const busy = state !== 'still' && last !== undefined && !elsewhere(last)
@@ -110,13 +120,18 @@ export function botJobs({ agentId, entries, tasks, subagents, data, state, lates
   })
 
   for (const at of opened) {
-    const now = at === latest
+    // what a job brings back is about that job, not about the last thing you said: only a question for you stays in sight here
+    const whole = from(at)
+    const back = whole.findIndex((e) => e.meta?.initiator === 'SUBAGENTS_DONE')
+    const now = at === latest && (back < 0 || live === 'waiting')
     if (now && shown) continue
     const opening = chat[at]!
     const routine = opening.meta?.initiator === 'ROUTINE'
-    const written = from(at)
+    const written = back < 0 || now ? whole : whole.slice(0, back)
     // what is over stays, if the bot did something for it: words alone are a conversation, and a routine has its own runs
-    if (!now && (routine || jobWork('', written, false).steps.length === 0)) continue
+    // and the chat that is only answering, or handing work over, is not a job either: its sign is in the chat
+    const did = jobWork('', written, false).steps
+    if (did.length === 0 || aboutAJob(written, did) ? !(now && live === 'waiting') && !(now && routine) : !now && routine) continue
     const status = now ? live : endOf(written, at === opened.at(-1))
     const title = routine ? routineTitleOf(opening.meta) ?? '' : jobTitle(modelEnvelopeDisplay(opening.content))
     jobs.push({

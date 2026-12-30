@@ -42,6 +42,7 @@ import type { UiTheme } from './theme'
 import { applyTheme, publishTheme, watchSystemTheme } from './theme'
 import { previewOf, type SidebarPreview } from './sidebar-utils'
 import { contextKey } from '../../shared/contextUsage'
+import { unread, type JustSent } from './lib/just-sent'
 import { collectDelegationJobs } from './lib/delegation-status'
 import { activateUiLanguage } from './lib/i18n'
 import { resolveUiLanguage, type UiLanguageSetting, type UiLanguage } from '../../shared/ui-language'
@@ -228,6 +229,7 @@ function keepClosedEntries(snapshot: TranscriptEntry[], current: TranscriptEntry
 }
 
 let chatSelection = 0
+let sentCount = 0
 
 const NO_ENTRIES: TranscriptEntry[] = []
 type Lists = Pick<Store, 'activeId' | 'entries' | 'openSubagentId' | 'subEntries' | 'conversations'>
@@ -352,6 +354,10 @@ interface Store {
    * bolla provvisoria. Assente/text '' = nessuna diretta.
    */
   liveReply: Record<string, { entryId: number; text: string }>
+  /** what you wrote to each bot and it has not read yet: in sight from the moment it leaves */
+  justSent: Record<string, JustSent[]>
+  /** writes to a job from inside it */
+  writeToJob(id: string, text: string, after: number): Promise<void>
   /** fase 16c (C1): MAI la chiave — la vista pubblica del provider */
   providers: ProviderPublic[]
   /** fase 16c (C3.3): il modello principale («il cervello dei bot», models.main) */
@@ -695,6 +701,8 @@ interface Store {
   setMainModel(m: MainModel | null): Promise<void>
   /** fase 12: bottone Ferma sulla card del sottoagente */
   stopSubagent(id: string): void
+  /** Opens a job in the column, beside the chat. */
+  openJob(id: string): void
   setSettingsOpen(v: boolean): void
   setSettingsTab(v: string | null): void
   /** OA2 (fase onboarding-a): chiude il passo corrente della guida (done|skipped) */
@@ -813,6 +821,18 @@ export const useStore = create<Store>((set, get) => ({
   delegationStatuses: {},
   reasoning: {},
   liveReply: {},
+  justSent: {},
+  async writeToJob(id, text, after) {
+    const sent: JustSent = { id: ++sentCount, text, at: Date.now(), after }
+    const mine = (): JustSent[] => get().justSent[id] ?? []
+    set({ justSent: { ...get().justSent, [id]: [...mine(), sent] } })
+    try {
+      await api.messageSubagent(id, text)
+    } catch (err) {
+      set({ justSent: { ...get().justSent, [id]: mine().filter((m) => m !== sent) } })
+      throw err
+    }
+  },
   providers: [],
   mainModel: null,
   permissions: null,
@@ -1272,6 +1292,7 @@ export const useStore = create<Store>((set, get) => ({
         }
         // fase 12: lo stato di un sottoagente è cambiato (card + pannello)
         case 'subagents': {
+          s.refreshSquadData()
           if (e.parentId === s.activeId) {
             api.listSubagents(e.parentId).then((subagents) => set({ subagents })).catch(() => undefined)
           }
@@ -1333,8 +1354,21 @@ export const useStore = create<Store>((set, get) => ({
 
   // The addressee is always named: never «whichever chat is open now».
   async send(agentId, text, images, readingPage, nonce) {
-    if (!text.trim()) return
-    return api.sendMessage(agentId, text.trim(), images, readingPage, nonce)
+    const body = text.trim()
+    if (!body) return
+    const s = get()
+    const sent: JustSent = { id: ++sentCount, text: body, at: Date.now(), after: entriesOf(s, agentId).at(-1)?.id ?? 0 }
+    set({ justSent: { ...s.justSent, [agentId]: [...unread(s.justSent[agentId] ?? [], entriesOf(s, agentId)), sent] } })
+    const takeBack = (): void => set({ justSent: { ...get().justSent, [agentId]: (get().justSent[agentId] ?? []).filter((m) => m !== sent) } })
+    try {
+      const id = await api.sendMessage(agentId, body, images, readingPage, nonce)
+      // with a receipt asked for, none means it was not taken
+      if (nonce != null && !id) takeBack()
+      return id
+    } catch (err) {
+      takeBack()
+      throw err
+    }
   },
 
   interrupt(agentId) {
@@ -1714,6 +1748,12 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   // fase 12: il bottone Ferma della card (RPC subagents:stop)
+  openJob(id) {
+    get().setRightPanel(true)
+    if (get().computerPanel.open) get().setComputerPanel(false)
+    set({ panelTab: 'activity', panelJob: 'helper:' + id })
+  },
+
   stopSubagent(id) {
     void api.stopSubagent(id).catch((err: unknown) =>
       console.error('stopSubagent:', err instanceof Error ? err.message : err)

@@ -32,6 +32,8 @@ export interface BotStateInput {
    * send-message visibile (null se il turno non ne ha prodotti).
    */
   turnEnd?: { value: TurnEnd; sendAt: number | null } | null
+  /** its chat is free, but something it handed over is going on */
+  openJobs?: number
   /** orologio, per i test */
   now?: number
 }
@@ -50,6 +52,7 @@ export function botStateFor(input: BotStateInput): BotState {
   if (input.status === 'running') return 'listening'
   if (input.userTyping) return 'listening'
   if (input.status === 'paused-for-approval' || input.turnEnd?.value === 'AWAITING_USER') return 'waiting'
+  if (input.openJobs) return 'thinking'
   const te = input.turnEnd
   if (te?.value === 'FINISHED' && te.sendAt != null && now - te.sendAt <= HAPPY_MS) return 'happy'
   return 'idle'
