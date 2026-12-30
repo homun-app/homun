@@ -9125,6 +9125,22 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     expect(subagentsState.news).toEqual(['tre soluzioni'])
   })
 
+  it('a document left halfway by a stopped job is shown as incomplete, a finished one is not', async () => {
+    const items = (h as unknown as { libraryItems: Array<Record<string, unknown>> }).libraryItems
+    for (const status of ['stopped', 'done']) {
+      subagentsState.rows.length = 0
+      h.db.entries.length = 0
+      seedOpen(status)
+      items.splice(0, items.length, { id: 'lib_job', kind: 'document', title: 'Rientro', authorAgentId: CHILD, archived: false, currentVersion: 2, updatedAt: Date.now() })
+      h.llm.queue = [{ text: 'Ecco a che punto è.' }]
+      await runTurn(AGENT, 'risultati', emit, undefined, { source: 'user', initiator: 'SUBAGENTS_DONE', extraMeta: { subagentBatch: 'b-mgr' } })
+      const card = h.db.entries.map((e) => e.meta?.message as { type?: string; partial?: boolean } | undefined).find((m) => m?.type === 'document')
+      expect(card, status).toBeTruthy()
+      expect(!!card!.partial, status).toBe(status === 'stopped')
+    }
+    items.length = 0
+  })
+
   it('while such a job goes on, the chat reads which tool it uses and not the words of the page', async () => {
     seedOpen()
     subagentsState.rows.find((r) => r.id === CHILD)!.contaminated = 1

@@ -7,7 +7,7 @@ import { modelEnvelopeDisplay, parseSubagentBrief } from '../../../shared/agent-
 import { describeTrigger } from '../../../shared/cron-human'
 import { jobPlan } from '../../../shared/job-plan'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
-import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, TranscriptEntry } from '../../../shared/types'
+import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, SubagentInfo, TranscriptEntry } from '../../../shared/types'
 import type { LayoutResult } from '../layout'
 import { activityPhrase } from '../lib/activity'
 import { activityOutcome, durationWords, elapsedWords } from '../lib/activity-rows'
@@ -265,7 +265,7 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
     const enter = (): void => useStore.setState({ panelJob: j.key })
     const sign = jobSign(j)
     if (j.group !== 'done') return <PanelRow key={j.key} testId="bot-job" state={j.row.status} mark={<JobSign sign={sign} />} name={j.title} detail={detail(j)} waiting={j.group === 'waiting'} hint={j.title}
-      when={j.row.startedAt > 0 && (j.now || j.group === 'waiting') ? elapsedWords(now - j.row.startedAt, (m) => i18n._(m)) : undefined} onClick={enter} below={j.helper ? <MadeBy work={work} id={j.helper.id} /> : j.group === 'working' && j.now && <LiveScreen id={agentId} onOpen={enter} />} />
+      when={j.row.startedAt > 0 && (j.now || j.group === 'waiting') ? elapsedWords(now - j.row.startedAt, (m) => i18n._(m)) : undefined} onClick={enter} below={j.helper ? <MadeBy work={work} helper={j.helper} /> : j.group === 'working' && j.now && <LiveScreen id={agentId} onOpen={enter} />} />
     const wrong = sign === 'failed'
     return <PanelRow key={j.key} testId="bot-job" state={j.row.status} mark={<JobSign sign={sign} />} name={j.title} bad={wrong}
       hint={`${j.title}, ${activityOutcome(j.row, (m) => i18n._(m)).text.toLowerCase()}, ${when(j.row.at)}`}
@@ -319,10 +319,11 @@ function ProfileChanged({ agentId }: { agentId: string }): ReactNode {
 }
 
 /** The document of a job at work, one click away. */
-function MadeBy({ work, id }: { work: Work; id: string }): ReactNode {
-  const sheets = work.sheets.filter((s) => s.item.authorAgentId === id).slice(0, 2)
+function MadeBy({ work, helper }: { work: Work; helper: SubagentInfo }): ReactNode {
+  const sheets = work.sheets.filter((s) => s.item.authorAgentId === helper.id).slice(0, 2)
+  const partial = !['queued', 'running', 'done'].includes(helper.status)
   return sheets.length > 0 && <PanelUnder>
-    {sheets.map((s) => <WorkChip key={s.key} testId="bot-job-document" mark={<Icon icon={File} />} onClick={s.open}>{s.name}</WorkChip>)}
+    {sheets.map((s) => <WorkChip key={s.key} testId="bot-job-document" mark={<Icon icon={File} />} onClick={s.open}>{partial ? <Trans>{s.name} · incompleto</Trans> : s.name}</WorkChip>)}
   </PanelUnder>
 }
 

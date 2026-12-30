@@ -256,6 +256,8 @@ export type SendMessagePayload =
       missing?: string[]
       /** the saved version could not be read back */
       unread?: boolean
+      /** the job that was writing it did not finish */
+      partial?: boolean
     }
   | {
       /** fase 14 (punto 3): card del grafico salvato in libreria */

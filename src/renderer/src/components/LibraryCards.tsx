@@ -88,6 +88,7 @@ export function DocumentCard({ entry }: { entry: TranscriptEntry }) {
           {doc.version > 1
             ? <Trans>Pagina · versione {doc.version}</Trans>
             : <Trans>Pagina</Trans>}
+          {doc.partial && <span data-testid="page-card-partial">· <Trans>incompleta</Trans></span>}
         </span>
       </button><ReadBack doc={doc} />
     </div>

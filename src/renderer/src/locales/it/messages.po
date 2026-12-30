@@ -272,6 +272,11 @@ msgstr "{0} · {1}"
 msgid "{0} · da controllare prima di farla partire"
 msgstr "{0} · da controllare prima di farla partire"
 
+#. placeholder {0}: s.name
+#: src/renderer/src/components/BotColumn.tsx
+msgid "{0} · incompleto"
+msgstr "{0} · incompleto"
+
 #. placeholder {0}: r.botName
 #. placeholder {1}: ago(r.at, now)
 #: src/renderer/src/components/ApprovalsCenter.tsx
@@ -7966,6 +7971,10 @@ msgstr "Incolla qui la chiave"
 #: src/renderer/src/components/TeamMission.tsx
 msgid "Incolla una frase della fonte"
 msgstr "Incolla una frase della fonte"
+
+#: src/renderer/src/components/LibraryCards.tsx
+msgid "incompleta"
+msgstr "incompleta"
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Indica il codice articolo nel campo ID, ad esempio items[].id. Usa una valuta per articolo. Massimo 10.000 articoli per routine."

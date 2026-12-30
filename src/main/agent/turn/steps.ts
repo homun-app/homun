@@ -233,10 +233,12 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
   const showJobDocuments = () => {
     const batch = opts.extraMeta?.subagentBatch
     if (opts.initiator !== 'SUBAGENTS_DONE' || typeof batch !== 'string' || opts.extraMeta?.subagentNews || opts.taskId !== undefined) return
-    const began = new Map(subagentsOfBatch(db(), batch).map(row => [row.id, row.started_at ?? row.created_at]))
+    const rows = subagentsOfBatch(db(), batch)
+    const began = new Map(rows.map(row => [row.id, row.started_at ?? row.created_at]))
+    const finished = new Set(rows.filter(row => row.status === 'done').map(row => row.id))
     for (const item of documentsBy(began)) {
       appendSend(agentId, { id: `job_${item.id}_${item.currentVersion}`, name: 'write_document', arguments: '{}' },
-        { type: 'document', id: item.id, title: item.title, version: item.currentVersion }, emit)
+        { type: 'document', id: item.id, title: item.title, version: item.currentVersion, ...(finished.has(item.authorAgentId ?? '') ? {} : { partial: true }) }, emit)
     }
   }
   let started = false
