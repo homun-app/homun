@@ -56,7 +56,7 @@ export const updateJobToolDef: ToolDef = {
   parameters: {
     type: 'object',
     properties: {
-      steps: { type: 'array', items: { type: 'string' }, description: 'The planned steps, a few words each, in the language of the user' },
+      steps: { type: 'array', items: { type: 'string' }, description: 'The planned steps, a few words each, in the language of the user: what gets done for them, not the report back' },
       done: { type: 'integer', description: 'How many planned steps are finished' },
       news: { type: 'string', description: 'The first useful result, condensed, with what is still to be checked' }
     }
