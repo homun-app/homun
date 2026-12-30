@@ -166,9 +166,9 @@ function useBotWork(agentId: string, initial: BotColumnInitial): Work {
   const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state }), [agentId, entries, tasks, subagents, data, state])
   // its helpers sign with their own name: what they made is here too
   const made = useMemo(() => {
-    const authors = new Set([agentId, ...agents.filter((a) => a.parentId === agentId).map((a) => a.id)])
+    const authors = new Set([agentId, ...agents.filter((a) => a.parentId === agentId).map((a) => a.id), ...subagents.filter((h) => h.parentId === agentId).map((h) => h.id)])
     return (items ?? []).filter((i) => authors.has(i.authorAgentId) && !i.archived).sort((a, b) => b.updatedAt - a.updatedAt)
-  }, [items, agents, agentId])
+  }, [items, agents, subagents, agentId])
   const sheets = made.map((item): SheetOf => ({ key: item.id, item, name: item.title, at: item.updatedAt, fresh: item.isNew === true, open: () => openItem(item) }))
   return { jobs, made, sheets, data, itemsRead: items !== null, jobsFailed: failed.jobs && data === null, itemsFailed: failed.items && items === null, read: () => setAgain((n) => n + 1) }
 }
