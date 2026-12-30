@@ -98,7 +98,7 @@ export function AgentSteps({ work, waiting = false }: { work: MemberWork; waitin
   const note: Partial<Record<StepSign, string>> = { failed: t`Non riuscito`, stopped: t`Interrotto` }
   const said: Record<StepSign, string> = { done: t`Fatto`, running: t`In corso`, waiting: t`Aspetta te`, failed: t`Non riuscito`, stopped: t`Interrotto`, next: t`Da fare` }
   return (
-    <PanelSteps title={working && short.length === lines.length ? undefined : title} open={open} onToggle={() => setOpen(!open)}>
+    <PanelSteps title={(working && short.length === lines.length) || (waiting && done + failed === 0) ? undefined : title} open={open} onToggle={() => setOpen(!open)}>
       {(open ? lines : short).map((line, i) => <PanelStep key={i} sign={line.sign} note={note[line.sign]} said={said[line.sign]}>{line.times > 1 ? t`${line.text}, ${line.times} volte` : line.text}</PanelStep>)}
     </PanelSteps>
   )

@@ -257,6 +257,9 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
   const { jobs } = work
   const written = useStore((s) => s.entries)
   const job = jobAt(opened, jobs, written)
+  // whoever went in stays with the job that took the words on, whatever the chat does next
+  const at = job?.key
+  useEffect(() => { if (at && opened && at !== opened) useStore.setState({ panelJob: at }) }, [at, opened])
   if (job) return <InsideJob key={job.key} job={job} agentId={agentId} work={work} initial={initial} />
 
   const filters: Record<Filter, string> = { all: t`Tutti i lavori`, failed: t`Solo non riusciti`, routines: t`Solo dalle routine` }
@@ -427,7 +430,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
       seen.add(words?.id)
     }
   }
-  const own = job.from.kind === 'chat' || job.from.kind === 'task'
+  const own = yours !== null || job.from.kind === 'chat' || job.from.kind === 'task'
   const from = job.from.kind === 'routine' ? (routine ? t`Routine, ${describeTrigger(routine.trigger ?? null, routine.schedule, lang)}` : t`Routine`)
     : job.from.kind === 'bot' ? t`Da ${job.from.name}` : job.from.kind === 'helper' ? t`Dalla chat al centro` : undefined
   const said = talk.filter((e) => e !== opening)
@@ -465,7 +468,7 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {parts.map((part, i) => <Fragment key={i}>
           {part.talk.filter((e) => e !== opening && e.role === 'user' && told.get(e.id) !== null).map((e) => <PanelAsk key={e.id} own from={told.has(e.id) ? t`Dalla chat al centro` : undefined}>{told.get(e.id) ?? modelEnvelopeDisplay(e.content)}</PanelAsk>)}
           {!(open && part.last) && <AgentSteps work={part.work} />}
-          {part.talk.filter((e) => e.role !== 'user' && (e.meta?.message as { type?: string } | undefined)?.type !== 'document').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
+          {part.talk.filter((e) => e.role !== 'user' && !['document', 'subagent'].includes((e.meta?.message as { type?: string } | undefined)?.type ?? '')).map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
         {summary && <div><BotMarkdown text={summary} /></div>}
         {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
