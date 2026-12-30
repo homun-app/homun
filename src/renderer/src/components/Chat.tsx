@@ -431,7 +431,7 @@ export function ConversationRows({ agentId, entries, showReasoning, debugSteps, 
             <EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />
           </div>
         ) : (
-          <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums" />}</Fragment>
+          <Fragment key={item.entry.id}><EntryRow entry={item.entry} repeat={item.repeat} showReasoning={showReasoning} debugSteps={debugSteps} />{plainAnswer(item.entry) ? null : <JobCost id={item.entry.id} agentId={agentId} className="-mt-4 tabular-nums opacity-0 transition hover:opacity-100" />}</Fragment>
         )
       )}</JobCosts>
       {waiting.map((e) => <EntryRow key={e.id} entry={e} showReasoning={showReasoning} debugSteps={debugSteps} />)}
