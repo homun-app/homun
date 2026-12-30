@@ -378,6 +378,8 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
   const { helper, row } = job
   const who = helper?.id ?? agentId
   const request = useStore((s) => s.approvalsAll.find((r) => r.agentId === who))
+  // the request of a helper is on its row before the queue has it
+  const requestId = request?.approvalId ?? helper?.pendingApprovals[0]?.meta?.approvalId
   const open = job.group !== 'done'
   const theirs = useHelperEntries(helper?.id, open, initial.entries)
   const entries = helper ? theirs : job.entries
@@ -480,8 +482,8 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {waiting.map((m) => <PanelAsk key={-m.id} own>{m.text}</PanelAsk>)}
         <div ref={end} />
       </PanelBody>
-      {job.group === 'waiting' && <PanelStatus waiting testId="bot-job-status" end={request
-        ? <PanelButton primary onClick={() => useStore.getState().setApprovalsOpen(true, request.approvalId)}><Trans>Rivedi</Trans></PanelButton>
+      {job.group === 'waiting' && <PanelStatus waiting testId="bot-job-status" end={requestId
+        ? <PanelButton primary onClick={() => useStore.getState().setApprovalsOpen(true, String(requestId))}><Trans>Rivedi</Trans></PanelButton>
         : <PanelButton primary data-testid="bot-job-answer" onClick={inChat ?? (() => document.querySelector<HTMLElement>('[data-composer-input]')?.focus())}><Trans>Rispondi</Trans></PanelButton>}>{detail(job)}</PanelStatus>}
       {job.group === 'working' && <PanelStatus testId="bot-job-status" end={stop && <PanelButton onClick={stop}>{job.now ? <Trans>Ferma</Trans> : <Trans>Annulla</Trans>}</PanelButton>}>
         {job.now ? (going ? t`Al lavoro da ${going}` : t`Al lavoro da poco`) : before ? t`Comincia dopo «${before.title}»` : t`In coda`}

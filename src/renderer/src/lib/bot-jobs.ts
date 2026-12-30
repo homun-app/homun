@@ -256,6 +256,9 @@ function labelOf(tool: string, input: string | undefined, page: string | null): 
   }
 }
 
+/** What the daemon writes on a step you stopped, or put other words in the place of: it did not run, and nothing went wrong. */
+const YOUR_CHOICE = new Set(['Superseded by a new user message', 'Interrupted by the user'])
+
 /** The steps really taken, in the shape the column already draws. */
 export function jobWork(key: string, entries: readonly TranscriptEntry[], running: boolean, before: string | null = null): MemberWork {
   const calls = new Map<unknown, MemberWorkStep>()
@@ -275,7 +278,7 @@ export function jobWork(key: string, entries: readonly TranscriptEntry[], runnin
     } else if (e.kind === 'tool-result') {
       const step = calls.get(meta.callId)
       if (step?.tool.startsWith('browser_') && isPage(e)) page = e.content
-      if (step) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
+      if (step && !YOUR_CHOICE.has(e.content)) { step.doneAt = e.createdAt; step.failed = meta.error === true || meta.notRun === true }
     }
   }
   return { key, message: null, startedAt: entries[0]?.createdAt ?? null, endedAt: running ? null : entries.at(-1)?.createdAt ?? null, running, steps }

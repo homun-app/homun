@@ -164,6 +164,12 @@ describe('inside a job', () => {
     expect(work.steps.map((s) => [s.tool, s.doneAt !== null, s.failed])).toEqual([['web_fetch', true, false], ['run-command', true, true], ['browser_open', false, false]])
     expect([work.startedAt, work.endedAt, work.running]).toEqual([10_000, null, true])
   })
+  it('a step you gave up is left halfway: neither done nor gone wrong', () => {
+    id = 0
+    const step = (n: string, content: string, meta: object): TranscriptEntry[] => [entry('tool-call', 'assistant', 'run-command', { id: n }), entry('tool-result', 'system', content, { callId: n, ...meta })]
+    const { steps } = jobWork('k', [you('Vai'), ...step('a', 'Superseded by a new user message', { notRun: true }), ...step('b', 'Interrupted by the user', {}), ...step('c', 'x', { notRun: true })], false)
+    expect(steps.map((s) => [s.doneAt !== null, s.failed])).toEqual([[false, false], [false, false], [true, true]])
+  })
   it('names what it acts on from the page it read, never what it typed', () => {
     id = 0
     const call = (n: string, tool: string, args: object, result = 'ok'): TranscriptEntry[] => [entry('tool-call', 'assistant', tool, { id: n, arguments: JSON.stringify(args) }), entry('tool-result', 'tool', result, { callId: n })]
