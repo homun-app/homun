@@ -703,6 +703,8 @@ interface Store {
   stopSubagent(id: string): void
   /** Opens a job in the column, beside the chat. */
   openJob(id: string): void
+  /** the same for any job of the column, by its key */
+  openWork(key: string): void
   setSettingsOpen(v: boolean): void
   setSettingsTab(v: string | null): void
   /** OA2 (fase onboarding-a): chiude il passo corrente della guida (done|skipped) */
@@ -1749,9 +1751,13 @@ export const useStore = create<Store>((set, get) => ({
 
   // fase 12: il bottone Ferma della card (RPC subagents:stop)
   openJob(id) {
+    get().openWork('helper:' + id)
+  },
+
+  openWork(key) {
     get().setRightPanel(true)
     if (get().computerPanel.open) get().setComputerPanel(false)
-    set({ panelTab: 'activity', panelJob: 'helper:' + id })
+    set({ panelTab: 'activity', panelJob: key })
   },
 
   stopSubagent(id) {

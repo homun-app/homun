@@ -453,15 +453,15 @@ export function PanelUnder({ children }: { children: ReactNode }): ReactNode {
 /** A job in the chat, one line under the words that took it on: it is alive while the job is, and leads to it. */
 export function JobLink({ mark, name, says, more, onClick, testId }: { mark: ReactNode; name: string; says?: ReactNode; /** what it shows under the pointer, or the keyboard */ more?: ReactNode; onClick(): void; testId?: string }): ReactNode {
   return (
-    <div data-testid={testId} className="group relative max-w-full self-start">
+    <div data-testid={testId} className="group relative -ml-row-inset max-w-full self-start">
       <button type="button" onClick={onClick}
-        className="-ml-row-inset flex min-h-8 max-w-full cursor-pointer items-center gap-nav-inset rounded-control px-row-inset text-left text-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        className="flex min-h-8 max-w-full cursor-pointer items-center gap-nav-inset rounded-control px-row-inset text-left text-body outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
         <span className="flex shrink-0">{mark}</span>
         <span className="min-w-0 truncate font-medium">{name}</span>
         {says && <span className="flex min-w-0 shrink-0 items-center gap-1 text-muted-foreground">{says}</span>}
         <Icon icon={ChevronRight} className="size-3 shrink-0 text-muted-foreground" />
       </button>
-      {more && <div role="tooltip" className="pointer-events-none absolute left-0 top-full z-20 hidden w-80 max-w-full rounded-menu border border-border bg-popover p-row-gap text-popover-foreground shadow-soft group-focus-within:block group-hover:block">{more}</div>}
+      {more && <div role="tooltip" className="pointer-events-none absolute left-row-inset top-full z-20 hidden w-80 max-w-full rounded-menu border border-border bg-popover p-row-gap text-popover-foreground shadow-soft group-focus-within:block group-hover:block">{more}</div>}
     </div>
   )
 }

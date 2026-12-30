@@ -3,7 +3,7 @@
 // its foot has the only thing to do now. Files, commands and terminal are in the Computer tab.
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { modelEnvelopeDisplay, parseSubagentBrief } from '../../../shared/agent-message'
+import { modelEnvelopeDisplay } from '../../../shared/agent-message'
 import { describeTrigger } from '../../../shared/cron-human'
 import { jobPlan } from '../../../shared/job-plan'
 import { markHiddenCharacters } from '../../../shared/hidden-characters'
@@ -11,7 +11,7 @@ import type { GlobalActivityData, LibraryItemInfo, RoutineInfo, ScreenStatus, Su
 import type { LayoutResult } from '../layout'
 import { activityPhrase } from '../lib/activity'
 import { activityOutcome, durationWords, elapsedWords } from '../lib/activity-rows'
-import { botJobs, jobTalk, jobWork, pageBefore, type BotJob, type JobGroup } from '../lib/bot-jobs'
+import { botJobs, jobAt, jobClosing, jobTalk, jobWork, pageBefore, yourWords, type BotJob, type JobGroup } from '../lib/bot-jobs'
 import { computerCardState, type ComputerCardView } from '../lib/computer-card'
 import { jobSign } from '../lib/job-signs'
 import { isProfileChange } from '../lib/chat-rows'
@@ -27,7 +27,7 @@ import { ComputerPanel } from './ComputerPanel'
 import { ComputerPrepRow } from './ComputerPrepRow'
 import { BotMarkdown } from './DocumentMarkdown'
 import { WholeJobCost } from './JobCost'
-import { unread, yoursInJob } from '../lib/just-sent'
+import { sentRow, unread, yoursInJob } from '../lib/just-sent'
 import { ArtifactMenu, ArtifactSheet, ArtifactStrip, type SheetOf } from './PanelArtifacts'
 import { KindWord, LibraryPreview } from './LibraryPanel'
 import { openPreferences } from './TeamMap'
@@ -165,7 +165,8 @@ function useBotWork(agentId: string, initial: BotColumnInitial): Work {
     return () => { live = false }
   }, [agentId, status, mine, helped, again])
   const state = status === 'paused-for-approval' ? 'waiting' : BUSY.has(status ?? '') ? 'working' : 'still'
-  const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state }), [agentId, entries, tasks, subagents, data, state])
+  const justSent = useStore((s) => s.justSent[agentId])
+  const jobs = useMemo(() => botJobs({ agentId, entries, tasks, subagents, data, state, sent: unread(justSent ?? [], entries).map((m) => sentRow(agentId, m)) }), [agentId, entries, tasks, subagents, data, state, justSent])
   // its helpers sign with their own name: what they made is here too
   const made = useMemo(() => {
     const authors = new Set([agentId, ...agents.filter((a) => a.parentId === agentId).map((a) => a.id), ...subagents.filter((h) => h.parentId === agentId).map((h) => h.id)])
@@ -255,7 +256,11 @@ function BotWork({ agentId, name, work, initial }: { agentId: string; name: stri
   const [filter, setFilter] = useState<Filter>('all')
   const [all, setAll] = useState(false)
   const { jobs } = work
-  const job = jobs.find((j) => j.key === opened)
+  const written = useStore((s) => s.entries)
+  const job = jobAt(opened, jobs, written)
+  // whoever went in stays with the job that took the words on, whatever the chat does next
+  const at = job?.key
+  useEffect(() => { if (at && opened && at !== opened) useStore.setState({ panelJob: at }) }, [at, opened])
   if (job) return <InsideJob key={job.key} job={job} agentId={agentId} work={work} initial={initial} />
 
   const filters: Record<Filter, string> = { all: t`Tutti i lavori`, failed: t`Solo non riusciti`, routines: t`Solo dalle routine` }
@@ -413,23 +418,36 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
   const plan = helper ? jobPlan(entries) ?? helper.plan : null
   const lang = i18n.locale === 'en' ? 'en' : 'it'
   const opening = talk[0]?.role === 'user' ? talk[0] : undefined
-  const ask = routine?.prompt ?? (opening ? parseSubagentBrief(opening.content)?.body ?? modelEnvelopeDisplay(opening.content) : job.title)
-  const own = job.from.kind === 'chat' || job.from.kind === 'task'
+  // what the bot wrote for the job is between the two of them: here are the words of yours it comes from
+  const yours = helper ? yourWords(all, helper.id) : null
+  const ask = helper ? (yours ? modelEnvelopeDisplay(yours.content) : job.title) : routine?.prompt ?? (opening ? modelEnvelopeDisplay(opening.content) : job.title)
+  const told = new Map<number, string | null>()
+  if (helper) {
+    const seen = new Set([yours?.id])
+    for (const e of talk) {
+      if (e === opening || e.role !== 'user' || yoursInJob(e)) continue
+      const words = yourWords(all, helper.id, e)
+      told.set(e.id, words && !seen.has(words.id) ? modelEnvelopeDisplay(words.content) : null)
+      seen.add(words?.id)
+    }
+  }
+  const own = yours !== null || job.from.kind === 'chat' || job.from.kind === 'task'
   const from = job.from.kind === 'routine' ? (routine ? t`Routine, ${describeTrigger(routine.trigger ?? null, routine.schedule, lang)}` : t`Routine`)
     : job.from.kind === 'bot' ? t`Da ${job.from.name}` : job.from.kind === 'helper' ? t`Dalla chat al centro` : undefined
   const said = talk.filter((e) => e !== opening)
-  const summary = !open && row.summary && !said.some((e) => e.content.trim() === row.summary!.trim()) ? row.summary : null
   const outcome = activityOutcome(row, (m) => i18n._(m))
   const sign = jobSign(job)
   const began = entries[0]?.createdAt ?? row.startedAt
   const made = helper ? work.sheets.filter((s) => s.item.authorAgentId === helper.id) : open ? [] : work.sheets.filter((s) => s.at >= began && s.at <= row.at + 60_000)
+  const closing = open ? null : helper ? jobClosing(entries, row.summary, made.length > 0) : row.summary
+  const summary = closing && !said.some((e) => e.content.trim() === closing.trim()) ? closing : null
   const inChat = helper ? () => useStore.getState().openSubagent(helper.id) : row.taskId !== null ? () => useStore.getState().openTask(row.taskId) : undefined
   const stop = !open ? undefined : helper ? () => useStore.getState().stopSubagent(helper.id) : row.taskId !== null ? () => useStore.getState().cancelTask(row.taskId!)
     : job.now ? () => void api.interrupt(agentId).catch(() => undefined) : undefined
   const before = work.jobs.find((j) => j.now && j !== job)
   const going = durationWords(now - (steps.startedAt ?? row.startedAt), (m) => i18n._(m))
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, waiting.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [talk.length, waiting.length, made.length])
   return (
     <>
       <PanelBack name={job.title} label={t`Torna all’elenco`} onBack={() => useStore.setState({ panelJob: null })}>
@@ -449,13 +467,13 @@ function InsideJob({ job, agentId, work, initial }: { job: BotJob; agentId: stri
         {sign === 'cancelled' && <Text tone="muted">{outcome.text}</Text>}
         {plan && <JobPlanSteps plan={plan} state={job.group === 'waiting' ? 'waiting' : open ? 'working' : row.status === 'done' ? 'done' : 'stopped'} />}
         {parts.map((part, i) => <Fragment key={i}>
-          {part.talk.filter((e) => e !== opening && e.role === 'user').map((e) => <PanelAsk key={e.id} own from={helper && !e.content.startsWith('<messaggio_nel_lavoro>') ? t`Dalla chat al centro` : undefined}>{modelEnvelopeDisplay(e.content)}</PanelAsk>)}
+          {part.talk.filter((e) => e !== opening && e.role === 'user' && told.get(e.id) !== null).map((e) => <PanelAsk key={e.id} own from={told.has(e.id) ? t`Dalla chat al centro` : undefined}>{told.get(e.id) ?? modelEnvelopeDisplay(e.content)}</PanelAsk>)}
           {!(open && part.last) && <AgentSteps work={part.work} />}
-          {part.talk.filter((e) => e.role !== 'user' && (e.meta?.message as { type?: string } | undefined)?.type !== 'document').map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
+          {part.talk.filter((e) => e.role !== 'user' && !['document', 'subagent'].includes((e.meta?.message as { type?: string } | undefined)?.type ?? '')).map((e) => <div key={e.id}><BotMarkdown text={e.content} /></div>)}
         </Fragment>)}
         {summary && <div><BotMarkdown text={summary} /></div>}
-        {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
         {made.length > 0 && <div className="flex flex-wrap gap-2">{made.map((s) => <ArtifactSheet key={s.key} sheet={s} when={when(s.at)} />)}</div>}
+        {!open && <WholeJobCost work={workKey} agentId={helper?.id ?? agentId} />}
         {screen && <BotScreen agentId={agentId} />}
         {open && (steps.steps.length > 0 ? <AgentSteps work={steps} waiting={job.group === 'waiting'} />
           : job.now && job.group === 'working' && <PanelStep sign="running" said={t`In corso`}>{detail(job)}</PanelStep>)}

@@ -7844,6 +7844,7 @@ msgstr "Queued for {name} · starts at {0}"
 msgid "In coda, comincia dopo"
 msgstr "Queued, starts later"
 
+#: src/renderer/src/components/Chat.tsx
 #: src/renderer/src/components/TaskCard.tsx
 msgid "in corso"
 msgstr "in progress"
