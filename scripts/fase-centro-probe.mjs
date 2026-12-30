@@ -665,7 +665,9 @@ try {
   const consentiDue = await sonda.eval(`return [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === 'Consenti').length`).catch(() => -1)
   check('R1: con due richieste dello stesso bot resta UN solo «Consenti»', consentiDue === 1, `${consentiDue} Consenti`)
   const compactTwo = await sonda.eval(`return document.querySelectorAll('[data-testid="approval-compact-row"]').length`).catch(() => -1)
-  check('R1: TUTTE le richieste del bot aperto sono righe compatte nei messaggi', compactTwo === 2, `${compactTwo} righe compatte`)
+  // the request of the bot leaves its row; the helper's own line already says that it waits
+  const helperWaits = await sonda.eval(`return [...document.querySelectorAll('[data-testid="card-aiutante-stato"]')].some((x) => x.textContent.includes('aspetta te')) && !document.querySelector('[data-testid="aiutante-card-figlio"]')`).catch(() => false)
+  check('R1: nei messaggi una riga per la richiesta del bot, e la riga dell\'aiutante dice «aspetta te»', compactTwo === 1 && helperWaits, `${compactTwo} righe compatte, aiutante: ${helperWaits}`)
   // la freccia passa alla seconda (il submit del modulo)
   const wentNext = await clickTestid('composer-approval-next')
   const step2 = wentNext && await sonda.attendi(

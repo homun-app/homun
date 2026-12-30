@@ -12,7 +12,7 @@
 //       frase e la richiesta sopra la casella, il segno della barra segna aspetta-te, «Rivedi»
 //       apre il centro SU quella richiesta e da lì si rifiuta; l'aiutante
 //       consegna e il padre riferisce. Di passaggio: il pannello dell'aiutante
-//       mostra il compito come card «Compito affidato da <bot>» (P5), niente
+//       si apre dalla riga del lavoro (P5), niente
 //       XML del brief.
 // Catture CDP in docs/catture/fase-uso-permessi/. A fine sonda si chiude
 // ANCHE il daemon (pid in daemon.lock) e la cartella temporanea si rimuove.
@@ -506,13 +506,12 @@ try {
     90_000, 400)
   check('P4: il padre riferisce la consegna dell\'aiutante', parentFinal)
 
-  // di passaggio (P5): il pannello dell'aiutante mostra il compito come card
-  // «Compito affidato da <bot>», MAI il <brief> grezzo
-  const openedPanel = await clickText('Apri')
-  const briefCard = openedPanel && await waitDom(`!!document.querySelector('[data-testid="card-compito-affidato"]')`, 8_000)
-  const briefText = briefCard ? await pageEval(`return document.querySelector('[data-testid="card-compito-affidato"]').textContent`) : ''
-  check('P5 (di passaggio): il pannello dell\'aiutante mostra «Compito affidato da ' + bot.name + '», niente XML', briefCard && briefText.includes('Compito affidato da') && !briefText.includes('<brief'),
-    `testo: «${String(briefText).trim().slice(0, 100)}»`)
+  // P5, on the way: the job is opened from its line, and never shows the raw <brief>
+  await pageEval(`document.querySelector('[data-testid="card-aiutante"] button')?.click(); return true`)
+  const insideJob = await waitDom(`!!document.querySelector('[data-testid="bot-job-inside"]')`, 8_000)
+  const insideText = insideJob ? await pageEval(`return document.querySelector('[data-testid="bot-job-inside"]').innerText`) : ''
+  check('P5 (di passaggio): il lavoro si apre dalla sua riga, niente XML', insideText.length > 20 && !insideText.includes('<brief'),
+    `testo: «${String(insideText).replace(/\s+/g, ' ').trim().slice(0, 200)}»`)
   await shot('p5-card-compito-affidato.png')
 
   log(`richieste al modello: ${chatRequests.length}`)
