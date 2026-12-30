@@ -68,10 +68,12 @@ export function tasksMethods(ctx: ApiContext): Record<string, (params: unknown[]
       if (!row || !said || row.status === 'stopped' || row.status === 'stopped-loop' || row.status === 'expired') throw uiError(UI.rpcSubagentNotFound)
       const now = Date.now()
       const over = row.status === 'done' || row.status === 'failed'
+      // As in the chat: what you write takes the place of the permission it was asking for, which is not given.
+      const paused = !over && loop.supersedeIfPaused(row.id, db())
       if (over) updateSubagent(db(), row.id, { status: 'queued', batch_id: newSubagentBatchId(), woken: false, sealed: true, deadline_at: now + Math.max(60_000, row.deadline_at - row.created_at) })
       const job = enqueueJob(db(), { agentId: row.id, kind: 'subagent-run', payload: { subagentId: row.id, message: said, byUser: true }, runAt: now, now })
       if (!job) throw uiError(UI.rpcSubagentNotFound)
-      if (over || !loop.deliverToRunningTurn(row.id, { jobId: job.id, text: formatSubagentUserMessage(said) }, db())) worker.poke()
+      if (over || paused || !loop.deliverToRunningTurn(row.id, { jobId: job.id, text: formatSubagentUserMessage(said) }, db())) worker.poke()
       emit({ type: 'subagents', parentId: row.parent_id })
       return { ok: true }
     },

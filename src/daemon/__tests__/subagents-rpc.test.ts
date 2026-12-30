@@ -17,10 +17,12 @@ vi.mock('../../main/agent/loop', () => ({
   interrupt: (id: string) => { interrupted.push(id) },
   interruptTask: () => false,
   deliverToRunningTurn: (id: string, d: { text: string }) => { if (atWork.has(id)) delivered.push(d.text); return atWork.has(id) },
+  supersedeIfPaused: (id: string) => paused.has(id),
   resolveApproval: () => undefined
 }))
 const interrupted = vi.hoisted(() => [] as string[])
 const atWork = vi.hoisted(() => new Set<string>())
+const paused = vi.hoisted(() => new Set<string>())
 const delivered = vi.hoisted(() => [] as string[])
 
 const { setDataDir, dataDir, db, createAgent, updateAgent } = await import('../../main/store/db')
@@ -103,6 +105,13 @@ describe('fase 12 (punto 7): RPC subagents:list e subagents:stop', () => {
     expect(delivered).toHaveLength(1)
     expect(delivered[0]).toContain('<messaggio_nel_lavoro>\nparto dopo le 8\n')
     expect(getSubagent(db(), 'sub_msg')).toMatchObject({ status: 'running', batch_id: 'b-msg' })
+    // still on a permission: your words take its place, and are read by the turn that starts at once
+    paused.add('sub_msg')
+    await api['subagents:message']!(['sub_msg', 'lascia stare quel sito'])
+    paused.clear()
+    expect(delivered).toHaveLength(1)
+    expect(getSubagent(db(), 'sub_msg')).toMatchObject({ status: 'running', batch_id: 'b-msg' })
+    expect(listJobs(db()).some((j) => j.agent_id === 'sub_msg' && j.status === 'queued' && (j.payload as { message?: string }).message === 'lascia stare quel sito')).toBe(true)
     atWork.clear()
     updateSubagent(db(), 'sub_msg', { status: 'done', woken: true })
     await api['subagents:message']!(['sub_msg', 'aggiungi i prezzi'])
