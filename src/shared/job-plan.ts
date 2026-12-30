@@ -4,7 +4,7 @@ import type { JobPlan, TranscriptEntry } from './types'
 const STEPS_MAX = 6
 const STEP_CHARS = 80
 
-export function jobPlan(entries: readonly TranscriptEntry[]): JobPlan | null {
+export function jobPlan(entries: ReadonlyArray<Pick<TranscriptEntry, 'kind' | 'content' | 'meta'>>): JobPlan | null {
   let steps: string[] = []
   let done = 0
   for (const e of entries) {

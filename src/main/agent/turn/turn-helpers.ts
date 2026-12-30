@@ -428,6 +428,11 @@ export const stepsLeftWarning = (left: number): string =>
 export const stepsLeftWarningChild = (left: number): string =>
   `[${left} steps left in this turn: wrap up now — call wake_parent with what you have.]`
 
+/** From here on a job writes down what it has: past its time it is stopped, and what is only in its head is lost. */
+export const JOB_WRAP_UP_MS = 7 * 60_000
+export const timeLeftWarningChild = (ms: number): string =>
+  `[About ${Math.max(1, Math.floor(ms / 60_000))} minutes left for this job: stop searching. Write what you have in the document now, say what is still to be checked, then call wake_parent.]`
+
 /**
  * Fase 8 (punto 2): chiave della grant "Consenti per questo turno" — lo stesso
  * tool con la stessa chiave del gate fino a fine turno. Per run-command la

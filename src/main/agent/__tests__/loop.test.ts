@@ -9125,6 +9125,33 @@ describe('fase 12: check/message/stop_subagent e i rifiuti sugli id dei figli', 
     expect(subagentsState.news).toEqual(['tre soluzioni'])
   })
 
+  it('a job about to finish does not say the same thing twice', async () => {
+    seedOpen()
+    subagentsState.news.length = 0
+    h.llm.queue = [
+      { toolCalls: [{ id: 'q1', name: 'update_job', arguments: JSON.stringify({ steps: ['Cerco', 'Scrivo', 'Controllo'], done: 2, news: 'le cinque idee' }) }] },
+      { toolCalls: [{ id: 'q2', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+    ]
+    await runTurn(CHILD, 'brief', emit, undefined, { source: 'user', subagent: { id: CHILD, parentId: AGENT } })
+    expect(subagentsState.news).toEqual([])
+  })
+
+  it('a job short of time is told to write down what it has, one with time ahead is not', async () => {
+    for (const minutes of [5, 15]) {
+      subagentsState.rows.length = 0
+      h.db.entries.length = 0
+      h.llm.calls.length = 0
+      seedOpen()
+      subagentsState.rows.find((r) => r.id === CHILD)!.deadline_at = Date.now() + minutes * 60_000
+      h.llm.queue = [
+        { toolCalls: [{ id: 'z1', name: 'update_job', arguments: JSON.stringify({ steps: ['Cerco', 'Scrivo', 'Controllo'] }) }] },
+        { toolCalls: [{ id: 'z2', name: 'wake_parent', arguments: JSON.stringify({ status: 'done', summary: 'fatto' }) }] }
+      ]
+      await runTurn(CHILD, 'brief', emit, undefined, { source: 'user', subagent: { id: CHILD, parentId: AGENT } })
+      expect(String(h.llm.calls[1]!.findLast((m) => m.role === 'tool')!.content).includes('stop searching'), String(minutes)).toBe(minutes === 5)
+    }
+  })
+
   it('a document left halfway by a stopped job is shown as incomplete, a finished one is not', async () => {
     const items = (h as unknown as { libraryItems: Array<Record<string, unknown>> }).libraryItems
     for (const status of ['stopped', 'done']) {

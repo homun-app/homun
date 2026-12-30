@@ -23,7 +23,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
-import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
+import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, timeLeftWarningChild, JOB_WRAP_UP_MS, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, getRoutine, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
 import { recordAutoAllow } from '../../store/approvals-center'
@@ -51,7 +51,8 @@ import { followExternalFile, readsExternalFile } from '../external-files'
 import { autoReviewDecision, liftContaminatedAllow, squadBrowserReviewDecision, AUTO_REVIEW_MAX_PER_TURN, CONTAMINATED_ASK_TOOLS, type AutoReviewAction } from '../auto-review'
 import { activityOf, stopReasonOfError } from '../loop-guard'
 import { doneActions, onlyOnce } from '../../../shared/turn-retry'
-import { LATE_ANSWER_MS } from '../approval-wait'
+import { LATE_ANSWER_MS, answerWaitMs } from '../approval-wait'
+import { jobPlan } from '../../../shared/job-plan'
 
 /** What the card of a routine shows: a change here means the person approved something else. */
 const routineAsShown = (id: unknown): string => {
@@ -3611,7 +3612,10 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       if (call.name === 'update_job') {
         const news = typeof input.news === 'string' ? input.news.trim().slice(0, JOB_NEWS_MAX_CHARS) : ''
         const told = news ? turnPrep.scopedEntries().filter(e => e.kind === 'tool-call' && e.content === 'update_job' && e.meta?.news === true).length : 0
-        const send = !!opts.subagent && !!news && told < MAX_JOB_NEWS
+        // with the last step at hand the result itself is about to arrive: said twice, it is the same thing
+        const plan = jobPlan([...turnPrep.scopedEntries(), { kind: 'tool-call', content: 'update_job', meta: { arguments: call.arguments } }])
+        const nearlyOver = plan !== null && plan.done >= plan.steps.length - 1
+        const send = !!opts.subagent && !!news && told < MAX_JOB_NEWS && !nearlyOver
         const jobEntry = ctx.add({
           agentId, kind: 'tool-call', role: 'assistant', content: 'update_job',
           meta: { id: call.id, name: 'update_job', arguments: call.arguments, ...(send ? { news: true } : {}) }
@@ -3621,7 +3625,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         if (opts.subagent) subagentsChanged(opts.subagent.parentId, emit)
         if (row) onSubagentNews(db(), { ...row, contaminated: st.contaminated || row.contaminated === 1 ? 1 : 0 }, news)
         const output = !opts.subagent ? 'update_job is only valid inside a job.'
-          : news && !send ? 'Already told: go on, the rest arrives at the end with wake_parent.' : 'ok, go on with the work'
+          : news && !send ? (told >= MAX_JOB_NEWS ? 'Already told: go on, the rest arrives at the end with wake_parent.' : 'Not told now: you are about to finish, put it in the summary of wake_parent.') : 'ok, go on with the work'
         const res = ctx.add({ agentId, kind: 'tool-result', role: 'system', content: output, meta: { callId: call.id } })
         emit({ type: 'entries', agentId, entries: [res] })
         turnPrep.messages.push({ role: 'tool', toolCallId: call.id, content: output })
@@ -5112,6 +5116,13 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         const warn = opts.subagent ? stepsLeftWarningChild(STEPS_WARNING_LEFT) : stepsLeftWarning(STEPS_WARNING_LEFT)
         lastToolMsg.content = `${lastToolMsg.content}\n${warn}`
       }
+    }
+    // At every step from then on: a job that goes on searching must read it again.
+    const until = opts.subagent && getSubagent(db(), opts.subagent.id)?.deadline_at
+    const timeLeft = opts.subagent && until ? until + answerWaitMs(opts.subagent.id) - Date.now() : Infinity
+    if (timeLeft < JOB_WRAP_UP_MS) {
+      const lastToolMsg = [...turnPrep.messages].reverse().find((m) => m.role === 'tool')
+      if (lastToolMsg) lastToolMsg.content = `${lastToolMsg.content}\n${timeLeftWarningChild(timeLeft)}`
     }
     // SV7: una protezione della serie ha fermato il turno in questo passo
     if (st.streakStop) break
