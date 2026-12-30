@@ -6,7 +6,7 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
-## [0.3.1003-beta.26] — 2026-12-30
+## [0.3.1003] — 2026-12-31
 
 Homun has a new look, teams of bots that work on longer jobs, and routines
 that tell you when something went wrong. Mac with Apple silicon only.
@@ -53,6 +53,8 @@ that tell you when something went wrong. Mac with Apple silicon only.
   failing is paused.
 - **Quitting stops everything.** When you quit, bots, routines and their
   computer stop. Homun asks first if a bot is working.
+- **Commands you can read at a glance.** Each command says what the bot did,
+  who ran it and how it went. Open a row for the full text.
 - **Honest answers from the web.** The bot says which sites it asked, and when
   a search never started or a detail is not confirmed.
 - **The first setup has no dead ends.** It asks before preparing the bots'
