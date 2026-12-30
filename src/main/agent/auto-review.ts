@@ -620,7 +620,7 @@ export async function reviewWithConfiguredModel(action: AutoReviewAction, lang: 
       if (controller.signal.aborted) throw Error('Review interrupted')
       const { drainMissionCall } = await import('./call-usage')
       const modelPrices = getSetting<import('../../shared/types').ModelPriceMap>('providers.modelPrices', {})
-      const stream = llmStream(route, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0, modelPrices })
+      const stream = llmStream(route, reviewerModel, messages as never, tools as never, controller.signal, { temperature: 0, modelPrices, direct: true })
       const drained = await drainMissionCall({
         agentId: null, providerId: provider.id, providerKind: provider.kind, model: reviewerModel, source: 'review'
       }, stream)

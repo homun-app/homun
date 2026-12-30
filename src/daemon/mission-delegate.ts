@@ -164,7 +164,7 @@ export async function runMissionDelegate(member: string, a: MissionAssignment) {
           { role: 'system', content: SYSTEM + address },
           { role: 'user', content: source.text }
         ], [], AbortSignal.any([stop.signal, gone.signal, AbortSignal.timeout(expires - Date.now())]),
-        { maxRetries: 0, ...(builtIn ? {} : { limits: { maxTokens: TEAM_OUTPUT_TOKENS } }) }))
+        { maxRetries: 0, direct: true, ...(builtIn ? {} : { limits: { maxTokens: TEAM_OUTPUT_TOKENS } }) }))
         const text = response.text.trim()
         if (Date.now() >= expires) { failure = 'expired'; continue }
         if (!active(true)) { finish('denied'); return }

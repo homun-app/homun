@@ -183,6 +183,11 @@ export interface StreamOptions {
    * impostare cacheRetention: pi-ai ha già «short» come predefinito.
    */
   sessionId?: string
+  /**
+   * A short answer with a time limit: the built-in model writes it at once, without reasoning first.
+   * Its reasoning takes longer than the time these calls have. Any other provider ignores this.
+   */
+  direct?: true
 }
 
 /**

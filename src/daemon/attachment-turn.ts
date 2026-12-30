@@ -158,7 +158,7 @@ export async function attachmentTurn(group: number, root: number, member: string
         ],
         [],
         AbortSignal.timeout(120000),
-        { maxRetries: 0 }
+        { maxRetries: 0, direct: true }
       )
     )
     if (result.finishReason !== 'stop' || result.toolCalls.length) throw Error()

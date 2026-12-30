@@ -35,7 +35,7 @@ export async function proposeMissionPlan(db: DatabaseSync, job: Job, stream = ll
       { role: 'system', content: 'Propose a short numbered work plan in the language of the objective. Only plan. Never claim to have acted. Identify sources, checks for each criterion and any action needing approval. Use plain text under 1500 characters.' },
       { role: 'user', content: JSON.stringify({ objective, criteria: JSON.parse(String(brief.criteria)), ...sourceBrief(brief) }) }
     ], [], AbortSignal.timeout(60000), {
-      maxRetries: 0, modelPrices: getSetting<ModelPriceMap>('providers.modelPrices', {})
+      maxRetries: 0, direct: true, modelPrices: getSetting<ModelPriceMap>('providers.modelPrices', {})
     }))
     const plan = response.text.trim()
     if (!plan || plan.length > 1500 || response.toolCalls.length || response.finishReason !== 'stop') return

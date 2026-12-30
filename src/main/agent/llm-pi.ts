@@ -895,7 +895,10 @@ export function streamPi(
     ...(limits ? { maxTokens: limits.maxTokens } : {}),
     ...(opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
     ...(chosen.reasoning !== undefined ? { reasoning: chosen.reasoning } : {}),
-    ...(opts.sessionId ? { sessionId: opts.sessionId } : {})
+    ...(opts.sessionId ? { sessionId: opts.sessionId } : {}),
+    ...(opts.direct && meta.builtIn
+      ? { onPayload: (body: unknown) => ({ ...(body as object), chat_template_kwargs: { enable_thinking: false } }) }
+      : {})
   }
   // fase velocità (S1): i numeri della chiamata per la traccia — SOLO numeri
   // e nomi, mai il contenuto (le lunghezze sono dei JSON serializzati)

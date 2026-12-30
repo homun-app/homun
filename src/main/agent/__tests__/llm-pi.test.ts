@@ -1115,3 +1115,32 @@ describe('cost on successful responses without measured usage', () => {
     expect(await receive({ ...meta, local: true }, 10)).toBeNull()
   })
 })
+
+describe('a short answer with a time limit', () => {
+  it('turns the reasoning of the built-in model off for that call only, and says nothing to other providers', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const server = createServer((req, res) => {
+      let raw = ''
+      req.on('data', (c) => { raw += c })
+      req.on('end', () => {
+        bodies.push(JSON.parse(raw) as Record<string, unknown>)
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.end('data: {"id":"x","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+      })
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`
+    try {
+      const ask = (kind: ProviderConfig['kind'], direct?: true) => drain(piLlmStream(
+        { id: `short-${kind}`, name: 'x', kind, baseUrl, apiKey: 'sk-test-x', enabled: true } as ProviderConfig, 'qwen3.5-4b',
+        [{ role: 'user', content: 'ciao' }], [], new AbortController().signal, { maxRetries: 0, ...(direct ? { direct } : {}) }))
+      await ask('homun-local', true)
+      await ask('homun-local')
+      await ask('openai-compatible', true)
+      expect(bodies.map((b) => b.chat_template_kwargs)).toEqual([{ enable_thinking: false }, undefined, undefined])
+      expect(bodies[0]!.messages).toEqual(bodies[1]!.messages)
+    } finally {
+      server.close()
+    }
+  })
+})

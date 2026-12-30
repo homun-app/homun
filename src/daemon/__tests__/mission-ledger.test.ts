@@ -182,7 +182,7 @@ it('only shares the addressed assignment once and cannot delegate another action
     await Promise.all([run(),run()])
     expect(llmStream).toHaveBeenCalledOnce()
     expect(llmStream).toHaveBeenCalledWith(expect.objectContaining({kind:'homun-local'}),model,
-      [expect.objectContaining({role:'system'}),{role:'user',content:'@Max check the total'}],[],expect.any(AbortSignal),{maxRetries:0})
+      [expect.objectContaining({role:'system'}),{role:'user',content:'@Max check the total'}],[],expect.any(AbortSignal),{maxRetries:0,direct:true})
     expect(info()).toMatchObject({calls:1,cost:0,delegations:[{status:'delivered',message}]})
     expect(groupMessages(id).at(-1)).toMatchObject({text:'Local finding',summary:0,root_id:root})
     for (const name of ['send_to_agent','create_task','message_subagent','spawn_subagent']) expect(missionDispatchBlocked(name)).toBe(true)
