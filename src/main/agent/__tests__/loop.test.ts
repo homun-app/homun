@@ -11384,7 +11384,7 @@ describe('fase eval-deboli (D3): un turno che lancia subagenti consegna al massi
   const LONG_BRIEF = 'Ricerca approfondita su X: punti di forza, limiti, quando sceglierlo. Confini: non cercare Y. Formato: summary di 10 righe e report in subagents/report.md. Fonti: aprire i link citati. Contesto: lavoro per il confronto dell\'utente.' + 'x'.repeat(120)
   const textSends = () => h.db.entries.filter((e) => e.kind === 'send-message' && (e.meta?.message as { type?: string } | undefined)?.type === 'text')
 
-  it('D3: spawn + message_user + testo finale → UN solo messaggio consegnato, il finale resta ragionamento (thinking)', async () => {
+  it('D3: spawn + message_user + testo finale → UN solo messaggio consegnato, senza un\'altra chiamata al modello', async () => {
     h.llm.queue = [
       {
         toolCalls: [
@@ -11400,10 +11400,8 @@ describe('fase eval-deboli (D3): un turno che lancia subagenti consegna al massi
     // solo il message_user: il finale NON è consegna (stessa strada del duplicato)
     expect(textSends()).toHaveLength(1)
     expect(textSends()[0]!.content).toContain('Avvio la ricerca in parallelo')
-    // il testo finale resta visibile nei Dettagli tecnici come thinking
-    const thinking = h.db.entries.find((e) => e.kind === 'thinking' && (e.content as string).includes('compongo il report unico'))
-    expect(thinking).toBeTruthy()
-    expect(thinking!.meta?.final).toBeUndefined()
+    // the work is handed over and the words are said: the model is not even asked for more
+    expect(h.llm.calls).toHaveLength(1)
   })
 
   it('D3: spawn SENZA message_user → il testo finale si consegna (il turno non resta muto)', async () => {
@@ -12069,6 +12067,27 @@ describe('fase token·nucleo (R8): le righe fisse nei result e il gruppo subagen
     // a person is in the chat: the other pieces go too, then one sentence and the chat is free
     expect(String(res.content)).toContain('spawn them now')
     expect(String(res.content)).toContain('close with ONE sentence')
+  })
+
+  it('what the person adds while the bot is still taking charge does not throw the job away: it reaches it', async () => {
+    h.llm.queue = [
+      async () => {
+        const { deliverToRunningTurn } = await import('../loop')
+        expect(deliverToRunningTurn(AGENT, { jobId: null, text: 'non prima delle 8' } as never)).toBe(true)
+        return { text: 'Confronto treno e pullman e ti preparo il documento.', toolCalls: [
+          { id: 'ta1', name: 'spawn_subagent', arguments: JSON.stringify({ title: 'Rientro a Napoli', brief: LONG_BRIEF }) },
+          { id: 'ta2', name: 'find_tools', arguments: JSON.stringify({ group: 'browser' }) }] }
+      },
+      async () => ({ text: 'Va bene, solo partenze dopo le 8.', toolCalls: [
+        { id: 'ta3', name: 'message_subagent', arguments: JSON.stringify({ id: subagentsState.rows.find((r) => r.title === 'Rientro a Napoli')!.id, text: 'non prima delle 8' }) }] }),
+      { text: 'non deve servire' }
+    ]
+    await runTurn(AGENT, 'come torno a Napoli?', emit)
+    expect(h.llm.calls).toHaveLength(2)
+    expect(subagentsState.rows.filter((r) => r.title === 'Rientro a Napoli')).toHaveLength(1)
+    const said = h.db.entries.filter((e) => e.agentId === AGENT && e.kind === 'send-message').map((e) => String(e.content))
+    expect(said).toContain('Confronto treno e pullman e ti preparo il documento.')
+    expect(said).toContain('Va bene, solo partenze dopo le 8.')
   })
 
   it('a request handed over with its sentence closes the turn in one call: sentence, job, chat free', async () => {

@@ -499,6 +499,9 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
         createdLogin = undefined
         formState = 'unknown'
         st.lastFreeText = ''
+        // New words deserve an answer of their own, even after a job has started, and the way to reach that job is at hand.
+        if (st.spawnSucceededThisTurn) turnPrep.activateInTurn(['subagents'])
+        st.spawnSucceededThisTurn = false
         ctx.run.turnAllows.clear()
         ctx.run.turnGrantEpoch++
         noteSeenUrls(ctx.run.seenUrls, d.text)
@@ -726,7 +729,11 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
       break
     }
     const pendingRevision = midTurnDeliveries.get(agentId)
-    if (pendingRevision?.length && (opts.subagent || started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
+    // A request already understood goes to its job even if the person has written again meanwhile: the new
+    // words are read right after, and reach that job or open another. Thrown away, every addition would start
+    // it over.
+    const takesCharge = (name: string) => ctx.userDelegationTurn && name === 'spawn_subagent'
+    if (pendingRevision?.length && !final.toolCalls?.some(c => takesCharge(c.name)) && (opts.subagent || started || final.toolCalls?.length || pendingRevision.some(d => activeCorrection(d.text)))) {
       updateEntryContent(entry.id,'')
       if (ctx.liveReplyTurn) emit({type:'live-reply',agentId,entryId:entry.id,text:''})
       startWork()
@@ -1088,13 +1095,14 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     let openedPage = false
     // calls that gave the work to a helper, or told one what changes
     let handedOver = 0
-    // notes on itself, that no answer waits for
-    const aside = final.toolCalls.filter(c => c.name === 'update_self' || c.name === 'update_state').length
+    // notes, tools looked up and words already said: no answer waits for them once the work is handed over
+    const aside = final.toolCalls.filter(c => ['update_self', 'update_state', 'find_tools', 'memory', 'recall_memory', 'update_memory', 'message_user', 'send_to_user'].includes(c.name)).length
+    const saidBefore = ctx.deliveredTexts.length
     for (let call of final.toolCalls) {
       await turnPrep.access.check()
       if (ctx.controller.signal.aborted) break
       assertAttempt()
-      if (midTurnDeliveries.get(agentId)?.length) {
+      if (midTurnDeliveries.get(agentId)?.length && !takesCharge(call.name)) {
         turnPrep.messages.push({role:'tool',toolCallId:call.id,content:'Request changed. This action was not executed.'})
         continue
       }
@@ -5109,8 +5117,8 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
     if (st.streakStop) break
     // The work is in other hands and the sentence for the person is already written: the chat is free again
     // now, without asking the model for the same sentence once more.
-    if (ctx.userDelegationTurn && text.trim() && handedOver > 0 && handedOver + aside === final.toolCalls.length && !midTurnDeliveries.get(agentId)?.length &&
-        ctx.deliverFinalText(text, entry)) {
+    if (ctx.userDelegationTurn && handedOver > 0 && handedOver + aside === final.toolCalls.length &&
+        (ctx.deliveredTexts.length > saidBefore || ctx.deliverFinalText(text, entry)) && !midTurnDeliveries.get(agentId)?.length) {
       turnPrep.finished = true
       break
     }
