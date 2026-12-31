@@ -34,7 +34,7 @@ import {
   type RefInfo, type FieldProbeInfo
 } from './browser-guard'
 // fase 19a (correzioni 3, M5): la nota sul form di login nel result del browser
-import { findLoginForOrigin, loginFormNote } from './credentials'
+import { findLoginForOrigin, loginFormNote, SIGNUP_FORM_NOTE } from './credentials'
 import {
   BOX_CONTAINER, BROWSER_MOUNT, BROWSER_USER,
   BROWSER_IDLE_MS, BROWSERS_PER_BOX_MAX, boxHomePath, browserPidFile, browserStateDir
@@ -726,7 +726,7 @@ const isConnectionError = (e: unknown): boolean =>
 
 /** La nota del form di login con il suo tipo (per meta.loginForm). */
 interface LoginNote {
-  kind: 'saved' | 'none'
+  kind: 'saved' | 'none' | 'signup'
   text: string
 }
 
@@ -758,13 +758,19 @@ async function loginNoteFor(agentId: string, session: BrowserSession, tool: stri
   // la sonda del form: solo un input[type=password] visibile accende la nota
   if ((await evaluateInPage(agentId, LOGIN_FORM_FN)) !== true) return null
   // A password input alone does not distinguish sign-in from sign-up.
-  if (await evaluateInPage(agentId, SIGNUP_FORM_FN) === true) return null
+  const signup = await evaluateInPage(agentId, SIGNUP_FORM_FN) === true
   let logins: Array<{ id: string; label: string; origins: string[] }>
   try {
     const { listLogins } = await import('../vault')
     logins = await listLogins()
   } catch {
     return null // vault bloccato: nessun valore in gioco, il result resta com'è
+  }
+  if (signup) {
+    // An account already saved for this site, or a page without https: nothing to add.
+    if (!pageUrl.startsWith('https://') || findLoginForOrigin(pageUrl, logins)) return null
+    session.loginNoteUrl = pageUrl
+    return { kind: 'signup', text: SIGNUP_FORM_NOTE }
   }
   const text = loginFormNote(pageUrl, logins)
   if (text === null) return null

@@ -173,6 +173,21 @@ const PAGES = {
       '- button "Register me" [ref=e5]'
     ]
   },
+  // A sign-in form that also offers to register: the sign-up probe reads its text and says yes.
+  'https://club.example/accedi': {
+    title: 'Accedi',
+    file: 'page-club-accedi',
+    signupText: true,
+    lines: [
+      '- Page URL: https://club.example/accedi',
+      '- Page Title: Accedi',
+      '- heading "Accedi" [ref=e1]',
+      '- textbox "Email" [ref=e2]',
+      '- textbox "Password" [ref=e3]',
+      '- button "Accedi" [ref=e4]',
+      '- text "Non hai un account? Registrati"'
+    ]
+  },
   'https://app.example.test/login': {
     title: 'Accedi al portale',
     file: 'page-appexample-login',
@@ -248,6 +263,11 @@ const PAGES = {
 const FIELD_TYPES = {
   'https://spa.example/offerte': {},
   'https://spa.example/menu': {},
+  'https://club.example/accedi': {
+    e2: { type: 'text', autocomplete: 'username', name: 'email', id: 'email', placeholder: '', label: 'Email', aria: '', title: '' },
+    e3: { type: 'password', autocomplete: 'current-password', name: 'password', id: '', placeholder: '', label: 'Password', aria: '', title: '' },
+    e4: { type: 'submit', autocomplete: '', name: '', id: '', placeholder: '', label: '', aria: '', title: '' }
+  },
   'https://club.example/signup': {
     e2: { type: 'text', autocomplete: 'username', name: 'email', id: 'email', placeholder: '', label: 'Email', aria: '', title: '' },
     e3: { type: 'password', autocomplete: 'new-password', name: 'password', id: '', placeholder: '', label: 'Password', aria: '', title: '' },
@@ -558,6 +578,11 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     // risposta BOOLEANA dal tipo dei campi della pagina corrente (nel formato
     // REALE della 0.0.83: ### Result col JSON). Sulla pagina login-fallita la
     // valutazione NON riesce (nessuna sezione Result → null per il daemon)
+    // The sign-up probe (SIGNUP_FORM_FN): true for a new password, or for a form whose text offers to register.
+    if (String(args.function ?? '').includes("el.autocomplete === 'new-password'")) {
+      const signup = PAGES[state.url]?.signupText === true || Object.values(fieldsAt(state.url)).some((f) => f.type === 'password' && f.autocomplete === 'new-password')
+      return text('### Result\n' + JSON.stringify(signup) + '\n### Page')
+    }
     if (String(args.function ?? '') === LOGIN_FORM_FN) {
       if (state.url === 'https://sonda.example/login-fallita') {
         return text('(la valutazione della sonda del login non è riuscita)')

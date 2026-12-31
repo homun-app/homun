@@ -334,6 +334,10 @@ export function findLoginForOrigin(
   return logins.find((l) => l.origins.includes(page)) ?? null
 }
 
+/** The probe also accepts a sign-in form that offers to register, so the note covers both and lets the request decide. */
+export const SIGNUP_FORM_NOTE =
+  'No login is saved for this site. If this page creates an account, use fill_credential with id=new after the email: it generates the password, saves it in the vault and fills the fields; do not call request_takeover for it, unless the user wants to choose the password or fill_credential fails. If it signs in to an existing account, call request_takeover. Never ask for the password in chat.'
+
 /**
  * La nota da aggiungere in fondo al result del browser quando la pagina ha un
  * form di login (puro, M5.1): la regola arriva COL DATO, al momento giusto, non

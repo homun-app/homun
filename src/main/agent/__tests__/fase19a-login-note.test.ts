@@ -187,6 +187,25 @@ describe('M5.3: la nota del login nel result del browser (col MCP finto)', () =>
     expect(r.output).not.toContain('Finta-Password-7!')
   })
 
+  it('a sign-up page gets, once, the way to generate the password in the vault', async () => {
+    const r = await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/signup' })
+    expect(r.output.endsWith('\n\n' + cred.SIGNUP_FORM_NOTE)).toBe(true)
+    expect(r.meta.loginForm).toBe('signup')
+    const again = await browser.callBrowserTool(AGENT, 'browser_snapshot', {})
+    expect(again.output).not.toContain('id=new')
+  })
+
+  it('a sign-in page that offers to register does not push towards a new account', async () => {
+    const r = await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/accedi' })
+    expect(r.output).toContain('If this page creates an account, use fill_credential with id=new')
+    expect(r.output).toContain('If it signs in to an existing account, call request_takeover')
+    // With a login already saved nothing speaks of a new one.
+    await vault.saveLogin({ label: 'Club', origins: ['https://club.example'], username: 'utente@example.test', password: 'Finta-Password-7!' })
+    await browser.callBrowserTool(AGENT, 'browser_open', { url: LOGIN_PAGE })
+    const saved = await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://club.example/accedi' })
+    expect(saved.output).not.toContain('id=new')
+  })
+
   it('pagina con la SFIDA anti-bot → solo SNAPSHOT_BLOCKED_NOTE, niente nota del login', async () => {
     const r = await browser.callBrowserTool(AGENT, 'browser_open', { url: 'https://protetto.example/login' })
     expect(r.output).toContain('Page blocked by an anti-bot check')
