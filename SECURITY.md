@@ -24,7 +24,7 @@ unexpected tool execution, prompt-injection paths that cross an approval boundar
 arbitrary file access, cross-project data leakage, and other issues that can harm a
 Homun user or their data.
 
-The source is public in this repository under the [Apache-2.0 license](./LICENSE).
+The source is public in this repository under the [AGPL-3.0-or-later license](./LICENSE).
 
 ## Coordinated disclosure
 

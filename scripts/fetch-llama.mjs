@@ -211,6 +211,8 @@ export function ensureLlamaNotice(noticesPath) {
 The bundled model server is \`\`llama-server\`\` from the b12061 release of
 <https://github.com/ggml-org/llama.cpp>, MIT license:
 
+> Copyright (c) 2023-2026 The ggml authors
+>
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
 > in the Software without restriction, including without limitation the rights

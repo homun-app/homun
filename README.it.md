@@ -10,7 +10,7 @@ e niente di importante succede senza il tuo OK.
 
 [![Release](https://img.shields.io/github/v/release/homun-app/homun-releases?label=release&color=157A6E)](https://github.com/homun-app/homun-releases/releases)
 [![Piattaforma](https://img.shields.io/badge/macOS-Apple%20Silicon-black?logo=apple)](https://github.com/homun-app/homun-releases/releases)
-[![Licenza](https://img.shields.io/badge/licenza-Apache--2.0-blue)](LICENSE)
+[![Licenza](https://img.shields.io/badge/licenza-AGPL--3.0--or--later-blue)](LICENSE)
 
 [**Scarica**](https://github.com/homun-app/homun-releases/releases) · [Cosa fa](#cosa-puoi-fare) · [Come funziona](#come-funziona) · [Roadmap](#roadmap) · [English](README.md)
 
@@ -131,4 +131,6 @@ Le pull request sono benvenute. Per modifiche grandi apri prima una issue, così
 
 ## Licenza
 
-[Apache-2.0](LICENSE) — © The Homun authors.
+[AGPL-3.0-or-later](LICENSE) — © The Homun authors. Le versioni fino alla 0.3.1003 mantengono la licenza con cui sono uscite.
+
+Codice e librerie di altri mantengono la propria licenza: vedi [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

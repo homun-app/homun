@@ -47,3 +47,31 @@ describe('fase rilascio — correzioni (K3): il nome dell app', () => {
     expect(userDataDir('Homun', '/Users/test/Library/Application Support')).toBe('/Users/test/Library/Application Support/sandbot')
   })
 })
+
+describe('licenza AGPL: ciò che viaggia con l app', () => {
+  const root = join(import.meta.dirname, '..', '..', '..')
+  const read = (f: string): string => readFileSync(join(root, f), 'utf8')
+  const lock = JSON.parse(read('package-lock.json')) as { packages: Record<string, { version?: string; license?: string }> }
+  const conf = JSON.parse(read('package.json')) as {
+    license: string
+    build: { extraResources: { from: string; to: string }[] }
+  }
+
+  it('LICENSE, package.json e lock dicono la stessa licenza', () => {
+    expect(read('LICENSE')).toContain('GNU AFFERO GENERAL PUBLIC LICENSE')
+    expect(conf.license).toBe('AGPL-3.0-or-later')
+    expect(lock.packages['']?.license).toBe('AGPL-3.0-or-later')
+  })
+
+  it('la licenza e gli avvisi di terzi entrano nel bundle', () => {
+    const from = conf.build.extraResources.map((r) => r.from)
+    expect(from).toContain('LICENSE')
+    expect(from).toContain('THIRD_PARTY_NOTICES.md')
+  })
+
+  it('ogni elkjs del lock si può distribuire con GPL (la 0.9.3 è solo EPL-2.0, incompatibile)', () => {
+    const elk = Object.entries(lock.packages).filter(([p]) => p.endsWith('node_modules/elkjs'))
+    expect(elk.length).toBeGreaterThan(0)
+    for (const [, v] of elk) expect(v.license).toContain('GPL-3.0-or-later')
+  })
+})

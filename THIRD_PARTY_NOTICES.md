@@ -8,7 +8,10 @@ Homun contains code adapted from **Rakazo** (https://github.com/elie222/rakazo, 
 - `src/main/sandbox/docker-argv.ts` — the terminal server program, from `src/terminal/server.ts`;
 - `src/main/agent/current-time.ts` — the local time in the IANA zone with a fallback to UTC (`formatSentStamp`, `systemTimeZone`), from the date and time rendering of `packages/adapters/src/current-time.ts` (the `formatCurrentTimeInstruction` sentence of P10 is no longer there: the U4 stamp replaces it);
 - `src/daemon/routine-lateness.ts` — when a scheduled run is late or better skipped, and the instruction for the model, from `packages/adapters/src/routines/routine-lateness.ts`, `routine-lateness.prompt.ts` and the retry window of `packages/adapters/src/runs/assembly/run-routines.ts`;
-- `src/shared/hidden-characters.ts` — hidden characters drawn on permission requests, from `packages/core/src/messages/text-safety.ts`.
+- `src/shared/hidden-characters.ts` — hidden characters drawn on permission requests, from `packages/core/src/messages/text-safety.ts`;
+- `src/shared/narration.ts` — the one-line work status, from `packages/adapters/src/user-progress.ts`;
+- `src/shared/silence.ts` — the exact signal of a silent turn, from `packages/adapters/src/silent-reply.ts`;
+- `src/main/agent/turn-sends.ts` — the length limit of progress messages, from `packages/adapters/src/user-progress.ts`.
 
 The modifications are Homun's. License text:
 
@@ -223,6 +226,8 @@ mentioned belong to their respective owners.
 The bundled model server is ``llama-server`` from the b12061 release of
 <https://github.com/ggml-org/llama.cpp>, MIT license:
 
+> Copyright (c) 2023-2026 The ggml authors
+>
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal
 > in the Software without restriction, including without limitation the rights
@@ -239,3 +244,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## elkjs (0.12.2)
+
+The diagram layout engine that Mermaid loads is **elkjs**
+(<https://github.com/kieler/elkjs>), licensed `EPL-2.0 OR GPL-3.0-or-later`.
+Homun distributes it under GPL-3.0-or-later, which can be combined with
+AGPL-3.0-or-later. Mermaid asks for elkjs 0.9.3, which is EPL-2.0 only:
+the `overrides` entry in `package.json` keeps 0.12.2 in its place.

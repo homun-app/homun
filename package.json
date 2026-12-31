@@ -31,7 +31,7 @@
   "keywords": [],
   "author": "Fabio Cantone",
   "homepage": "https://github.com/homun-app/homun",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=24"
   },
@@ -98,6 +98,9 @@
     "vite": "^8.3.5",
     "vitest": "^5.0.5"
   },
+  "overrides": {
+    "elkjs": "0.12.2"
+  },
   "build": {
     "appId": "app.homun.desktop",
     "productName": "Homun",
@@ -124,6 +127,14 @@
       {
         "from": "resources/box",
         "to": "box"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.homun.txt"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
       }
     ],
     "extraFiles": [
