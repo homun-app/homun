@@ -1,0 +1,131 @@
+name: Windows native preview
+# Trial only: nothing is signed, uploaded or published, and the runner is discarded.
+# A workflow absent from the default branch cannot be dispatched, so pushing the
+# dedicated trial branch starts it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fabio/windows-preview-release]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/fabio/windows-preview-release'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      RUSTUP_TOOLCHAIN: "1.95.0"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      SANDBOT_TEST_NO_LOCAL_MODELS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Read the reviewed engine pin
+        id: engine
+        shell: bash
+        run: node scripts/automation/engramma-pin.mjs >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: homun-app/engramma
+          ref: ${{ steps.engine.outputs.commit }}
+          path: engine-src
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.95.0 --profile minimal --no-self-update
+      - name: Install locked binding dependencies
+        working-directory: engine-src/crates/engramma-node
+        run: npm ci --no-audit --no-fund
+      - name: Build Windows x64 release binding
+        working-directory: engine-src/crates/engramma-node
+        run: |
+          $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+          $toolchain = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $HOME '.rustup' }
+          $source = Join-Path $env:GITHUB_WORKSPACE 'engine-src'
+          $env:CARGO_ENCODED_RUSTFLAGS = @("--remap-path-prefix=$cargo=/cargo","--remap-path-prefix=$toolchain=/toolchain","--remap-path-prefix=$source=/src","--remap-path-prefix=$env:RUNNER_TEMP=/tmp") -join [char]31
+          npm exec --offline -- napi build --platform --release --target x86_64-pc-windows-msvc -- --locked
+      - name: Complete generated types
+        working-directory: engine-src/crates/engramma-node
+        run: node scripts/dts-append.js
+      - name: Stage native addon and create preview manifest
+        env:
+          HOMUN_STAGE_PREVIEW: "1"
+        run: node scripts/automation/stage-engramma.mjs engine-src
+      - name: Check addon for local build paths
+        run: node scripts/automation/redact.mjs
+      - name: Verify native persistence across processes
+        run: node scripts/automation/engramma-smoke.mjs
+      - name: Verify Homun contract
+        run: node scripts/automation/node-contract.mjs
+      - name: Install desktop dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check types
+        run: npm run typecheck
+      - name: Check preview layout and recovery rules
+        run: node --test "scripts/automation/windows-*.test.mjs"
+      - name: Check native path boundaries
+        run: npm exec --offline -- vitest run src/main/agent/__tests__/native-paths.test.ts
+      - name: Compile desktop and daemon
+        run: npm exec --offline -- electron-vite build
+      - name: Save and recover a memory through the daemon
+        timeout-minutes: 4
+        env:
+          SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/vendor/engramma
+        run: node scripts/automation/daemon-smoke.mjs --memory
+      - name: Test native memory through Electron preload
+        timeout-minutes: 4
+        env:
+          SANDBOT_ENGRAMMA_DIR: ${{ github.workspace }}/vendor/engramma
+        run: node scripts/automation/windows-desktop.mjs --memory
+      - name: Stage verified CPU runtime and separate fixture
+        run: node scripts/automation/windows-llama.mjs
+      - name: Prepare parser assets
+        run: node scripts/prepare-wasm.mjs
+      - name: Build unsigned isolated preview
+        run: npm exec --offline -- electron-builder --config scripts/windows-beta.cjs --win nsis --x64 --publish never
+      - name: Install preview for runner user only
+        id: install
+        timeout-minutes: 3
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Homun Preview'
+          if (Test-Path $target) { throw 'Preview directory already exists' }
+          $installer = Resolve-Path 'dist-preview/Homun-preview-x64.exe'
+          $result = Start-Process -FilePath $installer.Path -ArgumentList "/S /currentuser /D=$target" -PassThru -Wait
+          if ($result.ExitCode -ne 0) { throw "Install failed: $($result.ExitCode)" }
+      - name: Check installed addon against staged files
+        run: node scripts/automation/windows-addon.mjs
+      - name: Exercise installed chat, memory, read-only CSV and Windows safeStorage
+        timeout-minutes: 4
+        run: node scripts/automation/windows-desktop.mjs --installed
+      - name: Generate tokens with the installed CPU server
+        timeout-minutes: 4
+        run: |
+          $env:HOMUN_TEST_LLAMA_BIN = Join-Path $env:RUNNER_TEMP 'Homun Preview\resources\vendor\llama\llama-server.exe'
+          $env:HOMUN_TEST_LLAMA_GGUF = Join-Path $env:RUNNER_TEMP 'stories260K.gguf'
+          npm exec --offline -- vitest run src/daemon/__tests__/llama-installed.test.ts src/daemon/__tests__/local-model-bin.test.ts src/daemon/__tests__/local-model-server.test.ts src/main/agent/__tests__/local-catalog.test.ts
+      - name: Replace unsigned preview on the same sources and reopen twice
+        timeout-minutes: 8
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $from = [version]$package.version
+          $env:HOMUN_PREVIEW_FROM = $from.ToString()
+          $env:HOMUN_PREVIEW_TO = "$($from.Major).$($from.Minor).$($from.Build + 1)"
+          npm exec --offline -- electron-builder --config scripts/windows-beta.cjs --win nsis --x64 --publish never "-c.extraMetadata.version=$env:HOMUN_PREVIEW_TO" "-c.directories.output=dist-upgrade"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/automation/windows-desktop.mjs --installed --upgrade
+      - name: Verify addon after upgrade
+        run: node scripts/automation/windows-addon.mjs
+      - name: Uninstall preview from disposable profile
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Homun Preview'
+          $uninstaller = @(Get-ChildItem -LiteralPath $target -File -Filter 'Uninstall*.exe')
+          if ($uninstaller.Count -ne 1) { throw 'Expected a single preview uninstaller' }
+          $result = Start-Process -FilePath $uninstaller[0].FullName -ArgumentList '/S /currentuser' -PassThru -Wait
+          if ($result.ExitCode -ne 0) { throw "Uninstall failed: $($result.ExitCode)" }
+          if (Test-Path (Join-Path $target 'Homun.exe')) { throw 'Preview executable still installed' }

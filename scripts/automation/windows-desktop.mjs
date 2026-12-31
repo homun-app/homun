@@ -7,6 +7,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import electron from 'electron'
+import { captureChat, replacePreview, recoverySnapshot, resumePreview } from './windows-upgrade.mjs'
+import { seedRevocation, checkRevocation } from './windows-grants.mjs'
+import { checkVault, withVaultCheck } from './windows-vault.mjs'
+import { verifyLayout } from './windows-layout.mjs'
 import { apriCdp, argvDellApp, leggiTentativiLocali, portaLibera, ROOT } from '../lib/sonda.mjs'
 import { modelloFinto } from '../lib/modello-finto.mjs'
 import { verifyCsv } from './windows-csv.mjs'
@@ -14,6 +18,10 @@ import { verifyTurn } from './desktop-turn.mjs'
 
 assert.equal(process.platform, 'win32')
 assert.equal(process.env.GITHUB_ACTIONS, 'true')
+assert.ok(!process.argv.includes('--qwen'), 'Qwen experiment unavailable in this preview')
+const installed = process.argv.includes('--installed')
+const installDir = installed ? join(process.env.RUNNER_TEMP, 'Homun Preview') : null
+if (installed) verifyLayout(installDir)
 const root = mkdtempSync(join(tmpdir(), 'Homun desktop #'))
 const profile = join(root, 'profile')
 const infoPath = join(profile, 'data', 'daemon.json')
@@ -48,23 +56,11 @@ async function stopDaemon() {
   } finally { ws.close() }
 }
 
-try {
-  const providerPort = await model.avvia()
+async function launch(env) {
   const debug = await portaLibera()
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
-    /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
-  for (const dir of ['profile', 'AppData/Roaming', 'AppData/Local', 'bin', 'tmp']) {
-    mkdirSync(join(root, dir), { recursive: true })
-  }
-  Object.assign(env, {
-    ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
-    APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'), SANDBOT_TEST_USER_DATA: profile,
-    SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
-    SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
-    SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
-  })
-  app = spawn(electron, argvDellApp(debug, ['--user-data-dir=' + profile, '--disable-gpu', '--remote-debugging-address=127.0.0.1']),
-    { cwd: ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
+  const args = argvDellApp(debug, ['--user-data-dir=' + profile, '--disable-gpu', '--remote-debugging-address=127.0.0.1'])
+  app = spawn(installed ? join(installDir, 'Homun.exe') : electron, installed ? args.slice(1) : args,
+    { cwd: installed ? root : ROOT, env, stdio: ['ignore', 'ignore', 'pipe'] })
   app.stderr.on('data', chunk => { startup = (startup + chunk).slice(-4096) })
   const target = await wait(async () => {
     if (app.exitCode !== null) throw Error('Electron exited early: ' + app.exitCode)
@@ -84,9 +80,38 @@ try {
     rpc: call => s.eval('return await window.sandbot.' + call),
     attendi: (expr, opts = {}) => wait(() => s.eval('return (' + expr + ')'), opts.motivo ?? 'renderer', opts.entro)
   }
-  await s.attendi('!!window.sandbot && document.body.innerText.trim().length > 0')
+  // CDP can expose the new page before the document has a body, especially on restart.
+  await s.attendi("document.readyState === 'complete' && !!window.sandbot && !!document.body?.innerText.trim()", {motivo:'initial renderer loaded'})
   await wait(() => existsSync(infoPath), 'Electron daemon')
   console.log('Homun renderer, preload and Electron daemon started')
+  return s
+}
+
+async function quitUI(s) {
+  await s.rpc('testEmitQuit()')
+  await wait(() => app.exitCode !== null, 'UI shutdown', 15000)
+  assert.equal(app.exitCode, 0)
+  cdp.sock.close()
+  cdp = null
+}
+
+async function verifySecondLaunch(env) {
+  const child = spawn(join(installDir, 'Homun.exe'), ['--user-data-dir=' + profile, '--disable-gpu'],
+    { cwd: root, env, stdio: 'ignore' })
+  try {
+    const [code] = await once(child, 'exit', { signal: AbortSignal.timeout(20000) })
+    assert.equal(code, 0)
+    const log = join(profile, 'Logs', 'main.log')
+    await wait(() => readFileSync(log, 'utf8').includes('second-instance'), 'foreground existing window')
+    assert.equal(app.exitCode, null)
+    console.log('Second launch returned to the existing window')
+  } finally {
+    if (child.exitCode === null) child.kill()
+  }
+}
+
+async function verifyDesktop(s, env, providerPort) {
+  if (installed) await verifySecondLaunch(env)
   const engine = await s.rpc('boxEngineStatus()')
   assert.equal(engine.appleState, 'unsupported')
   assert.equal(engine.dockerRunning, false)
@@ -94,8 +119,8 @@ try {
   console.log('Unavailable container engines reported correctly')
   const { agentId } = await verifyTurn(s, model, providerPort)
   console.log('Simulated turn verified')
-  if (process.argv.includes('--memory')) {
-    assert.ok(env.SANDBOT_ENGRAMMA_DIR)
+  if (installed || process.argv.includes('--memory')) {
+    if (!installed) assert.ok(env.SANDBOT_ENGRAMMA_DIR)
     const id = JSON.stringify(agentId)
     const body = 'Desktop smoke memory ' + process.pid
     const saved = await s.rpc(`memorySave(${id}, ${JSON.stringify({ body, tier: 'log' })})`)
@@ -105,10 +130,75 @@ try {
     console.log('Engramma verified through the desktop preload')
   }
   if (!process.argv.includes('--memory')) await verifyCsv(s, root, agentId, model)
-  await s.rpc('testEmitQuit()')
-  await wait(() => app.exitCode !== null, 'UI shutdown', 15000)
-  assert.equal(app.exitCode, 0)
+  const upgrade = installed && process.argv.includes('--upgrade')
+  const entries = 'getEntries(' + JSON.stringify(agentId) + ')'
+  const snapshot = upgrade && captureChat(await s.rpc(entries))
+  const recover = session => recoverySnapshot(session, agentId)
+  const digest = upgrade && await recover(s)
+  const version = upgrade && (await s.rpc('updaterStatus()')).current
+  const vault = installed && await checkVault(s, profile, env)
+  if (upgrade) await seedRevocation(s)
+  await quitUI(s)
+  if (installed) {
+    const shutdown = async session => {
+      if (session) await quitUI(session)
+      await stopDaemon()
+      await wait(() => !existsSync(join(profile, 'data', 'daemon.lock')), 'daemon unlocked')
+    }
+    await shutdown()
+    if (upgrade) assert.equal(version, process.env.HOMUN_PREVIEW_FROM)
+    const reopened = upgrade ? await resumePreview({
+      from: version, to: process.env.HOMUN_PREVIEW_TO, digest,
+      snapshot: withVaultCheck(vault, async session => {
+        await checkRevocation(session)
+        return recover(session)
+      }),
+      launch: () => launch(env), shutdown,
+      replace() {
+        replacePreview(installDir, profile)
+        verifyLayout(installDir)
+      }
+    }) : await launch(env)
+    if (upgrade) {
+      const current = (await reopened.rpc('updaterStatus()')).current
+      assert.notEqual(current, version)
+      assert.equal(current, process.env.HOMUN_PREVIEW_TO)
+      assert.ok(captureChat(await reopened.rpc(entries)) === snapshot, 'Chat changed during upgrade')
+      console.log('NSIS replacement and chat recovery verified', version, current)
+    }
+    if (!upgrade) await vault.verify(reopened)
+    await vault.remove(reopened)
+    const notes = await reopened.rpc(`memoryList(${JSON.stringify(agentId)}, { owner: 'bot' })`)
+    assert.equal(notes.notes.filter(note => note.body === 'Desktop smoke memory ' + process.pid).length, 1)
+    assert.equal((await reopened.rpc(`listAgentFolders(${JSON.stringify(agentId)})`)).length, 0)
+    console.log('Installed app retained memory and folder removal after restart')
+    await quitUI(reopened)
+  }
+}
+
+try {
+  const providerPort = await model.avvia()
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+    /^(SystemDrive|SystemRoot|windir|comspec|pathext|processor_architecture|number_of_processors|SANDBOT_ENGRAMMA_DIR)$/i.test(k)))
+  for (const dir of ['profile', 'AppData/Roaming', 'AppData/Local', 'bin', 'tmp']) {
+    mkdirSync(join(root, dir), { recursive: true })
+  }
+  Object.assign(env, {
+    ELECTRON_ENABLE_LOGGING: '1', HOME: root, USERPROFILE: root, PATH: join(root, 'bin'), TMP: join(root, 'tmp'), TEMP: join(root, 'tmp'),
+    APPDATA: join(root, 'AppData', 'Roaming'), LOCALAPPDATA: join(root, 'AppData', 'Local'), SANDBOT_TEST_USER_DATA: profile,
+    SANDBOT_TEST_FAKE_KEYCHAIN: join(root, 'keys.json'), SANDBOT_TEST_FAKE_SAFESTORAGE: join(root, 'storage.json'),
+    SANDBOT_TEST_NO_LOCAL_MODELS: '1', SANDBOT_TEST_BOX_PREFIX: 'sbtest' + process.pid,
+    SANDBOT_TEST_CONTAINER_CLI: join(root, 'absent'), DOCKER_HOST: 'tcp://127.0.0.1:1'
+  })
+  if (installed) {
+    delete env.SANDBOT_ENGRAMMA_DIR
+    delete env.SANDBOT_TEST_FAKE_SAFESTORAGE
+  }
+  const s = await launch(env)
+  await verifyDesktop(s, env, providerPort)
 } catch (error) {
+  // A locked profile during cleanup must not hide the original failure.
+  console.error('Desktop check failed', error.message)
   console.error('Targets', lastPages, 'daemon ready', existsSync(infoPath))
   if (cdp) {
     const state = await cdp.send('Runtime.evaluate', {
