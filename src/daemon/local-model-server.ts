@@ -24,7 +24,7 @@
 // riusa da sé fra i passi dello stesso turno; nessun --slot-save-path.
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { dirname } from 'node:path'
+import { dirname, win32 } from 'node:path'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { execFile } from 'node:child_process'
@@ -118,6 +118,8 @@ export function childEnvFor(
   env: NodeJS.ProcessEnv = process.env
 ): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { LLAMA_API_KEY: apiKey }
+  // Windows loads its own libraries from there: without it the server does not start
+  if (process.platform === 'win32' && env.SystemRoot) out.SystemRoot = env.SystemRoot
   for (const name of ['PATH', 'HOME', 'TMPDIR', 'LANG']) {
     const v = env[name]
     if (v !== undefined) out[name] = v
@@ -126,6 +128,14 @@ export function childEnvFor(
     if (/^LC_/.test(name) && env[name] !== undefined) out[name] = env[name]
   }
   return out
+}
+
+const isWindowsServer = (serverBin: string): boolean => serverBin.toLowerCase().endsWith('.exe')
+
+/** Windows gives the full path, so there it must be the very file of this app. */
+function isOurServer(path: string, serverBin: string): boolean {
+  if (!isWindowsServer(serverBin)) return /(^|\/)vendor\/llama\/llama-server$/.test(path)
+  return win32.isAbsolute(serverBin) && win32.normalize(path).toLowerCase() === win32.normalize(serverBin).toLowerCase()
 }
 
 /** Il log in <data>/logs/llama-server.log, a rotazione come gli altri log. */
@@ -203,7 +213,8 @@ export function createLocalModelServer(opts: {
         '--host', '127.0.0.1', '--port', String(p), '--jinja', '-c', '32768',
         // Without reasoning a small model rarely sets up a routine or finds the right folder: with it
         // each step is slower, and the budget keeps it from thinking for minutes before the first word.
-        '-ngl', '99', '--parallel', '1', '--reasoning', 'on', '--reasoning-budget', '4096', '-m', modelFile
+        // The Windows bundle is the CPU one.
+        '-ngl', isWindowsServer(serverBin) ? '0' : '99', '--parallel', '1', '--reasoning', 'on', '--reasoning-budget', '4096', '-m', modelFile
       ]
       writeLog(`[local-model] starting ${serverBin} on port ${p}`)
       // LC4: la chiave NON sta nella riga di comando (ps la mostrerebbe a
@@ -276,7 +287,7 @@ export function createLocalModelServer(opts: {
     let pid = 0
     try {
       const j = JSON.parse(raw) as { pid?: unknown }
-      if (typeof j.pid !== 'number') return false
+      if (typeof j.pid !== 'number' || !Number.isSafeInteger(j.pid) || j.pid <= 0) return false
       pid = j.pid
     } catch {
       clearPidFile()
@@ -290,7 +301,7 @@ export function createLocalModelServer(opts: {
     }
     // SOLO se l'eseguibile di quel pid è un NOSTRO llama-server (percorso
     // del bundle), mai l'llama-server di Homebrew o altro processo
-    if (!/(^|\/)vendor\/llama\/llama-server$/.test(path.trim())) {
+    if (!isOurServer(path.trim(), serverBin)) {
       writeLog(`[local-model] pid ${pid} in the pidfile is not our llama-server (${path}): leaving it alone`)
       return false
     }
@@ -360,6 +371,14 @@ export function createLocalModelServer(opts: {
 /** Il percorso dell'eseguibile di un pid (ps -p PID -o comm=), null se morto. */
 export async function processPathOfProd(pid: number): Promise<string | null> {
   return await new Promise((resolve) => {
+    if (process.platform === 'win32') {
+      if (!Number.isSafeInteger(pid) || pid <= 0 || !process.env.SystemRoot) return resolve(null)
+      const shell = win32.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+      execFile(shell, ['-NoProfile', '-NonInteractive', '-Command',
+        `[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Process -Id ${pid} -ErrorAction Stop).Path`],
+      { windowsHide: true, timeout: 5000 }, (err, stdout) => resolve(err ? null : stdout.trim() || null))
+      return
+    }
     execFile('ps', ['-p', String(pid), '-o', 'comm='], (err, stdout) => {
       if (err || !stdout.trim()) resolve(null)
       else resolve(stdout.trim())
@@ -375,7 +394,8 @@ export async function processPathOfProd(pid: number): Promise<string | null> {
 const GUARD = 'read -r _; [ "$(/bin/ps -p "$1" -o comm=)" = "$2" ] && kill -TERM "$1"'
 
 function guardModel(model: ChildProcess, cmd: string): void {
-  if (!model.pid) return
+  // Windows has no /bin/sh: there a model left behind is stopped by the next start, from the pidfile
+  if (!model.pid || process.platform === 'win32') return
   const guard = nodeSpawn('/bin/sh', ['-c', GUARD, 'homun-model-guard', String(model.pid), cmd], { env: {}, stdio: ['pipe', 'ignore', 'ignore'] })
   // without a guard the model still works, and the pidfile remains
   guard.on('error', () => undefined)
@@ -392,7 +412,7 @@ export function prodDeps(dataDir: string, logsDir: string): LocalModelServerDeps
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     spawn: (cmd, args, opts) => {
-      const c = nodeSpawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], detached: false })
+      const c = nodeSpawn(cmd, args, { ...opts, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: false })
       guardModel(c, cmd)
       return c as unknown as SpawnedChild
     },

@@ -62,13 +62,26 @@ export function llamaDirCandidates(
   return out
 }
 
-/** Il percorso del llama-server del bundle, o null se il bundle non c'è. */
-export function llamaServerBin(): string | null {
-  for (const dir of llamaDirCandidates()) {
-    const p = join(dir, 'llama-server')
-    if (existsSync(p)) return p
+/** The name of the server file in the bundle: the Windows release ships an .exe. */
+export function llamaServerFileName(platform: string = process.platform): string {
+  return platform === 'win32' ? 'llama-server.exe' : 'llama-server'
+}
+
+/** The first folder that has the server as a regular FILE, or null. A folder with that name does not count. */
+export function resolveLlamaServerBin(dirs: readonly string[], platform: string = process.platform): string | null {
+  for (const dir of dirs) {
+    if (!dir) continue // never a path relative to the working directory
+    const p = join(dir, llamaServerFileName(platform))
+    try {
+      if (statSync(p).isFile()) return p
+    } catch { /* not here: next folder */ }
   }
   return null
+}
+
+/** Il percorso del llama-server del bundle, o null se il bundle non c'è. */
+export function llamaServerBin(): string | null {
+  return resolveLlamaServerBin(llamaDirCandidates())
 }
 
 /**
@@ -144,8 +157,9 @@ function partialModelBytes(): number {
 
 // A retry must see space freed since the previous attempt, on the volume
 // where the model will actually be stored.
-export function localModelFacts(): { arch: string; ramGb: number; freeDiskBytes: number | null; partialBytes: number } {
+export function localModelFacts(): { platform: string; arch: string; ramGb: number; freeDiskBytes: number | null; partialBytes: number } {
   return {
+    platform: process.platform,
     arch: process.arch,
     ramGb: Math.floor(totalmem() / 1024 ** 3),
     freeDiskBytes: freeDiskBytesOf(dataDir()),
