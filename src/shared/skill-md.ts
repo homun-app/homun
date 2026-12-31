@@ -112,11 +112,13 @@ function fitsWrittenOut(root: unknown): boolean {
   const pending: unknown[] = [root]
   while (pending.length > 0) {
     const value = pending.pop()
-    left -= typeof value === 'string' ? value.length + 1 : 1
-    if (value !== null && typeof value === 'object') {
+    if (typeof value === 'string') left -= value.length
+    else if (value !== null && typeof value === 'object') {
       const children = Object.values(value)
+      // paid before they wait: the list never holds more than the limit
+      left -= children.length
       if (!Array.isArray(value)) for (const key of Object.keys(value)) left -= key.length
-      if (children.length > left) return false
+      if (left < 0) return false
       for (const child of children) pending.push(child)
     }
     if (left < 0) return false

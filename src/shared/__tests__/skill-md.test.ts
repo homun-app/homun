@@ -165,7 +165,9 @@ describe('S1: parse', () => {
   it('refuses a small file whose repeated references would grow when written out, or never end', () => {
     let grows = 'a0: &a0 [x,x,x,x,x,x,x,x,x,x]\n'
     for (let i = 1; i <= 8; i++) grows += `a${i}: &a${i} [${Array(10).fill(`*a${i - 1}`).join(',')}]\n`
-    for (const extra of [grows, 'loop: &loop [*loop]\n']) {
+    // the wide loop costs one step and brings thousands more each time: the waiting list must not grow either
+    const wide = `loop: &loop [${'x,'.repeat(25_000)}*loop]\n`
+    for (const extra of [grows, 'loop: &loop [*loop]\n', wide]) {
       const r = parseSkillMd(`---\nname: small\ndescription: d\n${extra}---\nBody.`)
       expect(r.ok).toBe(false)
       if (!r.ok) expect(r.issues[0]!.english).toContain('grows beyond')
