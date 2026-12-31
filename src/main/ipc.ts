@@ -14,7 +14,7 @@ import { checkedPersonal } from './templates/personal'
 import { checkedRole } from './templates/portable'
 import { readFile, open, unlink } from 'node:fs/promises'
 import { existsSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { refreshTray } from './tray'
 import { mainStrings, setMainLanguage, publishActiveLanguage } from './i18n'
 import type { UiLanguage } from '../shared/ui-language'
@@ -450,7 +450,7 @@ export function registerIpc(
     if (r.canceled || !r.filePaths.length) return []
     const out: Array<{ name: string; ok: boolean; skipped?: boolean; bytes?: number }> = []
     for (const macPath of r.filePaths) {
-      const name = macPath.split('/').pop() ?? macPath
+      const name = basename(macPath)
       let res = (await client.call('files:import', [agentId, dirPath, macPath])) as
         | { ok: true; name: string; bytes: number }
         | { ok: false; reason: string; name: string }

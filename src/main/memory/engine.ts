@@ -25,7 +25,7 @@
 // (index.d.ts, fase-v0.4.2): il .d.ts del crate non entra nel tsconfig di
 // Homun, quindi il contratto vive in questi nominali minimi.
 import { existsSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import type { DatabaseSync } from 'node:sqlite'
@@ -618,7 +618,7 @@ export async function removeMemoryModel(dataDir: string): Promise<{ freedBytes: 
     const { rmSync } = await import('node:fs')
     const modelsDir = join(dataDir, 'models')
     const target = resolveJoin(modelsDir, id)
-    if (target.startsWith(modelsDir + '/') && !target.includes('/../')) {
+    if (target.startsWith(modelsDir + sep) && !target.includes(`${sep}..${sep}`)) {
       try { rmSync(target, { recursive: true, force: true }) } catch { /* già via */ }
     }
   }
