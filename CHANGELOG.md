@@ -6,6 +6,24 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1004] — 2026-12-31
+
+A small update: a safety fix for skills, and a new license.
+
+### Improvements
+
+- **Homun is now under the AGPL.** From this version the code is licensed
+  under the GNU Affero General Public License, version 3 or later. Nothing
+  changes in how you use the app, and versions up to 0.3.1003 keep the license
+  they were published with. The license and the notices of the libraries by
+  others now come with the app.
+
+### Fixes
+
+- A skill file made to fill the memory could close Homun while it was being
+  checked. It is now refused with the reason, before it is read.
+- Updated the libraries inside the app that had known faults.
+
 ## [0.3.1003] — 2026-12-31
 
 Homun has a new look, teams of bots that work on longer jobs, and routines
