@@ -5,7 +5,7 @@
 // name of the command. Nothing here ever falls back to running unconfined.
 import { spawn } from 'node:child_process'
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { basename, delimiter, dirname, join } from 'node:path'
+import { basename, delimiter, dirname, join, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { ShellAnalysis } from './shell-ast'
 import { sensitiveZones } from './folder-boundary'
@@ -142,7 +142,7 @@ export async function confinedWrite(agentId: string, path: string, content: stri
 /** Whether a path of the bot is one the app keeps for itself. PURE. */
 export const isAppRecord = (path: string, home: string): boolean => {
   const at = path.toLowerCase(), records = join(home, APP_RECORDS).toLowerCase()
-  return at === records || at.startsWith(records + '/')
+  return at === records || at.startsWith(records + sep)
 }
 
 export const CONFINED_LINE = 'Commands run confined: no internet, files only in your folder, the common one (in the shell: $WORKSPACE) and linked folders (read-only). For anything else set outside: true, which asks the user.'

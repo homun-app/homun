@@ -17,7 +17,7 @@
 // da SANDBOT_TEST_SKILL_CATALOG=<file json> nei test e nella sonda — letto
 // SOLO insieme a SANDBOT_TEST_USER_DATA, mai in produzione.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import {
   loadSkillCatalog, skillCatalogIssues, skillCatalogInstallState, catalogFileIncluded,
   type SkillCatalogEntry, type SkillCatalogInstallState
@@ -190,9 +190,9 @@ export function catalogCopyFilter(src: string, exclude: readonly string[]): (p: 
   const versions = join(src, '.versions')
   return (p): boolean => {
     if (p === src) return true
-    if (p === versions || p.startsWith(versions + '/')) return false
-    if (p.endsWith('/.git') || p.includes('/.git/')) return false
-    const rel = p.slice(src.length + 1)
+    if (p === versions || p.startsWith(versions + sep)) return false
+    if (p.endsWith(`${sep}.git`) || p.includes(`${sep}.git${sep}`)) return false
+    const rel = p.slice(src.length + 1).split(sep).join('/')
     if (!rel) return true
     // una directory esclusa porta via l'albero (SKILL.md/LICENSE* non sono directory)
     return catalogFileIncluded(rel, exclude)
