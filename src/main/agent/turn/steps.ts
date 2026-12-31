@@ -23,6 +23,7 @@ import type { TurnCtx, TurnState, Prepared } from './types'
 import type { ZoneCommit } from '../delivery-zone'
 import type { ModelCommit } from '../member-model'
 import { randomUUID, createHash } from 'node:crypto'
+import { basename } from 'node:path'
 import { ASK_USER_RESULT, CONTINUE_NUDGE, FIRST_SILENCE_NUDGE, FIRST_SILENCE_AFTER_SETUP_NUDGE, CHANGE_FAILED_NUDGE, ANNOUNCED_NUDGE, UNREAD_DOCUMENT_NUDGE, EMPTY_REPLY_NUDGE, MAX_CONTINUE_NUDGES, SOURCE_NUDGE, MAX_CONTINUATIONS, MAX_STEPS, RECOVERY_NO_TOOLS_RESULT, RECOVERY_NUDGE, REQUEST_TAKEOVER_RESULT, STEPS_WARNING_LEFT, WAKE_PARENT_RESULT, emptyReplyWhy, isFolderAskMeta, refusedCallKey, stepsLeftWarning, stepsLeftWarningChild, timeLeftWarningChild, JOB_WRAP_UP_MS, turnRetryPayload, boxRunCommandIsolated, describeComposio, mcpAppMetaOf, riskAskValues, runSubagentTool, turnGrantKey, verdictReasonText, verdictUiOf } from './turn-helpers'
 import { currentMission, missionDispatchBlocked, missionPrivateTool } from '../../store/mission-context'
 import { getAgent, listAgents, getEntries, getRoutine, appendEntry, updateEntryContent, updateEntryMeta, getSetting, db, createTask, openTasksOf, MAX_OPEN_TASKS, subagentRefusal, listGrants, dataDir, type Grant } from '../../store/db'
@@ -2832,7 +2833,7 @@ export async function runSteps(ctx: TurnCtx, st: TurnState, turnPrep: Prepared) 
           // un errore nel registrare si logga, non ferma il tool
           try {
             const { recordComputerAction } = await import('../computer-activity')
-            const macName = pre.plan.macPath.split('/').pop() ?? ''
+            const macName = basename(pre.plan.macPath)
             recordComputerAction({
               agentId,
               kind: pre.plan.direction === 'to_box' ? 'copy_in' : 'copy_out',

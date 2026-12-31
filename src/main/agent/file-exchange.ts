@@ -18,7 +18,7 @@
 // Policy PURA (macPathAllowed, nonConflictingName, resolveMacPath) ed
 // esecuzione iniettabile: i test non toccano la home reale.
 import { homedir } from 'node:os'
-import { join, resolve, extname, dirname, basename } from 'node:path'
+import { join, resolve, extname, dirname, basename, sep } from 'node:path'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { sandboxMode, boxRoot, boxDir } from '../sandbox'
@@ -77,10 +77,10 @@ export function macPathAllowed(
 ): boolean {
   const p = path.toLowerCase()
   const data = ctx.dataDir.toLowerCase()
-  if (p === data || p.startsWith(data + '/')) return false
+  if (p === data || p.startsWith(data + sep)) return false
   for (const rel of SENSITIVE_MAC_DIRS) {
     const sens = join(ctx.home, rel).toLowerCase()
-    if (p === sens || p.startsWith(sens + '/')) return false
+    if (p === sens || p.startsWith(sens + sep)) return false
   }
   return true
 }

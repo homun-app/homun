@@ -12,7 +12,7 @@
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, sep } from 'node:path'
 import { resolveTool } from '../tool-paths'
 import {
   checkGitUrl, gitCloneArgv, findEscapingSymlink, dirStats, PLUGIN_MAX_BYTES, PLUGIN_MAX_FILES, PLUGIN_TIMEOUT_MS
@@ -268,7 +268,7 @@ export interface SkillAddResult {
 const repoCopyFilter = (src: string): ((p: string) => boolean) => {
   const versions = join(src, '.versions')
   return (p: string): boolean =>
-    !p.endsWith('/.git') && !p.includes('/.git/') && p !== versions && !p.startsWith(versions + '/')
+    !p.endsWith(`${sep}.git`) && !p.includes(`${sep}.git${sep}`) && p !== versions && !p.startsWith(versions + sep)
 }
 
 /**

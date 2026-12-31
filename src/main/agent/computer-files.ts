@@ -18,7 +18,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { readFile, readdir, stat, writeFile, rename } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, sep } from 'node:path'
 import { getAgent } from '../store/db'
 import { boxOwnerOf, boxRoot, sandboxMode, runDockerArgv, copyBoxOntoMac, COPY_INTO_BOX_MAX_BYTES } from '../sandbox'
 import {
@@ -83,8 +83,8 @@ function boxAbsRoot(): string {
 // ---- il PERCORSO REALE: il confine sui symlink (T6) ----
 
 /** true se il path reale sta DENTRO la radice (il confronto è sul realpath). */
-function insideRoot(real: string, rootReal: string): boolean {
-  return real === rootReal || real.startsWith(rootReal + '/')
+function insideRoot(real: string, rootReal: string, separator: string): boolean {
+  return real === rootReal || real.startsWith(rootReal + separator)
 }
 
 /**
@@ -98,7 +98,7 @@ async function realPathInside(rel: string): Promise<string> {
     const r = await runDockerArgv(dockerRealpathArgv(BOX_CONTAINER, abs), { timeoutMs: 15_000 })
     if (r.exitCode !== 0) throw uiError(UI.rpcFilesNotFound)
     const real = r.stdout.trim()
-    if (!insideRoot(real, BOX_MOUNT)) throw uiError(UI.rpcFilesOutside)
+    if (!insideRoot(real, BOX_MOUNT, '/')) throw uiError(UI.rpcFilesOutside)
     return real
   }
   let real: string
@@ -107,7 +107,7 @@ async function realPathInside(rel: string): Promise<string> {
   } catch {
     throw uiError(UI.rpcFilesNotFound)
   }
-  if (!insideRoot(real, await realpathSync(boxRoot()))) throw uiError(UI.rpcFilesOutside)
+  if (!insideRoot(real, await realpathSync(boxRoot()), sep)) throw uiError(UI.rpcFilesOutside)
   return real
 }
 
