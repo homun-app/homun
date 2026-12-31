@@ -15,12 +15,15 @@ const skill = (name) => `---\nname: ${name}\ndescription: una skill di prova\n--
 const bomb = (name) => `---\nname: ${name}\ndescription: una skill di prova\nbase: &a ${'x'.repeat(100_000)}\n${Array.from({ length: 12 }, (_, i) => `? [${i},${'*a,'.repeat(4_000)}]\n: 1\n`).join('')}---\nTesto.\n`
 // the same trick under the size limit: only the YAML library can stop it
 const small = (name) => `---\nname: ${name}\ndescription: una skill di prova\nbase: &a ${'x'.repeat(40_000)}\n? [${'*a,'.repeat(18_000)}]\n: 1\n---\nTesto.\n`
+// a few hundred characters that become gigabytes when Homun writes the file again, to give the skill its folder's name
+const nested = (name) => `---\nname: ${name}\ndescription: una skill di prova\na0: &a0 [x,x,x,x,x,x,x,x,x,x]\n${Array.from({ length: 8 }, (_, i) => `a${i + 1}: &a${i + 1} [${Array(10).fill(`*a${i}`).join(',')}]\n`).join('')}---\nTesto.\n`
 
 const work = mkdtempSync(join(TMP_BASE, 'skill-size-'))
 const repo = join(work, 'repo')
 const put = (root, name, text) => { mkdirSync(join(root, name), { recursive: true }); writeFileSync(join(root, name, 'SKILL.md'), text) }
 const git = (...args) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo }).toString().trim()
 put(join(repo, 'skills'), 'enorme', bomb('enorme'))
+put(join(repo, 'skills'), 'gonfia', nested('gonfia'))
 put(join(repo, 'skills'), 'piccola', skill('piccola'))
 git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'one')
 const entry = (id) => ({
@@ -62,6 +65,7 @@ try {
   const { id, preview } = await s.rpc(`skillsGithubPreview(${JSON.stringify('file://' + repo)})`)
   const of = (name) => preview.skills.find((x) => x.path === `skills/${name}`)
   assert.equal(of('enorme').valid, false)
+  assert.equal(of('gonfia').valid, false)
   assert.equal(of('piccola').valid, true)
   await alive('repository')
   await s.rpc(`skillsGithubAdd(${JSON.stringify(id)}, [{ path: 'skills/piccola' }], ['*'])`)

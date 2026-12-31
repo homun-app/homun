@@ -103,6 +103,28 @@ function isStringMap(v: unknown): v is Record<string, string> {
 }
 
 /**
+ * True when the values, written out in full, stay within the size of a SKILL.md.
+ * A YAML reference costs nothing to read, but is copied each time it is written:
+ * each visit counts, so a few nested references, or a loop, stop here.
+ */
+function fitsWrittenOut(root: unknown): boolean {
+  let left = SKILL_MD_MAX
+  const pending: unknown[] = [root]
+  while (pending.length > 0) {
+    const value = pending.pop()
+    left -= typeof value === 'string' ? value.length + 1 : 1
+    if (value !== null && typeof value === 'object') {
+      const children = Object.values(value)
+      if (!Array.isArray(value)) for (const key of Object.keys(value)) left -= key.length
+      if (children.length > left) return false
+      for (const child of children) pending.push(child)
+    }
+    if (left < 0) return false
+  }
+  return true
+}
+
+/**
  * Parsifica uno SKILL.md (BOM e CRLF in testa non rompono niente).
  * Le chiavi sconosciute restano in `frontmatter`; il corpo è il testo dopo
  * il secondo `---`. Gli errori raccolgono TUTTI i problemi, non solo il primo.
@@ -136,6 +158,10 @@ export function parseSkillMd(text: string): ParseSkillMdResult {
   if (frontmatter === null || frontmatter === undefined) frontmatter = {}
   if (typeof frontmatter !== 'object' || Array.isArray(frontmatter)) {
     return { ok: false, issues: [issue({ english: 'The frontmatter must be a YAML mapping.', ui: ui(UI.skillYamlInvalid, { reason: 'not a mapping' }) })] }
+  }
+  if (!fitsWrittenOut(frontmatter)) {
+    const reason = `it grows beyond ${SKILL_MD_MAX} characters when its repeated references are written out`
+    return { ok: false, issues: [issue({ english: `Invalid frontmatter YAML: ${reason}.`, ui: ui(UI.skillYamlInvalid, { reason }) })] }
   }
   const record = frontmatter as Record<string, unknown>
   const issues = skillMdIssues({ name: record.name, description: record.description, frontmatter: record })

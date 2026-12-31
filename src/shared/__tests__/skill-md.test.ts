@@ -162,6 +162,23 @@ describe('S1: parse', () => {
     if (!r.ok) expect(r.issues.map(i => i.english).join()).toContain('too large')
   })
 
+  it('refuses a small file whose repeated references would grow when written out, or never end', () => {
+    let grows = 'a0: &a0 [x,x,x,x,x,x,x,x,x,x]\n'
+    for (let i = 1; i <= 8; i++) grows += `a${i}: &a${i} [${Array(10).fill(`*a${i - 1}`).join(',')}]\n`
+    for (const extra of [grows, 'loop: &loop [*loop]\n']) {
+      const r = parseSkillMd(`---\nname: small\ndescription: d\n${extra}---\nBody.`)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.issues[0]!.english).toContain('grows beyond')
+    }
+  })
+
+  it('keeps an ordinary reference, and a plain frontmatter close to the limit', () => {
+    const shared = parseSkillMd('---\nname: small\ndescription: d\na: &a [x, y]\nb: *a\n---\nBody.')
+    expect(shared.ok && shared.skill.frontmatter.b).toEqual(['x', 'y'])
+    const items = Array(49_000).fill('a').join(',')
+    expect(parseSkillMd(`---\nname: small\ndescription: d\nl: [${items}]\n---\nBody.`).ok).toBe(true)
+  })
+
   it('repeated aliases in a key do not expand in memory', () => {
     const base = 'x'.repeat(20_000)
     const r = parseSkillMd(`---\nname: a\ndescription: b\nbase: &a ${base}\n? [${'*a,'.repeat(2_000)}]\n: 1\n---\nBody.`)
