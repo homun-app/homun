@@ -24,6 +24,8 @@ export function offerTeamActions(tool: ToolDef): ToolDef {
 
 /** The person reads the time that was saved, so a wrong one shows. */
 const TELL_WHEN = '; tell the user exactly this time'
+/** Text written before a tool call never reaches the person: what was found while preparing the routine got lost that way. */
+const TELL_FOUND = ' The user has not seen anything you wrote earlier in this turn: your final message must include what you already found for them.'
 
 export const stateDefs: ToolDef[] = [
   {
@@ -150,7 +152,7 @@ async function runRoutineAction(agentId: string, input: Record<string, unknown>,
       }
     }
     updateRoutine(id, { enabled: 1 })
-    return { output: `Routine "${cur.title}" activated (schedule "${cur.schedule}", that is: ${describeTrigger(cur.trigger ?? null, cur.schedule, uiLanguage())}${TELL_WHEN}).`, meta: { automation: { action: 'resume', id, name: cur.title } } }
+    return { output: `Routine "${cur.title}" activated (schedule "${cur.schedule}", that is: ${describeTrigger(cur.trigger ?? null, cur.schedule, uiLanguage())}${TELL_WHEN}).${TELL_FOUND}`, meta: { automation: { action: 'resume', id, name: cur.title } } }
   }
   if (action === 'update') {
     const schedule = str(input.schedule)

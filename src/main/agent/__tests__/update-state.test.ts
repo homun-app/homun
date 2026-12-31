@@ -120,6 +120,11 @@ describe('verdetto (puro)', () => {
     expect(JSON.stringify(v)).not.toContain('SEGRETO-123')
   })
 
+  it('an activated routine reminds the bot that the person has not read what it found before', async () => {
+    const r = routine()
+    expect((await executeTool(AGENT, 'update_state', { target: 'routine', action: 'resume', id: r.id }, {})).output).toContain('The user has not seen anything you wrote earlier in this turn')
+  })
+
   it('a routine left paused in a turn of the user says how to ask for the activation', async () => {
     const make = (ctx: object, extra = {}) => executeTool(AGENT, 'update_state', { target: 'routine', action: 'create', name: 'Mattino', prompt: 'p', schedule: '0 8 * * *', ...extra }, ctx)
     expect((await make({ userTurn: true })).output).toContain('call resume now')
