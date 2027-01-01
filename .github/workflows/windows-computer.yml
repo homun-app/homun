@@ -1,0 +1,44 @@
+name: Windows computer of the bots
+# Trial only: nothing is signed, uploaded or published, and the runner is discarded.
+# It starts the bots' computer on the Linux containers of Windows, through the code of the app.
+on:
+  workflow_dispatch:
+  push:
+    branches: [fabio/windows-computer]
+permissions:
+  contents: read
+jobs:
+  computer:
+    if: github.ref == 'refs/heads/fabio/windows-computer'
+    runs-on: windows-2025
+    timeout-minutes: 80
+    env:
+      SANDBOT_TEST_NO_LOCAL_MODELS: "1"
+      SANDBOT_TEST_BOX_PREFIX: sbtestwin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run the offline tests of the engine and its paths
+        run: >
+          npm exec --offline -- vitest run
+          src/main/sandbox/__tests__/wslc-engine.test.ts
+          src/main/sandbox/__tests__/box-paths-windows.test.ts
+          src/main/sandbox/__tests__/engines-argv.test.ts
+          src/daemon/__tests__/box-setup.test.ts
+      - name: Show what Microsoft installed here
+        shell: pwsh
+        run: |
+          $wslc = Join-Path $env:ProgramFiles 'WSL\wslc.exe'
+          & $wslc version
+          foreach ($command in 'create', 'run', 'exec', 'build', 'cp', 'volume', 'inspect') { & $wslc $command --help }
+          exit 0
+      - name: Start the computer and use it
+        env:
+          HOMUN_WSLC_LIVE: "1"
+        run: npm exec --offline -- vitest run src/main/sandbox/__tests__/wslc-live.test.ts --reporter=verbose
