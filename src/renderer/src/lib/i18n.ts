@@ -7,6 +7,7 @@
 import { i18n } from '@lingui/core'
 import type { Messages } from '@lingui/core'
 import type { UiLanguage } from '../../../shared/ui-language'
+import { forThisSystem } from '../../../shared/words-for-windows'
 
 /** Le generazioni crescono a ogni attivazione: vince l'ultima chiamata. */
 let generation = 0
@@ -36,7 +37,7 @@ if (typeof window !== 'undefined' && (window as unknown as { sandbotTest?: { tra
 
 async function loadCatalog(lang: UiLanguage): Promise<Messages> {
   const { messages } = await import(`../locales/${lang}/messages.po`)
-  return messages
+  return forThisSystem(messages)
 }
 
 /** Carica e attiva il catalogo della lingua dell'interfaccia. */

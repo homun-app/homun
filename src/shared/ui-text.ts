@@ -16,6 +16,7 @@ import { setupI18n } from '@lingui/core'
 import type { Messages } from '@lingui/core'
 import type { UiText } from './types'
 import type { UiLanguage } from './ui-language'
+import { forThisSystem } from './words-for-windows'
 import { messages as itMessages } from '../renderer/src/locales/it/messages.mjs'
 import { messages as enMessages } from '../renderer/src/locales/en/messages.mjs'
 
@@ -27,7 +28,7 @@ export interface UiMessageDescriptor {
 
 const uiI18n = setupI18n({
   locale: 'it',
-  messages: { it: itMessages as Messages, en: enMessages as Messages }
+  messages: { it: forThisSystem(itMessages as Messages), en: forThisSystem(enMessages as Messages) }
 })
 
 /**
