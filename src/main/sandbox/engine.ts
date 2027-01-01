@@ -54,6 +54,7 @@ export interface BoxEngineArgv {
   workspaceLink?(container: string): string[]
   workspaceLinkCheck?(container: string): string[]
   boxWritable(container: string): string[]
+  boxOwner(container: string): string[]
   containerImage?(container: string): string[]
   /** BR3: la RETE del box esistente (l'inspect da confrontare con networkNameOf). */
   containerNetwork?(container: string): string[]

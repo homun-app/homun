@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BoxEngine, BoxEngineArgv, BoxEngineReads } from './engine'
-import { BOX_CONTAINER, BOX_VOLUME, BOX_IMAGE_REPO, PLUGINS_MOUNT, BROWSER_MOUNT } from './docker-argv'
+import { BOX_CONTAINER, BOX_VOLUME, BOX_IMAGE_REPO, PLUGINS_MOUNT, BROWSER_MOUNT, dockerBoxOwnerArgv } from './docker-argv'
 import {
   appleWorkspaceLinkArgv,
   appleWorkspaceLinkCheckArgv,
@@ -211,6 +211,7 @@ const argv: BoxEngineArgv = {
   boxCreate: appleBoxRunArgv,
   boxRm: appleBoxRmArgv,
   boxWritable: appleBoxWritableArgv,
+  boxOwner: dockerBoxOwnerArgv,
   workspaceLink: appleWorkspaceLinkArgv,
   workspaceLinkCheck: appleWorkspaceLinkCheckArgv,
   ensureHome: appleEnsureHomeArgv,

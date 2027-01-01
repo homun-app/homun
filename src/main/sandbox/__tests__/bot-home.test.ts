@@ -31,7 +31,7 @@ const { execCommand, ensureBotHome, ensureBoxContainer, setDockerRunnerForTests,
  * del template .Mounts sul box (N1), in un ordine qualunque;
  * `state.mkdirExit` fa fallire il mkdir della home.
  */
-function fakeDocker(state: { inspect: string; image?: string; mounts?: string; mkdirExit?: number }) {
+function fakeDocker(state: { inspect: string; image?: string; mounts?: string; mkdirExit?: number; starts?: () => boolean; owner?: string | null }) {
   const calls: string[][] = []
   const ok = (stdout = '') => ({ stdout, stderr: '', exitCode: 0, signal: null })
   const runner = async (argv: string[]): Promise<{ stdout: string; stderr: string; exitCode: number | null; signal: string | null }> => {
@@ -50,6 +50,9 @@ function fakeDocker(state: { inspect: string; image?: string; mounts?: string; m
     if (argv[0] === 'exec' && argv[2] === 'mkdir') {
       return state.mkdirExit ? { stdout: '', stderr: 'mkdir: Permission denied', exitCode: state.mkdirExit, signal: null } : ok()
     }
+    // the check of the folder, and who owns it (null: not even that one starts)
+    if (argv[0] === 'exec' && argv.includes('test') && argv.includes('-w') && state.starts?.() === false) return { stdout: '', stderr: 'cannot fork', exitCode: 1, signal: null }
+    if (argv[0] === 'exec' && argv.includes('find')) return state.owner === null ? { stdout: '', stderr: 'cannot fork', exitCode: 1, signal: null } : ok(state.owner ?? '1000')
     if (argv[0] === 'exec') return ok('output-del-comando') // il comando del bot
     return ok() // start / rm / run (one-shot) / create / volume create / test -w
   }
@@ -64,6 +67,35 @@ afterEach(() => setDockerRunnerForTests(null))
 afterAll(() => {
   mode.value = 'host'
   rmSync(TMP, { recursive: true, force: true })
+})
+
+describe('a bot that leaves too many programs open does not stop the work of the others', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+  const run = async (state: Parameters<typeof fakeDocker>[0]) => {
+    const f = fakeDocker(state)
+    setDockerRunnerForTests(f.runner)
+    const outcome = execCommand('agent_x', 'echo ok').then((r) => r.stdout, (e: Error) => e.name)
+    await vi.advanceTimersByTimeAsync(5_000)
+    return { outcome: await outcome, removed: f.calls.some((a) => a[0] === 'rm') }
+  }
+
+  it('the box full of programs, or silent about the reason, stays as it is and says so', async () => {
+    expect(await run({ inspect: 'true', starts: () => false })).toEqual({ outcome: 'BoxFullError', removed: false })
+    expect(await run({ inspect: 'true', starts: () => false, owner: null })).toEqual({ outcome: 'BoxFullError', removed: false })
+  })
+
+  it('a moment without room is waited for', async () => {
+    let asked = 0
+    expect(await run({ inspect: 'true', starts: () => ++asked > 1 })).toEqual({ outcome: 'output-del-comando', removed: false })
+  })
+
+  it('a folder of root, or missing, still makes the box again', async () => {
+    for (const owner of ['0', '']) {
+      let asked = 0
+      expect(await run({ inspect: 'true', owner, starts: () => ++asked > 1 })).toEqual({ outcome: 'output-del-comando', removed: true })
+    }
+  })
 })
 
 describe('H2: la home del bot prima dell\'exec in docker', () => {

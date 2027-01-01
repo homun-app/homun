@@ -183,9 +183,13 @@ print(len(pids))
     const browser = await box.runDockerRaw(['exec', '-u', argv.BROWSER_USER, argv.BOX_CONTAINER, 'sh', '-c', 'id -u; sleep 0.1 & wait'], { timeoutMs: minutes(1) })
     console.log(JSON.stringify(browser))
     expect(browser).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('1001') })
-    // another bot has the same user, as with Docker: that check fails, and the app starts the box again for it
-    expect((await box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).stdout.trim()).toBe('ok')
+    // another bot has the same user, as with Docker: it is told to wait, and the box stays the same one
+    const id = async () => (await box.runDockerRaw(['inspect', argv.BOX_CONTAINER])).stdout.match(/"Id":\s*"(\w+)"/)?.[1]
+    const before = await id()
+    await expect(box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).rejects.toThrow('too many are running')
     await fill
+    expect((await box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).stdout.trim()).toBe('ok')
+    expect(before !== undefined && await id() === before).toBe(true)
     const started = Number((await sh('cat full')).out)
     expect(started).toBeGreaterThan(limit / 2)
     expect(started).toBeLessThanOrEqual(limit)

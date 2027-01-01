@@ -146,6 +146,15 @@ export function dockerBoxWritableArgv(container: string): string[] {
   return ['exec', container, 'test', '-w', `${BOX_MOUNT}/workspace`]
 }
 
+/**
+ * Who owns the folder of the bots, asked as root when the check above fails: that check fails also when the bots
+ * have no process left to start, and then the folder is fine. One process and no shell, so that an answer is an answer:
+ * the number of the owner, nothing when the folder is missing, an error when the box could not start even this.
+ */
+export function dockerBoxOwnerArgv(container: string): string[] {
+  return ['exec', '-u', '0', container, 'find', BOX_MOUNT, '-maxdepth', '1', '-name', 'workspace', '-printf', '%U']
+}
+
 // ---- fase 11 (punto 3): comandi in background con docker exec -d ----
 
 /**

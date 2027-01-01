@@ -41,6 +41,7 @@ import {
   BOX_IMAGE_REPO,
   boxNeedsRecreateForInit,
   boxEnsurePlan,
+  boxVolumeLost,
   boxCreateCheck,
   boxImageTag,
   BOX_IMAGE_BUILD_TIMEOUT_MS,
@@ -911,8 +912,16 @@ async function ensureBoxContainerEngine(engine: import('./engine').BoxEngine): P
     if (facts.initOk) {
       const start = await dockerRunner(engine.argv.start(BOX_CONTAINER), { timeoutMs: 30_000 })
       if (start.exitCode !== 0) throw new BoxEngineError(`box start (${BOX_CONTAINER}) failed: ${start.stderr}`)
-      const w = await dockerRunner(engine.argv.boxWritable(BOX_CONTAINER), { timeoutMs: 15_000 })
-      facts.writable = w.exitCode === 0
+      for (let attempt = 1; ; attempt++) {
+        const w = await dockerRunner(engine.argv.boxWritable(BOX_CONTAINER), { timeoutMs: 15_000 })
+        facts.writable = w.exitCode === 0
+        // the other reasons to make the box again do not wait for this answer
+        if (facts.writable || boxEnsurePlan({ ...facts, writable: true }).kind !== 'use') break
+        if (boxVolumeLost(await dockerRunner(engine.argv.boxOwner(BOX_CONTAINER), { timeoutMs: 15_000 }))) break
+        // the folder is fine, or nobody can tell: making the box again would stop the work of every bot
+        if (attempt === 3) throw new BoxFullError(w.stderr)
+        await new Promise((resolve) => setTimeout(resolve, 1_000))
+      }
     }
   }
   const plan = boxEnsurePlan(facts)
@@ -1038,6 +1047,16 @@ async function ensureBoxContainerEngine(engine: import('./engine').BoxEngine): P
   // stato non si indovina — la rilettura best-effort del catch CCK4 lo dice
   // subito, non al prossimo tick)
   setBoxRuntime('running')
+}
+
+/** The box runs and starts nothing more, most often because a bot left too many programs open. Nothing was stopped. */
+export class BoxFullError extends Error {
+  constructor(detail: string) {
+    super("the bots' computer cannot start another program now, most likely because too many are running in it. Nothing was stopped. " +
+      'Wait for the work in progress and try again; if it stays like this, tell the user to quit and reopen Homun, which turns that computer off and on and keeps the files')
+    this.name = 'BoxFullError'
+    console.error(`[sandbox] the box did not start the check of its folder: ${detail.slice(0, 200)}`)
+  }
 }
 
 export async function execCommand(agentId: string, command: string, opts: ExecOptions = {}): Promise<ExecResult> {

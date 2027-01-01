@@ -130,7 +130,7 @@ describe('BX5: gli argv del motore Docker sono byte-identici a oggi', () => {
     // l'elenco dei nomi dell'interfaccia BoxEngineArgv, letterale: se una
     // operazione si aggiunge, questo elenco la pretende sul motore
     const OPS = [
-      'ps', 'start', 'stop', 'boxCreate', 'boxRm', 'boxInitCheck', 'boxMounts', 'boxWritable', 'containerImage',
+      'ps', 'start', 'stop', 'boxCreate', 'boxRm', 'boxInitCheck', 'boxMounts', 'boxWritable', 'boxOwner', 'containerImage',
       'containerNetwork',
       'ensureHome', 'imageInspect', 'imageSize', 'build', 'volumeLs',
       'exec', 'execBackground', 'killGroup', 'statSize', 'stdioMcp',

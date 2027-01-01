@@ -74,6 +74,11 @@ export function boxEnsurePlan(facts: BoxEnsureFacts): BoxEnsurePlan {
   return facts.writable ? { kind: 'use' } : { kind: 'recreate', reason: 'volume-di-root' }
 }
 
+/** The folder of the bots is missing or of someone else: only then the box is made again. No answer proves nothing. */
+export function boxVolumeLost(owner: { exitCode: number | null; stdout: string }): boolean {
+  return owner.exitCode === 0 && owner.stdout.trim() !== CONTAINER_USER.split(':')[0]
+}
+
 /**
  * H1 (puro): esito del controllo `test -w` DOPO la (ri)creazione. Se il box
  * resta non scrivibile l'errore è CHIARO e non si riprova: la ricreazione è
