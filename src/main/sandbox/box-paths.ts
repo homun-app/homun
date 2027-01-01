@@ -37,7 +37,13 @@ export function resolveBoxPath(
   const clean = path.trim()
   if (!clean) return { ok: false, reason: 'empty path' }
   // the disk of the container is Linux whatever system Homun runs on
-  const { join, resolve } = root.startsWith('/') ? native.posix : native
+  const inContainer = root.startsWith('/')
+  // On Windows the gate of the permissions reads the same words as a path of Windows, where `\\` separates folders and
+  // `C:` is a drive: `p\\q/../../b/f` is the bot's own file for the gate and the file of another bot in the container.
+  if (inContainer && native.sep === '\\' && /\\|^[a-z]:/i.test(clean)) {
+    return { ok: false, reason: `the path "${path}" is written for Windows: the computer of the bots is Linux, use / and no drive letter` }
+  }
+  const { join, resolve } = inContainer ? native.posix : native
   let abs: string
   if (clean === WORKSPACE_ALIAS || clean.startsWith(WORKSPACE_ALIAS + '/')) {
     abs = resolve(join(root, WORKSPACE_DIR, '.' + clean.slice(WORKSPACE_ALIAS.length)))

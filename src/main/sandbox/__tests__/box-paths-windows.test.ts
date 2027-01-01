@@ -19,6 +19,21 @@ it('a path in the container stays a Linux path, with the same borders', () => {
   for (const out of ['../../../etc/passwd', '/etc/passwd', '/workspace/../../etc/passwd', '/boxes/x']) expect(inBox(out).ok).toBe(false)
 })
 
+it('what the gate allows as the own folder of the bot is never another place in the container', () => {
+  const root = 'C:\\Users\\a\\box'
+  const own = (path: string) => {
+    const r = resolveBoxPath(path, root, `${root}\\home\\a`, same)
+    return r.ok && r.abs!.startsWith(`${root}\\home\\a\\`)
+  }
+  const tricky = ['p\\q/../../b/f', 'C:/../../../Users/a/box/home/a/f', 'C:x/../f', '\\..\\f', 'p\\..\\f']
+  expect(own(tricky[0]!)).toBe(true)
+  for (const path of [...tricky, 'x/../f', './f', 'x//y']) {
+    const there = inBox(path)
+    if (own(path) && there.ok) expect(there.abs, path).toMatch(/^\/box\/home\/a\//)
+  }
+  for (const path of tricky) expect(inBox(path).ok, path).toBe(false)
+})
+
 it('a folder of Windows keeps the rules of Windows', () => {
   const root = 'C:\\Users\\a\\Homun\\box'
   const at = (path: string) => resolveBoxPath(path, root, `${root}\\home\\a`, same)
