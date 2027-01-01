@@ -7,7 +7,7 @@
 // bottone «Riprova» della UI.
 import { existsSync, accessSync, constants } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
 
 export type ToolName = 'docker' | 'git'
 
@@ -23,10 +23,18 @@ export const executableFile: FsProbe = (path) => {
   }
 }
 
+/** The places of a program on Windows: the PATH, then the folders of its installer under Program Files. */
+function windowsPaths(env: NodeJS.ProcessEnv, exe: string, installed: string[]): string[] {
+  const inPath = (env.PATH ?? '').split(';').map((p) => p.trim().replace(/^"|"$/g, ''))
+  // a folder that depends on where Homun was started could hand over another program
+  return [...inPath.filter((p) => win32.isAbsolute(p)).map((p) => win32.join(p, exe)), ...installed.map((p) => win32.join(env.ProgramFiles ?? 'C:\\Program Files', p, exe))]
+}
+
 /** I percorsi possibili di docker, in ordine (purA): env esplicita → PATH → i posti noti. */
-export function dockerCandidatePaths(env: NodeJS.ProcessEnv, home: string): string[] {
+export function dockerCandidatePaths(env: NodeJS.ProcessEnv, home: string, platform: string = process.platform): string[] {
   const out: string[] = []
   if (env.HOMUN_DOCKER_PATH) out.push(env.HOMUN_DOCKER_PATH)
+  if (platform === 'win32') return [...new Set([...out, ...windowsPaths(env, 'docker.exe', ['Docker\\Docker\\resources\\bin'])])]
   if (env.PATH) out.push(...env.PATH.split(':').filter(Boolean).map((p) => join(p, 'docker')))
   out.push(
     '/usr/local/bin/docker',
@@ -38,9 +46,10 @@ export function dockerCandidatePaths(env: NodeJS.ProcessEnv, home: string): stri
 }
 
 /** I percorsi possibili di git, in ordine (puro): env esplicita → PATH → /usr/bin → homebrew. */
-export function gitCandidatePaths(env: NodeJS.ProcessEnv, home: string): string[] {
+export function gitCandidatePaths(env: NodeJS.ProcessEnv, home: string, platform: string = process.platform): string[] {
   const out: string[] = []
   if (env.HOMUN_GIT_PATH) out.push(env.HOMUN_GIT_PATH)
+  if (platform === 'win32') return [...new Set([...out, ...windowsPaths(env, 'git.exe', ['Git\\cmd'])])]
   if (env.PATH) out.push(...env.PATH.split(':').filter(Boolean).map((p) => join(p, 'git')))
   out.push('/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git')
   return [...new Set(out)]

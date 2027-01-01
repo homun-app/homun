@@ -30,6 +30,17 @@ describe('fase rilascio (A7): candidati di docker, in ordine', () => {
   })
 })
 
+describe('on Windows', () => {
+  const env = { PATH: 'C:\\Windows;"C:\\My Tools";.;;tools', ProgramFiles: 'D:\\Programs' }
+
+  it('the PATH is split by semicolons, programs end in .exe and relative folders do not count', () => {
+    expect(dockerCandidatePaths(env, 'C:\\Users\\a', 'win32')).toEqual([
+      'C:\\Windows\\docker.exe', 'C:\\My Tools\\docker.exe', 'D:\\Programs\\Docker\\Docker\\resources\\bin\\docker.exe'
+    ])
+    expect(gitCandidatePaths(env, 'C:\\Users\\a', 'win32').at(-1)).toBe('D:\\Programs\\Git\\cmd\\git.exe')
+  })
+})
+
 describe('fase rilascio (A7): candidati di git, in ordine', () => {
   it('env → PATH → /usr/bin/git (Xcode CLT) → homebrew', () => {
     const paths = gitCandidatePaths({ HOMUN_GIT_PATH: '/x/git', PATH: '/usr/bin' }, HOME)

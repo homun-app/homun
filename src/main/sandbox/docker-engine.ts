@@ -166,6 +166,18 @@ export const dockerEngine: BoxEngine = {
   browserPidBootRead: dockerBrowserPidBootReadArgv
 }
 
+/** What Docker answered at the last probe: on Windows there is no socket file to look at. */
+let windowsDockerResponds = false
+
+/** Docker on Windows also runs Windows containers, which cannot be the computer of the bots: it counts only when it answers as Linux. */
+export async function probeDockerOnWindows(run: (file: string, argv: string[], timeoutMs: number) => Promise<{ stdout: string; exitCode: number | null }>): Promise<boolean> {
+  const r = isToolResolved('docker')
+    ? await run(resolveTool('docker'), ['version', '--format', '{{.Server.Os}}'], 10_000).catch(() => null)
+    : null
+  windowsDockerResponds = r?.exitCode === 0 && r.stdout.trim() === 'linux'
+  return windowsDockerResponds
+}
+
 /**
  * Lo stato del tool docker per la UI (ex dockerToolStatus del daemon, fase
  * rilascio A7): installed = trovato su disco, running = c'è un socket a cui
@@ -174,6 +186,7 @@ export const dockerEngine: BoxEngine = {
  */
 export function dockerToolStatusInfo(): { installed: boolean; running: boolean; path: string } {
   const installed = isToolResolved('docker')
+  if (process.platform === 'win32') return { installed, running: installed && windowsDockerResponds, path: resolveTool('docker') }
   const socket = Boolean(process.env.DOCKER_HOST) ||
     existsSync('/var/run/docker.sock') ||
     existsSync(join(homedir(), '.docker', 'run', 'docker.sock'))
