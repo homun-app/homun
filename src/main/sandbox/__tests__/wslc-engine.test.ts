@@ -17,6 +17,7 @@ const special: Record<string, unknown[]> = {
   killGroup: ['box', 42, 'KILL', '1001:1001'],
   stdioMcp: [{ workdir: '/w', command: 'npx', args: ['-y', 'x@1'], envKeys: ['K'] }],
   browserMcp: ['agent', 8085],
+  pluginCp: ['C:\\plugins\\a', 'helper', '/plugins/a'],
   xdotool: [':0', '/x', ['mousemove', '1', '2']],
   removeVolumes: [['v']]
 }
@@ -47,6 +48,19 @@ it('translating twice changes nothing, and an option without an equivalent is re
   expect(() => wslcArgv(['run', '--read-only-paths', 'x', 'img'])).toThrow('no equivalent')
   // what a bot writes is never an option
   expect(wslcArgv(['exec', 'box', 'echo', '--init', '--pids-limit', '5']).slice(-4)).toEqual(['echo', '--init', '--pids-limit', '5'])
+})
+
+it('a command in the background does not hold who starts it, and keeps the protections', () => {
+  const argv = wslcArgv(['exec', '-d', '-w', '/box', 'box', 'sleep', '9'])
+  expect(argv).toEqual(['exec', '-w', '/box', 'box', 'setpriv', '--no-new-privs', '--', 'sh', '-c', expect.stringContaining('&'), 'sh', 'sleep', '9'])
+  expect(wslcArgv(argv)).toEqual(argv)
+})
+
+it('a plugin is copied into the folder that holds it, and never under another name', () => {
+  const argv = wslcArgv(['cp', 'C:\\data\\plugins\\one\\abc', 'helper:/p/market/one/abc'])
+  expect(argv).toEqual(['cp', 'C:\\data\\plugins\\one\\abc', 'helper:/p/market/one/'])
+  expect(wslcArgv(argv)).toEqual(argv)
+  expect(() => wslcArgv(['cp', 'C:\\data\\x', 'helper:/p/y'])).toThrow('name')
 })
 
 it('the browser reaches its proxy by the name that Windows gives to the PC', () => {

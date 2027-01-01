@@ -6,6 +6,8 @@
 //   no-new-privileges -> every process of the box starts through `setpriv --no-new-privs`;
 //   --pids-limit      -> a limit on processes, which Linux counts per user and not per container;
 //   --init            -> a first process that collects the children left behind.
+// Two commands answer otherwise (seen in WSL 3.0.5): `exec -d` is accepted and waits all the same, so the box itself
+// puts the command aside; `cp` copies into a folder that is there, and never gives the copy another name.
 // Answers are read as JSON: the templates of Docker do not exist here.
 import { existsSync } from 'node:fs'
 import { win32 } from 'node:path'
@@ -21,19 +23,25 @@ const NO_NEW_PRIVS = ['setpriv', '--no-new-privs', '--']
 /** The first process of the box: it waits for ever, ends when asked, and the shell collects every orphan while it waits. */
 export const WSLC_PID1_SH = 'trap "exit 0" TERM INT; while :; do sleep 3600 & wait $!; done'
 
+/** Starts a command on its own and comes back at once: nothing of it stays attached to who asked. */
+const ASIDE = ['sh', '-c', 'setsid "$@" </dev/null >/dev/null 2>&1 &', 'sh']
+
 const FLAGS = new Set(['-i', '-d', '-t', '--rm'])
 const VALUES = new Set(['-u', '--user', '-w', '-e', '-v', '--name', '--cap-drop', '--memory', '--cpus', '--network', '--ulimit'])
 
 /** A command for Docker, for this engine. Doing it twice changes nothing. An option it does not know stops here, rather than being lost. */
 export function wslcArgv(argv: string[]): string[] {
   const verb = argv[0]
+  if (verb === 'cp') return cpArgv(argv)
   if (verb !== 'create' && verb !== 'run' && verb !== 'exec') return argv
   const out: string[] = [verb]
   let locked = verb === 'exec'
   let init = false
+  let aside = false
   let i = 1
   for (; i < argv.length && argv[i]!.startsWith('-'); i++) {
     const option = argv[i]!
+    if (option === '-d' && verb === 'exec') { aside = true; continue }
     if (FLAGS.has(option)) { out.push(option); continue }
     if (option === '--init') { init = true; continue }
     const value = argv[++i]
@@ -49,7 +57,16 @@ export function wslcArgv(argv: string[]): string[] {
   if (target === undefined) throw new Error(`${verb}: no container`)
   const command = init ? ['sh', '-c', WSLC_PID1_SH] : argv.slice(i + 1)
   const done = NO_NEW_PRIVS.every((word, n) => command[n] === word)
-  return [...out, target, ...(locked && !done ? NO_NEW_PRIVS : []), ...command]
+  return [...out, target, ...(locked && !done ? NO_NEW_PRIVS : []), ...(aside ? ASIDE : []), ...command]
+}
+
+/** A folder copied with the name it already has goes into the one that holds it: the final slash says it was done. */
+function cpArgv(argv: string[]): string[] {
+  const [, source = '', target = ''] = argv
+  if (argv.length !== 3 || target.endsWith('/')) return argv
+  const at = target.lastIndexOf('/')
+  if (at < 0 || win32.basename(source) !== target.slice(at + 1)) throw new Error(`cp: ${target} does not keep the name of ${source}`)
+  return ['cp', source, target.slice(0, at + 1)]
 }
 
 /** Where the installer of Microsoft puts it. Not looked for in the PATH: another program could answer to the name. */

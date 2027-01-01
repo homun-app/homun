@@ -69,7 +69,7 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
     expect(status.match(/^CapEff:\s*0+$/gm)).toHaveLength(2)
     expect(status.match(/^CapBnd:\s*0+$/gm)).toHaveLength(2)
     // who leaves the limit out of a command leaves it out of everything a bot starts
-    expect((await sh('ulimit -u')).out).toBe(String(box.boxLimits().pids))
+    expect((await sh('grep processes /proc/self/limits')).out).toMatch(new RegExp(`^Max processes\\s+${box.boxLimits().pids}\\s+${box.boxLimits().pids}\\s`))
     expect(Number((await sh('cat /sys/fs/cgroup/memory.max')).out)).toBeLessThanOrEqual(4 * 1024 ** 3)
     expect((await sh('touch /plugins/x 2>&1; ls /mnt /mnt/c 2>&1')).out).not.toMatch(/Windows|Users/)
     expect((await sh('touch /plugins/x')).exitCode).not.toBe(0)
@@ -97,7 +97,7 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
   }, minutes(3))
 
   it('copies a plugin into its own volume, read only for the bot', async () => {
-    const local = join(dir, 'plugin')
+    const local = join(dir, 'one')
     mkdirSync(local)
     writeFileSync(join(local, 'run.js'), 'ok')
     const image = box.boxImage()
@@ -106,7 +106,10 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
       argv.dockerPluginCopyCreateArgv(helper, image), argv.dockerPluginsMkdirArgv(image, '/plugins/market'),
       argv.dockerPluginCpArgv(local, helper, '/plugins/market/one'), argv.dockerPluginsChownArgv(image, '/plugins/market/one'),
       argv.dockerPluginsRmHelperArgv(helper)
-    ]) expect(await engine(words), words.join(' ')).toMatchObject({ exitCode: 0 })
+    ]) {
+      const r = await engine(words)
+      expect(r.exitCode, `${words.join(' ')}: ${r.stderr}`).toBe(0)
+    }
     expect((await sh('cat /plugins/market/one/run.js')).out).toBe('ok')
     expect((await sh('echo no > /plugins/market/one/run.js')).exitCode).not.toBe(0)
   }, minutes(5))
@@ -130,7 +133,10 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
       expect(asked.some((url) => url.includes('homun-probe.test'))).toBe(true)
 
       const home = argv.boxHomePath(bot)
-      await engine(wslc.argv.execBackground(argv.BOX_CONTAINER, 'exec sleep 301', { workdir: home }, { log: `${home}/b.log`, exit: `${home}/b.exit`, pid: `${home}/b.pid` }))
+      const started = Date.now()
+      const aside = await engine(wslc.argv.execBackground(argv.BOX_CONTAINER, 'exec sleep 301', { workdir: home }, { log: `${home}/b.log`, exit: `${home}/b.exit`, pid: `${home}/b.pid` }))
+      expect(aside.exitCode).toBe(0)
+      expect(Date.now() - started).toBeLessThan(20_000)
       const open = [wslc.argv.terminal(bot), wslc.argv.stdioMcp({ workdir: home, command: 'sleep', args: ['302'] })]
         .map((words) => spawn(wslc.command(), words, { env: wslc.childEnv(process.env), stdio: ['pipe', 'ignore', 'ignore'] }))
       try {
@@ -172,15 +178,17 @@ for pid in pids: os.kill(pid, signal.SIGKILL)
 for pid in pids: os.waitpid(pid, 0)
 print(len(pids))
 "`)
-    await new Promise((resolve) => setTimeout(resolve, 10_000))
-    // with Docker the limit belongs to the whole box, so here the browser would be stopped too
-    const browser = await engine(['exec', '-u', argv.BROWSER_USER, argv.BOX_CONTAINER, 'sh', '-c', 'id -u; sleep 0.1 & wait'])
-    const started = Number((await fill).out)
+    await new Promise((resolve) => setTimeout(resolve, 15_000))
+    // asked of the engine alone: the app first checks the box as the user of the bots, who has no process left
+    const browser = await box.runDockerRaw(['exec', '-u', argv.BROWSER_USER, argv.BOX_CONTAINER, 'sh', '-c', 'id -u; sleep 0.1 & wait'], { timeoutMs: minutes(1) })
+    console.log(JSON.stringify(browser))
+    expect(browser).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('1001') })
+    // another bot has the same user, as with Docker: that check fails, and the app starts the box again for it
+    expect((await box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).stdout.trim()).toBe('ok')
+    await fill
+    const started = Number((await sh('cat full')).out)
     expect(started).toBeGreaterThan(limit / 2)
     expect(started).toBeLessThanOrEqual(limit)
-    expect(browser).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('1001') })
-    // another bot has the same user, as with Docker: it works again as soon as the first one stops
-    expect((await box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).stdout.trim()).toBe('ok')
   }, minutes(4))
 
   it('finds its files again after it was stopped', async () => {
