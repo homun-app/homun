@@ -7,7 +7,7 @@ import { useStore } from '../store'
 import { computerNotice } from '../lib/computer-notice'
 import type { BoxSetupState, EngineStatusInfo } from '../../../shared/types'
 
-const { EngineSection } = await import('../components/settings/EngineSection')
+const { EngineSection, modeChoices } = await import('../components/settings/EngineSection')
 const { GuideComputerStep } = await import('../components/GuideComputerStep')
 
 const setup = (patch: Partial<BoxSetupState> = {}): BoxSetupState => ({
@@ -28,6 +28,12 @@ it('the settings offer the engine of Windows, not the one of Apple', () => {
   expect(html).not.toMatch(/Apple|macOS|\bMac\b/)
   expect(settings(status({ chosen: 'wslc', wslcState: 'ready' }))).toContain('Acceso')
   expect(settings(status({ wslcState: 'unsupported' }))).toContain('Windows 11')
+})
+
+it('running commands on the PC itself, which does not work, is offered only while it is the choice in force', () => {
+  expect(modeChoices('box', true)).toEqual(['box'])
+  expect(modeChoices('host', true)).toEqual(['box', 'host'])
+  expect(modeChoices('box', false)).toEqual(['box', 'host'])
 })
 
 it('the panel of the bot is silent when it is ready, and offers the preparation when it is missing', () => {

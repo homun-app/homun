@@ -1,5 +1,5 @@
 {
-  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"9991fbdcb","data":"2027-01-01T11:33:02.087Z"},
+  "generata": {"da":"scripts/migrazione/mappa.mjs","commit":"64af0c679","data":"2027-01-01T12:50:25.419Z"},
   "totale": 813,
   "cifre": {"classiVisive":755,"classiStatiche":628,"classiDinamiche":127,"tagAMano":58,"inCommento":0,"file":121,"elementi":366,"combinazioni":199,"copertura":{"10":101,"20":187,"40":300},"nonContate":0,"nonViste":115},
   "aree": [
@@ -589,7 +589,7 @@
     {"file":"components/settings/ApprovalsPage.tsx","tipo":"elemento","riga":280,"tag":"code","tagAMano":false,"statico":true,"forma":"stringa","visive":["font-mono","text-caption"],"disposizione":[],"altre":["wrap-anywhere"],"peso":2},
     {"file":"components/settings/ApprovalsPage.tsx","tipo":"elemento","riga":356,"tag":"code","tagAMano":false,"statico":true,"forma":"stringa","visive":["font-mono","text-caption"],"disposizione":[],"altre":[],"peso":2},
     {"file":"components/settings/ApprovalsPage.tsx","tipo":"elemento","riga":406,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["py-row-pad"],"disposizione":["flex","flex-col","gap-3"],"altre":[],"peso":1},
-    {"file":"components/settings/EngineSection.tsx","tipo":"elemento","riga":193,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["py-3"],"disposizione":[],"altre":[],"peso":1},
+    {"file":"components/settings/EngineSection.tsx","tipo":"elemento","riga":198,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["py-3"],"disposizione":[],"altre":[],"peso":1},
     {"file":"components/settings/ModelsPage.tsx","tipo":"elemento","riga":208,"tag":"Text","tagAMano":false,"statico":true,"forma":"stringa","visive":["pb-row-pad"],"disposizione":[],"altre":[],"peso":1},
     {"file":"components/settings/ModelsPage.tsx","tipo":"elemento","riga":233,"tag":"span","tagAMano":false,"statico":true,"forma":"stringa","visive":["font-medium"],"disposizione":[],"altre":[],"peso":1},
     {"file":"components/settings/ModelsPage.tsx","tipo":"elemento","riga":328,"tag":"div","tagAMano":false,"statico":true,"forma":"stringa","visive":["bg-muted","rounded-full"],"disposizione":["overflow-hidden","w-full"],"altre":["h-1.5"],"peso":2},

@@ -44,6 +44,11 @@ export function modeChoiceLabel(id: 'box' | 'host', windows = false): MessageDes
   }
 }
 
+/** Commands do not run on a Windows PC itself: there that choice is offered only while it is the one in force. */
+export function modeChoices(mode: 'box' | 'host' | null, windows: boolean): Array<'box' | 'host'> {
+  return windows && mode !== 'host' ? ['box'] : ['box', 'host']
+}
+
 /** Il consiglio sotto la scelta (pura): cosa significa la voce selezionata. */
 export function modeChoiceHint(mode: 'box' | 'host', windows = false): MessageDescriptor {
   if (windows) return mode === 'box' ? msg`Consigliato: nel computer del bot, non sul PC.` : msg`Su Windows i comandi funzionano solo nel computer del bot.`
@@ -213,7 +218,7 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
             <Select className={FIELD_ROW_CLS} aria-label={i18n._(msg`Dove girano i comandi`)} data-testid="sandbox-mode-choice" disabled={busy || mode === null}
               value={mode ?? ''} onChange={(e) => chooseMode(e.target.value as 'box' | 'host')}>
               {mode === null && <option value="" />}
-              {(['box', 'host'] as const).map((id) => <option key={id} value={id} data-testid={`sandbox-mode-${id}`}>{i18n._(modeChoiceLabel(id, windows))}</option>)}
+              {modeChoices(mode, windows).map((id) => <option key={id} value={id} data-testid={`sandbox-mode-${id}`}>{i18n._(modeChoiceLabel(id, windows))}</option>)}
             </Select>
           }
         />
