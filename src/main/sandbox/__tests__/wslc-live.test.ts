@@ -1,5 +1,6 @@
 // The bots' computer on a real Windows, through the code of the app. It runs only where HOMUN_WSLC_LIVE is set: a
 // disposable machine, because it builds the image, creates volumes and removes them. One journey, in order.
+import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
@@ -110,7 +111,7 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
     expect((await sh('echo no > /plugins/market/one/run.js')).exitCode).not.toBe(0)
   }, minutes(5))
 
-  it('the browser opens a page through the proxy of the app on this PC', async () => {
+  it('the browser, a terminal, a server and a command in the background are all protected, and the browser opens a page through the proxy of the app on this PC', async () => {
     const asked: string[] = []
     const proxy = createServer((req, res) => {
       asked.push(req.url ?? '')
@@ -127,11 +128,60 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
       const page = await client.callTool({ name: 'browser_navigate', arguments: { url: 'http://homun-probe.test/' } }, undefined, { timeout: minutes(2) })
       expect(JSON.stringify(page)).toContain('Homun sees this')
       expect(asked.some((url) => url.includes('homun-probe.test'))).toBe(true)
+
+      const home = argv.boxHomePath(bot)
+      await engine(wslc.argv.execBackground(argv.BOX_CONTAINER, 'exec sleep 301', { workdir: home }, { log: `${home}/b.log`, exit: `${home}/b.exit`, pid: `${home}/b.pid` }))
+      const open = [wslc.argv.terminal(bot), wslc.argv.stdioMcp({ workdir: home, command: 'sleep', args: ['302'] })]
+        .map((words) => spawn(wslc.command(), words, { env: wslc.childEnv(process.env), stdio: ['pipe', 'ignore', 'ignore'] }))
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5_000))
+        // every process of the box, the children of the browser too: user, privileges, limit, command
+        const list = (await sh('for p in /proc/[0-9]*; do [ -r $p/status ] && echo "$(awk \'/^Uid/{u=$2} /^NoNewPrivs/{n=$2} END{print u, n}\' $p/status) $(awk \'/^Max processes/{print $3}\' $p/limits) $(tr "\\0" " " < $p/cmdline | cut -c1-120)"; done 2>/dev/null')).out.split('\n')
+          .filter((line) => /^\d+ \d/.test(line))
+        console.log(list.join('\n'))
+        for (const part of ['sleep 301', 'sleep 302', 'bash -l', 'chrom', 'playwright-mcp']) expect(list.some((line) => line.includes(part)), part).toBe(true)
+        expect(list.filter((line) => !/^\d+ 1 /.test(line))).toEqual([])
+        expect(list.filter((line) => line.split(' ')[2] !== String(box.boxLimits().pids))).toEqual([])
+      } finally {
+        for (const child of open) child.kill()
+        await sh('pkill -f "sleep 30[12]"')
+      }
     } finally {
       await client.close().catch(() => undefined)
       proxy.close()
     }
   }, minutes(6))
+
+  it('a bot at the limit of processes stops there, and leaves the browser free', async () => {
+    const limit = box.boxLimits().pids
+    const fill = sh(`python3 -c "
+import os, signal, time
+pids = []
+try:
+    while len(pids) < ${limit * 2}:
+        pid = os.fork()
+        if pid == 0:
+            time.sleep(60)
+            os._exit(0)
+        pids.append(pid)
+except OSError:
+    pass
+open('full', 'w').write(str(len(pids)))
+time.sleep(20)
+for pid in pids: os.kill(pid, signal.SIGKILL)
+for pid in pids: os.waitpid(pid, 0)
+print(len(pids))
+"`)
+    await new Promise((resolve) => setTimeout(resolve, 10_000))
+    // with Docker the limit belongs to the whole box, so here the browser would be stopped too
+    const browser = await engine(['exec', '-u', argv.BROWSER_USER, argv.BOX_CONTAINER, 'sh', '-c', 'id -u; sleep 0.1 & wait'])
+    const started = Number((await fill).out)
+    expect(started).toBeGreaterThan(limit / 2)
+    expect(started).toBeLessThanOrEqual(limit)
+    expect(browser).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('1001') })
+    // another bot has the same user, as with Docker: it works again as soon as the first one stops
+    expect((await box.execCommand('agent_other', 'echo ok', { timeoutMs: minutes(1) })).stdout.trim()).toBe('ok')
+  }, minutes(4))
 
   it('finds its files again after it was stopped', async () => {
     expect(await engine(argv.dockerStopArgv(argv.BOX_CONTAINER))).toMatchObject({ exitCode: 0 })
@@ -139,9 +189,14 @@ describe.runIf(live)('the bots\' computer on the Linux containers of Windows', (
   }, minutes(5))
 
   it('without a network reaches nothing, and keeps the files', async () => {
+    const id = async () => (await engine(['inspect', argv.BOX_CONTAINER])).stdout.match(/"Id":\s*"(\w+)"/)?.[1]
+    const before = await id()
     store.setSetting('sandbox.network', 'none')
     expect((await sh('cat notes/città.md | head -1')).out).toBe('uno')
+    const after = await id()
+    expect(after && before && after !== before).toBe(true)
     expect((await sh('ls /sys/class/net')).out).toBe('lo')
+    expect((await sh('getent hosts host.wslc.internal && curl -sm 5 http://host.wslc.internal')).exitCode).not.toBe(0)
     expect((await sh('python3 -c "import socket; socket.create_connection((\'1.1.1.1\', 53), 5)"')).exitCode).not.toBe(0)
   }, minutes(5))
 })
