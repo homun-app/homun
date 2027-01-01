@@ -278,7 +278,8 @@ export async function installPlugin(
       dockerPluginsChmodArgv, dockerPluginsRmHelperArgv, dockerPluginsVolumeCreateArgv
     } = await import('../../sandbox/docker-argv')
     const { boxImage } = await import('../../sandbox')
-    const { dirname } = await import('node:path')
+    // the folder is in the container: a Linux path on every system
+    const { dirname } = (await import('node:path')).posix
     const image = boxImage()
     const helper = `sandbot-plugin-copy-${randomUUID().slice(0, 8)}`
     const parent = dirname(boxDir)
