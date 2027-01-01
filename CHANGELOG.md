@@ -6,6 +6,23 @@ as "what's new" when it offers an update). Format: `## [x.y.z] — date`, H3
 sections named `What's new`, `Improvements` or `Fixes` (the website reads
 these names) and one bullet per change.
 
+## [0.3.1005] — 2027-01-01
+
+A small update: bots need you less when they sign up to a site, and one more
+safety fix for skills. Mac with Apple silicon only.
+
+### Improvements
+
+- When a bot creates an account on a site, it now generates the password in
+  the vault, with your approval, instead of asking you for one.
+- When a bot turns on a routine, its answer now includes what it had already
+  found while preparing it.
+
+### Fixes
+
+- A small skill file made to grow when Homun saves it again could block the
+  app for several seconds or fill the disk. It is now refused with the reason.
+
 ## [0.3.1004] — 2026-12-31
 
 A small update: a safety fix for skills, and a new license.
