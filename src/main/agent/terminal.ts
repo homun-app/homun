@@ -339,7 +339,7 @@ function closeIdle(conn: TermConn): void {
 function spawnTerminalBridge(owner: string): ChildProcessWithoutNullStreams {
   const child = fakeTerminalEnabled()
     ? spawn('node', ['-e', FAKE_TERMINAL_BRIDGE_JS], { stdio: ['pipe', 'pipe', 'pipe'] })
-    : (() => { const engine = requireBoxEngine(); return spawn(engine.command(), engine.argv.terminal(owner), { env: engine.childEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'] }) })()
+    : (() => { const engine = requireBoxEngine(); return spawn(engine.command(), engine.argv.terminal(owner), { env: engine.childEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }) })()
   return child as ChildProcessWithoutNullStreams
 }
 

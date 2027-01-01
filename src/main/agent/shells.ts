@@ -215,7 +215,7 @@ async function dockerArgvRun(argv: string[], env?: Record<string, string>): Prom
   const { spawn: sp } = await import('node:child_process')
   return new Promise((resolve) => {
     const engine = requireBoxEngine()
-    const p = sp(engine.command(), argv, { env: engine.childEnv(env ? { ...process.env, ...env } : process.env), stdio: ['ignore', 'ignore', 'pipe'] })
+    const p = sp(engine.command(), argv, { env: engine.childEnv(env ? { ...process.env, ...env } : process.env), stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true })
     let err = ''
     p.stderr?.on('data', (d: Buffer) => {
       if (err.length < 100_000) err += d.toString()

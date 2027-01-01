@@ -16,8 +16,8 @@ import { runThroughLaunchd } from './launchd-run'
 import { getSetting } from '../store/db'
 import type { BoxLimits, DockerExecOptions, DockerKillSignal } from './docker-argv'
 
-/** I due motori del box. */
-export type BoxEngineId = 'docker' | 'apple-container'
+/** I motori del box: Docker, Apple container e i contenitori Linux di Windows (wslc-engine.ts). */
+export type BoxEngineId = 'docker' | 'apple-container' | 'wslc'
 
 export { CONTAINER_USER, BROWSER_USER, DEFAULT_BOX_LIMITS } from './docker-argv'
 
@@ -206,6 +206,10 @@ export interface BoxEngine {
   command(): string
   /** L'env dei processi figli (docker: + DOCKER_HOST quando serve). */
   childEnv(env: NodeJS.ProcessEnv): Record<string, string>
+  /** Rewrites an argv made for Docker, for an engine whose command line differs in a few options. */
+  translate?(argv: string[]): string[]
+  /** The name by which the box reaches this machine, when it is not host.docker.internal. */
+  hostName?: string
   readonly argv: BoxEngineArgv
   /**
    * BAV2 (fase box-apple-cli-vera): le LETTURE del motore, quando parlano un
@@ -269,7 +273,7 @@ export interface BoxEngine {
 
 // ---- la scelta del motore (PURa) ----
 
-export type SandboxEngineSetting = 'auto' | 'apple-container' | 'docker'
+export type SandboxEngineSetting = 'auto' | 'apple-container' | 'docker' | 'wslc'
 
 /** I fatti della macchina su cui si decide (tutti iniettabili nei test). */
 export interface BoxEngineFacts {
@@ -284,6 +288,18 @@ export interface BoxEngineFacts {
   dockerInstalled: boolean
   /** Docker risponde (CLI trovata E socket presente, come lo stato di oggi). */
   dockerResponds: boolean
+  /** The build of Windows (22621 = Windows 11 22H2); not there on other systems. */
+  windowsBuild?: number
+  /** The Linux containers of Windows answer, in a version that can be used. */
+  wslcInstalled?: boolean
+}
+
+export type WslcState = 'unsupported' | 'not-installed' | 'ready'
+
+/** The Linux containers of Windows, from the facts. Microsoft supports them from Windows 11 22H2. */
+export function wslcState(facts: BoxEngineFacts): WslcState {
+  if (facts.platform !== 'win32' || (facts.windowsBuild ?? 0) < 22_621) return 'unsupported'
+  return facts.wslcInstalled ? 'ready' : 'not-installed'
 }
 
 /** Il motore Apple è USABILE su questa macchina (macOS ≥ 26 e chip Apple)? */
@@ -315,10 +331,12 @@ export function appleContainerReady(facts: BoxEngineFacts): boolean {
  */
 export function selectBoxEngine(setting: SandboxEngineSetting, facts: BoxEngineFacts): BoxEngineId | null {
   if (setting === 'docker') return 'docker'
+  if (setting === 'wslc') return wslcState(facts) === 'ready' ? 'wslc' : null
   if (setting === 'apple-container') {
     return appleContainerSupported(facts) && facts.containerInstalled ? 'apple-container' : null
   }
   if (appleContainerSupported(facts) && facts.containerInstalled) return 'apple-container'
+  if (wslcState(facts) === 'ready') return 'wslc'
   if (facts.dockerResponds) return 'docker'
   return null
 }
@@ -356,7 +374,7 @@ export function macOsMajorFromDarwin(release: string): number {
 /** Il setting del motore (default 'auto'). */
 export function sandboxEngineSetting(): SandboxEngineSetting {
   const v = getSetting<string>('sandbox.engine', 'auto')
-  return v === 'apple-container' || v === 'docker' ? v : 'auto'
+  return v === 'apple-container' || v === 'docker' || v === 'wslc' ? v : 'auto'
 }
 
 // ---- il motore ATTIVO ----
@@ -376,7 +394,8 @@ import { execFile } from 'node:child_process'
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { release } from 'node:os'
-import { dockerEngine as dockerEngineImpl, dockerToolStatusInfo } from './docker-engine'
+import { dockerEngine as dockerEngineImpl, dockerToolStatusInfo, probeDockerOnWindows } from './docker-engine'
+import { wslcEngine as wslcEngineImpl, probeWslc } from './wslc-engine'
 import { appleContainerEngine as appleContainerEngineImpl } from './apple-container-engine'
 import { appleSystemStartArgv, parseSystemStatusJson, parseSystemStatusTable, appleSystemStatusJsonArgv, appleSystemStatusArgv } from './apple-container-argv'
 // OB6: l'override dei fatti macchina vale solo non impacchettata
@@ -387,6 +406,7 @@ import { UI } from '../../shared/ui-messages'
 /** I due motori (ri-esportati: i punti d'uso li prendono da qui). */
 export const dockerEngine = dockerEngineImpl
 export const appleContainerEngine = appleContainerEngineImpl
+export const wslcEngine = wslcEngineImpl
 
 /** L'esito dell'ultima sonda dell'auto: un motore, o null = sondato e NESSUN motore. */
 let activeAutoEngine: BoxEngineId | null = null
@@ -445,6 +465,7 @@ export function activeBoxEngine(): BoxEngine | null {
   const setting = sandboxEngineSetting()
   if (setting === 'docker') return dockerEngineImpl
   if (setting === 'apple-container') return appleContainerEngineImpl
+  if (setting === 'wslc' || activeAutoEngine === 'wslc') return wslcEngineImpl
   if (activeAutoEngine === 'apple-container') return appleContainerEngineImpl
   if (activeAutoEngine === 'docker') return dockerEngineImpl
   return null
@@ -476,8 +497,9 @@ function noEngineReason(): string {
     : !f.containerInstalled
       ? 'not installed'
       : `installed (state: ${appleContainerState(f)})`
+  const own = f.platform === 'win32' ? `WSL containers ${wslcState(f)} (Windows build ${f.windowsBuild ?? 'unknown'})` : `Apple container ${apple}`
   const docker = f.dockerResponds ? 'responding' : f.dockerInstalled ? 'installed but not responding' : 'not installed'
-  return `sandbox.engine=${setting}: Apple container ${apple}; Docker ${docker}`
+  return `sandbox.engine=${setting}: ${own}; Docker ${docker}`
 }
 
 /** Il tempo massimo di attesa della sonda dell'auto (la sonda sta in ~15 s: tre chiamate da 5 s). */
@@ -521,6 +543,7 @@ export async function resolveBoxEngine(): Promise<BoxEngine> {
   const setting = sandboxEngineSetting()
   if (setting === 'docker') return dockerEngineImpl
   if (setting === 'apple-container') return appleContainerEngineImpl
+  if (setting === 'wslc') return wslcEngineImpl
   if (!autoEngineProbed) {
     const probe = firstProbe ?? refreshAutoEngine()
     await waitFor(
@@ -546,7 +569,7 @@ export interface CliRunResult {
 /** L'esecutore di produzione: execFile SENZA shell, con timeout. */
 export function defaultCliRunner(file: string, argv: string[], timeoutMs: number): Promise<CliRunResult> {
   return new Promise((resolve) => {
-    execFile(file, argv, { timeout: timeoutMs, maxBuffer: 4_000_000 }, (err, stdout, stderr) => {
+    execFile(file, argv, { timeout: timeoutMs, maxBuffer: 4_000_000, windowsHide: true }, (err, stdout, stderr) => {
       const e = err as (NodeJS.ErrnoException & { code?: number | string }) | null
       const exit = typeof e?.code === 'number' ? e.code : err ? null : 0
       resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? ''), exitCode: exit })
@@ -640,10 +663,14 @@ export async function probeBoxEngineFacts(): Promise<BoxEngineFacts> {
       containerKernelOk = parsed.running ? appleKernelFileOk(parsed.appRoot, parsed.arch) : false
     }
   }
+  const fake = machineFactsOverride()
+  const windows = (fake?.platform ?? process.platform) === 'win32'
+  const [wslcInstalled] = windows
+    ? await Promise.all([probeWslc(engineProbeDeps.runCli), probeDockerOnWindows(engineProbeDeps.runCli)])
+    : [false]
   const docker = dockerToolStatusInfo()
   // OB6 (fase onboarding-b): i fatti macchina si possono fingere SOLO nei
   // test e nelle sonde (mai nell'app impacchettata)
-  const fake = machineFactsOverride()
   const facts: BoxEngineFacts = {
     platform: fake?.platform ?? process.platform,
     arch: fake?.arch ?? process.arch,
@@ -652,7 +679,8 @@ export async function probeBoxEngineFacts(): Promise<BoxEngineFacts> {
     containerServiceRunning,
     containerKernelOk,
     dockerInstalled: docker.installed,
-    dockerResponds: docker.running
+    dockerResponds: docker.running,
+    ...(windows ? { windowsBuild: process.platform === 'win32' ? Number(release().split('.')[2]) || 0 : 26_100, wslcInstalled } : {})
   }
   // OB2: l'ULTIMA sonda si ricorda — la disponibilità del passo computer
   // della guida è sincrona e legge da qui

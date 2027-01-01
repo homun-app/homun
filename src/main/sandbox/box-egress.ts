@@ -11,13 +11,15 @@
 // direttamente ('direct'). La modalità none non ha interfaccia → 'none' per
 // entrambi i motori.
 //
+// The Linux containers of Windows follow Docker: their bridge reaches the internet.
+//
 // 'none' → dopo contenuti non fidati il comando nel box NON torna a chiedere
 // (non può far uscire niente) e il prompt/descrizione dicono che per il web ci
 // sono web_fetch e il browser. 'direct' → tutto come oggi.
 export type ShellEgress = 'none' | 'direct'
 
 /** L'uscita di rete dei comandi del box, dato il motore e la modalità di rete. */
-export function boxShellEgress(engine: 'apple-container' | 'docker', network: 'bridge' | 'none'): ShellEgress {
+export function boxShellEgress(engine: 'apple-container' | 'docker' | 'wslc', network: 'bridge' | 'none'): ShellEgress {
   if (network === 'none') return 'none'
   return engine === 'apple-container' ? 'none' : 'direct'
 }
@@ -28,7 +30,7 @@ export function boxShellEgress(engine: 'apple-container' | 'docker', network: 'b
  * non partono.
  */
 export const NPM_SERVERS_EGRESS_REFUSED =
-  'With the Docker engine the isolated computer has unrestricted internet: unverified npm servers do not start. Use the Apple engine, or import the server from Cursor, Claude or Zcode.'
+  'With this engine the isolated computer has unrestricted internet: unverified npm servers do not start. Use the Apple engine on a Mac, or import the server from Cursor, Claude or Zcode.'
 
 /**
  * AH6 (fase aiutanti): la riga UNICA che dice al modello che i comandi del

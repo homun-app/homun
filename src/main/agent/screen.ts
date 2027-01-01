@@ -487,7 +487,7 @@ function spawnBridge(socketPath: string): ChildProcessWithoutNullStreams {
   const fake = fakeScreenSocketDir()
   const child = fake
     ? spawn('node', ['-e', SCREEN_BRIDGE_NODE_JS, join(fake, basename(socketPath))], { stdio: ['pipe', 'pipe', 'pipe'] })
-    : (() => { const engine = requireBoxEngine(); return spawn(engine.command(), engine.argv.screenBridge(socketPath), { env: engine.childEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'] }) })()
+    : (() => { const engine = requireBoxEngine(); return spawn(engine.command(), engine.argv.screenBridge(socketPath), { env: engine.childEnv(process.env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }) })()
   return child as ChildProcessWithoutNullStreams
 }
 

@@ -46,6 +46,7 @@ async function engineStatus() {
     setting: e.sandboxEngineSetting(),
     chosen,
     appleState: e.appleContainerState(facts),
+    ...(facts.platform === 'win32' ? { wslcState: e.wslcState(facts) } : {}),
     dockerRunning: dockerToolStatusInfo().running,
     facts,
     testPrefixInvalid: INVALID_TEST_BOX_PREFIX !== null
@@ -88,7 +89,7 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
         boxFilesBytes = await appleVolumeBytes(root, BOX_VOLUME)
       }
       let boxImageBytes: number | null = null
-      if (df && engine) {
+      if (engine && (df || engine.id === 'wslc')) { // wslc has no total, but it knows the image
         // BAV2 (fase box-apple-cli-vera): la dimensione la legge il MOTORE —
         // Apple dal JSON dell'image inspect (variants[].size), Docker dal
         // numero in USCITA del suo --format {{.Size}}
@@ -199,8 +200,8 @@ export function boxMethods(ctx: ApiContext): Record<string, (params: unknown[]) 
     /** Il selettore Automatico / Apple container / Docker. */
     'box:engine-set': async ([v]) => {
       const value = String(v ?? '')
-      if (value !== 'auto' && value !== 'apple-container' && value !== 'docker') {
-        throw new Error(`invalid sandbox.engine "${value}": auto | apple-container | docker`)
+      if (value !== 'auto' && value !== 'apple-container' && value !== 'docker' && value !== 'wslc') {
+        throw new Error(`invalid sandbox.engine "${value}": auto | apple-container | docker | wslc`)
       }
       store.setSetting('sandbox.engine', value)
       return engineStatus()

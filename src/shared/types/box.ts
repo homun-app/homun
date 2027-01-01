@@ -131,9 +131,11 @@ export interface DiskSpaceRow {
  * solo questa RPC (prima guardava Docker da solo: box:docker-status).
  */
 export interface EngineStatusInfo {
-  setting: 'auto' | 'apple-container' | 'docker'
+  setting: 'auto' | 'apple-container' | 'docker' | 'wslc'
   chosen: string | null
   appleState: 'unsupported' | 'not-installed' | 'stopped' | 'kernel-missing' | 'ready'
+  /** The Linux containers of Windows. Only on Windows: its presence tells the interface which words to use. */
+  wslcState?: 'unsupported' | 'not-installed' | 'ready'
   dockerRunning: boolean
   /** M10 (fase 0.3.1001): il prefisso dei nomi del box di prova è PRESENTE e non valido (riga nel pannello del bot: la sandbox non parte). */
   testPrefixInvalid: boolean

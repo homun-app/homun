@@ -403,7 +403,7 @@ async function egressEnvOf(cfg: McpServerConfig): Promise<Record<string, string>
   const installedNow = (): boolean => readDraftServers().find((s) => s.id === cfg.id)?.egress?.installedAt !== undefined
   const allow = (): readonly string[] => mcpEgressAllowHosts(egress.allowHosts, installedNow())
   const port = await ensureMcpEgressProxy(cfg.id, allow)
-  let proxyUrl = `http://host.docker.internal:${port}`
+  let proxyUrl = `http://${requireBoxEngine().hostName ?? 'host.docker.internal'}:${port}`
   if (requireBoxEngine().id === 'apple-container' && sandboxNetwork() === 'bridge') {
     const { boxNetworkGateway, boxNetworkSubnet, ensureAppleBoxNetwork } = await import('../sandbox/apple-container-engine')
     const { runDockerRaw } = await import('../sandbox')

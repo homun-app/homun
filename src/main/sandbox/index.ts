@@ -322,7 +322,8 @@ function runProcess(file: string, argv: string[], opts: SpawnOptions): Promise<S
     const child = spawn(file, argv, {
       cwd: opts.cwd,
       env: opts.env ? { ...process.env, ...opts.env } : process.env,
-      stdio: ['pipe', fd ?? 'pipe', 'pipe']
+      stdio: ['pipe', fd ?? 'pipe', 'pipe'],
+      windowsHide: true
     })
     if (fd !== null) closeSync(fd)
     let out = ''
@@ -392,7 +393,7 @@ export type DockerRunner = (argv: string[], opts?: SpawnOptions, engine?: import
 // socket di Docker Desktop; apple-container: la CLI di Apple)
 const runWithEngine = (engine: import('./engine').BoxEngine) =>
   (argv: string[], opts: SpawnOptions = {}) =>
-    runProcess(engine.command(), argv, { ...opts, env: engine.childEnv(opts?.env ? { ...process.env, ...opts.env } : process.env) })
+    runProcess(engine.command(), engine.translate?.(argv) ?? argv, { ...opts, env: engine.childEnv(opts?.env ? { ...process.env, ...opts.env } : process.env) })
 
 /**
  * R7 (b20-ritocchi): la GUARDIA dei test. Sotto vitest NESSUN comando docker
@@ -615,7 +616,7 @@ export function ensureBoxImage(
       // BX3: prima della build si guarda lo spazio libero — servono la stima
       // PIÙ 5 GB di margine; senza, errore chiaro (quanto manca) e NESSUNA
       // build: «Spazio su disco» nelle Impostazioni dice cosa liberare
-      const needed = e.id === 'apple-container' ? BOX_BUILD_ESTIMATED_BYTES : DOCKER_BUILD_ESTIMATED_BYTES
+      const needed = e.id === 'docker' ? DOCKER_BUILD_ESTIMATED_BYTES : BOX_BUILD_ESTIMATED_BYTES
       const space = enoughDiskSpace(freeDiskBytesOf(dataDir()), needed)
       if (!space.ok) {
         lastBoxImageBuildError = `not enough free disk space for the box image: ${(space.missingBytes / 1e9).toFixed(1)} GB missing (the build needs ~${(needed / 1e9).toFixed(1)} GB plus 5 GB of margin) — free some space in Settings › Disk space`
@@ -843,8 +844,8 @@ async function ensureBoxContainerEngine(engine: import('./engine').BoxEngine): P
     // B3 (fase box-motore-auto): l'errore della build dipende dal MOTORE —
     // col motore Apple mai la parola «docker» né il percorso del Dockerfile;
     // il testo per il modello sta nella classe, qui il motivo tecnico
-    const buildLog = engine.id === 'apple-container' ? 'container build' : 'docker build'
-    const dockerfileNote = engine.id === 'apple-container' ? '' : `; the Dockerfile is ${boxDockerfilePath()}`
+    const buildLog = engine.id === 'apple-container' ? 'container build' : engine.id === 'wslc' ? 'wslc build' : 'docker build'
+    const dockerfileNote = engine.id !== 'docker' ? '' : `; the Dockerfile is ${boxDockerfilePath()}`
     throw new BoxEngineError(`box image build (${image}) failed: check the daemon logs (${buildLog})${dockerfileNote}`)
   }
   const facts: BoxEnsureFacts = { exists, initOk: true }

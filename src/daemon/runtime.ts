@@ -753,7 +753,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       // difetto della tappa 1: l'auto non ancora sondato aspetta la sonda
       const engine = await resolveBoxEngine()
       return new Promise((res, rej) => {
-        const child = spawn(engine.command(), argv, {
+        const child = spawn(engine.command(), engine.translate?.(argv) ?? argv, {
+          windowsHide: true,
           stdio: ['ignore', 'pipe', 'pipe'],
           env: engine.childEnv(process.env)
         })
