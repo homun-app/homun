@@ -143,12 +143,12 @@ export function boxSetupNext(state: BoxSetupState, event: BoxSetupEvent): BoxSet
       return state.phase === 'verifying' ? { ...state, ...CLEAN, phase: 'awaiting-installer' } : state
     case 'installer-open-fail':
       return state.phase === 'verifying' || state.phase === 'awaiting-installer'
-        ? { ...state, phase: 'error', error: { phase: 'verifying', code: 'open', message: event.message } }
+        ? { ...state, phase: 'error', error: { phase: state.system === 'windows' ? 'awaiting-installer' : 'verifying', code: 'open', message: event.message } }
         : state
     case 'installer-missing':
       return state.phase === 'awaiting-installer' ? { ...state, ...CLEAN, phase: 'checking-space' } : state
     case 'installed':
-      return state.phase === 'awaiting-installer' ? { ...state, ...CLEAN, phase: 'starting-service' } : state
+      return state.phase === 'awaiting-installer' ? { ...state, ...CLEAN, phase: state.system === 'windows' ? 'building-image' : 'starting-service' } : state
     case 'service-ok':
       return state.phase === 'starting-service' ? { ...state, ...CLEAN, phase: 'installing-kernel' } : state
     case 'service-fail':
@@ -186,7 +186,7 @@ export function boxSetupNext(state: BoxSetupState, event: BoxSetupEvent): BoxSet
         : state
     case 'retry':
       return state.phase === 'error' || state.phase === 'cancelled'
-        ? { ...INITIAL_BOX_SETUP }
+        ? { ...INITIAL_BOX_SETUP, ...(state.system ? { system: state.system } : {}) }
         : state
   }
 }
@@ -198,8 +198,8 @@ export function boxSetupNext(state: BoxSetupState, event: BoxSetupEvent): BoxSet
  * piano e partenza non possono divergere. `ready` con immagine → si è già
  * pronti; `unsupported` → niente da preparare (null).
  */
-export function boxSetupStartFrom(appleState: AppleEngineState, hasImage: boolean): BoxSetupPhase | null {
-  const plan = boxSetupPlan(appleState, hasImage)
+export function boxSetupStartFrom(appleState: AppleEngineState, hasImage: boolean, windows = false): BoxSetupPhase | null {
+  const plan = boxSetupPlan(appleState, hasImage, windows)
   const first = plan[0]
   if (first === undefined) return appleState === 'ready' ? 'ready' : null
   // il pacchetto (download, e la verifica che lo segue) comincia dal
@@ -222,7 +222,7 @@ export function boxSetupResumeFrom(persisted: BoxSetupState, appleState: AppleEn
     case 'checking-space':
     case 'downloading':
     case 'verifying':
-      return boxSetupStartFrom(appleState, hasImage)
+      return boxSetupStartFrom(appleState, hasImage, persisted.system === 'windows')
     case 'awaiting-installer':
       return persisted.phase
     case 'starting-service':
@@ -232,7 +232,7 @@ export function boxSetupResumeFrom(persisted: BoxSetupState, appleState: AppleEn
       // missing now. An unreadable state changes nothing.
       return appleState === 'not-installed' || appleState === 'unsupported'
         ? persisted.phase
-        : boxSetupStartFrom(appleState, hasImage)
+        : boxSetupStartFrom(appleState, hasImage, persisted.system === 'windows')
     default:
       return null
   }
@@ -409,6 +409,8 @@ export interface BoxSetupDeps {
    * la cache di activeBoxEngine()
    */
   buildBoxImage(engine: BoxEngineId, onProgress?: (p: BuildProgress) => void): Promise<boolean>
+  /** On Windows engineState speaks of the Linux containers of Windows, and openInstaller runs the command of Microsoft to its end. */
+  windows?: boolean
   /** apre l'Installer di macOS col pacchetto verificato */
   openInstaller(pkgPath: string): Promise<{ ok: boolean; error?: string }>
   /** una riga di log del daemon (qui finisce la stderr RIPULITA, mai in UI) */
@@ -494,12 +496,13 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
   let cancelCtl: AbortController | null = null
 
   function readState(): BoxSetupState {
+    const system = deps.windows ? { system: 'windows' as const } : {}
     const raw = deps.getSetting<BoxSetupState | null>(BOX_SETUP_SETTING, null)
-    if (!raw || typeof raw !== 'object' || typeof raw.phase !== 'string') return { ...INITIAL_BOX_SETUP }
+    if (!raw || typeof raw !== 'object' || typeof raw.phase !== 'string') return { ...INITIAL_BOX_SETUP, ...system }
     // OBD2: uno stato persistito VECCHIO (senza `skipped`, o con un valore
     // non più valido) si legge come [] — le righe saltate sono della fase dettagli
     const skipped = Array.isArray(raw.skipped) ? raw.skipped.filter((id): id is BoxSetupRowId => (BOX_SETUP_ROW_IDS as readonly string[]).includes(id)) : []
-    return { ...INITIAL_BOX_SETUP, ...raw, error: raw.error ?? null, skipped }
+    return { ...INITIAL_BOX_SETUP, ...raw, error: raw.error ?? null, skipped, ...system }
   }
 
   // OBD3: la CADENZA del progresso del build — al più un evento `box-setup`
@@ -531,6 +534,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
 
   /** la sonda della CLI: c'è `container` adesso? (percorso + --version) */
   async function containerInstalled(): Promise<boolean> {
+    if (deps.windows) return await deps.engineState().catch(() => null) === 'ready'
     const r = await deps.runCli(deps.containerCli(), ['--version'], 5_000).catch(() => null)
     return !!r && r.exitCode === 0
   }
@@ -641,7 +645,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
   /** The package stays where it is: an earlier installer window may still be reading it. */
   function installerOpenFailed(reason: string): void {
     if (state.phase !== 'verifying' && state.phase !== 'awaiting-installer') return
-    apply({ type: 'installer-open-fail', message: uiText(UI.boxSetupInstallerOpenFailed) })
+    apply({ type: 'installer-open-fail', message: uiText(deps.windows ? UI.boxSetupWindowsInstallFailed : UI.boxSetupInstallerOpenFailed) })
     deps.log(`[box-setup] apertura dell'Installer non riuscita: ${reason}`)
   }
 
@@ -659,6 +663,8 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
   async function awaitInstaller(): Promise<void> {
     while (state.phase === 'awaiting-installer') {
       await sleep(timings.pollInstallerMs)
+      // On Windows the containers show up before the command of Microsoft has finished.
+      if (deps.windows) await opening?.catch(() => undefined)
       if (state.phase !== 'awaiting-installer') return
       const installed = await containerInstalled()
       if (state.phase !== 'awaiting-installer') return
@@ -719,13 +725,13 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
     const appleState = await deps.refreshEngineState().catch(() => 'unsupported' as AppleEngineState)
     if (appleState !== 'ready') {
       // MAI un build con Docker dalla preparazione: si dice in parole
-      apply({ type: 'image-fail', message: uiText(UI.boxSetupAppleNotReady) })
+      apply({ type: 'image-fail', message: uiText(deps.windows ? UI.boxSetupWindowsNotReady : UI.boxSetupAppleNotReady) })
       return
     }
-    const ok = await deps.buildBoxImage('apple-container', (progress) => apply({ type: 'image-progress', progress }))
+    const ok = await deps.buildBoxImage(deps.windows ? 'wslc' : 'apple-container', (progress) => apply({ type: 'image-progress', progress }))
     if (state.phase !== 'building-image') return // annullato mentre costruiva
     if (!ok) {
-      apply({ type: 'image-fail', message: uiText(UI.boxSetupImageFailed) })
+      apply({ type: 'image-fail', message: uiText(deps.windows ? UI.boxSetupWindowsImageFailed : UI.boxSetupImageFailed) })
       return
     }
     apply({ type: 'image-ok' })
@@ -760,7 +766,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
       deps.engineState().catch(() => 'unsupported' as AppleEngineState),
       deps.hasBoxImage().catch(() => false)
     ])
-    return boxSetupStartFrom(appleState, hasImage)
+    return boxSetupStartFrom(appleState, hasImage, deps.windows)
   }
 
   return {
@@ -771,7 +777,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
         deps.engineState().catch(() => 'unsupported' as AppleEngineState),
         deps.hasBoxImage().catch(() => false)
       ])
-      return boxSetupPlan(appleState, hasImage)
+      return boxSetupPlan(appleState, hasImage, deps.windows)
     },
     async start(): Promise<BoxSetupState> {
       if (current) return state
@@ -794,6 +800,8 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
         }
         // OBD2: le righe PRIMA della partenza sono SALTATE, non fatte
         apply({ type: 'started', phase: startFrom, at: deps.now(), skipped: boxSetupSkippedRows(startFrom) })
+        // who starts has already said yes to the window of Microsoft; who comes back after a restart gets the button
+        if (deps.windows && startFrom === 'awaiting-installer') void this.openInstallerNow()
         return await loop()
       })
     },
@@ -818,7 +826,7 @@ export function createBoxSetup(deps: BoxSetupDeps): BoxSetupController {
       opening ??= (async () => {
         if (state.phase !== 'awaiting-installer') return state
         const startedAt = state.startedAt
-        if (!existsSync(pkgPath())) {
+        if (!deps.windows && !existsSync(pkgPath())) {
           // The waiting loop notices either outcome: tool installed meanwhile, or download again.
           if (!(await containerInstalled())) apply({ type: 'installer-missing' })
           return state

@@ -175,7 +175,7 @@ export const UI = {
   /** auto sondato e nessun motore (Apple non supportato o non installato, Docker non risponde) */
   boxEngineUnavailable: msg({
     id: 'notice.boxEngineUnavailable',
-    message: 'Su questo Mac il computer dei bot non è disponibile'
+    message: 'Il computer dei bot non è disponibile su questo dispositivo'
   }),
 
   // ---- titoli fissi delle card in chat (appendSend, C2) ----
@@ -1082,6 +1082,9 @@ export const UI = {
   boxSetupVerifySignature: msg({ id: 'boxSetup.verifySignature', message: 'La firma del pacchetto non risulta di Apple: l’ho cancellato.' }),
   boxSetupVerifyGatekeeper: msg({ id: 'boxSetup.verifyGatekeeper', message: 'macOS non approva il pacchetto: l’ho cancellato.' }),
   boxSetupInstallerOpenFailed: msg({ id: 'boxSetup.installerOpenFailed', message: 'Non riesco ad aprire l’installazione di Apple. Riprova: non serve scaricarla di nuovo.' }),
+  boxSetupWindowsInstallFailed: msg({ id: 'boxSetup.windowsInstallFailed', message: 'Windows non ha completato l’installazione di WSL. Riprova e accetta la richiesta di Windows.' }),
+  boxSetupWindowsNotReady: msg({ id: 'boxSetup.windowsNotReady', message: 'WSL è installato ma non risponde ancora. Riavvia il PC, poi riprova.' }),
+  boxSetupWindowsImageFailed: msg({ id: 'boxSetup.windowsImageFailed', message: 'Non riesco a preparare il computer del bot. Se hai appena installato WSL, riavvia il PC. Poi controlla la connessione e lo spazio libero, e riprova.' }),
   boxEngineStartFailed: msg({ id: 'box.engineStartFailed', message: 'Il computer dei bot non si è acceso. Riprova tra qualche minuto. Se non basta, manda questo dettaglio all’assistenza: {reason}' }),
   boxSetupServiceFailed: msg({ id: 'boxSetup.serviceFailed', message: 'Non riesco ad accendere il computer dei bot. Riprova. Se non basta, riavvia il Mac.' }),
   boxSetupKernelFailed: msg({ id: 'boxSetup.kernelFailed', message: 'Non riesco a scaricare il sistema Linux consigliato da Apple. Controlla la connessione, poi riprova.' }),

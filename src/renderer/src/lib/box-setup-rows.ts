@@ -6,7 +6,7 @@
 // OBD2 (fase onboarding-b-dettagli): le righe SALTATE (skipped) non sono
 // fatte: non servivano. Il segno è neutro, con il testo che dice perché.
 import type { BoxSetupPhase, BoxSetupState, BuildProgress } from '../../../shared/types'
-import { BOX_SETUP_ROW_IDS, type BoxSetupRowId } from '../../../shared/box-setup-plan'
+import { BOX_SETUP_ROW_IDS, WINDOWS_SETUP_ROW_IDS, type BoxSetupRowId } from '../../../shared/box-setup-plan'
 
 /** Le sei fasi in parole, nell'ordine della guida (OBD2: vivono in shared, col piano). */
 export { BOX_SETUP_ROW_IDS }
@@ -56,7 +56,7 @@ export function boxSetupRows(s: BoxSetupState): BoxSetupRow[] {
   const errorIdx = errorPhase ? ROW_PHASES.findIndex((p) => p.phase === errorPhase) : -1
   const skipped = new Set(s.skipped)
 
-  return BOX_SETUP_ROW_IDS.map((id) => {
+  return (s.system === 'windows' ? WINDOWS_SETUP_ROW_IDS : BOX_SETUP_ROW_IDS).map((id) => {
     const idx = ROW_PHASES.findIndex((p) => p.row === id)
     const rowPhase = ROW_PHASES[idx]!.phase
     let status: BoxSetupRowState = 'todo'

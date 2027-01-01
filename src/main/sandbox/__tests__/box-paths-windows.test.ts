@@ -20,12 +20,12 @@ it('a path in the container stays a Linux path, with the same borders', () => {
 })
 
 it('what the gate allows as the own folder of the bot is never another place in the container', () => {
-  const root = 'C:\\Users\\a\\box'
+  const root = 'C:\\Users\\test\\box'
   const own = (path: string) => {
     const r = resolveBoxPath(path, root, `${root}\\home\\a`, same)
     return r.ok && r.abs!.startsWith(`${root}\\home\\a\\`)
   }
-  const tricky = ['p\\q/../../b/f', 'C:/../../../Users/a/box/home/a/f', 'C:x/../f', '\\..\\f', 'p\\..\\f']
+  const tricky = ['p\\q/../../b/f', 'C:/../../../Users/test/box/home/a/f', 'C:x/../f', '\\..\\f', 'p\\..\\f']
   expect(own(tricky[0]!)).toBe(true)
   for (const path of [...tricky, 'x/../f', './f', 'x//y']) {
     const there = inBox(path)
@@ -35,7 +35,7 @@ it('what the gate allows as the own folder of the bot is never another place in 
 })
 
 it('a folder of Windows keeps the rules of Windows', () => {
-  const root = 'C:\\Users\\a\\Homun\\box'
+  const root = 'C:\\Users\\test\\Homun\\box'
   const at = (path: string) => resolveBoxPath(path, root, `${root}\\home\\a`, same)
   expect(at('notes/a.md').abs).toBe(`${root}\\home\\a\\notes\\a.md`)
   expect(at('/workspace/r.md').abs).toBe(`${root}\\workspace\\r.md`)

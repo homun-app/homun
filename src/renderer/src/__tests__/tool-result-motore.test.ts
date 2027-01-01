@@ -60,9 +60,9 @@ describe('B3: i codici del motore → le tre frasi del catalogo (id di ui-messag
 })
 
 describe('B3: la riga di risultato di un errore del motore — la frase all\'utente, il motivo nei «Dettagli tecnici»', () => {
-  it('BOX_NO_ENGINE → «Su questo Mac il computer dei bot non è disponibile»', async () => {
+  it('BOX_NO_ENGINE → «Il computer dei bot non è disponibile su questo dispositivo»', async () => {
     const t = await testo('BOX_NO_ENGINE', 'sandbox.engine=auto: Apple container not installed; Docker not installed')
-    expect(t).toContain('Su questo Mac il computer dei bot non è disponibile')
+    expect(t).toContain('Il computer dei bot non è disponibile su questo dispositivo')
     expect(t).toContain('Dettagli tecnici')
   })
 

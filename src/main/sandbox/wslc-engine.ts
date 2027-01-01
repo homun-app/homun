@@ -7,6 +7,7 @@
 //   --pids-limit      -> a limit on processes, which Linux counts per user and not per container;
 //   --init            -> a first process that collects the children left behind.
 // Answers are read as JSON: the templates of Docker do not exist here.
+import { existsSync } from 'node:fs'
 import { win32 } from 'node:path'
 import type { BoxEngine, BoxEngineArgv, BoxEngineReads, CliRunResult } from './engine'
 import { dockerEngine } from './docker-engine'
@@ -55,6 +56,17 @@ export function wslcArgv(argv: string[]): string[] {
 export function wslcCliPath(env: NodeJS.ProcessEnv = process.env): string {
   if (env.SANDBOT_TEST_USER_DATA && env.SANDBOT_TEST_WSLC_CLI) return env.SANDBOT_TEST_WSLC_CLI
   return env.HOMUN_WSLC_PATH ?? win32.join(env.ProgramW6432 ?? env.ProgramFiles ?? 'C:\\Program Files', 'WSL', 'wslc.exe')
+}
+
+/**
+ * The command of Microsoft that puts the Linux containers on the PC, without adding a Linux of its own. Windows itself
+ * asks for the permission of an administrator. Where WSL is already there, only its update brings a newer one.
+ */
+export function wslInstallCommand(env: NodeJS.ProcessEnv = process.env, exists: (path: string) => boolean = existsSync): { file: string; argv: string[] } {
+  return {
+    file: win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe'),
+    argv: exists(win32.join(win32.dirname(wslcCliPath(env)), 'wsl.exe')) ? ['--update'] : ['--install', '--no-distribution']
+  }
 }
 
 /** True when the answer of `wslc version --format json` is 3.0.1 or later, the first one that is not a preview. */
@@ -120,7 +132,8 @@ const reads: BoxEngineReads = {
       staleImage: imageOk === false && image!.startsWith(`${BOX_IMAGE_REPO}:`) ? image! : null,
       pluginsMountOk: mounted ? mount(PLUGINS_MOUNT)?.ReadWrite === false : undefined,
       browserMountOk: mounted ? mount(BROWSER_MOUNT)?.ReadWrite === true : undefined,
-      networkOk: box.HostConfig?.NetworkMode ? box.HostConfig.NetworkMode === opts.networkName : undefined
+      // a network that cannot be read is not an isolated one
+      networkOk: box.HostConfig?.NetworkMode ? box.HostConfig.NetworkMode === opts.networkName : opts.networkName === 'none' ? false : undefined
     }
   },
   volumeLsArgv,

@@ -4355,6 +4355,10 @@ msgstr "Consigliato"
 msgid "Consigliato: nel computer del bot, non sul Mac."
 msgstr "Consigliato: nel computer del bot, non sul Mac."
 
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Consigliato: nel computer del bot, non sul PC."
+msgstr "Consigliato: nel computer del bot, non sul PC."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Consumi prezzi"
 msgstr "Consumi prezzi"
@@ -5006,6 +5010,10 @@ msgid "da ieri"
 msgstr "da ieri"
 
 #: src/renderer/src/lib/engine-status.ts
+msgid "Da installare: lo fornisce Windows"
+msgstr "Da installare: lo fornisce Windows"
+
+#: src/renderer/src/lib/engine-status.ts
 msgid "Da installare: serve macOS 26 o successivo"
 msgstr "Da installare: serve macOS 26 o successivo"
 
@@ -5262,6 +5270,10 @@ msgstr "Dimenticare per sempre questa memoria? Il testo sparisce del tutto e non
 #: src/renderer/src/components/settings/EngineSection.tsx
 msgid "Direttamente sul Mac"
 msgstr "Direttamente sul Mac"
+
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Direttamente sul PC"
+msgstr "Direttamente sul PC"
 
 #: src/renderer/src/components/plugin/developers-content.tsx
 msgid "Disattiva il login e riprova"
@@ -7127,6 +7139,11 @@ msgstr "Il computer dei bot è spento: lo sto riaccendendo"
 
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
+msgid "notice.boxEngineUnavailable"
+msgstr "Il computer dei bot non è disponibile su questo dispositivo"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
 msgid "notice.boxEngineNotStarting"
 msgstr "Il computer dei bot non parte: apri Impostazioni → Computer dei bot"
 
@@ -7151,6 +7168,10 @@ msgstr "Il computer dei bot senza Docker usa Apple container: lo installa Apple 
 #: src/renderer/src/components/settings/DiskSpaceSection.tsx
 msgid "Il computer dei bot si sta costruendo: riprova quando ha finito"
 msgstr "Il computer dei bot si sta costruendo: riprova quando ha finito"
+
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Il computer dei bot usa WSL, il sistema di Microsoft per usare Linux su Windows. Windows chiede il permesso e può servire un riavvio."
+msgstr "Il computer dei bot usa WSL, il sistema di Microsoft per usare Linux su Windows. Windows chiede il permesso e può servire un riavvio."
 
 #: src/renderer/src/components/GuideComputerStep.tsx
 msgid "Il computer del bot"
@@ -7429,6 +7450,10 @@ msgstr "Il percorso contiene «..»: scrivilo dalla cartella in poi."
 #: src/shared/ui-messages.ts
 msgid "folders.modeInvalid"
 msgstr "Il permesso di una cartella è «read» (sola lettura) oppure «write» (lettura e scrittura)."
+
+#: src/renderer/src/components/BoxSetupProgress.tsx
+msgid "Il permesso lo chiede Windows. Può servire un riavvio del PC."
+msgstr "Il permesso lo chiede Windows. Può servire un riavvio del PC."
 
 #: src/renderer/src/components/Decisions.tsx
 #: src/renderer/src/components/Permissions.tsx
@@ -8108,6 +8133,10 @@ msgstr "installazione dei connettori non disponibile in questo contesto"
 #: src/shared/ui-messages.ts
 msgid "rpc.installing"
 msgstr "installazione in corso"
+
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Installo WSL, il sistema di Microsoft per usare Linux su Windows. Windows ti chiede il permesso e può servire un riavvio."
+msgstr "Installo WSL, il sistema di Microsoft per usare Linux su Windows. Windows ti chiede il permesso e può servire un riavvio."
 
 #: src/renderer/src/components/ConnectorCards13.tsx
 msgid "Installo…"
@@ -10336,6 +10365,10 @@ msgstr "Non riesco a collegarmi: riprova."
 msgid "Non riesco a leggere che cosa serve su questo Mac."
 msgstr "Non riesco a leggere che cosa serve su questo Mac."
 
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Non riesco a leggere che cosa serve su questo PC."
+msgstr "Non riesco a leggere che cosa serve su questo PC."
+
 #: src/renderer/src/components/BotColumn.tsx
 #: src/renderer/src/components/LibraryPanel.tsx
 #: src/renderer/src/components/TeamColumn.tsx
@@ -10400,6 +10433,11 @@ msgstr "Non riesco a leggere le routine"
 #: src/shared/ui-messages.ts
 msgid "boxSetup.imageFailed"
 msgstr "Non riesco a preparare il computer del bot. Controlla la connessione e lo spazio libero, poi riprova."
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "boxSetup.windowsImageFailed"
+msgstr "Non riesco a preparare il computer del bot. Se hai appena installato WSL, riavvia il PC. Poi controlla la connessione e lo spazio libero, e riprova."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Non riesco a raggiungere {providerLabel}. Controlla la connessione e riprova."
@@ -11616,6 +11654,10 @@ msgstr "Pronto (Apple container)"
 #: src/renderer/src/lib/engine-status.ts
 msgid "Pronto (Docker)"
 msgstr "Pronto (Docker)"
+
+#: src/renderer/src/lib/engine-status.ts
+msgid "Pronto (WSL)"
+msgstr "Pronto (WSL)"
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "Pronto a scaricare."
@@ -13828,6 +13870,10 @@ msgstr "serve un nome per il gateway"
 msgid "totp.notTotpUri"
 msgstr "serve un URI otpauth:// (TOTP)"
 
+#: src/renderer/src/lib/engine-status.ts
+msgid "Serve Windows 11, versione 22H2 o successiva. In alternativa, Docker Desktop"
+msgstr "Serve Windows 11, versione 22H2 o successiva. In alternativa, Docker Desktop"
+
 #. js-lingui-explicit-id
 #: src/shared/ui-messages.ts
 msgid "sistema.serverAdded"
@@ -14457,10 +14503,9 @@ msgstr "Su {sites} la ricerca non è partita. Quello che leggi qui su quel sito 
 msgid "onboarding.focusPrompt"
 msgstr "Su cosa vuoi che ti aiuti per primo?"
 
-#. js-lingui-explicit-id
-#: src/shared/ui-messages.ts
-msgid "notice.boxEngineUnavailable"
-msgstr "Su questo Mac il computer dei bot non è disponibile"
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "Su Windows i comandi funzionano solo nel computer del bot."
+msgstr "Su Windows i comandi funzionano solo nel computer del bot."
 
 #: src/renderer/src/components/Settings.tsx
 msgid "Subito"
@@ -15179,6 +15224,10 @@ msgstr "Un bot eliminato"
 msgid "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 msgstr "Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
 
+#: src/renderer/src/components/GuideComputerStep.tsx
+msgid "Un computer tutto suo, dentro il tuo PC. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
+msgstr "Un computer tutto suo, dentro il tuo PC. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere."
+
 #: src/renderer/src/components/Settings.tsx
 msgid "Un connettore ha novità"
 msgstr "Un connettore ha novità"
@@ -15810,6 +15859,15 @@ msgstr "Vuota"
 msgid "trigger.tokenMissing"
 msgstr "webhook: token mancante"
 
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "boxSetup.windowsInstallFailed"
+msgstr "Windows non ha completato l’installazione di WSL. Riprova e accetta la richiesta di Windows."
+
+#: src/renderer/src/lib/guide-scene.ts
+msgid "Windows ti chiede il permesso di installare WSL."
+msgstr "Windows ti chiede il permesso di installare WSL."
+
 #: src/renderer/src/components/plugin/import-list.tsx
 msgid "Windsurf"
 msgstr "Windsurf"
@@ -15821,6 +15879,15 @@ msgstr "Word · Impaginazione adattata"
 #: src/renderer/src/components/ui/text-preview.tsx
 msgid "Word · Solo testo dei paragrafi"
 msgstr "Word · Solo testo dei paragrafi"
+
+#: src/renderer/src/components/settings/EngineSection.tsx
+msgid "WSL di Windows"
+msgstr "WSL di Windows"
+
+#. js-lingui-explicit-id
+#: src/shared/ui-messages.ts
+msgid "boxSetup.windowsNotReady"
+msgstr "WSL è installato ma non risponde ancora. Riavvia il PC, poi riprova."
 
 #: src/renderer/src/components/GuideModelStep.tsx
 msgid "xAI, Mistral, DeepSeek, Groq, Z.ai e i compatibili OpenAI."

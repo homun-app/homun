@@ -42,7 +42,7 @@ export type ComputerNotice =
 export function computerNotice(st: EngineStatusInfo | null, setupPhase: BoxSetupPhase | null, running = false): ComputerNotice {
   if (st === null || running) return { kind: 'none' }
   const kind = engineStateKind(st)
-  if (kind === 'ready-apple' || kind === 'ready-docker') return { kind: 'none' }
+  if (kind === 'ready-apple' || kind === 'ready-wslc' || kind === 'ready-docker') return { kind: 'none' }
   if (kind === 'docker-down') {
     return {
       kind: 'docker',

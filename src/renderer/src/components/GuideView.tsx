@@ -403,7 +403,7 @@ export function GuideView() {
     modelReady,
     flashHappy,
     // OB2: il passo Computer e la sua preparazione
-    boxSetup: boxSetup ? { phase: boxSetup.phase, hasError: boxSetup.phase === 'error' } : null,
+    boxSetup: boxSetup ? { phase: boxSetup.phase, hasError: boxSetup.phase === 'error', windows: boxSetup.system === 'windows' } : null,
     // G4: lo stato del pannello del passo Modello (strada, prova, download)
     providerPath: modelFacts.providerPath,
     probe: modelFacts.probe,

@@ -102,7 +102,7 @@ export function BoxSetupProgress({ state, onOpenInstaller, onCancel }: {
                   <div className="flex items-center gap-nav-inset text-chat">
                     <span className="min-w-0 flex-1">
                       {label}
-                      <span className="block text-small text-muted-foreground">{i18n.t(msg`La password la chiede Apple, Homun non la vede.`)}</span>
+                      <span className="block text-small text-muted-foreground">{state.system === 'windows' ? i18n.t(msg`Il permesso lo chiede Windows. Può servire un riavvio del PC.`) : i18n.t(msg`La password la chiede Apple, Homun non la vede.`)}</span>
                     </span>
                     <Button data-testid="box-setup-open-installer" onClick={() => onOpenInstaller?.()}>{i18n.t(msg`Apri l’installazione`)}</Button>
                   </div>

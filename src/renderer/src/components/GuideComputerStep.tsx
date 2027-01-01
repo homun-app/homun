@@ -51,6 +51,7 @@ export function GuideComputerStep() {
   // passi che succederanno, calcolata dal piano — mai la stima intera)
   const plan = useStore((s) => s.boxSetupPlan)
   const planKnown = plan !== null
+  const windows = state?.system === 'windows'
   const inPlan = (id: BoxSetupRowId): boolean => plan?.includes(id) === true
   const gb = planKnown ? Math.ceil(boxSetupPlanBytes(plan) / 1e9) : 0
 
@@ -58,7 +59,9 @@ export function GuideComputerStep() {
     <GuideStep
       testId="guide-step-computer"
       titolo={i18n.t(msg`Il computer del bot`)}
-      frase={i18n.t(msg`Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.`)}
+      frase={windows
+        ? i18n.t(msg`Un computer tutto suo, dentro il tuo PC. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.`)
+        : i18n.t(msg`Un computer tutto suo, dentro il tuo Mac. Lavora lì senza toccare i tuoi file, e tu decidi cosa può vedere.`)}
     >
       {!running && phase !== 'ready' && phase !== 'error' && (
         <>
@@ -68,16 +71,18 @@ export function GuideComputerStep() {
             <div className="pb-label-gap font-medium">{i18n.t(msg`Cosa succede`)}</div>
             <ul className="m-0 list-none pl-0" data-testid="guide-computer-consent">
               {inPlan('download') && <li className="py-1">{i18n.t(msg`Scarico da GitHub lo strumento di Apple, 170 MB, firmato da Apple.`)}</li>}
-              {inPlan('installer') && <li className="py-1">{i18n.t(msg`Si apre l’installazione di Apple, che ti chiede la password del Mac.`)}</li>}
+              {inPlan('installer') && <li className="py-1">{windows
+                ? i18n.t(msg`Installo WSL, il sistema di Microsoft per usare Linux su Windows. Windows ti chiede il permesso e può servire un riavvio.`)
+                : i18n.t(msg`Si apre l’installazione di Apple, che ti chiede la password del Mac.`)}</li>}
               {inPlan('kernel') && <li className="py-1">{i18n.t(msg`Scarico il sistema Linux consigliato da Apple.`)}</li>}
               {planKnown && <li className="py-1">{gb > 0 ? i18n.t(msg`Preparo il computer del bot, circa ${gb} GB.`) : i18n.t(msg`Preparo il computer del bot.`)}</li>}
-              {planKnown && !inPlan('installer') && <li className="py-1">{i18n.t(msg`Non serve la password del Mac.`)}</li>}
+              {planKnown && !inPlan('installer') && !windows && <li className="py-1">{i18n.t(msg`Non serve la password del Mac.`)}</li>}
             </ul>
           </div>
           {/* chi non sa ancora che cosa succede non può dire di sì */}
           {planFailed && !planKnown ? (
             <StepAlert testId="guide-computer-plan-error" azione={<Button variant="secondary" onClick={readPlan}>{i18n.t(msg`Riprova`)}</Button>}>
-              {i18n.t(msg`Non riesco a leggere che cosa serve su questo Mac.`)}
+              {windows ? i18n.t(msg`Non riesco a leggere che cosa serve su questo PC.`) : i18n.t(msg`Non riesco a leggere che cosa serve su questo Mac.`)}
             </StepAlert>
           ) : phase === 'cancelled' ? (
             <div><Button data-testid="guide-computer-retry" disabled={!planKnown} onClick={() => { void boxSetupRetry() }}><Trans>Riprova</Trans></Button></div>

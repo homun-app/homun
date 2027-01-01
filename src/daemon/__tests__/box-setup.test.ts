@@ -1168,3 +1168,61 @@ describe('reopening after the last installer byte was saved', () => {
     }
   })
 })
+
+describe('on Windows', () => {
+  const pc = (ok = true) => {
+    let state: AppleEngineState = 'not-installed'
+    let finish = (): void => undefined
+    const installs: number[] = []
+    const h = harness({ fetch: vi.fn(async () => { throw new Error('nothing to download') }) })
+    Object.assign(h.deps, {
+      windows: true,
+      engineState: async () => state,
+      openInstaller: async () => {
+        installs.push(1)
+        state = ok ? 'ready' : state // the containers answer before the command of Microsoft ends
+        await new Promise<void>((resolve) => { finish = resolve })
+        return ok ? { ok } : { ok, error: 'exit 1' }
+      }
+    } satisfies Partial<BoxSetupDeps>)
+    return { h, installs, finish: () => finish(), ctl: createBoxSetup(h.deps) }
+  }
+  const pause = () => new Promise((r) => setTimeout(r, 40))
+
+  it('installs with the command of Microsoft, waits for its end and builds the image, without a service or a kernel', async () => {
+    const { h, ctl, installs, finish } = pc()
+    expect(await ctl.plan()).toEqual(['installer', 'image'])
+    const run = ctl.start()
+    await pause()
+    expect(ctl.state()).toMatchObject({ phase: 'awaiting-installer', system: 'windows' })
+    expect(h.buildEngines).toEqual([])
+    finish()
+    expect((await run).phase).toBe('ready')
+    expect(installs).toHaveLength(1)
+    expect(h.buildEngines).toEqual(['wslc'])
+    expect(h.cliCalls).toEqual([])
+  })
+
+  it('a refusal is an error to try again', async () => {
+    const { ctl, installs, finish } = pc(false)
+    const run = ctl.start()
+    await pause()
+    finish()
+    expect((await run).error).toMatchObject({ phase: 'awaiting-installer', code: 'open' })
+    const again = ctl.retry()
+    await pause()
+    expect(installs).toHaveLength(2)
+    expect(ctl.state()).toMatchObject({ phase: 'awaiting-installer', system: 'windows' })
+    finish()
+    await again
+  })
+
+  it('after the restart of the PC it goes on by itself, and never asks Windows again unless told to', async () => {
+    const { h, installs } = pc()
+    h.settings.set('box.setup', st({ phase: 'awaiting-installer', system: 'windows' }))
+    const ctl = createBoxSetup({ ...h.deps, engineState: async () => 'ready' })
+    await ctl.resumeAtBoot()
+    expect(ctl.state().phase).toBe('ready')
+    expect(installs).toHaveLength(0)
+  })
+})

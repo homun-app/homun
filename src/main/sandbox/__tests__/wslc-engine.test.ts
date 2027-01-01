@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 vi.mock('../../store/db', () => ({ getSetting: (_: string, fallback: unknown) => fallback, dataDir: () => '/tmp/x' }))
 
 const { dockerEngine, wslcEngine, selectBoxEngine, wslcState } = await import('../engine')
-const { wslcArgv, wslcVersionOk, wslcCliPath, WSLC_PID1_SH } = await import('../wslc-engine')
+const { wslcArgv, wslcVersionOk, wslcCliPath, wslInstallCommand, WSLC_PID1_SH } = await import('../wslc-engine')
 const { DEFAULT_BOX_LIMITS, dockerBoxCreateArgv, PLUGINS_MOUNT, BROWSER_MOUNT } = await import('../docker-argv')
 
 const argv = wslcEngine.argv
@@ -75,6 +75,8 @@ it('reads the lists and the facts of the box', () => {
   expect(reads.boxFacts(box(), opts)).toEqual({ initOk: true, imageOk: true, staleImage: null, pluginsMountOk: true, browserMountOk: true, networkOk: true })
   expect(reads.boxFacts(box({ Mounts: [{ Destination: PLUGINS_MOUNT, ReadWrite: true }] }), opts)).toMatchObject({ pluginsMountOk: false, browserMountOk: false })
   expect(reads.boxFacts(box(), { ...opts, networkName: 'none' })).toMatchObject({ networkOk: false })
+  expect(reads.boxFacts(box({ HostConfig: {} }), { ...opts, networkName: 'none' })).toMatchObject({ networkOk: false })
+  expect(reads.boxFacts(box({ HostConfig: {} }), opts)).toMatchObject({ networkOk: undefined })
   expect(reads.boxFacts(box({ Config: { Image: 'sandbot-box:old', Cmd: ['sleep', 'infinity'] } }), opts)).toMatchObject({ initOk: false, imageOk: false, staleImage: 'sandbot-box:old' })
   expect(reads.boxFacts('nothing', opts)).toBeNull()
 })
@@ -104,6 +106,8 @@ it('chosen on Windows 11 when it answers, then Docker, then nothing', () => {
 
 it('found only where Microsoft installs it, from the first version that is not a preview', () => {
   expect(wslcCliPath({ ProgramFiles: 'D:\\Programs', PATH: 'C:\\evil' })).toBe('D:\\Programs\\WSL\\wslc.exe')
+  expect(wslInstallCommand({}, () => false)).toEqual({ file: 'C:\\Windows\\System32\\wsl.exe', argv: ['--install', '--no-distribution'] })
+  expect(wslInstallCommand({}, (path) => path === 'C:\\Program Files\\WSL\\wsl.exe').argv).toEqual(['--update'])
   const version = (v: string) => JSON.stringify({ Client: { Version: v } })
   expect(['3.0.1.0', '3.0.5.0', '3.1.0', '4.0.0'].every((v) => wslcVersionOk(version(v)))).toBe(true)
   expect(['3.0.0.0', '2.9.9', ''].some((v) => wslcVersionOk(version(v)))).toBe(false)

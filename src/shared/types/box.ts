@@ -191,6 +191,8 @@ export interface BoxSetupState {
   skipped: BoxSetupRowId[]
   /** OBD3: quando è cominciata la fase CORRENTE (per «da N min», scritto a ogni cambio di fase) */
   phaseStartedAt: number | null
+  /** Only on Windows: fewer steps, and the words of Microsoft instead of those of Apple. */
+  system?: 'windows'
 }
 
 /** La risposta di box:disk-space (BX3): righe, byte liberi e margine. */

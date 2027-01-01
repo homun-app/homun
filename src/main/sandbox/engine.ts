@@ -307,6 +307,11 @@ export function appleContainerSupported(facts: BoxEngineFacts): boolean {
   return facts.platform === 'darwin' && facts.arch === 'arm64' && facts.macOsMajor >= 26
 }
 
+/** The state of the engine that Homun prepares by itself on this system: the one of Microsoft on Windows, the one of Apple elsewhere. */
+export function ownEngineState(facts: BoxEngineFacts): AppleEngineState {
+  return facts.platform === 'win32' ? wslcState(facts) : appleContainerState(facts)
+}
+
 /** Il motore Apple è PRONTO (usabile, installato, servizio attivo, kernel ok)? */
 export function appleContainerReady(facts: BoxEngineFacts): boolean {
   return (

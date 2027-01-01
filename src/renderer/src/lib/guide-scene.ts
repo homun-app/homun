@@ -32,7 +32,7 @@ export interface GuideFacts {
    * OB2 (fase onboarding-b): la preparazione del computer del bot, per il
    * passo Computer (null = il passo non c'è o lo stato non è ancora arrivato)
    */
-  boxSetup?: { phase: import('../../../shared/types').BoxSetupPhase; hasError: boolean } | null
+  boxSetup?: { phase: import('../../../shared/types').BoxSetupPhase; hasError: boolean; windows?: boolean } | null
 }
 
 export const EMPTY_GUIDE_FACTS: GuideFacts = {
@@ -121,6 +121,7 @@ export function guideBubble(step: GuideUiStep, f: GuideFacts): MessageDescriptor
       // l'errore rimandato alla lista qui sotto, la gioia finale
       const phase = f.boxSetup?.phase ?? 'idle'
       if (phase === 'ready') return msg`Ho il mio computer!`
+      if (phase === 'awaiting-installer' && f.boxSetup?.windows) return msg`Windows ti chiede il permesso di installare WSL.`
       if (phase === 'awaiting-installer') return msg`Apple ti chiede la password del Mac per installare il suo strumento.`
       if (phase === 'error') return msg`Qualcosa non è andato, te lo dico qui.`
       if (phase === 'idle' || phase === 'cancelled') return msg`Mi preparo un computer tutto mio?`

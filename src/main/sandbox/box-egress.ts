@@ -30,7 +30,7 @@ export function boxShellEgress(engine: 'apple-container' | 'docker' | 'wslc', ne
  * non partono.
  */
 export const NPM_SERVERS_EGRESS_REFUSED =
-  'With this engine the isolated computer has unrestricted internet: unverified npm servers do not start. Use the Apple engine on a Mac, or import the server from Cursor, Claude or Zcode.'
+  'With the Docker engine, and with WSL on Windows, the isolated computer has unrestricted internet: unverified npm servers do not start. Use the Apple engine on a Mac, or import the server from Cursor, Claude or Zcode.'
 
 /**
  * AH6 (fase aiutanti): la riga UNICA che dice al modello che i comandi del

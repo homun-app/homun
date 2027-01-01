@@ -16,7 +16,7 @@ import type { BoxSetupPhase, EngineStatusInfo } from '../../../shared/types'
 export type EngineRowAction = 'start' | 'kernel' | 'install' | 'install-link' | null
 
 /** Il caso, uno per stato. */
-export type EngineStateKind = 'ready-docker' | 'docker-down' | 'ready-apple' | 'stopped' | 'kernel-missing' | 'not-installed' | 'unsupported'
+export type EngineStateKind = 'ready-docker' | 'docker-down' | 'ready-apple' | 'stopped' | 'kernel-missing' | 'not-installed' | 'unsupported' | 'ready-wslc' | 'wslc-not-installed' | 'wslc-unsupported'
 
 /**
  * Il caso dello stato del motore (pura): prima il motore SCELTO (docker può
@@ -27,6 +27,7 @@ export type EngineStateKind = 'ready-docker' | 'docker-down' | 'ready-apple' | '
 export function engineStateKind(st: EngineStatusInfo): EngineStateKind {
   // il motore DI DUTY è docker: le sue parole, e non si tocca apple
   if (st.chosen === 'docker') return st.dockerRunning ? 'ready-docker' : 'docker-down'
+  if (st.wslcState) return st.wslcState === 'ready' ? 'ready-wslc' : `wslc-${st.wslcState}`
   // apple-container (scelto dall'auto PRONTO, o scelto esplicito), o NESSUN
   // motore (auto senza docker): le parole le dice lo STATO del motore Apple,
   // mai «pronto» se il servizio è spento o il kernel manca
@@ -53,6 +54,12 @@ export function engineStatusText(st: EngineStatusInfo): { text: MessageDescripto
       return { text: msg`Docker non risponde: aprilo e riprova`, action: null }
     case 'ready-apple':
       return { text: msg`Pronto (Apple container)`, action: null }
+    case 'ready-wslc':
+      return { text: msg`Pronto (WSL)`, action: null }
+    case 'wslc-not-installed':
+      return { text: msg`Da installare: lo fornisce Windows`, action: 'install' }
+    case 'wslc-unsupported':
+      return { text: msg`Serve Windows 11, versione 22H2 o successiva. In alternativa, Docker Desktop`, action: null }
     case 'stopped':
       return { text: msg`Spento`, action: 'start' }
     case 'kernel-missing':

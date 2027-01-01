@@ -20,11 +20,12 @@ import { Text } from '../ui/text'
 export const APPLE_CONTAINER_RELEASES_URL = 'https://github.com/apple/container/releases'
 
 /** L'etichetta del selettore (pura). */
-export function engineChoiceLabel(id: 'auto' | 'apple-container' | 'docker'): MessageDescriptor {
+export function engineChoiceLabel(id: EngineStatusInfo['setting']): MessageDescriptor {
   switch (id) {
     case 'auto': return msg`Automatico`
     case 'apple-container': return msg`Apple container`
     case 'docker': return msg`Docker`
+    case 'wslc': return msg`WSL di Windows`
   }
 }
 
@@ -36,15 +37,16 @@ export function sandboxModeCoerced(v: string): 'box' | 'host' {
 }
 
 /** Le due voci della scelta (pura). */
-export function modeChoiceLabel(id: 'box' | 'host'): MessageDescriptor {
+export function modeChoiceLabel(id: 'box' | 'host', windows = false): MessageDescriptor {
   switch (id) {
     case 'box': return msg`Sul computer del bot`
-    case 'host': return msg`Direttamente sul Mac`
+    case 'host': return windows ? msg`Direttamente sul PC` : msg`Direttamente sul Mac`
   }
 }
 
 /** Il consiglio sotto la scelta (pura): cosa significa la voce selezionata. */
-export function modeChoiceHint(mode: 'box' | 'host'): MessageDescriptor {
+export function modeChoiceHint(mode: 'box' | 'host', windows = false): MessageDescriptor {
+  if (windows) return mode === 'box' ? msg`Consigliato: nel computer del bot, non sul PC.` : msg`Su Windows i comandi funzionano solo nel computer del bot.`
   return mode === 'box'
     ? msg`Consigliato: nel computer del bot, non sul Mac.`
     : msg`I comandi girano direttamente sul Mac, con le approvazioni; niente browser del bot.`
@@ -81,7 +83,7 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
   }
   useEffect(load, [])
 
-  const choose = (engine: 'auto' | 'apple-container' | 'docker'): void => {
+  const choose = (engine: EngineStatusInfo['setting']): void => {
     setBusy(true)
     setError(null)
     void api
@@ -132,8 +134,9 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
 
   const status = st ? engineStatusText(st) : null
   const kind = st ? engineStateKind(st) : null
-  const ready = kind === 'ready-docker' || kind === 'ready-apple'
-  const engine = kind === 'ready-docker' ? 'Docker' : 'Apple container'
+  const windows = st?.wslcState !== undefined
+  const ready = kind === 'ready-docker' || kind === 'ready-apple' || kind === 'ready-wslc'
+  const engine = kind === 'ready-docker' ? 'Docker' : kind === 'ready-wslc' ? 'WSL' : 'Apple container'
   const stateLine = !status ? i18n._(msg`Sto guardando…`)
     : !ready ? i18n._(status.text)
       : st?.setting === 'auto' ? i18n._(msg`Motore scelto in automatico: ${engine}`) : engine
@@ -180,6 +183,11 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
             </a>
           </SettingsNote>
         )}
+        {st?.wslcState === 'not-installed' && (
+          <SettingsNote testId="engine-install-hint">
+            {i18n._(msg`Il computer dei bot usa WSL, il sistema di Microsoft per usare Linux su Windows. Windows chiede il permesso e può servire un riavvio.`)}
+          </SettingsNote>
+        )}
         {/* OB3: la lista d'avanzamento della preparazione, la STESSA della guida */}
         {showProgress && boxSetup && (
           <div className="py-3">
@@ -200,12 +208,12 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
         )}
         <SettingsRow
           title={i18n._(msg`Dove girano i comandi`)}
-          description={mode !== null ? <span data-testid="sandbox-mode-hint">{i18n._(modeChoiceHint(mode))}</span> : undefined}
+          description={mode !== null ? <span data-testid="sandbox-mode-hint">{i18n._(modeChoiceHint(mode, windows))}</span> : undefined}
           control={
             <Select className={FIELD_ROW_CLS} aria-label={i18n._(msg`Dove girano i comandi`)} data-testid="sandbox-mode-choice" disabled={busy || mode === null}
               value={mode ?? ''} onChange={(e) => chooseMode(e.target.value as 'box' | 'host')}>
               {mode === null && <option value="" />}
-              {(['box', 'host'] as const).map((id) => <option key={id} value={id} data-testid={`sandbox-mode-${id}`}>{i18n._(modeChoiceLabel(id))}</option>)}
+              {(['box', 'host'] as const).map((id) => <option key={id} value={id} data-testid={`sandbox-mode-${id}`}>{i18n._(modeChoiceLabel(id, windows))}</option>)}
             </Select>
           }
         />
@@ -213,8 +221,8 @@ export function EngineSection({ initial }: { initial?: EngineStatusInfo | null }
           title={i18n._(msg`Motore`)}
           control={
             <Select className={FIELD_ROW_CLS} aria-label={i18n._(msg`Motore`)} data-testid="engine-choice" disabled={busy}
-              value={st?.setting ?? 'auto'} onChange={(e) => choose(e.target.value as 'auto' | 'apple-container' | 'docker')}>
-              {(['auto', 'apple-container', 'docker'] as const).map((id) => <option key={id} value={id}>{i18n._(engineChoiceLabel(id))}</option>)}
+              value={st?.setting ?? 'auto'} onChange={(e) => choose(e.target.value as EngineStatusInfo['setting'])}>
+              {(['auto', windows ? 'wslc' : 'apple-container', 'docker'] as const).map((id) => <option key={id} value={id}>{i18n._(engineChoiceLabel(id))}</option>)}
             </Select>
           }
         />

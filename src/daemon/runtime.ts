@@ -75,7 +75,7 @@ import { setMasterKeyStorage, setMasterKeySealedDataProbe, safeStorageBackendFor
 import { daemonHasSealedData } from './sealed-data'
 import type { SafeStorageLike } from '../main/vault'
 // fase rilascio (A7): docker si trova anche fuori dal Terminale
-import { resolveBoxEngine, appleContainerState, appleContainerSupported, lastBoxEngineFacts, refreshAutoEngine } from '../main/sandbox/engine'
+import { resolveBoxEngine, ownEngineState, lastBoxEngineFacts, refreshAutoEngine } from '../main/sandbox/engine'
 // OB1 (fase onboarding-b): la preparazione del computer del bot — i byte
 // liberi del disco (disk-space.ts) e il percorso della CLI di Apple
 import { freeDiskBytesOf } from '../main/sandbox/disk-space'
@@ -969,8 +969,8 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
       return {
         computer: computerStepAvailable(
           {
-            supported: appleContainerSupported(facts),
-            readyWithImage: appleContainerState(facts) === 'ready' && cachedHasBoxImage
+            supported: ownEngineState(facts) !== 'unsupported',
+            readyWithImage: ownEngineState(facts) === 'ready' && cachedHasBoxImage
           },
           boxSetupPhaseNow(),
           guideStep === 'computer'
@@ -980,7 +980,7 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     },
     computerReady: () => {
       const facts = lastBoxEngineFacts()
-      return !!facts && appleContainerState(facts) === 'ready' && cachedHasBoxImage
+      return !!facts && ownEngineState(facts) === 'ready' && cachedHasBoxImage
     },
     appendSystemSend: (agentId, message, meta) => {
       const content = message.type === 'text' ? message.text : message.type === 'widget' ? message.prompt : ''
@@ -1056,14 +1056,14 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     containerCli: () => containerCliPath(),
     engineState: async () => {
       const e = await import('../main/sandbox/engine')
-      return e.appleContainerState(await e.probeBoxEngineFacts())
+      return e.ownEngineState(await e.probeBoxEngineFacts())
     },
     // OBV3: il RINFRESCO della sonda dell'auto prima del build — la cache
     // dell'avvio (fatta quando container non c'era ancora) diceva docker
     refreshEngineState: async () => {
       const e = await import('../main/sandbox/engine')
       const { facts } = await e.refreshAutoEngine()
-      return e.appleContainerState(facts)
+      return e.ownEngineState(facts)
     },
     hasBoxImage: () => hasBoxImageNow(),
     // OB2: la preparazione è arrivata in fondo — si rifrescano i fatti del
@@ -1081,9 +1081,17 @@ export async function runDaemonRuntime(opts: DaemonRuntimeOptions): Promise<void
     // stderr del build torna alla preparazione (e da lì alla UI, con la cadenza)
     buildBoxImage: (engineId, onProgress) =>
       import('../main/sandbox/engine').then((e) =>
-        import('../main/sandbox').then((m) => m.ensureBoxImage(engineId === 'apple-container' ? e.appleContainerEngine : e.dockerEngine, onProgress))
+        import('../main/sandbox').then((m) => m.ensureBoxImage(engineId === 'wslc' ? e.wslcEngine : engineId === 'apple-container' ? e.appleContainerEngine : e.dockerEngine, onProgress))
       ),
+    windows: process.platform === 'win32',
     openInstaller: async (pkgPath) => {
+      if (process.platform === 'win32') {
+        const { file, argv } = (await import('../main/sandbox/wslc-engine')).wslInstallCommand()
+        const e = await import('../main/sandbox/engine')
+        const r = await e.engineProbeDeps.runCli(file, argv, 30 * 60_000).catch((err: unknown) => ({ stdout: '', stderr: String(err), exitCode: null }))
+        // wsl.exe writes UTF-16
+        return r.exitCode === 0 ? { ok: true } : { ok: false, error: `exit ${r.exitCode}: ${(r.stderr || r.stdout).replaceAll('\0', '').slice(0, 300)}` }
+      }
       // `/usr/bin/open -a Installer <pkg>` (o l'override di prova): la
       // finestra di Apple, quella che chiede la password nel suo processo di sistema
       const { execFile } = await import('node:child_process')

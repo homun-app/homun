@@ -14,6 +14,9 @@ import type { BoxSetupPhase } from './types'
 /** Le sei righe della preparazione, nell'ordine della guida (piano e stato le condividono). */
 export const BOX_SETUP_ROW_IDS = ['download', 'verify', 'installer', 'service', 'kernel', 'image'] as const
 
+/** On Windows the tool comes from Windows itself, and has neither a service nor a kernel to prepare. */
+export const WINDOWS_SETUP_ROW_IDS: readonly BoxSetupRowId[] = ['installer', 'image']
+
 export type BoxSetupRowId = (typeof BOX_SETUP_ROW_IDS)[number]
 
 /**
@@ -40,7 +43,8 @@ export const BOX_IMAGE_KEPT_BYTES = 4_800_000_000
  * `unsupported` → piano vuoto (niente passo Computer). Gli stessi fatti di
  * boxSetupStartFrom, la stessa decisione.
  */
-export function boxSetupPlan(appleState: AppleEngineState, hasImage: boolean): BoxSetupRowId[] {
+export function boxSetupPlan(appleState: AppleEngineState, hasImage: boolean, windows = false): BoxSetupRowId[] {
+  if (windows) return boxSetupPlan(appleState, hasImage).filter((id) => WINDOWS_SETUP_ROW_IDS.includes(id))
   switch (appleState) {
     case 'not-installed': return [...BOX_SETUP_ROW_IDS]
     case 'stopped': return ['service', 'kernel', 'image']
