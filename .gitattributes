@@ -1,0 +1,2 @@
+# The build of the bots' computer runs in Linux: its scripts break with the line endings of Windows.
+resources/box/** text eol=lf

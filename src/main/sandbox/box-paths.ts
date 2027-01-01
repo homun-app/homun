@@ -5,7 +5,7 @@
 // Fuori dalla radice si rifiuta, con realpath come il gate C5: ../ e i
 // symlink verso l'esterno restano fuori. Tutti i bot leggono e scrivono
 // tutto il box: è condiviso apposta (§3ter T8).
-import { join, resolve } from 'node:path'
+import * as native from 'node:path'
 import { isInsideBox } from '../agent/permission-rules'
 
 /** L'alias della cartella comune del box. */
@@ -36,6 +36,8 @@ export function resolveBoxPath(
 ): BoxPathResolution {
   const clean = path.trim()
   if (!clean) return { ok: false, reason: 'empty path' }
+  // the disk of the container is Linux whatever system Homun runs on
+  const { join, resolve } = root.startsWith('/') ? native.posix : native
   let abs: string
   if (clean === WORKSPACE_ALIAS || clean.startsWith(WORKSPACE_ALIAS + '/')) {
     abs = resolve(join(root, WORKSPACE_DIR, '.' + clean.slice(WORKSPACE_ALIAS.length)))

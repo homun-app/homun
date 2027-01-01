@@ -1,6 +1,6 @@
 // Logica pura dei permessi, separata da store/db (che importa Electron)
 // per essere testabile in nodo puro con vitest.
-import { join, resolve, sep } from 'node:path'
+import * as native from 'node:path'
 import type { PermissionMode, PermissionRule, UiText } from '../../shared/types'
 import type { ShellAnalysis, ShellCommand } from './shell-ast'
 import { LAUNCHERS } from './launchers'
@@ -331,6 +331,8 @@ export function isInsideBox(
   box: string,
   realpathSync: (p: string) => string
 ): boolean {
+  // a path inside the container is Linux on every system
+  const { join, resolve, sep } = box.startsWith('/') ? native.posix : native
   // realpath del path; se non esiste ancora, risale al primo antenato esistente
   // e ricompone (necessario anche per neutralizzare symlink in mezzo al path,
   // es. /var → /private/var su macOS)

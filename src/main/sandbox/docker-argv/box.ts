@@ -71,9 +71,9 @@ export const BOX_VOLUME = BOX_CONTAINER
  */
 export const BOX_IMAGE_REPO = 'sandbot-box'
 
-/** Il tag dell'immagine del box dal contenuto del Dockerfile (PURO). */
+/** Il tag dell'immagine del box dal contenuto del Dockerfile (PURO). The line endings of Windows do not make another image. */
 export function boxImageTag(dockerfileContent: string): string {
-  return `${BOX_IMAGE_REPO}:${createHash('sha256').update(dockerfileContent).digest('hex').slice(0, 12)}`
+  return `${BOX_IMAGE_REPO}:${createHash('sha256').update(dockerfileContent.replaceAll('\r\n', '\n')).digest('hex').slice(0, 12)}`
 }
 
 /** Punto di montaggio del volume dentro il container. */
