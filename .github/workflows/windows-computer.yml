@@ -31,7 +31,9 @@ jobs:
           src/main/sandbox/__tests__/box-paths-windows.test.ts
           src/main/sandbox/__tests__/engines-argv.test.ts
           src/daemon/__tests__/box-setup.test.ts
+      # the steps below run even after a red one: each trial has to say as much as it can
       - name: Show what Microsoft installed here
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $wslc = Join-Path $env:ProgramFiles 'WSL\wslc.exe'
@@ -39,6 +41,7 @@ jobs:
           foreach ($command in 'create', 'run', 'exec', 'build', 'cp', 'volume', 'inspect') { & $wslc $command --help }
           exit 0
       - name: Start the computer and use it
+        if: ${{ !cancelled() }}
         env:
           HOMUN_WSLC_LIVE: "1"
         run: npm exec --offline -- vitest run src/main/sandbox/__tests__/wslc-live.test.ts --reporter=verbose

@@ -32,7 +32,14 @@ if (!current?.includes(PREFIX) || !existsSync(current)) {
   const base = process.env.SANDBOT_VITEST_RUN_ROOT
   const dir = mkdtempSync(join(base !== undefined && existsSync(base) ? base : tmpdir(), PREFIX))
   process.env.SANDBOT_DATA_DIR = dir
-  const clean = () => rmSync(dir, { recursive: true, force: true })
+  const clean = () => {
+    try {
+      rmSync(dir, { recursive: true, force: true })
+    } catch (error) {
+      // Windows refuses to delete a database that is still open: the teardown of the run removes the root
+      if (process.platform !== 'win32') throw error
+    }
+  }
   afterAll(clean) // fine del file di test (un worker per file, in forks)
   process.on('exit', clean) // se il processo muore prima dell'afterAll
 
