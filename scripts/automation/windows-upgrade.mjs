@@ -24,7 +24,7 @@ export function previewArgs(target, runnerTemp) {
 export function replacePreview(target, profile) {
   assert.equal(process.platform, 'win32')
   assert.equal(process.env.GITHUB_ACTIONS, 'true')
-  assert.equal(process.env.GITHUB_REF, 'refs/heads/fabio/windows-preview-release')
+  assert.equal(process.env.GITHUB_REF, 'refs/heads/fabio/windows-prova-pc')
   assert.ok(['push', 'workflow_dispatch'].includes(process.env.GITHUB_EVENT_NAME))
   const args = previewArgs(target, process.env.RUNNER_TEMP)
   assert.ok(existsSync(join(target, 'Homun.exe')))
